@@ -1,0 +1,115 @@
+import SwiftUI
+import UsualMailKit
+
+/// The ways to answer a mail, in the order they are offered: at the foot of the mail, on the bar and in More.
+enum Answer: CaseIterable, Hashable, Sendable {
+    case reply, replyAll, forward
+
+    var title: String {
+        switch self {
+        case .reply: "Reply"
+        case .replyAll: "Reply all"
+        case .forward: "Forward"
+        }
+    }
+
+    var icon: Icon {
+        switch self {
+        case .reply: .reply
+        case .replyAll: .replyAll
+        case .forward: .forward
+        }
+    }
+
+    /// The composer for it: about the mail an answer to the conversation answers (`ThreadDetail.answered`).
+    func target(threadID: String) -> ComposeTarget {
+        switch self {
+        case .reply: .reply(threadId: threadID)
+        case .replyAll: .reply(threadId: threadID, all: true)
+        case .forward: .forward(threadId: threadID)
+        }
+    }
+
+    /// What an open mail offers: answering everyone only where that reaches more people than answering its sender;
+    /// nothing for a sender who still waits in Screening, who is let in or blocked first. Until the messages are here
+    /// (`detail` nil), answering its sender and passing it on.
+    static func offered(on thread: MailThread, detail: ThreadDetail?, in inbox: Inbox?) -> [Answer] {
+        guard !thread.screened else { return [] }
+        guard let detail, detail.thread.id == thread.id else { return [.reply, .forward] }
+        guard let answered = detail.answered else { return [] }
+        return answered.hasOthers(in: inbox) ? allCases : [.reply, .forward]
+    }
+}
+
+extension MailStore {
+    /// The thread of the mail open under `id`: from the lists, else the open thread's own copy, as a done mail, which only
+    /// search finds, is in no list.
+    func openMail(_ id: String?) -> MailThread? {
+        guard let id else { return nil }
+        return lists.thread(id: id) ?? (openThread?.thread.id == id ? openThread?.thread : nil)
+    }
+
+    /// The answers `mail` offers here; none where nothing can be written.
+    func answers(to mail: MailThread?) -> [Answer] {
+        guard canWrite, let mail else { return [] }
+        return Answer.offered(on: mail, detail: openThread, in: lists.inbox(id: mail.inboxId))
+    }
+}
+
+/// Reply, Reply all and Forward at the foot of an open mail.
+struct AnswerButtons: View {
+    let thread: MailThread
+    let detail: ThreadDetail
+    let inbox: Inbox?
+    @Environment(\.compose) private var compose
+
+    var body: some View {
+        let offered = Answer.offered(on: thread, detail: detail, in: inbox)
+        if let compose, !offered.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(offered, id: \.self) { answer in
+                    Button {
+                        compose(answer.target(threadID: thread.id))
+                    } label: {
+                        PaperButtonLabel(title: answer.title, icon: answer.icon)
+                    }
+                    .buttonStyle(PlainControlStyle())
+                }
+            }
+        }
+    }
+}
+
+/// A button on the page itself: white with a hairline, its icon and words, a little darker under the pointer; as tall
+/// as a finger needs on the iPhone.
+struct PaperButtonLabel: View {
+    let title: String
+    var icon: Icon? = nil
+    var ink = Theme.ink
+    @Environment(\.isControlHovered) private var hovered
+
+    #if os(iOS)
+        static let height: CGFloat = 40
+        static let text: CGFloat = 14
+    #else
+        static let height: CGFloat = 30
+        static let text: CGFloat = 12
+    #endif
+
+    var body: some View {
+        HStack(spacing: 6) {
+            icon?.view()
+            Text(verbatim: title)
+                .font(Theme.sans(Self.text))
+                .foregroundStyle(ink)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .padding(.horizontal, 12)
+        .frame(height: Self.height)
+        .background(.white, in: Capsule())
+        .background(Color.black.opacity(hovered ? 0.06 : 0), in: Capsule())
+        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+        .contentShape(Capsule())
+    }
+}

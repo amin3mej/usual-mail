@@ -401,9 +401,12 @@ describe("list_drafts", () => {
     service.drafts.push({ ...service.drafts[0]!, id: "drf_sent", state: "sent", note: "No copy was saved to Sent" });
     const result = await call(client, "list_drafts");
     assert.deepEqual(service.callsTo("listDrafts")[0]!.args, [{ limit: 20 }]);
-    assert.equal(result.lead, "2 drafts.");
-    assert.deepEqual(result.data.map((draft) => [item(draft).draftId, item(draft).state]), [["drf_failed", "failed"], ["drf_1", "draft"]]);
+    assert.equal(result.lead, "4 drafts.");
+    assert.deepEqual(result.data.map((draft) => [item(draft).draftId, item(draft).state]), [["drf_failed", "failed"], ["drf_3", "queued"], ["drf_1", "draft"], ["drf_4", "failed"]]);
     assert.equal(item(result.data[0]).error, "The SMTP server refused the recipient");
-    assert.equal(item(result.data[1]).createdBy, "agent Claude Code");
+    assert.equal(item(result.data[2]).createdBy, "agent Claude Code");
+    // One a person sent that waits for its time says when, from which address, and what it carries.
+    const held = item(result.data[1]);
+    assert.deepEqual([held.sendAt, held.from, held.files], ["2026-11-17T07:00:00Z", "hello@northwind.example", ["Workshop-notes.pdf"]]);
   });
 });

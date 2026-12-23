@@ -3,7 +3,8 @@ import UsualMailDesign
 import UsualMailKit
 
 /// Settings' Accounts tab, in three sections: Inboxes, each with its icon (`InboxIconPicker`), name, address and how it
-/// stands, for Gmail signing in with Google again, and for IMAP whether the server found its Sent folder, then "Add a
+/// stands, how it sends (`SendingSheet`), for Gmail signing in with Google again, and for IMAP whether the server found
+/// its Sent folder, then "Add a
 /// Gmail account…", or "Add a mailbox…" where the server takes IMAP too (`AddMailboxSheet`; on the iPhone the one way
 /// to add one, as its switcher's menu has none); Server, its address and its password (`ServerPassword`); and
 /// disconnecting from it, in red, alone at the foot. Opened from the notice on an inbox that
@@ -93,7 +94,8 @@ struct AccountsTab: View {
 }
 
 /// One inbox in Settings: its icon, which changes it (`InboxIconPicker`), name and address, how it stands, why a new
-/// icon wasn't kept, for a Gmail inbox, signing in with Google again (each week while the server's Google client
+/// icon wasn't kept, how it sends (its name, signature and addresses, in a sheet), for a Gmail inbox, signing in with
+/// Google again (each week while the server's Google client
 /// is in Testing, and whenever it needs attention), and for an IMAP inbox whose Sent folder the server found none of,
 /// core's words on it and where to name it: the inbox's connection details on the dashboard, as the app doesn't change
 /// an inbox's credentials.
@@ -101,7 +103,9 @@ private struct InboxRow: View {
     let inbox: Inbox
     @Binding var signingIn: String?
     @Environment(MailStore.self) private var store
+    @Environment(\.windowSize) private var window
     @State private var icon = InboxIconChoice()
+    @State private var editsSending = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -143,6 +147,19 @@ private struct InboxRow: View {
                 SettingsView.link(InboxWords.nameSentFolder, size: SettingsType.note) {
                     Links.open(store.dashboardURL(inboxId: inbox.id))
                 }
+            }
+            if store.canWrite, inbox.sending != nil {
+                SettingsView.link(SendingWords.link, size: SettingsType.note) { editsSending = true }
+                    .sheet(isPresented: $editsSending) {
+                        SendingSheet(inbox: inbox) { editsSending = false }
+                            .environment(store)
+                            .environment(\.windowSize, window)
+                            #if os(iOS)
+                                .presentationDetents([.large])
+                                // White at its full height, where the white fields wouldn't show.
+                                .presentationBackground(Color(uiColor: .systemGroupedBackground))
+                            #endif
+                    }
             }
             // Any Gmail inbox: one connected by hand moves to the server's Google client when signed in again.
             if inbox.provider == .gmail {

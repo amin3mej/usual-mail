@@ -305,6 +305,67 @@ describe("Gmail sending", () => {
   });
 });
 
+describe("Gmail sending large mail, and never twice", () => {
+  const offer = { from: { email: ADDRESS }, to: [{ email: "cy@people.example" }], cc: [], bcc: [], subject: "Files", text: "Here.", html: "<p>Here.</p>" };
+
+  it("uploads a mail over 1 MB, into its thread, and a small one goes as JSON", async () => {
+    const { fake, provider } = setup();
+    const parent = await fake.deliver(mail("Question").raw);
+    const content = new Uint8Array(3 * 1024 * 1024).map((_, index) => index % 251);
+    const sent = await provider.send({
+      ...offer, inReplyTo: parent.messageId!, references: [parent.messageId!], threadKey: parent.threadId,
+      files: [{ filename: "drawing.pdf", mimeType: "application/pdf", content }],
+    });
+    assert.equal(fake.uploads, 1);
+    const state = await syncAll(provider, null);
+    const message = [...state.messages.values()].find((m) => m.messageId === sent.messageId)!;
+    assert.equal(message.threadKey, parent.threadId);
+    assert.deepEqual(Buffer.from(await provider.fetchAttachment(message.ref, message.attachments[0]!.id)), Buffer.from(content));
+    await provider.send(offer);
+    assert.equal(fake.uploads, 1, "a small mail isn't uploaded");
+  });
+
+  it("tries again when Gmail didn't take it, and never when it may have", async () => {
+    const { fake, provider } = setup();
+    const sends = () => fake.requests.filter((r) => r.path === "/messages/send").length;
+    const send = (method: string, path: string) => method === "POST" && path === "/messages/send";
+    fake.failNext(2, { status: 429, reason: "rateLimitExceeded", match: send });
+    await provider.send(offer);
+    assert.equal(sends(), 3, "a rate limit is waited out");
+    fake.failNext(1, { status: 500, reason: "backendError", message: "Backend Error", match: send });
+    await assert.rejects(provider.send(offer), /may have gone out\. Check the Sent folder/);
+    assert.equal(sends(), 4, "an error of Gmail's own isn't tried again");
+
+    // A connection that broke off after the mail was sent up: once, too. One never made: again.
+    let failure: Error | null = null;
+    const flaky: typeof fake.fetch = async (input, init) => {
+      if (failure && String(input).endsWith("/messages/send")) {
+        const error = failure;
+        failure = null;
+        throw error;
+      }
+      return fake.fetch(input, init);
+    };
+    const other = createGmailProvider(fake.credentials, { fetch: flaky, clock: { now: () => Date.parse("2026-11-16T09:00:00Z"), sleep: async () => undefined }, quotaPerSecond: 1_000_000 });
+    failure = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+    await assert.rejects(other.send(offer), /broke off while sending, so this mail may have gone out/);
+    assert.equal(sends(), 4);
+    failure = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+    await other.send(offer);
+    assert.equal(sends(), 5, "never connected: sent on the next try, once");
+  });
+
+  it("lists the addresses Gmail sends from, its own first, without one still to be confirmed", async () => {
+    const { fake, provider } = setup();
+    fake.sendAs = [
+      { sendAsEmail: "Hello@Fernhill.example", displayName: "Fernhill Studio", verificationStatus: "accepted", isDefault: true },
+      { sendAsEmail: "new@fernhill.example", displayName: "New", verificationStatus: "pending" },
+      { sendAsEmail: ADDRESS, displayName: "", isPrimary: true },
+    ];
+    assert.deepEqual(await provider.sendAddresses!(), [{ email: ADDRESS }, { email: "hello@fernhill.example", name: "Fernhill Studio" }]);
+  });
+});
+
 describe("Gmail trash", () => {
   it("puts an untrashed message where the op says, also where trashing keeps INBOX", async () => {
     for (const trashRemovesInbox of [true, false]) {

@@ -28,6 +28,7 @@ public struct RootView: View {
         .onChange(of: stage) { _, stage in
             // Paired by any way, the device is done with the sample, so a later disconnect shows pairing.
             if stage == .paired { progress.stopLookingAround() }
+            if stage == .unpaired { ComposeDesk.shared.clear() }
             door.handle(session: session)
         }
         .overlay { PairingNotice(door: door) }
@@ -81,6 +82,7 @@ public struct RootView: View {
     /// The marker's "Connect your server": back to pairing, at the server's address, as someone running their own
     /// server. No pairing is touched; there is none.
     private func leaveSample() {
+        ComposeDesk.shared.clear()
         withAnimation(Motion.move) {
             progress.chooseOwnServer()
             progress.stopLookingAround()

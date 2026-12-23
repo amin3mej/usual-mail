@@ -123,18 +123,21 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
         outside.push(url.href);
         return new MiniflareResponse("Refused by the test", { status: 502 });
       }
-      const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();
+      const sent = request.method === "GET" || request.method === "HEAD" ? undefined : new Uint8Array(await request.arrayBuffer());
+      const body = sent && new TextDecoder().decode(sent);
       if (options.google) {
         requestLog.push({ account: fake, at: Date.now(), path: `${url.pathname}${url.search}` });
         const answer = await options.google.fetch(url.href, { method: request.method, headers: Object.fromEntries(request.headers), ...(body !== undefined && { body }) });
         return new MiniflareResponse(await answer.arrayBuffer(), { status: answer.status, headers: Object.fromEntries(answer.headers) });
       }
+      // A mail uploaded whole goes on as its bytes; every other body is text.
+      const passed = url.pathname.startsWith("/upload/") ? sent : body;
       const account = accountOf(url, request.headers as unknown as Headers, body);
       const counted = request.method === "GET" && /\/messages\/[^/]+(\/attachments\/[^/]+)?$/.test(url.pathname);
       requestLog.push({ account, at: Date.now(), path: `${url.pathname}${url.search}` });
       if (counted) peak = Math.max(peak, ++inFlight);
       try {
-        const answer = await account.fetch(url.href, { method: request.method, headers: Object.fromEntries(request.headers), ...(body !== undefined && { body }) });
+        const answer = await account.fetch(url.href, { method: request.method, headers: Object.fromEntries(request.headers), ...(passed !== undefined && { body: passed }) });
         return new MiniflareResponse(await answer.arrayBuffer(), { status: answer.status, headers: Object.fromEntries(answer.headers) });
       } finally {
         if (counted) inFlight--;

@@ -216,7 +216,7 @@ function contentBytes(content: ArrayBuffer | Uint8Array | string): Uint8Array {
 }
 
 /** Drops path parts and control or direction characters a sender could use to mislead. */
-function cleanFilename(name: string | null): string | undefined {
+export function cleanFilename(name: string | null): string | undefined {
   if (!name) return undefined;
   const base = name.split(/[\\/]/).pop() ?? "";
   const clean = base.replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, "").trim();

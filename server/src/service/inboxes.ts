@@ -9,6 +9,7 @@ import {
   type InboxConnection,
   type InboxIcon,
   type InboxPatch,
+  type InboxSendingPatch,
   type MailProvider,
   type ProviderKind,
   type TrustLevel,
@@ -21,6 +22,8 @@ import {
   attachments,
   sentMessageIds,
   devices,
+  draftFileParts,
+  draftFiles,
   drafts,
   heldCopies,
   inboxes,
@@ -32,12 +35,12 @@ import {
   unsubscribes,
   type InboxRow,
 } from "../db/index.ts";
-import { errorMessage } from "../util.ts";
+import { errorMessage, withoutNul } from "../util.ts";
 import { isPerson, mayRead, refreshAccess, requireInbox, requirePerson } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import { forgetPictures } from "./pictures.ts";
 import { toInbox } from "./rows.ts";
-import { check, ConnectInboxSchema, InboxPatchSchema } from "./schemas.ts";
+import { asOneLine, check, ConnectInboxSchema, InboxPatchSchema } from "./schemas.ts";
 import { getInbox, runBatch } from "./store.ts";
 import { sectionsForgetting } from "./briefs.ts";
 import { correctionWordsClearing } from "./corrections.ts";
@@ -168,6 +171,10 @@ export async function insertInbox(ctx: Ctx, data: NewInbox, createdAt: number): 
     firstSyncFetched: null,
     firstSyncTotal: null,
     resetListing: null,
+    senderName: null,
+    signature: "",
+    sendAliases: [],
+    mailboxAddresses: null,
     version: 1,
   };
   await ctx.lock.run(async () => {
@@ -240,6 +247,7 @@ async function changeInbox(
       ...(patch.guide !== undefined && { guide: patch.guide }),
       ...(patch.agentAccess !== undefined && { agentAccess: patch.agentAccess }),
       ...(patch.paused !== undefined && { paused: patch.paused }),
+      ...(patch.sending !== undefined && sendingFields(current, patch.sending)),
     };
     if (patch.position !== undefined && patch.position !== current.position) next.position = await placeInbox(ctx, id, patch.position);
     // Unpausing, or new credentials that work, reconnect it: it is "connecting" until its next good sync.
@@ -255,9 +263,10 @@ async function changeInbox(
     }
     const fields = [
       "name", "color", "icon", "position", "trust", "guide", "agentAccess", "paused", "status", "statusDetail", "statusReason",
-      "credentials",
+      "credentials", "senderName", "signature",
     ] as const;
-    if (fields.every((key) => next[key] === current[key])) return { row: current, changed: false, reopen: false };
+    const sameAliases = JSON.stringify(next.sendAliases) === JSON.stringify(current.sendAliases);
+    if (sameAliases && fields.every((key) => next[key] === current[key])) return { row: current, changed: false, reopen: false };
     next.version = current.version + 1;
     await ctx.db.update(inboxes).set({
       name: next.name,
@@ -275,6 +284,9 @@ async function changeInbox(
       ...((unpaused || fresh !== null) && { failingSince: null, failures: 0 }),
       credentials: next.credentials,
       connection: next.connection,
+      senderName: next.senderName,
+      signature: next.signature,
+      sendAliases: next.sendAliases,
       version: next.version,
     }).where(eq(inboxes.id, id));
     await refreshAccess(ctx, id);
@@ -288,6 +300,31 @@ async function changeInbox(
   // (up to 200 messages on Node, minutes of Gmail), since the change is stored and announced already.
   if (reopen) ctx.hooks.inboxClosed(id, { reopen: !row.paused });
   return inbox;
+}
+
+/**
+ * What a change of how an inbox sends stores (docs/contract-sending.md, "Who a mail is from"). Added addresses are kept
+ * once each, without the inbox's own; a Gmail inbox takes none, since Gmail puts the account's own address on mail from
+ * one it hasn't confirmed.
+ */
+function sendingFields(row: InboxRow, patch: InboxSendingPatch): Partial<InboxRow> {
+  const fields: Partial<InboxRow> = {};
+  if (patch.name !== undefined) fields.senderName = patch.name;
+  if (patch.signature !== undefined) fields.signature = withoutNul(patch.signature.replace(/\r\n?/g, "\n")).trim();
+  if (patch.aliases !== undefined) {
+    if (row.provider === "gmail") {
+      throw new ServiceError("invalid", "Gmail inboxes take their other addresses from Gmail: add them in Gmail's settings, under Accounts, \"Send mail as\"");
+    }
+    const seen = new Set([row.address.toLowerCase()]);
+    fields.sendAliases = patch.aliases.flatMap(({ email, name }) => {
+      const address = email.toLowerCase();
+      if (seen.has(address)) return [];
+      seen.add(address);
+      const named = name === undefined ? "" : asOneLine(name);
+      return [{ ...(named && { name: named }), email: address }];
+    });
+  }
+  return fields;
 }
 
 /** Checks credentials with the provider: the address it names, and what of them isn't secret. Then closes it. */
@@ -378,6 +415,9 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
       ctx.db.delete(actions).where(eq(actions.inboxId, id)),
       ctx.db.delete(rules).where(eq(rules.inboxId, id)),
       ctx.db.delete(teachPrompts).where(eq(teachPrompts.inboxId, id)),
+      ctx.db.delete(draftFileParts).where(inArray(draftFileParts.fileId, ctx.db.select({ id: draftFiles.id }).from(draftFiles)
+        .innerJoin(drafts, eq(drafts.id, draftFiles.draftId)).where(eq(drafts.inboxId, id)))),
+      ctx.db.delete(draftFiles).where(inArray(draftFiles.draftId, ctx.db.select({ id: drafts.id }).from(drafts).where(eq(drafts.inboxId, id)))),
       ctx.db.delete(drafts).where(eq(drafts.inboxId, id)),
       ctx.db.delete(senders).where(eq(senders.inboxId, id)),
       ctx.db.delete(unsubscribes).where(eq(unsubscribes.inboxId, id)),

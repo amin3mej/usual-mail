@@ -31,6 +31,8 @@ export const COST = {
    */
   threadsList: 10,
   threadsGet: 40,
+  /** settings.sendAs.list. */
+  sendAsList: 1,
 } as const;
 
 export interface Clock {

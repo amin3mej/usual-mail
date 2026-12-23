@@ -9,7 +9,7 @@ import UsualMailKit
 enum TabSet: CaseIterable, Hashable, Sendable {
     /// Home, Tasks (on a server with Tasks), Updates, Feed and Receipts.
     case tabs
-    /// To reply, Pinned, Snoozed and the Inbox page, as the switcher's menu lists them (`PhoneSwitch.pages`).
+    /// To reply, Pinned, Snoozed, Drafts and the Inbox page, as the switcher's menu lists them (`PhoneSwitch.pages`).
     case pages
 
     /// Its pages, in the row's order; the mail stack's tabs as the server shows them (`Tab.shown`, `tasks`).
@@ -29,7 +29,7 @@ enum TabSet: CaseIterable, Hashable, Sendable {
         allCases.first { $0.places(tasks: true).contains(place) }
     }
 
-    /// What VoiceOver says when the set comes round: its tabs' names, "To reply, Pinned, Snoozed, Inbox".
+    /// What VoiceOver says when the set comes round: its tabs' names, "To reply, Pinned, Snoozed, Drafts, Inbox".
     func names(tasks: Bool) -> String {
         places(tasks: tasks).map(\.title).joined(separator: ", ")
     }
@@ -42,14 +42,14 @@ enum TabSet: CaseIterable, Hashable, Sendable {
         return words
     }
 
-    /// VoiceOver's custom action on a tab that shows this set: "Show To reply, Pinned, Snoozed and Inbox".
+    /// VoiceOver's custom action on a tab that shows this set: "Show To reply, Pinned, Snoozed, Drafts and Inbox".
     func showWords(tasks: Bool) -> String {
         let names = places(tasks: tasks).map(\.title)
         return "Show " + names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
     }
 
-    /// Whether the row of tabs shows for `nav`: on the mail stack and on To reply, Pinned, Snoozed and the Inbox page,
-    /// with a mail open from them too; not under search or on Settings, which have rows of their own.
+    /// Whether the row of tabs shows for `nav`: on the mail stack and on To reply, Pinned, Snoozed, Drafts and the
+    /// Inbox page, with a mail open from them too; not under search or on Settings, which have rows of their own.
     static func showsRow(_ nav: Navigation) -> Bool {
         nav.place != .search && nav.stackPlace != .settings
     }

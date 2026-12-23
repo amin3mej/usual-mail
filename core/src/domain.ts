@@ -10,6 +10,7 @@ import type { GoogleSignInInfo } from "./google.ts";
 import type { OwnerInfo } from "./owner.ts";
 import type { RemotePictures } from "./pictures.ts";
 import type { ScreeningPass } from "./screening.ts";
+import type { Draft, InboxSending, SendingInfo } from "./sending.ts";
 import type { Task, TaskInput } from "./tasks.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 
@@ -233,6 +234,11 @@ export interface Inbox {
   /** Whether agents and chat apps may read this inbox at all. False until the person turns it on. */
   agentAccess: boolean;
   /**
+   * How it sends: the addresses it may send from with the names people see, and its signature
+   * (docs/contract-sending.md). Absent from a server before 0.4.0.
+   */
+  sending?: InboxSending;
+  /**
    * "connecting" from connecting or new credentials until the next good sync; "paused" while the person paused it,
    * when nothing is read from or written to the provider.
    */
@@ -384,6 +390,8 @@ export interface Message {
   to: Address[];
   cc: Address[];
   bcc: Address[];
+  /** Where its sender asks for answers (the Reply-To header), when they named one. A reply goes there, not to `from`. */
+  replyTo?: Address[];
   date: IsoTime;
   subject: string;
   text?: string;
@@ -413,42 +421,11 @@ export interface Message {
   avatar?: Avatar;
 }
 
-export type DraftState = "draft" | "sending" | "sent" | "failed";
-
-/**
- * `draft` and `failed` drafts are listed. A sent draft that carries a `note` is kept for a day from its `updatedAt`
- * (when it was sent), in its thread's `drafts`, so the note can be shown; a sent draft without one is removed once
- * sent. A draft left `sending` by a stop is `failed` after the next start, saying it may have gone out.
- */
-export interface Draft {
-  id: Id;
-  inboxId: Id;
-  /** Set for a reply. */
-  threadId?: Id;
-  inReplyToMessageId?: Id;
-  to: Address[];
-  cc: Address[];
-  bcc: Address[];
-  subject: string;
-  /** Plain text. */
-  body: string;
-  /** An agent may change or delete only a draft an agent wrote. A person may change or delete any. */
-  createdBy: Actor;
-  state: DraftState;
-  updatedAt: IsoTime;
-  /** Why sending failed. */
-  error?: string;
-  /** Something a person should know about a send that worked, for example that no copy was saved to Sent. */
-  note?: string;
-  /** Rises with every change to the draft and may rise by more than one. Of two copies, keep the higher. */
-  version: number;
-}
-
 export interface ThreadDetail {
   thread: Thread;
   /** Oldest first. */
   messages: Message[];
-  /** The thread's drafts in state `draft`, `sending` or `failed`, and sent ones with a `note` for a day. Oldest first. */
+  /** The thread's drafts in state `draft`, `queued`, `sending` or `failed`, and sent ones with a `note` for a day. Oldest first. */
   drafts: Draft[];
 }
 
@@ -736,6 +713,11 @@ export interface ServerInfo {
    * "Tasks"). A server that leaves it out is older and has none: an app shows its Notifications tab as before.
    */
   tasks?: boolean;
+  /**
+   * What sending can do here (docs/contract-sending.md): holding a send, sending later, files, forwarding, names and
+   * signatures. Since 0.4.0; a server that leaves it out is older, and an app then offers no writing.
+   */
+  sending?: SendingInfo;
 }
 
 export interface Page<T> {

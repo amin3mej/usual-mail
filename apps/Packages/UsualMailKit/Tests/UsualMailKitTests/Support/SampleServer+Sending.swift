@@ -1,0 +1,172 @@
+import Foundation
+
+@testable import UsualMailKit
+
+/// The stand-in server's writing and sending (docs/contract-sending.md): drafts with their address, files and forwarded
+/// mail; a send held as `queued` (`undoSeconds`, `at`) until a test lets it go (`letGo`), taken back or deleted; a
+/// queued draft refuses changes; files put on and taken off; and the people a test gives it (`State.people`).
+extension SampleServer {
+    /// The drafts' and people's routes, or nil for any other.
+    func sendingReply(method: String, parts: [String], query: [String: String], request: URLRequest) throws
+        -> StubReply?
+    {
+        let body = request.httpBody ?? Data()
+        guard parts.first == "v1", parts.count >= 2 else { return nil }
+        switch (method, parts[1], parts.count) {
+        case ("GET", "people", 2):
+            let typed = (query["q"] ?? "").lowercased()
+            let people = state.withLock { $0.people }
+            return .json(people.filter { $0.email.hasPrefix(typed) || ($0.name ?? "").lowercased().contains(typed) })
+        case ("GET", "drafts", 2):
+            return .json(Page(items: data.drafts.filter { [.draft, .queued, .failed].contains($0.state) }))
+        case ("POST", "drafts", 2):
+            return save(try MailJSON.decoder().decode(DraftInput.self, from: body))
+        case ("DELETE", "drafts", 3):
+            state.withLock { $0.data.drafts.removeAll { $0.id == parts[2] } }
+            return .noContent
+        case ("POST", "drafts", 4) where parts[3] == "send":
+            return send(
+                parts[2], body.isEmpty ? SendInput() : try MailJSON.decoder().decode(SendInput.self, from: body))
+        case ("POST", "drafts", 4) where parts[3] == "unsend":
+            return unsend(parts[2])
+        case ("POST", "drafts", 4) where parts[3] == "files":
+            let type = request.value(forHTTPHeaderField: "Content-Type") ?? ""
+            return addFile(to: parts[2], name: query["name"] ?? "", type: type, bytes: body)
+        case ("DELETE", "drafts", 5) where parts[3] == "files":
+            return change(parts[2]) { draft in draft.files?.removeAll { $0.id == parts[4] } }
+        case ("GET", "drafts", 5) where parts[3] == "files":
+            guard let bytes = state.withLock({ $0.uploads[parts[4]] }) else { return Self.noDraft }
+            return StubReply(status: 200, body: bytes, headers: ["Content-Type": "application/pdf"])
+        default: return nil
+        }
+    }
+
+    /// Sends what a draft was held for, as the server's timer would, and returns the copy its event carries.
+    func letGo(_ id: String) -> Draft {
+        state.withLock { state in Self.go(id, in: &state) }
+    }
+
+    func draft(_ id: String) -> Draft? { data.drafts.first { $0.id == id } }
+
+    private static let noDraft = StubReply.error("not_found", "No such draft", status: 404)
+    private static let waiting = StubReply.error(
+        "conflict", "This mail is waiting to be sent. Take it back before changing it", status: 409)
+
+    private func save(_ input: DraftInput) -> StubReply {
+        state.withLock { state in
+            let existing = state.data.drafts.first { $0.id == input.id }
+            if input.id != nil, existing == nil { return Self.noDraft }
+            if existing?.state == .queued { return Self.waiting }
+            if existing == nil { state.nextID += 1 }
+            let forwardOf = input.forwardOf ?? existing?.forwardOf
+            let original = state.data.messages.first { $0.id == forwardOf }
+            let inbox = state.data.inboxes.first { $0.id == input.inboxId }
+            let answered = state.data.messages.first { $0.id == input.inReplyToMessageId }
+            let from = answered.flatMap { inbox?.replyAddress(to: $0).email } ?? inbox?.sendAddresses.first?.email
+            let draft = Draft(
+                id: existing?.id ?? "drf_\(state.nextID)", inboxId: input.inboxId, threadId: input.threadId,
+                inReplyToMessageId: input.inReplyToMessageId, from: input.from ?? existing?.from ?? from, to: input.to,
+                cc: input.cc ?? [], bcc: input.bcc ?? [], subject: input.subject, body: input.body,
+                quote: input.quote ?? existing?.quote, forwardOf: forwardOf,
+                files: existing?.files
+                    ?? (original?.attachments ?? []).filter { !$0.inline }.map {
+                        DraftFile(
+                            id: $0.id, filename: $0.filename, mimeType: $0.mimeType, size: $0.size, forwarded: true)
+                    },
+                createdBy: existing?.createdBy ?? .person(deviceId: "dev_test"), state: .draft,
+                updatedAt: state.data.now, version: (existing?.version ?? 0) + 1)
+            state.data.drafts.removeAll { $0.id == draft.id }
+            state.data.drafts.append(draft)
+            return .json(draft)
+        }
+    }
+
+    private func send(_ id: String, _ input: SendInput) -> StubReply {
+        if paused(draft(id)?.inboxId) {
+            return .error("conflict", "This inbox is paused, so it can't send mail. Resume it first.", status: 409)
+        }
+        return state.withLock { state in
+            guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else { return Self.noDraft }
+            guard state.data.drafts[index].state != .queued else {
+                return .error("conflict", "This mail is already waiting to be sent", status: 409)
+            }
+            let now = state.data.now
+            guard let sendAt = input.at ?? input.undoSeconds.map({ now.addingTimeInterval(TimeInterval($0)) }),
+                sendAt > now
+            else { return .json(Self.go(id, in: &state)) }
+            state.data.drafts[index].state = .queued
+            state.data.drafts[index].sendAt = sendAt
+            state.data.drafts[index].error = nil
+            state.data.drafts[index].version += 1
+            return .json(state.data.drafts[index])
+        }
+    }
+
+    private static func go(_ id: String, in state: inout State) -> Draft {
+        let index = state.data.drafts.firstIndex { $0.id == id }!
+        state.data.drafts[index].sendAt = nil
+        if let refusal = state.sendRefusal {
+            state.data.drafts[index].state = .failed
+            state.data.drafts[index].error = refusal
+        } else {
+            state.data.drafts[index].state = .sent
+            state.data.drafts[index].error = nil
+            state.data.drafts[index].note = state.sendNote
+        }
+        state.data.drafts[index].version += 2  // sending, then sent or failed, in one answer
+        let draft = state.data.drafts[index]
+        // A sent draft without a note isn't kept.
+        if !draft.isKept { state.data.drafts.remove(at: index) }
+        return draft
+    }
+
+    private func unsend(_ id: String) -> StubReply {
+        guard let draft = draft(id) else { return Self.noDraft }
+        guard draft.state == .queued else {
+            return .error("conflict", "This mail has been sent, so it can't be taken back", status: 409)
+        }
+        return change(id) { draft in
+            draft.state = .draft
+            draft.sendAt = nil
+        }
+    }
+
+    private func addFile(to id: String, name: String, type: String, bytes: Data) -> StubReply {
+        let file = state.withLock { state in
+            state.nextID += 1
+            let file = DraftFile(id: "dfl_\(state.nextID)", filename: name, mimeType: type, size: bytes.count)
+            state.uploads[file.id] = bytes
+            return file
+        }
+        return change(id) { $0.files = ($0.files ?? []) + [file] }
+    }
+
+    private func change(_ id: String, _ change: (inout Draft) -> Void) -> StubReply {
+        state.withLock { state in
+            guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else { return Self.noDraft }
+            change(&state.data.drafts[index])
+            state.data.drafts[index].version += 1
+            return .json(state.data.drafts[index])
+        }
+    }
+}
+
+extension SampleServer {
+    /// How `inbox` sends after `change`, as the contract says: a name nobody chose goes back to the mailbox's, and the
+    /// added addresses replace those added before.
+    static func sending(_ change: InboxSendingPatch, for inbox: Inbox) -> InboxSending {
+        var sending = inbox.sending ?? InboxSending(addresses: inbox.sendAddresses)
+        if let name = change.name {
+            sending.name = name
+            sending.addresses[0].name = name ?? inbox.name
+        }
+        sending.signature = change.signature ?? sending.signature
+        if let aliases = change.aliases {
+            sending.addresses.removeAll { $0.source == .person }
+            sending.addresses += aliases.map {
+                SendAddress(email: $0.email, name: $0.name ?? sending.addresses[0].name, source: .person)
+            }
+        }
+        return sending
+    }
+}

@@ -4,13 +4,13 @@
 
     /// The left side, top to bottom: search; the profile switch (every inbox, then each inbox in its `position`, with its
     /// `icon`, then the plus that adds a mailbox, `AddMailboxButton`); the person's lists, To reply, Pinned and
-    /// Snoozed (owner's request of 2026-11-19: they were tabs); the classic inbox; and, at the foot of the column,
-    /// settings. Each of those but search is a stack of its own, as the switcher's profiles are the mail stack's (owner's
-    /// words of 2026-11-20): a button whose stack is showing is chosen, lit (white under its glass, its icon dark,
-    /// `RailLook.lit`), and pressing it again does nothing; pressing another goes to its stack as it was left
-    /// (`Navigation.press`). The switcher marks a profile only in the mail stack (`ProfileMark`). Its sizes, its height
-    /// and how many profiles show at once are `RailFit`'s. A mail row dragged onto To reply, Pinned or Snoozed moves there
-    /// (`RailDrop`, owner's words of 2026-11-20).
+    /// Snoozed (owner's request of 2026-11-19: they were tabs), and Drafts; the classic inbox; and, at the foot of the
+    /// column, settings. Each of those but search is a stack of its own, as the switcher's profiles are the mail
+    /// stack's (owner's words of 2026-11-20): a button whose stack is showing is chosen, lit (white under its glass,
+    /// its icon dark, `RailLook.lit`), and pressing it again does nothing; pressing another goes to its stack as it was
+    /// left (`Navigation.press`). The switcher marks a profile only in the mail stack (`ProfileMark`). Its sizes, its
+    /// height and how many profiles show at once are `RailFit`'s. A mail row dragged onto To reply, Pinned or Snoozed
+    /// moves there (`RailDrop`, owner's words of 2026-11-20).
     ///
     /// The rail opens while the pointer rests on it, and at once while mail is dragged anywhere in the window
     /// (`RailOpening`, owner's words of 2026-11-20): its buttons and the switch widen as shapes to `RailFit.openWidth`, the
@@ -25,6 +25,8 @@
         let inboxes: [Inbox]
         /// The server's counts, for To reply, Pinned and Snoozed in every inbox (`RailCount`).
         let counts: Counts?
+        /// How many drafts there are.
+        var drafts = 0
         /// The rail's room before the card (`MailLayout.railRoom`): whether it opens over the card.
         let room: CGFloat
         /// The window's size: its height sets the column's (settings at its foot) and how many profiles show at once; with
@@ -45,7 +47,7 @@
         @State private var pointer = RailPointer()
 
         /// The person's lists, between the switch and the classic inbox, in this order.
-        static let lists: [Place] = [.toReply, .pinned, .snoozed]
+        static let lists: [Place] = [.toReply, .pinned, .snoozed, .drafts]
 
         /// The circle for every inbox: a dot in it while it is picked (owner's words of 2026-11-20: "the all inboxes icon
         /// shoould become filled when selected (or add a dot in the circle icon"), the plain circle otherwise.
@@ -118,7 +120,7 @@
             let underMail = accepting && drag?.target == target
             let choosing = target == .snoozed && drag?.snoozing != nil
             let chosen = place == target
-            let count = RailCount.count(target, in: counts)
+            let count = RailCount.count(target, in: counts, drafts: drafts)
             let look = self.look
             return Button {
                 press(target)

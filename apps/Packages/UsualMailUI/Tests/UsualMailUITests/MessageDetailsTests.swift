@@ -21,12 +21,14 @@ struct MessageDetailsTests {
 
     func message(
         from: Address = Address(name: "Maya Kim", email: "maya@lumen.example"), to: [Address] = [],
-        cc: [Address] = [], bcc: [Address] = [], outgoing: Bool = false, listId: String? = nil,
-        inboxId: String = "inb_studio"
+        cc: [Address] = [], bcc: [Address] = [], replyTo: [Address]? = nil, outgoing: Bool = false,
+        listId: String? = nil, inboxId: String = "inb_studio"
     ) -> Message {
-        Message(
+        var message = Message(
             id: "msg_1", threadId: "thr_1", inboxId: inboxId, from: from, to: to, cc: cc, bcc: bcc,
             date: Date(timeIntervalSince1970: 1_795_000_000), subject: "Plans", outgoing: outgoing, listId: listId)
+        message.replyTo = replyTo
+        return message
     }
 
     @Test func aPersonIsTheirNameAndAddressOrTheAddressAlone() {
@@ -85,7 +87,8 @@ struct MessageDetailsTests {
     @Test func linesShowOnlyWhenTheyHaveSomethingToSay() {
         let sam = Address(email: "sam@lumen.example")
         #expect(Words.rows(for: message(to: [sam]), inbox: inbox).map(\.field) == [.from, .to, .date, .inbox])
-        let full = message(to: [sam], cc: [sam], bcc: [sam], outgoing: true, listId: "weekly.lumen.example")
+        let full = message(
+            to: [sam], cc: [sam], bcc: [sam], replyTo: [sam], outgoing: true, listId: "weekly.lumen.example")
         #expect(Words.rows(for: full, inbox: inbox).map(\.field) == Words.Field.allCases)
         #expect(Words.rows(for: full, inbox: inbox).last?.words == "weekly.lumen.example")
         // Nobody on To (mail sent by Bcc), and a blank list id: neither line.
@@ -95,6 +98,17 @@ struct MessageDetailsTests {
         #expect(Words.rows(for: elsewhere, inbox: inbox).map(\.field) == [.from, .to, .date])
         #expect(Words.rows(for: elsewhere, inbox: inbox)[1].people.first?.isYou == false)
         #expect(Words.rows(for: message(to: [sam]), inbox: nil).map(\.field) == [.from, .to, .date])
+    }
+
+    @Test func whereAnAnswerGoesIsSaidOnlyWhenItIsSomewhereElse() {
+        let desk = Address(name: "Front desk", email: "desk@lumen.example")
+        let asked = Words.rows(for: message(replyTo: [desk]), inbox: inbox)
+        #expect(asked.map(\.field).prefix(2) == [.from, .replyTo])
+        #expect(asked[1].people.map(\.email) == ["desk@lumen.example"])
+        // The sender again, whatever its case, or nobody.
+        for replyTo in [nil, [], [Address(email: "Maya@Lumen.example")]] {
+            #expect(!Words.rows(for: message(replyTo: replyTo), inbox: inbox).contains { $0.field == .replyTo })
+        }
     }
 
     @Test func everyAddressIsListedInItsOrder() {

@@ -39,6 +39,7 @@ export interface LoggedRequest {
 }
 
 const API_PREFIX = "https://gmail.googleapis.com/gmail/v1/users/me";
+const UPLOAD_PREFIX = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export class FakeGmail {
@@ -61,6 +62,10 @@ export class FakeGmail {
    * out (Google documents the minimal form as only the id and labels).
    */
   sizeEstimateOf: (message: FakeMessage, format: string) => number | undefined = (message) => message.raw.length;
+  /** The account's "Send mail as" list, as `users.settings.sendAs.list` gives it: its own address only, unless a test adds some. */
+  sendAs: Array<Record<string, unknown>>;
+  /** Sends the API took by upload (`uploadType=multipart`), for tests to count. */
+  uploads = 0;
   /** Milliseconds every API answer waits, so requests overlap. */
   latencyMs = 0;
   /**
@@ -79,6 +84,7 @@ export class FakeGmail {
   constructor(options: FakeGmailOptions) {
     this.#now = options.now ?? (() => Date.now());
     this.mailbox = new FakeMailbox(options.address, this.#now);
+    this.sendAs = [{ sendAsEmail: this.mailbox.address, displayName: "", replyToAddress: "", signature: "", isPrimary: true, isDefault: true }];
     this.clientId = options.clientId ?? "fake-client.apps.example";
     this.clientSecret = options.clientSecret ?? "fake-secret";
     this.refreshToken = options.refreshToken ?? "fake-refresh-token";
@@ -143,8 +149,9 @@ export class FakeGmail {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     const method = (init.method ?? "GET").toUpperCase();
     if (url.href.split("?")[0] === TOKEN_URL) return this.#token(method, String(init.body ?? ""));
-    if (!url.href.startsWith(API_PREFIX)) return error(404, "notFound", `No fake for ${url.href}`);
-    const path = url.pathname.slice(new URL(API_PREFIX).pathname.length) || "/";
+    const upload = url.href.startsWith(UPLOAD_PREFIX);
+    if (!upload && !url.href.startsWith(API_PREFIX)) return error(404, "notFound", `No fake for ${url.href}`);
+    const path = url.pathname.slice(new URL(upload ? UPLOAD_PREFIX : API_PREFIX).pathname.length) || "/";
     this.requests.push({ method, path, query: url.searchParams });
 
     const auth = headerOf(init.headers, "authorization");
@@ -165,7 +172,7 @@ export class FakeGmail {
       const [fault] = this.#faults.splice(faultIndex, 1);
       return error(fault!.status, fault!.reason, fault!.message ?? "Rate Limit Exceeded", fault!.retryAfter);
     }
-    const body = init.body ? safeJson(String(init.body)) : undefined;
+    const body = upload ? this.#uploaded(init, url.searchParams) : init.body ? safeJson(String(init.body)) : undefined;
     const kinds = requestKinds(method, path, url.searchParams);
     for (const kind of kinds) {
       const now = (this.#inFlight.get(kind) ?? 0) + 1;
@@ -260,6 +267,7 @@ export class FakeGmail {
     const thread = /^\/threads\/([^/]+)$/.exec(path);
     if (method === "GET" && thread) return this.#thread(decodeURIComponent(thread[1]!), query);
     if (method === "POST" && path === "/messages/send") return this.#send(body);
+    if (method === "GET" && path === "/settings/sendAs") return json(200, { sendAs: this.sendAs });
 
     const attachment = /^\/messages\/([^/]+)\/attachments\/([^/]+)$/.exec(path);
     if (method === "GET" && attachment) return this.#attachment(decodeURIComponent(attachment[1]!), decodeURIComponent(attachment[2]!));
@@ -385,6 +393,21 @@ export class FakeGmail {
     if (page.length) out.history = page.map((record) => historyResource(record, this.historyLabelIds));
     if (next) out.nextPageToken = next;
     return json(200, out);
+  }
+
+  /** A multipart upload (Google's "Upload attachments"): a JSON part with the metadata, then the message itself. */
+  #uploaded(init: RequestInit, query: URLSearchParams): Record<string, unknown> | undefined {
+    const boundary = /^multipart\/related;\s*boundary="?([^";]+)"?$/i.exec(headerOf(init.headers, "content-type") ?? "")?.[1];
+    if (query.get("uploadType") !== "multipart" || !boundary || !(init.body instanceof Uint8Array)) return undefined;
+    const text = Buffer.from(init.body).toString("latin1");
+    const parts = text.split(`--${boundary}`).slice(1, -1).map((part) => part.replace(/^\r\n/, "").replace(/\r\n$/, ""));
+    const split = (part: string) => [part.slice(0, part.indexOf("\r\n\r\n")), part.slice(part.indexOf("\r\n\r\n") + 4)] as const;
+    if (parts.length !== 2) return undefined;
+    const [metaHead, meta] = split(parts[0]!);
+    const [mailHead, mail] = split(parts[1]!);
+    if (!/application\/json/i.test(metaHead) || !/message\/rfc822/i.test(mailHead)) return undefined;
+    this.uploads++;
+    return { ...safeJson(meta), raw: Buffer.from(mail, "latin1").toString("base64url") };
   }
 
   async #send(body: Record<string, unknown> | undefined): Promise<Response> {

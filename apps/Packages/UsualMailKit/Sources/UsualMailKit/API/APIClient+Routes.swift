@@ -270,25 +270,6 @@ extension APIClient {
         try await send(request(.post, "/v1/triage/decisions", body: Decisions(decisions: decisions)))
     }
 
-    // MARK: Drafts
-
-    public func listDrafts(_ query: ListQuery = ListQuery()) async throws -> Page<Draft> {
-        try await send(request(.get, "/v1/drafts", query: Self.listQuery(query)))
-    }
-
-    public func saveDraft(_ input: DraftInput) async throws -> Draft {
-        try await send(request(.post, "/v1/drafts", body: input))
-    }
-
-    public func deleteDraft(id: String) async throws {
-        try await sendWithoutReply(request(.delete, "/v1/drafts/\(Self.segment(id))"))
-    }
-
-    /// Person only.
-    public func sendDraft(id: String) async throws -> Draft {
-        try await send(request(.post, "/v1/drafts/\(Self.segment(id))/send"))
-    }
-
     // MARK: The server's AI
 
     /// `GET /v1/ai`: the settings, without the key. Person only.

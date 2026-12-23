@@ -2,7 +2,7 @@
 // Times are Unix milliseconds. JSON columns hold core's own shapes.
 
 import { sql } from "drizzle-orm";
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { customType, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type {
   ActionInput,
   ActionState,
@@ -48,6 +48,12 @@ import type { Before } from "../service/state.ts";
 
 const json = <T>(name: string) => text(name, { mode: "json" }).$type<T>();
 const bool = (name: string) => integer(name, { mode: "boolean" });
+/** Bytes, given to the driver as an array buffer of exactly them (libSQL and a Durable Object's SQLite both take one). */
+const bytes = customType<{ data: Uint8Array; driverData: ArrayBuffer | Uint8Array }>({
+  dataType: () => "blob",
+  fromDriver: (value) => (value instanceof Uint8Array ? value : new Uint8Array(value)),
+  toDriver: (value) => value.slice().buffer as ArrayBuffer,
+});
 
 /** Connection state. "paused" is the separate `paused` column, so pausing keeps the last real state. */
 export type ConnectionStatus = "connecting" | "ok" | "needs_attention";
@@ -114,6 +120,17 @@ export const inboxes = sqliteTable("inboxes", {
    * it includes. When the listing ends, messages without the mark are dropped.
    */
   resetListing: integer("reset_listing"),
+  /** The name people see on its mail, when the person chose one (`InboxSending.name`); null: the mailbox's own. */
+  senderName: text("sender_name"),
+  /** Added under every mail sent from it, plain text (`InboxSending.signature`). */
+  signature: text("signature").notNull().default(""),
+  /** IMAP: the other addresses the person added to send from. */
+  sendAliases: json<Address[]>("send_aliases").notNull().default([]),
+  /**
+   * The addresses the mailbox itself sends from with the names it has for them, its own included (Gmail's "Send mail
+   * as"; elsewhere its own with the name on the newest mail it sent). Null until read after a sync.
+   */
+  mailboxAddresses: json<Address[]>("mailbox_addresses"),
   /** Rises with every change to the inbox as `Inbox` shows it, except `lastSyncedAt` moving. */
   version: integer("version").notNull().default(1),
 });
@@ -577,11 +594,45 @@ export const drafts = sqliteTable("drafts", {
   error: text("error"),
   /** The provider's note on a send that worked. */
   note: text("note"),
+  /** The address it goes out from; null for a draft stored before 0.4.0 (the inbox's own). */
+  from: text("from_email"),
+  /** Quote the answered mail under the reply. */
+  quote: bool("quote").notNull().default(false),
+  /** The message it passes on (`Draft.forwardOf`). */
+  forwardOf: text("forward_of"),
+  /** Files of the forwarded mail the person took off: their attachment ids. */
+  droppedFiles: json<string[]>("dropped_files").notNull().default([]),
+  /** When a `queued` draft goes out; null in any other state. */
+  sendAt: integer("send_at"),
+  /** Who sent it, kept while it is held and sent, for what is done in their name once it went out. */
+  sentBy: json<Actor>("sent_by"),
+  /** The time zone the sender's app named, for the date over a quoted mail. */
+  sentTz: text("sent_tz"),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
   /** Goes up by one with every change to the draft. */
   version: integer("version").notNull().default(1),
-}, (t) => [index("drafts_inbox").on(t.inboxId, t.updatedAt)]);
+}, (t) => [
+  index("drafts_inbox").on(t.inboxId, t.updatedAt),
+  index("drafts_send_at").on(t.sendAt).where(sql`send_at IS NOT NULL`),
+]);
+
+/** A file a person or an agent added to a draft; its bytes are in `draft_file_parts` until the draft is sent or deleted. */
+export const draftFiles = sqliteTable("draft_files", {
+  id: text("id").primaryKey(),
+  draftId: text("draft_id").notNull().references(() => drafts.id, { onDelete: "cascade" }),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  size: integer("size").notNull(),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [index("draft_files_draft").on(t.draftId)]);
+
+/** A draft file's bytes, a part a row: no row larger than a Durable Object's store takes. */
+export const draftFileParts = sqliteTable("draft_file_parts", {
+  fileId: text("file_id").notNull().references(() => draftFiles.id, { onDelete: "cascade" }),
+  n: integer("n").notNull(),
+  data: bytes("data").notNull(),
+}, (t) => [primaryKey({ columns: [t.fileId, t.n] })]);
 
 export const briefs = sqliteTable("briefs", {
   id: text("id").primaryKey(),

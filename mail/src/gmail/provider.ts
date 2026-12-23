@@ -4,13 +4,14 @@
  * (search.ts): the mailbox itself searched with Gmail's operators, read-only.
  */
 import type { GmailCredentials, MailProvider, ProviderOptions } from "@usualmail/core";
-import { applyGmail, sendGmail } from "./apply.ts";
+import { applyGmail } from "./apply.ts";
 import { GmailClient, type FetchLike } from "./client.ts";
 import { LabelBook } from "./labels.ts";
 import { COST, Gate, QuotaBucket, realClock, type Clock } from "./limits.ts";
 import { gmailAttachment } from "./attachments.ts";
 import { fetchFromChecks, type MessageLimits } from "./messages.ts";
 import { GMAIL_CHECKER, type AuthenticationOptions } from "../message/auth-results.ts";
+import { gmailSendAddresses, sendGmail } from "./send.ts";
 import { DEFAULT_GMAIL_LIMIT, syncGmail } from "./sync.ts";
 import { resolveNames } from "../names.ts";
 import { fetchGmailThread, searchGmail } from "./search.ts";
@@ -148,6 +149,10 @@ export function createGmailProvider(credentials: unknown, options: GmailProvider
 
     send(message) {
       return sendGmail(client, message);
+    },
+
+    sendAddresses() {
+      return gmailSendAddresses(client);
     },
 
     search(query, searchOptions) {

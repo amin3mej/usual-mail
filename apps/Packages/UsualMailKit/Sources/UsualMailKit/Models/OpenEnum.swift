@@ -173,15 +173,18 @@ public enum ScreeningPass: OpenEnum {
     }
 }
 
+/// `queued`: the person sent it and the server holds it until `Draft.sendAt`, for the seconds it can be taken back or
+/// for a time they chose.
 public enum DraftState: OpenEnum {
-    case draft, sending, sent, failed
+    case draft, queued, sending, sent, failed
     case unknown(String)
 
-    public static let known: [DraftState] = [.draft, .sending, .sent, .failed]
+    public static let known: [DraftState] = [.draft, .queued, .sending, .sent, .failed]
 
     public var rawValue: String {
         switch self {
         case .draft: "draft"
+        case .queued: "queued"
         case .sending: "sending"
         case .sent: "sent"
         case .failed: "failed"

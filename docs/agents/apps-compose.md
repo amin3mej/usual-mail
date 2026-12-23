@@ -1,0 +1,58 @@
+# Apps: writing mail (`UsualMailUI/Compose`, `UsualMailKit/Compose`)
+
+Reply, reply all, forward and new mail on the Mac and the iPhone, files, sending as another address, a signature per
+inbox, sending later and ten seconds to take a send back (0.4.0). What the server does is in
+[the contract's sending page](../contract-sending.md) and [server-sending.md](server-sending.md).
+
+## What a person sees
+
+- **Write** (`WriteButton`, ⌘N): at the top of the Mac window's right column, in the bottom corner of the iPhone's card.
+  From "All inboxes" the composer asks "Who is this from?" first, so a mail never goes out from whichever inbox is first.
+- **Answers** (`Answer`): Reply, Reply all (only where it reaches more people than Reply) and Forward at the foot of an
+  open mail, in More, in the Mac's Message menu (⌘R, ⇧⌘R, ⇧⌘F) and first in the Mac's bar. The iPhone's row has room
+  for its five buttons only (six need 372 points, a 402-wide phone has 370), so Reply takes Write's corner while a mail
+  is open; holding it offers the others. None for a sender who still waits in Screening.
+- **The composer** (`ComposeView`): the company on a band in its colour with its icon, name and address on top. An
+  answer is locked to the address its mail came to; a new mail's is a menu of every inbox and address. On the Mac it is a
+  window of its own per mail, beside the mail being answered; on the iPhone a sheet.
+- **People** (`PeopleField`): chips, with people from the server's mail suggested under the line. The lines never give
+  way when the keyboard leaves little room; the words, the files and the answered mail under them do. On the iPhone
+  everyone folds to one line while the words are written (`FoldedPeople`).
+- **Files** (`ComposeFiles`): picked, dropped or, on the iPhone, from the photo library as JPEG. Real attachments, never
+  inline.
+- **After Send** (`SendStrip`): "Sending to Maya Kim…" with Undo for ten seconds, which opens the mail again as it was;
+  then "Sent."; a planned mail says when; one that failed says why and stays until it is opened or put away, whichever
+  device sent it.
+- **Drafts** (`DraftsView`, a place in the rail and the iPhone's second set of tabs): what didn't go out, what goes out
+  later, what isn't finished, over all inboxes. Under an open mail its own drafts (`ThreadDrafts`), an agent's with "Read
+  and send".
+- **Settings › Accounts › "Name, signature and addresses…"** (`SendingSheet`, `SendingForm`): per inbox. Gmail's other
+  addresses are listed only: Gmail keeps them.
+
+## How it holds together
+
+- `ComposeModel` is a mail being written, apart from any window. It saves itself to the server a second after each
+  change (so every device has it) and carries `threadId` and `inReplyToMessageId` on every save, as the server takes a
+  draft whole.
+- `ComposeDesk` keeps a model whose window closed before the server had its words, and opens it again. Quitting the Mac
+  app waits up to six seconds for saves (`AppQuitting`); the iPhone saves on its way to the background.
+- `OutgoingMail` follows a send by the server's events, and by a refresh when they were missed.
+- `EnvironmentValues.compose` is nil on a server older than 0.4.0, whose inboxes don't say how they send
+  (`MailStore.canWrite`), and nothing offers to write. In the sample the composer opens; Send says there is no server.
+- `-UsualMailCompose new|reply|replyAll|forward|draft:<id>` opens it at launch, to look at without clicking.
+
+## Gotchas
+
+- **An alignment guide inside an `if` in an overlay is ignored** (SwiftUI, seen on macOS 27 and iOS 27.1): the
+  suggestions lay over the line being typed in. The guide goes on a stack around the `if`;
+  `ComposeFieldsHostedTests` measures it.
+- **A frame with only a `minHeight` shrinks below its content** when its stack is short of room, and what is in it
+  spills out both ways: the chips slid under the band. Lines that must keep their height are `fixedSize` vertically.
+- `onKeyPress` hears hardware keyboards only: on the iPhone a chip goes by its x, not by Backspace.
+
+## Checked
+
+Kit 719 tests and UI 693 on 2026-12-23. Seen on the Mac (preview copy) and on an iPhone simulator (iPhone Duo, iOS 27.1)
+against the demo server: a new mail with its company asked for, suggestions, two photos attached, Send, Undo with
+everything back, a planned mail, Drafts, a failed mail with its reason, a reply left half-written and found again under
+its mail, the signature saved. Not seen: a real mailbox, and dropping files.

@@ -1,0 +1,142 @@
+import Foundation
+
+extension ComposeModel {
+    static let mailGone = "That mail isn't here any more."
+    static let draftGone = "This draft isn't here any more. It was sent or deleted somewhere else."
+    static let onItsWay = "This mail is going out now."
+    static let alreadySent = "This mail has been sent."
+
+    /// Fills the composer: with the mail it answers or passes on, or with the draft. Once.
+    public func open() async {
+        guard phase == .loading else { return }
+        store.composers.add(self)
+        // How much the files may weigh.
+        if store.serverInfo == nil { Task { await store.loadServerInfo() } }
+        switch target.kind {
+        case .new: openNew()
+        case .reply: await openAnswer(all: false)
+        case .replyAll: await openAnswer(all: true)
+        case .forward: await openForward()
+        case .draft: await openDraft()
+        }
+    }
+
+    private func openNew() {
+        let inboxes = store.lists.inboxes
+        let inbox = target.inboxId.flatMap(store.lists.inbox(id:)) ?? (inboxes.count == 1 ? inboxes.first : nil)
+        inboxId = inbox?.id
+        from = inbox?.sendAddresses.first?.email
+        blank = input()
+        phase = .writing
+    }
+
+    private func openAnswer(all: Bool) async {
+        guard let (detail, message) = await mail() else { return }
+        original = message
+        let inbox = store.lists.inbox(id: message.inboxId)
+        let reply = DraftInput.reply(to: message, in: inbox, all: all)
+        start(from: reply)
+        // Their own unfinished answer to the same people goes on, rather than a second beside it.
+        let unfinished = detail.drafts.last {
+            guard case .person = $0.createdBy else { return false }
+            return $0.state == .draft && $0.inReplyToMessageId == message.id
+                && DraftInput(editing: $0).recipients == reply.recipients
+        }
+        if let unfinished { load(unfinished) }
+        phase = .writing
+    }
+
+    private func openForward() async {
+        guard let (_, message) = await mail() else { return }
+        original = message
+        start(from: DraftInput.forward(message, from: store.lists.inbox(id: message.inboxId)))
+        phase = .writing
+        // Its files show once the server has the draft: it lists them, so one can be taken off.
+        if message.attachments.contains(where: { !$0.inline }) { await save(anyway: true) }
+    }
+
+    private func openDraft() async {
+        guard let id = target.draftId, let draft = try? await store.local.draft(id: id) else {
+            phase = .gone(Self.draftGone)
+            return
+        }
+        switch draft.state {
+        case .sending: phase = .gone(Self.onItsWay)
+        case .sent: phase = .gone(Self.alreadySent)
+        case .draft, .queued, .failed, .unknown:
+            load(draft)
+            if let answered = draft.inReplyToMessageId ?? draft.forwardOf { original = await message(answered) }
+            failure = draft.state == .failed ? draft.error : nil
+            phase = draft.state == .queued ? .planned(draft.sendAt ?? store.now) : .writing
+        }
+    }
+
+    /// Takes a planned mail back, to change it. It stays a draft until it is sent again.
+    public func takeBack() async {
+        guard case .planned(let date) = phase, let draftId else { return }
+        guard let draft = await store.takeBack(draftID: draftId) else {
+            // The window says why; the mail may be gone.
+            let still = try? await store.local.draft(id: draftId)
+            if still?.state != .queued { phase = .gone(Self.alreadySent) }
+            return
+        }
+        load(draft)
+        wasPlanned = date
+        phase = .writing
+    }
+
+    /// The conversation and its mail to answer or pass on: the copy on this device, or the server's when that has no
+    /// messages yet.
+    private func mail() async -> (ThreadDetail, Message)? {
+        if let id = target.threadId {
+            var detail = try? await store.local.detail(threadId: id)
+            if detail?.messages.isEmpty != false { detail = await store.detail(threadID: id) }
+            let found =
+                target.messageId.map { wanted in detail?.messages.first { $0.id == wanted } } ?? detail?.answered
+            if let detail, let found { return (detail, found) }
+        }
+        phase = .gone(Self.mailGone)
+        return nil
+    }
+
+    private func message(_ id: String) async -> Message? {
+        try? await store.local.message(id: id)
+    }
+
+    /// The fields as the composer fills them; until they are changed nothing is kept.
+    private func start(from input: DraftInput) {
+        fill {
+            inboxId = input.inboxId
+            threadId = input.threadId
+            inReplyToMessageId = input.inReplyToMessageId
+            forwardOf = input.forwardOf
+            from = input.from
+            to = input.to
+            cc = input.cc ?? []
+            bcc = input.bcc ?? []
+            subject = input.subject
+            body = input.body
+            quote = input.quote ?? true
+        }
+        blank = input
+    }
+
+    /// Shows a draft the server has.
+    private func load(_ draft: Draft) {
+        start(from: DraftInput(editing: draft))
+        kind = draft.forwardOf != nil ? .forward : draft.threadId != nil ? .reply : .new
+        if kind == .reply { fill { quote = draft.quote ?? false } }
+        blank = nil
+        saved = .saved
+        savedRevision = revision
+        take(draft)
+    }
+
+    /// The server's copy: its id, version and files. The words stay the composer's.
+    func take(_ draft: Draft) {
+        guard draft.version >= version else { return }
+        version = draft.version
+        draftId = draft.id
+        serverFiles = draft.files ?? []
+    }
+}

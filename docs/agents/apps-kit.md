@@ -151,6 +151,12 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     stack, come-back time, unread and trashed. It is only the guess shown before the server answers: `categorize` sets
     the category and `categorizedBy` (to the person by default; a one-time code also loses `screened` and `summary`);
     `allow_sender` clears `screened` on the named thread, the sender's other threads following through their events.
+  - **Writing mail** (0.4.0; [apps-compose.md](apps-compose.md)): `Models/Sending.swift` (an inbox's `sending`, a
+    draft's files, `sendAt` and undo, a person suggested), `APIClient+Sending.swift` (send with a time, unsend, a file up
+    and down, people), `AddressList` (what a person types in a people line), `NewFile` (a file read once, its size
+    checked against the inbox's limit before anything is sent), `ComposeTarget` (what a composer is for: an inbox, an
+    answer, a forward, a draft), `Compose/ComposeModel` (a mail being written), `OpenComposers`, `Store/OutgoingMail`
+    with `MailStore+Outgoing` (a send followed to its end), `SendingForm` (an inbox's name, signature and addresses).
   - `Address.parseList` reads To, Cc and Bcc fields. `DraftInput.reply(to:)` and `replyAll(to:ownAddress:)` build
     replies in the thread's inbox.
   - Times go out as whole seconds in UTC (`2026-11-16T09:30:00Z`). Times coming in may have fractions or offsets.

@@ -74,6 +74,12 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Writing mail** (2026-12-23, for 0.4.0; [the contract](../contract-sending.md), [server-sending.md](server-sending.md),
+  [apps-compose.md](apps-compose.md)): reply, reply all, forward and new mail in both apps, from the address a mail came
+  to or a company chosen first; files up to the provider's limit, other addresses, a signature per inbox, sending later,
+  and ten seconds to take a send back, held by the server (migration 0030). Drafts are a place in the apps. Tested in
+  every part and in workerd, and seen on the Mac and in the simulator against the demo server; no real mailbox has sent
+  one yet.
 - **Tasks, server side** (2026-12-05, the owner's request; branch `tasks`, local, not released;
   [the contract](../contract.md#tasks), [server-tasks.md](server-tasks.md)): `Thread.task` (a to-do or an appointment the
   AI reads in a notification, a request in a conversation, in the summarize request it already makes, checked for
@@ -391,9 +397,8 @@ write-backs, the owner's code and the pairing limit all passed; its findings wer
   run as built now with a real account (the owner typed the pairing and pressed Sign in with Google on its first
   version, 2026-11-17); the guided Google set-up beyond seeing it at rest. The iPhone app on a device: build 0.1.0 was
   uploaded to TestFlight on 2026-11-20 and not yet seen on an iPhone ([apps-phone.md](apps-phone.md)).
-- **Not built:** in the apps, the screens for writing mail (reply, compose, drafts), proposals to approve, Handled,
-  rules, and inbox settings and new credentials (only Gmail can be added); `UsualMailKit` already has all of these
-  (`DraftInput+Compose.swift`, `MailStore+Drafts.swift`, approving, Handled's list, rules, credentials). Also not
+- **Not built:** in the apps, proposals to approve, Handled, rules, and inbox settings beyond sending and new
+  credentials; `UsualMailKit` already has all of these (approving, Handled's list, rules, credentials). Also not
   built: changing the AI key or models after the first run, offline and problem messages, keyboard shortcuts beyond
   ⌘K, Esc, Return on a step's or sheet's main button, search's keys (with ⌘↩ for Ask) and the first run's ←/→ through
   its slides, dark mode; on the iPhone also swipe actions, drag and drop and the corner note; and everything under

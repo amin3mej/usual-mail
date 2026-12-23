@@ -3,7 +3,8 @@ import UsualMailKit
 
 /// The card's content for where the window is (`Navigation.place`), on the Mac and the iPhone alike: the page of the
 /// stack showing, search over it, or the mail open in either. Outside the mail stack no profile is active
-/// (`Navigation.activeProfile`): To reply, Pinned, Snoozed, the Inbox page and search over them take every inbox.
+/// (`Navigation.activeProfile`): To reply, Pinned, Snoozed, Drafts, the Inbox page and search over them take every
+/// inbox.
 /// Over a list that shows mail of an inbox that stopped syncing, the notice that says so (`SyncNotice`), which stays
 /// put while the list scrolls.
 struct Pages: View {
@@ -142,6 +143,12 @@ struct Pages: View {
                     .environment(\.keptScroll, kept)
                     .checksForMail(inboxId)
                     .id(nav.place)
+            }
+        case .drafts:
+            stacked {
+                DraftsView(inboxId: inboxId)
+                    .environment(\.keptScroll, kept)
+                    .checksForMail(inboxId)
             }
         case .settings:
             SettingsView(

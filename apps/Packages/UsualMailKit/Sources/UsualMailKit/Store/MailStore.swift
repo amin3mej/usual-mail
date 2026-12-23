@@ -1,38 +1,6 @@
 import Foundation
 import Observation
 
-/// Whether the live connection to the server is up.
-public enum ConnectionState: Hashable, Sendable {
-    case connecting
-    case live
-    case offline(String)
-}
-
-/// Something that went wrong that the person should hear about.
-public struct Problem: Identifiable, Hashable, Sendable {
-    public let id = UUID()
-    public let message: String
-
-    public init(message: String) {
-        self.message = message
-    }
-}
-
-/// The person's last own action, which Undo reverses.
-public struct RecentAction: Hashable, Sendable {
-    public var action: ActionInput
-    public var records: [ActionRecord]
-    /// What the undo strip says, when the action's own words don't fit ("Unblocked." for letting a sender in from
-    /// Settings' Blocked tab).
-    public var words: String?
-
-    public init(action: ActionInput, records: [ActionRecord], words: String? = nil) {
-        self.action = action
-        self.records = records
-        self.words = words
-    }
-}
-
 /// The state the interface shows, for one paired server.
 ///
 /// It reads the on-device copy first, so the app opens instantly and works offline, then refreshes from the
@@ -55,6 +23,9 @@ public final class MailStore {
     /// A question to turn the person's correction into a rule.
     public internal(set) var teachPrompt: TeachPrompt?
     public internal(set) var lastAction: RecentAction?
+    /// The mails sent from this device that the person hasn't seen off yet, oldest first: held so they can be taken
+    /// back, on their way, just sent, or not sent (`MailStore+Outgoing`).
+    public internal(set) var outgoing: [OutgoingMail] = []
     public internal(set) var connection = ConnectionState.connecting
     public internal(set) var problem: Problem?
     /// How many threads wait in each inbox's triage queue, from `triage.pending` events.
@@ -133,6 +104,7 @@ public final class MailStore {
     @ObservationIgnored var senderChangesWhileLoading: [BlockedSenderChange]?
     /// How many `code.changed` events have come, so a fetch of the code that one overtook doesn't show an older code.
     @ObservationIgnored var codeEvents = 0
+    @ObservationIgnored let composers = OpenComposers()
     /// Takes the code away when its five minutes end.
     @ObservationIgnored var codeEnd: Task<Void, Never>?
     @ObservationIgnored let watch = RefreshWatch()
@@ -247,6 +219,7 @@ public final class MailStore {
             await fetchAndReconcile()
             let loaded = await reloadLists()
             lastListsFailed = !loaded
+            if loaded, !lastFetchFailed { await settleOutgoing() }
             // Level again once a fetch started after it fell behind has ended well and its lists are loaded, with the
             // event stream up, so nothing that changes from now on is missed.
             if loaded, streamUp, let mark = behindMark, fetchedWell > mark {

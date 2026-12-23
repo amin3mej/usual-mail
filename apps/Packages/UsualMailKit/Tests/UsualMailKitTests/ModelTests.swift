@@ -15,7 +15,7 @@ struct SampleDecodingTests {
         // newsletters (thr_29 to thr_31) joined on 2026-11-29, so the Feed has posts already seen.
         #expect(sample.threads.count == 31)
         #expect(sample.messages.count == 40)
-        #expect(sample.drafts.count == 2)
+        #expect(sample.drafts.count == 4)
         #expect(sample.actions.count == 21)
         #expect(sample.rules.count == 4)
         #expect(sample.brief.sections.map(\.inboxId) == ["inb_northwind", "inb_harbor"])
@@ -168,6 +168,14 @@ struct SampleDecodingTests {
 
         let draft = try #require(sample.drafts.first)
         #expect(draft.createdBy == .agent(agentId: "dev_agent_1", name: "Claude Code"))
+        // Since 0.4.0 a draft says where it goes out from, carries files and may wait for its time.
+        #expect(draft.from == "hello@northwind.example" && draft.files?.isEmpty == true && draft.sendAt == nil)
+        let planned = try #require(sample.drafts.first { $0.id == "drf_3" })
+        #expect(planned.state == .queued && planned.sendAt == time("2026-11-17T07:00:00Z"))
+        #expect(planned.files?.map(\.filename) == ["Workshop-notes.pdf"])
+        #expect(sample.drafts.first { $0.id == "drf_4" }?.from == "orders@harborpine.example")
+        let northwind = try #require(sample.inboxes.first { $0.id == "inb_northwind" }?.sending)
+        #expect(northwind.addresses.map(\.source) == [.inbox, .mailbox] && northwind.name == nil)
         let undone = try #require(sample.actions.first { $0.id == "act_15" })
         #expect(undone.state == .undone && undone.version == 2 && undone.undoneAt == time("2026-11-16T09:10:00Z"))
         #expect(sample.actions.first { $0.id == "act_6" }?.actor == .person(deviceId: "dev_mac_1"))

@@ -21,6 +21,9 @@ struct RailCountTests {
         #expect(RailCount.count(.toReply, in: counts) == 3)
         #expect(RailCount.count(.pinned, in: counts) == 120)
         #expect(RailCount.count(.snoozed, in: counts) == 0)
+        // Drafts takes the copy's, whatever the server's counts say; the others never do.
+        #expect(RailCount.count(.drafts, in: counts, drafts: 4) == 4 && RailCount.count(.drafts, in: nil) == 0)
+        #expect(RailCount.count(.toReply, in: counts, drafts: 4) == 3)
         // No count on the rail's other buttons, nor anywhere else.
         for place: Place in [.inbox, .search, .settings, .screening, .tab(.home)] {
             #expect(RailCount.count(place, in: counts) == 0)

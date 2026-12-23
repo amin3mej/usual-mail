@@ -76,6 +76,7 @@ describe("routes", () => {
         // The kinds of mailbox its host registered, so the apps and the dashboard offer only those.
         providers: ["imap", "gmail"],
         tasks: true,
+        sending: { maxFilesBytes: 25 * 1024 * 1024 },
       },
     });
   });

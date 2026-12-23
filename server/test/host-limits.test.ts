@@ -44,7 +44,7 @@ const history = (count: number) => Array.from({ length: count }, (_, i) => ({ fr
 
 describe("Node's limits, when a host sets none", () => {
   test("batches of 200, no limit on a stored message, the process's shared picture plans", async () => {
-    assert.deepEqual(NODE_LIMITS, { syncBatch: 200, storedMessageBytes: Number.POSITIVE_INFINITY, searchChunk: 100, searchInBackground: false, searchReadChars: 4_000_000 });
+    assert.deepEqual(NODE_LIMITS, { syncBatch: 200, storedMessageBytes: Number.POSITIVE_INFINITY, searchChunk: 100, searchInBackground: false, searchReadChars: 4_000_000, draftFileBytes: 25 * 1024 * 1024 });
     const t = await makeServer();
     try {
       const asked = recordLimits(t);

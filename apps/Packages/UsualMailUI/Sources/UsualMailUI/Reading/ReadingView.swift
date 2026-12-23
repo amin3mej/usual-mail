@@ -3,7 +3,8 @@ import UsualMailKit
 
 /// The mail page (Figma frame "MacBook Pro 14" - 9"): inside the card, the subject and when, who wrote it, the AI's
 /// summary in a white box, then the mail itself as the sender wrote it. Earlier messages of the thread are folded
-/// above the newest, as Gmail shows a conversation. Opening it marks it read.
+/// above the newest, as Gmail shows a conversation. At the foot, the answers to it that haven't gone yet
+/// (`ThreadDrafts`), and Reply, Reply all and Forward (`AnswerButtons`). Opening it marks it read.
 ///
 /// The header (subject, when, who) stays put at the top as a bar; the summary and the mail scroll beneath it under
 /// the system's own soft scroll edge effect, as under a toolbar (owner's direction of 2026-11-18: Apple's native
@@ -72,6 +73,9 @@ struct ReadingView: View {
                     // Each mail its own folds and details.
                     .id(threadID)
                     .revealOnAppear(delay: Motion.delay(at: 2))
+                    ThreadDrafts(drafts: ThreadDrafts.shown(detail.drafts))
+                    AnswerButtons(thread: detail.thread, detail: detail, inbox: inbox)
+                        .revealOnAppear(delay: Motion.delay(at: 3))
                 } else {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity)
                 }

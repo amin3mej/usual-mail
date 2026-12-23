@@ -4,15 +4,16 @@ import CoreGraphics
 ///
 /// The rail runs from the top margin (`MailLayout.top`) down to as far above the window's bottom edge, where settings
 /// sits (owner's request of 2026-11-19). Above settings, with at least `spacing` between: search, the switch, To
-/// reply, Pinned, Snoozed and the classic inbox. In the smallest window (820 × 560) that leaves room for 4 inboxes
-/// besides the circle for every inbox and the plus; each 28 points more of rail holds one more (16 in the design's
-/// 1512 × 982). With more inboxes than fit, the inboxes scroll inside the switch, kept to the height of those that fit,
-/// between the circle and the plus, which stay in sight; so nothing ever reaches settings.
+/// reply, Pinned, Snoozed, Drafts and the classic inbox. In the smallest window (820 × 560) that leaves room for 3
+/// inboxes besides the circle for every inbox and the plus; each 28 points more of rail holds one more (15 in the
+/// design's 1512 × 982). With more inboxes than fit, the inboxes scroll inside the switch, kept to the height of those
+/// that fit, between the circle and the plus, which stay in sight; so nothing ever reaches settings.
 enum RailFit {
-    /// The round buttons (search, To reply, Pinned, Snoozed, the classic inbox, settings), and the switch's width.
+    /// The round buttons (search, To reply, Pinned, Snoozed, Drafts, the classic inbox, settings), and the switch's
+    /// width.
     static let button: CGFloat = 32
     /// How many round buttons the rail has.
-    static let buttons = 6
+    static let buttons = 7
     /// Between the rail's buttons and the switch, and the least room above settings.
     static let spacing: CGFloat = 10
     /// Each icon in the switch: the circle for every inbox, each inbox, the plus.

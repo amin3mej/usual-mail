@@ -1,0 +1,329 @@
+import SwiftUI
+import UsualMailKit
+
+/// One of the lines a mail is addressed on: To, Cc or Bcc, the people on it as chips, and a field after them. A comma,
+/// Return, a space after a whole address or leaving the field makes a chip of what is typed; what isn't an address
+/// stays as typed. People from the mail the server holds are suggested under it: the arrows choose one, Return or Tab
+/// takes it. Backspace in the empty field takes the last chip off.
+struct PeopleField: View {
+    let field: ComposeModel.Field
+    let model: ComposeModel
+    @FocusState.Binding var focus: ComposeFocus?
+    /// Shows Cc and Bcc, from the end of the To line. Nil once they show.
+    var showCopies: (() -> Void)? = nil
+    /// The suggestion the arrows are on.
+    @State private var chosen = 0
+    /// How tall the people on the line are.
+    @State private var tall: CGFloat = 0
+
+    /// Three lines of people; more scroll.
+    static let tallest = 3 * ComposeType.chip + 2 * FlowLayout.lineSpacing
+
+    /// The most suggestions shown at once. On the iPhone they end above the keyboard.
+    #if os(iOS)
+        static let most = 4
+    #else
+        static let most = 8
+    #endif
+
+    private var typed: String { model.typed[field] ?? "" }
+    private var suggested: [Person] { Array(model.suggestions.prefix(Self.most)) }
+    private var suggests: Bool { focus == .people(field) && !model.suggestions.isEmpty }
+
+    static func title(_ field: ComposeModel.Field) -> String {
+        switch field {
+        case .to: "To"
+        case .cc: "Cc"
+        case .bcc: "Bcc"
+        }
+    }
+
+    var body: some View {
+        ComposeRow(title: Self.title(field)) {
+            ScrollView {
+                // The empty field stays beside the last of them; what is typed gets room.
+                FlowLayout(fillsLast: true, leastLast: typed.isEmpty ? 24 : 120) {
+                    ForEach(model.people(in: field), id: \.email) { person in
+                        PersonChip(person: person) { model.remove(person, from: field) }
+                    }
+                    input
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    tall = $0
+                }
+            }
+            .frame(height: min(max(tall, ComposeType.chip), Self.tallest))
+            .scrollBounceBehavior(.basedOnSize)
+            // The field, after the last of them, stays in sight.
+            .defaultScrollAnchor(.bottom)
+            if let showCopies {
+                Button(action: showCopies) {
+                    Text(verbatim: "Cc Bcc")
+                        .font(Theme.sans(ComposeType.field))
+                        .foregroundStyle(Theme.time)
+                        .frame(height: ComposeType.chip)
+                        .contentShape(Rectangle().inset(by: -8))
+                }
+                .buttonStyle(PlainControlStyle())
+                .accessibilityLabel("Show Cc and Bcc")
+            }
+        }
+        // Anywhere on the line writes in it.
+        .contentShape(Rectangle())
+        .onTapGesture { focus = .people(field) }
+        .hanging(leading: ComposeRow<EmptyView>.labelWidth) {
+            if suggests {
+                SuggestionList(people: suggested, chosen: chosen) { take($0) }
+                    .transition(.opacity)
+            }
+        }
+        .zIndex(suggests ? 1 : 0)
+        .animation(Motion.leave, value: suggests)
+        .onChange(of: model.suggestions) { chosen = 0 }
+    }
+
+    private var input: some View {
+        TextField(
+            Self.title(field), text: Binding(get: { typed }, set: { change(to: $0) }),
+            prompt: Text(verbatim: "")
+        )
+        .labelsHidden()
+        .textFieldStyle(.plain)
+        .font(Theme.sans(ComposeType.field))
+        .foregroundStyle(Theme.ink)
+        .autocorrectionDisabled()
+        .frame(height: ComposeType.chip)
+        .focused($focus, equals: .people(field))
+        .onSubmit { submit() }
+        #if os(iOS)
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .textContentType(.emailAddress)
+            .submitLabel(.next)
+        #endif
+        .onKeyPress(.downArrow) { move(by: 1) }
+        .onKeyPress(.upArrow) { move(by: -1) }
+        .onKeyPress(.tab) {
+            // Then on to the next field, as Tab does.
+            if suggests { takeChosen() }
+            return .ignored
+        }
+        .onKeyPress(.delete) {
+            guard typed.isEmpty, let last = model.people(in: field).last else { return .ignored }
+            model.remove(last, from: field)
+            return .handled
+        }
+        .accessibilityLabel(Self.title(field))
+    }
+
+    private func change(to text: String) {
+        model.typed[field] = text.isEmpty ? nil : text
+        if Self.ends(text) {
+            model.takeTyped(in: field)
+            model.clearSuggestions()
+        } else {
+            model.suggest(for: text)
+        }
+    }
+
+    /// Whether what is typed is done with: a separator is in it, or a space follows a whole address.
+    static func ends(_ text: String) -> Bool {
+        if text.contains(where: { ",;".contains($0) || $0.isNewline }) { return true }
+        guard text.hasSuffix(" ") else { return false }
+        let read = Address.parseList(text)
+        return !read.addresses.isEmpty && read.invalid.isEmpty
+    }
+
+    private func submit() {
+        if suggests { return takeChosen() }
+        if typed.isEmpty {
+            focus = .subject
+        } else {
+            model.takeTyped(in: field)
+            // Return leaves a field; the next person goes in the same one.
+            focus = .people(field)
+        }
+    }
+
+    private func takeChosen() {
+        take(suggested[min(chosen, suggested.count - 1)])
+    }
+
+    private func take(_ person: Person) {
+        model.add(person.address, to: field)
+        model.clearSuggestions()
+        focus = .people(field)
+    }
+
+    private func move(by step: Int) -> KeyPress.Result {
+        guard suggests else { return .ignored }
+        chosen = min(max(chosen + step, 0), suggested.count - 1)
+        return .handled
+    }
+}
+
+extension View {
+    /// Shows `content` under this view, over whatever follows it: its top at this view's foot, so what is typed here
+    /// stays in sight.
+    func hanging(leading: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
+        overlay(alignment: .bottomLeading) {
+            ZStack(alignment: .topLeading) { content() }
+                .padding(.leading, leading)
+                // On the stack: SwiftUI ignores a guide set inside an `if`.
+                .alignmentGuide(.bottom) { $0[.top] - 2 }
+        }
+    }
+}
+
+/// Everyone a mail goes to on one line, while its words are written on the iPhone: the keyboard leaves no room for
+/// more. A tap opens the lines again.
+struct FoldedPeople: View {
+    let model: ComposeModel
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            ComposeRow(title: PeopleField.title(.to)) {
+                Text(verbatim: Self.words(to: model.to, cc: model.cc, bcc: model.bcc))
+                    .font(Theme.sans(ComposeType.field))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: ComposeType.chip, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PlainControlStyle())
+        .accessibilityHint("Shows everyone it goes to.")
+    }
+
+    /// "Lotte Brandt, Quay Properties, Cc Dana Whitfield".
+    static func words(to: [Address], cc: [Address], bcc: [Address]) -> String {
+        let named = [(to, ""), (cc, "Cc "), (bcc, "Bcc ")].compactMap { people, before in
+            people.isEmpty ? nil : before + people.map(\.displayName).joined(separator: ", ")
+        }
+        return named.joined(separator: ", ")
+    }
+}
+
+/// A line of the composer's top: its name in a column of its own, then what it holds, with a hairline under it. Never
+/// less tall than what it holds, however little room there is.
+struct ComposeRow<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+
+    static var labelWidth: CGFloat { ComposeRowMeasures.label }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Text(verbatim: title)
+                .font(Theme.sans(ComposeType.field))
+                .foregroundStyle(Theme.time)
+                .frame(width: Self.labelWidth, height: ComposeType.chip, alignment: .leading)
+                .accessibilityHidden(true)
+            content
+        }
+        .padding(.vertical, (ComposeType.row - ComposeType.chip) / 2)
+        .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.cardRule).frame(height: 1) }
+    }
+}
+
+enum ComposeRowMeasures {
+    #if os(iOS)
+        static let label: CGFloat = 58
+    #else
+        static let label: CGFloat = 52
+    #endif
+}
+
+/// Someone a mail goes to: their name, or their address without one, and an x that takes them off.
+private struct PersonChip: View {
+    let person: Address
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(verbatim: person.displayName)
+                .font(Theme.sans(ComposeType.field))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Button(action: remove) {
+                Icon.close.view(size: 10, tint: Theme.secondary)
+                    .contentShape(Rectangle().inset(by: -8))
+            }
+            .buttonStyle(PlainControlStyle())
+            .accessibilityLabel("Remove \(person.displayName)")
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
+        .frame(height: ComposeType.chip)
+        .background(Color.black.opacity(0.06), in: Capsule())
+        .help(person.email)
+        .contextMenu {
+            Button("Copy Address", systemImage: "doc.on.doc") { Pasteboard.copy(person.email) }
+            Button("Remove", systemImage: "xmark", role: .destructive, action: remove)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The people suggested for what is typed, under the field.
+private struct SuggestionList: View {
+    let people: [Person]
+    let chosen: Int
+    let take: (Person) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
+                Button {
+                    take(person)
+                } label: {
+                    HStack(spacing: 8) {
+                        Avatar(name: person.address.displayName, key: person.email)
+                        name(of: person)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: ComposeType.row)
+                    .background(Color.black.opacity(index == chosen ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PlainControlStyle())
+                .accessibilityAddTraits(index == chosen ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .frame(maxWidth: 440)
+        .background(.white, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+    }
+
+    /// Their name with the address beside it, or under it on the iPhone, where both don't fit on a line.
+    private func name(of person: Person) -> some View {
+        #if os(iOS)
+            let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            let note = ComposeType.note
+        #else
+            let layout = AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+            let note = ComposeType.field
+        #endif
+        return layout {
+            Text(verbatim: person.address.displayName)
+                .font(Theme.sans(ComposeType.field))
+                .foregroundStyle(Theme.ink)
+            if person.address.displayName != person.email {
+                Text(verbatim: person.email)
+                    .font(Theme.sans(note))
+                    .foregroundStyle(Theme.secondary)
+                    .truncationMode(.middle)
+            }
+        }
+        .lineLimit(1)
+    }
+}

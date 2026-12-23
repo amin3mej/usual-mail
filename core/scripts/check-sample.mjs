@@ -123,11 +123,28 @@ const checkConnection = (connection, provider, where) => {
 isTime(data.now, "now");
 const now = Date.parse(data.now);
 
+// How an inbox sends (docs/contract-sending.md): its own address first, lower case, each once and named.
+const sendsFrom = new Map();
+const checkSending = (inbox, where) => {
+  sameKeys(inbox.sending, ["addresses", "name", "signature"], where);
+  const emails = inbox.sending.addresses.map((address) => address.email);
+  need(emails[0] === inbox.address && new Set(emails).size === emails.length, `${where}: its own address comes first, each once`);
+  for (const [index, address] of inbox.sending.addresses.entries()) {
+    sameKeys(address, ["email", "name", "source"], `${where}.addresses[${index}]`);
+    need(address.email === address.email.toLowerCase() && address.name.length > 0, `${where}.addresses[${index}]`);
+    oneOf(address.source, index === 0 ? ["inbox"] : [inbox.provider === "gmail" ? "mailbox" : "person"], `${where}.addresses[${index}].source`);
+  }
+  need(inbox.sending.name === null || inbox.sending.name.length > 0, `${where}.name`);
+  need(typeof inbox.sending.signature === "string" && inbox.sending.signature.length <= 2000, `${where}.signature`);
+  sendsFrom.set(inbox.id, new Set(emails));
+};
+
 // Inboxes: the list is in position order, positions from 0 with no gaps.
 data.inboxes.forEach((inbox, index) => {
   const where = `inbox ${inbox.id}`;
   need(inbox.position === index, `${where}: position ${inbox.position}, but it is number ${index} in the list`);
   oneOf(inbox.icon, ICONS, `${where}.icon`);
+  checkSending(inbox, `${where}.sending`);
   oneOf(inbox.provider, PROVIDERS, `${where}.provider`);
   oneOf(inbox.trust, TRUST, `${where}.trust`);
   oneOf(inbox.status, ["connecting", "ok", "needs_attention", "paused"], `${where}.status`);
@@ -454,7 +471,20 @@ for (const draft of data.drafts) {
   need(inboxIds.has(draft.inboxId), `${where}: no inbox ${draft.inboxId}`);
   if (draft.threadId) need(threadIds.has(draft.threadId), `${where}: no thread ${draft.threadId}`);
   if (draft.inReplyToMessageId) need(messageIds.has(draft.inReplyToMessageId), `${where}: no message`);
-  oneOf(draft.state, ["draft", "sending", "sent", "failed"], `${where}.state`);
+  oneOf(draft.state, ["draft", "queued", "sending", "sent", "failed"], `${where}.state`);
+  // As a server of 0.4.0 answers: the address it goes out from is one its inbox may send from, and its files are listed.
+  need(sendsFrom.get(draft.inboxId)?.has(draft.from), `${where}.from: ${draft.from} isn't one of its inbox's addresses`);
+  need((draft.sendAt !== undefined) === (draft.state === "queued"), `${where}: sendAt goes with "queued"`);
+  if (draft.sendAt !== undefined) {
+    isTime(draft.sendAt, `${where}.sendAt`);
+    need(Date.parse(draft.sendAt) > now, `${where}: a queued draft goes out after now`);
+  }
+  if (draft.forwardOf) need(messageIds.has(draft.forwardOf) && !draft.threadId, `${where}.forwardOf`);
+  need(Array.isArray(draft.files), `${where}.files`);
+  for (const file of draft.files) {
+    need(typeof file.id === "string" && typeof file.filename === "string" && typeof file.mimeType === "string", `${where}: a file without its id, name or type`);
+    need(Number.isInteger(file.size) && file.size > 0, `${where}: file ${file.id}'s size`);
+  }
   checkActor(draft.createdBy, `${where}.createdBy`);
   isVersion(draft.version, where);
   isText(draft.note, `${where}.note`);

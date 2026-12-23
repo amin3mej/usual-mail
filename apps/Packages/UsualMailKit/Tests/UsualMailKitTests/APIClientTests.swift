@@ -269,9 +269,43 @@ struct APIClientRequestTests {
                     #"{"body":"Yes","inboxId":"inb_northwind","subject":"Re","threadId":"thr_1","to":[{"email":"d@lumen.example"}]}"#
                 ))
 
+        // Held, taken back, and its files.
+        _ = try await client.sendDraft(id: draft.id, SendInput(undoSeconds: 10, tz: "Europe/Berlin"))
+        _ = try await client.sendDraft(id: draft.id, SendInput(at: time("2026-11-17T07:00:00Z")))
+        _ = try await client.unsendDraft(id: draft.id)
+        _ = try await client.addDraftFile(
+            draftId: draft.id, filename: "Q4 plan & notes.pdf", mimeType: "application/pdf", data: Data("pdf".utf8))
+        _ = try await client.removeDraftFile(draftId: draft.id, fileId: "dfl_1")
+        let more = Array(transport.requests.dropFirst(3))
+        #expect(
+            more.map { "\($0.httpMethod!) \($0.pathAndQuery)" } == [
+                "POST /v1/drafts/drf_1/send", "POST /v1/drafts/drf_1/send", "POST /v1/drafts/drf_1/unsend",
+                "POST /v1/drafts/drf_1/files?name=Q4%20plan%20%26%20notes.pdf", "DELETE /v1/drafts/drf_1/files/dfl_1",
+            ])
+        #expect(more[0].jsonBody == json(#"{"undoSeconds":10,"tz":"Europe/Berlin"}"#))
+        #expect(more[1].jsonBody == json(#"{"at":"2026-11-17T07:00:00Z"}"#))
+        #expect(more[3].httpBody == Data("pdf".utf8))
+        #expect(more[3].value(forHTTPHeaderField: "Content-Type") == "application/pdf")
+
         let (list, listTransport) = self.client(.json(Page(items: [draft])))
         #expect(try await list.listDrafts(ListQuery(cursor: "x")).items == [draft])
         #expect(listTransport.lastRequest?.pathAndQuery == "/v1/drafts?cursor=x")
+    }
+
+    @Test func aDraftsFileAndThePeopleToWriteTo() async throws {
+        let (files, filesTransport) = self.client(
+            StubReply(body: Data("pdf".utf8), headers: ["Content-Type": "application/pdf"]))
+        let file = try await files.draftFile(draftId: "drf_3", fileId: "dfl_1")
+        #expect(file.data == Data("pdf".utf8) && file.mimeType == "application/pdf")
+        #expect(filesTransport.lastRequest?.pathAndQuery == "/v1/drafts/drf_3/files/dfl_1")
+        let person = Person(email: "dana@lumen.example", name: "Dana Whitfield", lastAt: sample.now)
+        let (people, peopleTransport) = self.client(.json([person]))
+        #expect(try await people.people(matching: "da na", inboxId: "inb_northwind") == [person])
+        #expect(try await people.people() == [person])
+        #expect(
+            peopleTransport.requests.map(\.pathAndQuery) == [
+                "/v1/people?q=da%20na&inboxId=inb_northwind", "/v1/people",
+            ])
     }
 
     @Test func briefs() async throws {

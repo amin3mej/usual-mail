@@ -151,6 +151,9 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
     public var to: [Address]
     public var cc: [Address]
     public var bcc: [Address]
+    /// Where its sender asks for answers (the Reply-To header), when that isn't From. Nil when they named nobody else,
+    /// and from a server before 0.4.0. Encoded only when present.
+    public var replyTo: [Address]?
     public var date: Date
     public var subject: String
     public var text: String?
@@ -182,14 +185,16 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
     public var avatar: SenderPicture?
 
     enum CodingKeys: String, CodingKey {
-        case id, threadId, inboxId, from, to, cc, bcc, date, subject, text, html, attachments, unread, outgoing, listId
+        case id, threadId, inboxId, from, to, cc, bcc, replyTo, date, subject, text, html, attachments, unread
+        case outgoing, listId
         case remotePictures, avatar
         case tooLarge = "htmlTooLarge"
     }
 
     public init(
         id: String, threadId: String, inboxId: String, from: Address, to: [Address] = [], cc: [Address] = [],
-        bcc: [Address] = [], date: Date, subject: String, text: String? = nil, html: String? = nil,
+        bcc: [Address] = [], replyTo: [Address]? = nil, date: Date, subject: String, text: String? = nil,
+        html: String? = nil,
         attachments: [AttachmentMeta] = [], unread: Bool = false, outgoing: Bool = false, listId: String? = nil,
         remotePictures: RemotePictures? = nil, htmlTooLarge: Bool = false, avatar: SenderPicture? = nil
     ) {
@@ -200,6 +205,7 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
         self.to = to
         self.cc = cc
         self.bcc = bcc
+        self.replyTo = replyTo
         self.date = date
         self.subject = subject
         self.text = text
@@ -221,24 +227,35 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// A message being written. The drafts list holds `draft` and `failed` ones. A `sent` draft that carries a `note` is
-/// kept for a day in its thread's drafts, so the note can be shown; one without a note isn't kept, and
-/// `draft.removed` follows its `draft.changed`. An agent may change or delete only a draft an agent wrote; a person,
-/// any.
+/// A message being written (docs/contract-sending.md). The drafts list holds `draft`, `queued` and `failed` ones. A
+/// `sent` draft that carries a `note` is kept for a day in its thread's drafts, so the note can be shown; one without a
+/// note isn't kept, and `draft.removed` follows its `draft.changed`. An agent may change or delete only a draft an
+/// agent wrote; a person, any.
 public struct Draft: Codable, Hashable, Sendable, Identifiable, Versioned {
     public var id: String
     public var inboxId: String
     /// Set for a reply.
     public var threadId: String?
     public var inReplyToMessageId: String?
+    /// The address it goes out from, one of its inbox's (`Inbox.sendAddresses`). Nil from a server before 0.4.0.
+    public var from: String?
     public var to: [Address]
     public var cc: [Address]
     public var bcc: [Address]
     public var subject: String
-    /// Plain text.
+    /// Plain text: the person's own words. The server adds the signature, and the quoted or forwarded mail, as it
+    /// sends.
     public var body: String
+    /// For a reply: the answered mail is quoted under it.
+    public var quote: Bool?
+    /// For a forward: the message it passes on.
+    public var forwardOf: String?
+    /// The files it carries, in order.
+    public var files: [DraftFile]?
     public var createdBy: Doer
     public var state: DraftState
+    /// When a `queued` draft goes out.
+    public var sendAt: Date?
     public var updatedAt: Date
     /// Why sending failed.
     public var error: String?
@@ -248,22 +265,28 @@ public struct Draft: Codable, Hashable, Sendable, Identifiable, Versioned {
     public var version: Int
 
     public init(
-        id: String, inboxId: String, threadId: String? = nil, inReplyToMessageId: String? = nil,
+        id: String, inboxId: String, threadId: String? = nil, inReplyToMessageId: String? = nil, from: String? = nil,
         to: [Address] = [], cc: [Address] = [], bcc: [Address] = [], subject: String, body: String,
-        createdBy: Doer, state: DraftState = .draft, updatedAt: Date, error: String? = nil, note: String? = nil,
+        quote: Bool? = nil, forwardOf: String? = nil, files: [DraftFile]? = nil, createdBy: Doer,
+        state: DraftState = .draft, sendAt: Date? = nil, updatedAt: Date, error: String? = nil, note: String? = nil,
         version: Int = 1
     ) {
         self.id = id
         self.inboxId = inboxId
         self.threadId = threadId
         self.inReplyToMessageId = inReplyToMessageId
+        self.from = from
         self.to = to
         self.cc = cc
         self.bcc = bcc
         self.subject = subject
         self.body = body
+        self.quote = quote
+        self.forwardOf = forwardOf
+        self.files = files
         self.createdBy = createdBy
         self.state = state
+        self.sendAt = sendAt
         self.updatedAt = updatedAt
         self.error = error
         self.note = note
@@ -281,8 +304,8 @@ public struct ThreadDetail: Codable, Hashable, Sendable {
     public var thread: MailThread
     /// Oldest first.
     public var messages: [Message]
-    /// The thread's drafts in state `draft`, `sending` or `failed`, and sent ones with a note for a day. Oldest
-    /// first.
+    /// The thread's drafts in state `draft`, `queued`, `sending` or `failed`, and sent ones with a note for a day.
+    /// Oldest first.
     public var drafts: [Draft]
 
     public init(thread: MailThread, messages: [Message], drafts: [Draft]) {

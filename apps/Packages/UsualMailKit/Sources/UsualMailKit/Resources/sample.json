@@ -16,6 +16,22 @@
       "trust": "act_with_undo",
       "guide": "Clients come first. Anything about contracts, invoices we owe, or hiring needs me.\n\nReceipts from tools we pay for can be marked done.",
       "agentAccess": true,
+      "sending": {
+        "addresses": [
+          {
+            "email": "hello@northwind.example",
+            "name": "Northwind Studio",
+            "source": "inbox"
+          },
+          {
+            "email": "billing@northwind.example",
+            "name": "Northwind Billing",
+            "source": "mailbox"
+          }
+        ],
+        "name": null,
+        "signature": "Northwind Studio\nDesign for small teams\nnorthwind.example"
+      },
       "status": "ok",
       "lastSyncedAt": "2026-11-16T09:28:10Z",
       "createdAt": "2026-10-02T08:00:00Z",
@@ -48,6 +64,22 @@
       "trust": "suggest",
       "guide": "A small coffee shop. Suppliers and the landlord matter. Ask before moving anything.",
       "agentAccess": true,
+      "sending": {
+        "addresses": [
+          {
+            "email": "founder@harborpine.example",
+            "name": "Harbor & Pine",
+            "source": "inbox"
+          },
+          {
+            "email": "orders@harborpine.example",
+            "name": "Harbor & Pine Orders",
+            "source": "person"
+          }
+        ],
+        "name": null,
+        "signature": ""
+      },
       "status": "ok",
       "lastSyncedAt": "2026-11-16T09:27:41Z",
       "createdAt": "2026-11-10T14:20:00Z",
@@ -80,6 +112,17 @@
       "trust": "act_silently",
       "guide": "",
       "agentAccess": true,
+      "sending": {
+        "addresses": [
+          {
+            "email": "me@home.example",
+            "name": "Personal",
+            "source": "inbox"
+          }
+        ],
+        "name": null,
+        "signature": ""
+      },
       "status": "needs_attention",
       "statusDetail": "The IMAP server at imap.home.example refused the user name or password.",
       "statusReason": "needs_sign_in",
@@ -2050,6 +2093,7 @@
       "inboxId": "inb_northwind",
       "threadId": "thr_1",
       "inReplyToMessageId": "msg_1b",
+      "from": "hello@northwind.example",
       "to": [
         {
           "name": "Dana Whitfield",
@@ -2060,6 +2104,7 @@
       "bcc": [],
       "subject": "Re: Contract renewal for 2027",
       "body": "Hi Dana,\n\nA 60-day notice period works for us. I will send the updated contract today.\n\nBest,\nNorthwind",
+      "files": [],
       "createdBy": {
         "kind": "agent",
         "agentId": "dev_agent_1",
@@ -2074,6 +2119,7 @@
       "inboxId": "inb_harbor",
       "threadId": "thr_7",
       "inReplyToMessageId": "msg_7b",
+      "from": "founder@harborpine.example",
       "to": [
         {
           "name": "Lotte Brandt",
@@ -2084,6 +2130,7 @@
       "bcc": [],
       "subject": "Re: Photos from the harbour shoot",
       "body": "Hi Lotte,\n\nThese ten, please: 3, 7, 12, 18, 21, 25, 30, 33, 41 and 47.\n\nThank you!\nHarbor & Pine",
+      "files": [],
       "createdBy": {
         "kind": "person",
         "deviceId": "dev_mac_1"
@@ -2091,6 +2138,61 @@
       "state": "sent",
       "updatedAt": "2026-11-16T08:15:00Z",
       "note": "Sent, but no copy was saved to the Sent folder: the mail server said the mailbox is full.",
+      "version": 3
+    },
+    {
+      "id": "drf_3",
+      "inboxId": "inb_northwind",
+      "from": "hello@northwind.example",
+      "to": [
+        {
+          "name": "Ines Carvalho",
+          "email": "ines@lumen.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "subject": "Notes from the workshop",
+      "body": "Hi Ines,\n\nHere are the notes from Friday, with the three sketches we liked best.\n\nSee you next week,\nRobin",
+      "files": [
+        {
+          "id": "dfl_1",
+          "filename": "Workshop-notes.pdf",
+          "mimeType": "application/pdf",
+          "size": 48213
+        }
+      ],
+      "createdBy": {
+        "kind": "person",
+        "deviceId": "dev_mac_1"
+      },
+      "state": "queued",
+      "sendAt": "2026-11-17T07:00:00Z",
+      "updatedAt": "2026-11-16T09:12:00Z",
+      "version": 4
+    },
+    {
+      "id": "drf_4",
+      "inboxId": "inb_harbor",
+      "from": "orders@harborpine.example",
+      "to": [
+        {
+          "name": "Kestrel Roasters",
+          "email": "orders@kestrel.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "subject": "December beans",
+      "body": "Hello,\n\nPlease send us 12 kg of the house blend for December, delivered by the 1st.\n\nThank you!",
+      "files": [],
+      "createdBy": {
+        "kind": "person",
+        "deviceId": "dev_mac_1"
+      },
+      "state": "failed",
+      "updatedAt": "2026-11-16T08:40:00Z",
+      "error": "The mail server refused orders@kestrel.example: no such mailbox here",
       "version": 3
     }
   ],

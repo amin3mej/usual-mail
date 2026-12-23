@@ -15,6 +15,8 @@
         @Environment(\.appearsActive) private var appearsActive
         /// Given only in the sample a person looks around in, whose marker leaves it (`SampleMarker`).
         @Environment(\.sampleExit) private var sampleExit
+        /// Opens a composer, a window of its own (`ComposeWindow`).
+        @Environment(\.openWindow) private var openWindow
         /// The stack showing, what each holds (the mail stack's profile among it), and search over it.
         @State private var nav = LaunchOptions.current.navigation
         /// The Tasks row index, built once per change of the copy or the day (`TaskRowIndexing`).
@@ -35,6 +37,8 @@
         @State private var search = LaunchOptions.current.searchModel()
         /// Rises with each ⌘K, to give the search field the focus again.
         @State private var searchFocus = 0
+        /// The window's size, for the tone of what lies on the wallpaper.
+        @State private var windowSize = CGSize.zero
 
         typealias Stage = MailStage
 
@@ -60,6 +64,7 @@
             .background { Wallpaper().ignoresSafeArea() }
             .animation(Motion.move, value: stage)
             .environment(\.senderPictures, store.senderPictures)
+            .onAppear { ComposeDesk.shared.take(store) }
             .task { await store.start() }
         }
 
@@ -70,7 +75,7 @@
                 HStack(alignment: .top, spacing: MailLayout.gap) {
                     Rail(
                         place: nav.place, mark: nav.profileMark, inboxes: store.lists.inboxes, counts: store.counts,
-                        room: layout.railRoom, window: geometry.size,
+                        drafts: store.lists.drafts(inbox: nil).count, room: layout.railRoom, window: geometry.size,
                         chooseProfile: { id in withAnimation(Motion.move) { nav.choose(profile: id) } }
                     ) { target in
                         withAnimation(Motion.move) { nav.press(target) }
@@ -90,6 +95,7 @@
                         }
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 8) {
+                                SendStrip()
                                 UndoStrip()
                                 SampleMarker()
                             }
@@ -107,7 +113,9 @@
                             .offset(y: -(layout.top + ControlSize.height) / 2)
                             .environment(\.railWindow, geometry.size)
                     }
-                    Color.clear.frame(width: layout.side)
+                    // Across from search: writing a mail.
+                    WriteButton(inboxId: nav.activeProfile)
+                        .frame(width: layout.side, alignment: .leading)
                 }
                 .padding(.top, layout.top)
                 .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
@@ -123,6 +131,18 @@
                 }
             }
             .ignoresSafeArea()
+            .environment(\.compose, compose)
+            .environment(\.railWindow, windowSize)
+            .focusedSceneValue(\.mailCommands, commands)
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: {
+                windowSize = $0
+            }
+            .task(id: store.hasLoadedFromDisk) {
+                guard store.hasLoadedFromDisk, let target = LaunchOptions.current.compose else { return }
+                compose?(target)
+            }
             .environment(drag)
             .background {
                 // ⌘K: search, its field ready.
@@ -164,6 +184,23 @@
             .onChange(of: nav.reading) { _, id in
                 if id == nil { Task { await store.open(threadID: nil) } }
             }
+        }
+
+        /// Opens a composer; nil where nothing can be written.
+        private var compose: ComposeAction? {
+            guard store.canWrite else { return nil }
+            let open = openWindow
+            return ComposeAction { open(id: ComposeWindow.id, value: $0) }
+        }
+
+        /// What the menus do here: write from the profile showing, and answer the open mail.
+        private var commands: MailCommands {
+            guard let compose else { return MailCommands() }
+            let mail = store.openMail(nav.reading)
+            return MailCommands(
+                write: { [profile = nav.activeProfile] in compose(.new(inboxId: profile)) },
+                answers: store.answers(to: mail),
+                answer: { answer in if let mail { compose(answer.target(threadID: mail.id)) } })
         }
 
         /// The row above the card (`WindowBar`).

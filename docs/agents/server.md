@@ -497,6 +497,7 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   filing under Screening); writing into a thread that isn't screened. A sender let in for the first time stops being
   screened everywhere: each of their screened threads is unscreened, with an event, and written back. Deciding a
   category lets nobody in.
+- **Writing and sending** (0.4.0): [server-sending.md](server-sending.md).
 - **Which stored message new mail is** (`src/sync/identity.ts`, 2026-11-18, after the pictures' third review; on IMAP
   by its bytes too since 0.2.0): `sameMessage` finds it by ref; on IMAP also by the same bytes (`messages.source_hash`,
   the provider's `sourceHash`, partial index) or the same Message-ID and `contentFingerprint` (From, To, Cc, subject,
@@ -514,7 +515,7 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   message changes nothing. Both hold the other copy, so the message stays when the stored copy goes. Otherwise it is a
   new message from its own From. A batch takes copies with Sent evidence first among equal dates. **The server's own
   evidence** (`sentKey`): a sent draft stores its Message-ID with a hash of From, To, Cc, subject, text, HTML and
-  attachments (none, for what the server sends) in `sent_message_ids.message_id`; a copy matching both is the inbox's
+  attachments (as the provider says it sent them) in `sent_message_ids.message_id`; a copy matching both is the inbox's
   own and lets nobody in. `pruneSentIds` forgets them after 90 days, at each start.
 - **The Sent folder an IMAP sync read** (`src/sync/sent-folder.ts`, 0.2.0; [contract](../contract-sync.md#the-sent-folder)):
   `ingest` keeps each batch's `sentFolder` as the inbox's `connection.sentFound` (the path, or `null` for none) when it

@@ -450,6 +450,11 @@ Checked 2026-11-21: `check.sh` exit 0 twice in a row (lint clean, `UsualMailKit`
 the test depended on the Mac's memory pressure, not on the iPhone work, and was fixed on 2026-11-21
 ([known-issues.md](known-issues.md), Fixed).
 
+## Writing mail (0.4.0)
+
+The composer is a sheet, Drafts is in the second set between Snoozed and Inbox, and the card's bottom corner holds Write, or Reply over
+an open mail ([apps-compose.md](apps-compose.md)). The row under an open mail keeps its five buttons.
+
 ## Not done, not verified
 
 - **Never on a device;** other screen sizes unseen; of the actions, only pin and its undo were tried on a server.

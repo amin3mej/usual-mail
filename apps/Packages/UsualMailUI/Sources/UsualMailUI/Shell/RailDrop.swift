@@ -6,7 +6,7 @@ import UsualMailKit
 /// pin icons on the sidebar, and then that email will be moved to those pages"): the same actions as the row's menu,
 /// so the undo strip says what happened.
 enum MailDrop {
-    /// The rail's buttons that take mail: To reply, Pinned and Snoozed (`Rail.lists`).
+    /// The rail's buttons that take mail: To reply, Pinned and Snoozed.
     static let targets: [Place] = [.toReply, .pinned, .snoozed]
 
     enum Outcome: Equatable {

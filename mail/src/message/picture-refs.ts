@@ -17,8 +17,12 @@ export interface RemotePicture {
   tiny: boolean;
 }
 
-/** What becomes of a picture: shown from `src` instead, held back (its address taken away), or taken out whole. */
-export type PictureDecision = { kind: "show"; src: string } | { kind: "hold" } | { kind: "remove" };
+/**
+ * What becomes of a picture: shown from `src` instead, held back (its address taken away), taken out whole, or kept as
+ * the mail has it. `keep` is only for a mail that goes out again (quoted or forwarded, docs/contract-sending.md), never
+ * for one shown to a person; a picture in CSS isn't kept but held back.
+ */
+export type PictureDecision = { kind: "show"; src: string } | { kind: "hold" } | { kind: "remove" } | { kind: "keep" };
 
 /** Decides each picture from the web, in the order the HTML has them (style blocks last). */
 export type PictureHook = (picture: RemotePicture) => PictureDecision;

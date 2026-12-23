@@ -6,6 +6,7 @@ import type {
   Brief,
   Device,
   Draft,
+  DraftFile,
   Inbox,
   InboxConnection,
   Message,
@@ -28,6 +29,7 @@ import type {
 import { isScreeningPass, PAYMENT_CATEGORIES } from "@usualmail/core";
 import { sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { servedPayment } from "../ai/payment.ts";
+import { sendingOf } from "../sending/names.ts";
 import { iso, isoOrUndefined } from "../util.ts";
 import { normalizeListId } from "./match.ts";
 
@@ -58,6 +60,7 @@ export function toInbox(row: InboxRow): Inbox {
     trust: row.trust,
     guide: row.guide,
     agentAccess: row.agentAccess,
+    sending: sendingOf(row),
     status: row.paused ? "paused" : row.status,
     createdAt: iso(row.createdAt),
     version: row.version,
@@ -148,6 +151,7 @@ export function toMessage(row: MessageRow, attachments: AttachmentRow[]): Messag
   if (row.html !== null) message.html = row.html;
   const listId = normalizeListId(row.listId);
   if (listId) message.listId = listId;
+  if (row.replyTo?.length) message.replyTo = row.replyTo;
   return message;
 }
 
@@ -197,7 +201,8 @@ export function toTeach(row: TeachRow): TeachPrompt {
   };
 }
 
-export function toDraft(row: DraftRow): Draft {
+/** A draft with its files (`filesOf`, sending/files.ts). One stored before 0.4.0 has no `from`: it goes out from the inbox's own address. */
+export function toDraft(row: DraftRow, files: DraftFile[]): Draft {
   const draft: Draft = {
     id: row.id,
     inboxId: row.inboxId,
@@ -206,11 +211,16 @@ export function toDraft(row: DraftRow): Draft {
     bcc: row.bcc,
     subject: row.subject,
     body: row.body,
+    files,
     createdBy: row.createdBy,
     state: row.state,
     updatedAt: iso(row.updatedAt),
     version: row.version,
   };
+  if (row.from) draft.from = row.from;
+  if (row.quote) draft.quote = true;
+  if (row.forwardOf) draft.forwardOf = row.forwardOf;
+  if (row.state === "queued" && row.sendAt !== null) draft.sendAt = iso(row.sendAt);
   if (row.threadId) draft.threadId = row.threadId;
   if (row.inReplyToMessageId) draft.inReplyToMessageId = row.inReplyToMessageId;
   if (row.error) draft.error = row.error;

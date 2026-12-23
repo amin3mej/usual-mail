@@ -7,8 +7,8 @@ import UsualMailKit
 /// the Inbox page's title, Settings' tabs, or search's capsule back to the stack; with a mail open, back to the list
 /// with the mail's actions. The hidden row is disabled, so its buttons and Esc do nothing. On the iPhone it measures the
 /// room it has, so a chosen tab is named only when it fits (`BarFit`), and the row of tabs holds two sets (`TabSet`):
-/// it shows on To reply, Pinned, Snoozed and the Inbox page too, where they are tabs of the second set, and only search
-/// and Settings draw their own rows over it.
+/// it shows on To reply, Pinned, Snoozed, Drafts and the Inbox page too, where they are tabs of the second set, and
+/// only search and Settings draw their own rows over it.
 struct WindowBar: View {
     @Binding var nav: Navigation
     /// How many wait in Screening, in the mail stack's profile.
@@ -29,20 +29,19 @@ struct WindowBar: View {
     @State private var room: CGFloat?
 
     var body: some View {
-        // A done mail, which only search finds, is in no list: the open thread's own copy then.
-        let open = nav.reading.flatMap { id in
-            store.lists.thread(id: id) ?? (store.openThread?.thread.id == id ? store.openThread?.thread : nil)
-        }
+        let open = store.openMail(nav.reading)
         let act: (ActionInput) -> Void = { action in
             if let reading = nav.reading { self.act(action, reading) }
         }
         // The row of tabs: the mail stack's, and on the iPhone To reply's, Pinned's, Snoozed's and the Inbox page's too.
         let tabs = tabSet == nil ? nav.showsTabs : TabSet.showsRow(nav)
+        let drafts = store.lists.drafts(inbox: nil).count
         ZStack(alignment: .leading) {
             TopBar(
                 place: tabSet == nil ? $nav.mailPlace : rowPlace, screeningCount: screeningCount,
                 mail: tabs ? open : nil, hidden: !tabs, compact: compact, tasks: store.hasTasks, room: room,
-                now: store.now, dots: dots, tabSet: tabSet, counts: store.counts, turn: turn, back: back, act: act)
+                now: store.now, dots: dots, tabSet: tabSet, counts: store.counts, drafts: drafts, turn: turn,
+                back: back, act: act)
             TopBar(
                 place: .constant(tabs ? .inbox : nav.place), screeningCount: 0,
                 mail: tabs ? nil : open, returnTitle: nav.searchReturnTitle, hidden: tabs,

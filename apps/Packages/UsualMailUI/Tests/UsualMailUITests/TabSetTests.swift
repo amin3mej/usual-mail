@@ -18,7 +18,7 @@ struct TabSetTests {
         #expect(
             TabSet.tabs.places(tasks: true)
                 == [.tab(.home), .tab(.tasks), .tab(.notifications), .tab(.reads), .tab(.receipts)])
-        #expect(TabSet.pages.places(tasks: false) == [.toReply, .pinned, .snoozed, .inbox])
+        #expect(TabSet.pages.places(tasks: false) == [.toReply, .pinned, .snoozed, .drafts, .inbox])
         #expect(TabSet.pages.places(tasks: true) == PhoneSwitch.pages)
         #expect(TabSet.tabs.other == .pages && TabSet.pages.other == .tabs)
         for place in TabSet.tabs.places(tasks: true) { #expect(TabSet.holding(place) == .tabs) }
@@ -28,11 +28,11 @@ struct TabSetTests {
     }
 
     @Test func voiceOverNamesTheSetATurnShows() {
-        #expect(TabSet.pages.showWords(tasks: true) == "Show To reply, Pinned, Snoozed and Inbox")
+        #expect(TabSet.pages.showWords(tasks: true) == "Show To reply, Pinned, Snoozed, Drafts and Inbox")
         #expect(TabSet.tabs.showWords(tasks: false) == "Show Home, Updates, Feed and Receipts")
         #expect(TabSet.tabs.showWords(tasks: true) == "Show Home, Tasks, Updates, Feed and Receipts")
         // Said as the set comes round by VoiceOver's action (the review of 0.1.9).
-        #expect(TabSet.pages.names(tasks: false) == "To reply, Pinned, Snoozed, Inbox")
+        #expect(TabSet.pages.names(tasks: false) == "To reply, Pinned, Snoozed, Drafts, Inbox")
         #expect(TabSet.tabs.names(tasks: false) == "Home, Updates, Feed, Receipts")
         #expect(TabSet.tabs.names(tasks: true) == "Home, Tasks, Updates, Feed, Receipts")
         // And waits its turn after what the focus moving says (the review of 0.1.10).
@@ -337,6 +337,10 @@ struct TabSetTests {
         #expect(TopBar.badge(.toReply, place: .toReply, counts: counts) == nil)
         #expect(TopBar.badge(.pinned, place: .toReply, counts: counts) == "99+")
         #expect(TopBar.badge(.toReply, place: .pinned, counts: nil) == nil)
+        // Drafts' is the copy's own count, with or without the server's.
+        #expect(TopBar.badge(.drafts, place: .tab(.home), counts: nil, drafts: 2) == "2")
+        #expect(TopBar.badge(.drafts, place: .drafts, counts: counts, drafts: 2) == nil)
+        #expect(TopBar.badge(.toReply, place: .tab(.home), counts: counts, drafts: 9) == "3")
     }
 
     @Test func aDotOverTheTabsWhenNewMailIsBehindTheSecondSet() {
@@ -349,8 +353,8 @@ struct TabSetTests {
     @Test func theSecondSetIsMeasuredAsTheFirst() {
         // Its tabs are capsules as the first set's: "To reply" named where "Home" would be.
         let words: (String) -> CGFloat = { CGFloat($0.count) * 7 }
-        // As many as an older server's four tabs.
-        let first: [TopBar.Item] = Tab.shown(tasks: false).map(TopBar.Item.tab) + [.gap, .screening]
+        // As many as the five tabs of a server with Tasks.
+        let first: [TopBar.Item] = Tab.shown(tasks: true).map(TopBar.Item.tab) + [.gap, .screening]
         let second: [TopBar.Item] = PhoneSwitch.pages.map(TopBar.Item.page) + [.gap, .screening]
         let name: [TopBar.Item: String] = [.tab(.receipts): "To reply", .page(.toReply): "To reply"]
         #expect(

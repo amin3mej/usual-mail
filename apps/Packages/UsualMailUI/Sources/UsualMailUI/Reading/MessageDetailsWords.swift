@@ -3,17 +3,18 @@ import UsualMailKit
 
 /// A message's details, as the mail page's accordion under a sender line lists them (the owner's request of
 /// 2026-12-05: "to which email it has been sent", the other Cc's, "and stuff like that"): who wrote it, who it went
-/// to, when, which of the person's inboxes it came to, and its mailing list. Only what `Message` carries; Reply-To isn't
-/// in the contract.
+/// to, where an answer goes when that isn't who wrote it, when, which of the person's inboxes it came to, and its
+/// mailing list.
 enum MessageDetailsWords {
     /// What a line of the details is about, in the order they show.
     enum Field: String, CaseIterable, Sendable {
-        case from, to, cc, bcc, date, inbox, list
+        case from, replyTo, to, cc, bcc, date, inbox, list
 
         /// The line's label.
         var title: String {
             switch self {
             case .from: "From"
+            case .replyTo: "Reply to"
             case .to: "To"
             case .cc: "Cc"
             case .bcc: "Bcc"
@@ -57,11 +58,12 @@ enum MessageDetailsWords {
     /// How many people a long line shows before "and N more".
     static let fewShown = 3
 
-    /// The lines for `message`, from the inbox it came to (`inbox`, ignored unless it is the message's): From; To, Cc and
-    /// Bcc when they name anyone (Bcc only shows on the inbox's own sent mail, as received mail doesn't carry it), each
-    /// address of one of the person's inboxes (`ownAddresses`, the message's inbox's alone when not given; exactly as
-    /// written, no plus or dot aliases) tagged "you" (the review of 2026-12-05); the date and time where the person is;
-    /// the inbox's name and address; and the mailing list's id when it has one.
+    /// The lines for `message`, from the inbox it came to (`inbox`, ignored unless it is the message's): From; Reply
+    /// to, when that is someone else; To, Cc and Bcc when they name anyone (Bcc only shows on the inbox's own sent
+    /// mail, as received mail doesn't carry it), each address of one of the person's inboxes (`ownAddresses`, the
+    /// message's inbox's alone when not given; exactly as written, no plus or dot aliases) tagged "you" (the review of
+    /// 2026-12-05); the date and time where the person is; the inbox's name and address; and the mailing list's id when
+    /// it has one.
     static func rows(
         for message: Message, inbox: Inbox?, ownAddresses: [String]? = nil, locale: Locale = .current,
         timeZone: TimeZone = .current
@@ -74,6 +76,11 @@ enum MessageDetailsWords {
                 field: .from,
                 people: [Person(message.from, ownAddresses: [], sentByInbox: message.outgoing)])
         ]
+        // Only when an answer goes somewhere else than to who wrote it.
+        let asked = message.replyTo ?? []
+        if !asked.isEmpty, asked.map({ $0.email.lowercased() }) != [message.from.email.lowercased()] {
+            rows.append(Row(field: .replyTo, people: people(asked)))
+        }
         for (field, addresses) in [(Field.to, message.to), (.cc, message.cc), (.bcc, message.bcc)]
         where !addresses.isEmpty {
             rows.append(Row(field: field, people: people(addresses)))

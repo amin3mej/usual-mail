@@ -2,17 +2,17 @@ import Testing
 
 @testable import UsualMailUI
 
-/// To reply, Pinned and Snoozed as the rail's buttons (owner's request of 2026-11-19): places of their own between the
-/// switch and the classic inbox, each a stack of its own (owner's words of 2026-11-20), shown in the normal card with
-/// no tab chosen and their title in the tabs' place (`StacksTests`).
+/// To reply, Pinned and Snoozed as the rail's buttons (owner's request of 2026-11-19), and Drafts since 0.4.0: places of
+/// their own between the switch and the classic inbox, each a stack of its own (owner's words of 2026-11-20), shown in
+/// the normal card with no tab chosen and their title in the tabs' place (`StacksTests`).
 @MainActor
 struct RailPlacesTests {
     @Test func theyAreTheRailsListsInOrderWithTheirNamesAndIcons() {
-        #expect(Rail.lists == [.toReply, .pinned, .snoozed])
-        #expect(Rail.lists.map(\.title) == ["To reply", "Pinned", "Snoozed"])
-        #expect(Rail.lists.map(\.icon) == [.toReply, .pinned, .snoozed])
+        #expect(Rail.lists == [.toReply, .pinned, .snoozed, .drafts])
+        #expect(Rail.lists.map(\.title) == ["To reply", "Pinned", "Snoozed", "Drafts"])
+        #expect(Rail.lists.map(\.icon) == [.toReply, .pinned, .snoozed, .drafts])
         // Each its own stack.
-        #expect(Rail.lists.map(\.destination) == [.toReply, .pinned, .snoozed])
+        #expect(Rail.lists.map(\.destination) == [.toReply, .pinned, .snoozed, .drafts])
     }
 
     @Test func aRailListChosenLeavesNoTabChosenAndTheReverse() {
@@ -44,8 +44,8 @@ struct RailPlacesTests {
 
     @Test func noStackOffersAWayBackToAnother() {
         let origins: [Place] = [
-            .tab(.home), .tab(.reads), .tab(.receipts), .tab(.notifications), .toReply, .pinned, .snoozed, .screening,
-            .settings,
+            .tab(.home), .tab(.reads), .tab(.receipts), .tab(.notifications), .toReply, .pinned, .snoozed, .drafts,
+            .screening, .settings,
         ]
         for origin in origins {
             var nav = Navigation(place: origin)

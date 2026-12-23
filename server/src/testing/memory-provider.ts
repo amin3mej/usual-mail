@@ -90,6 +90,12 @@ export class MemoryMailbox {
   failSend: string | null = null;
   /** A note `send` adds to its result, as a provider does when no copy was saved to Sent. */
   sendNote: string | null = null;
+  /** Held until resolved before each `send` goes on, so a test can look at a mail on its way out. */
+  sendGate: Promise<void> | null = null;
+  /** A "gmail" mailbox's own list of the addresses it sends from (Gmail's "Send mail as"). Default: its own, no name. */
+  sendAs: Address[] | null = null;
+  /** Reading that list fails with this, while the mailbox syncs as usual. */
+  failSendAs: string | null = null;
 
   #seq = 0;
   #next = 0;
@@ -339,6 +345,15 @@ export class MemoryMailbox {
     const failure = this.failSync ?? this.failSend;
     if (failure) throw new Error(failure);
     this.sent.push(structuredClone(message));
+    const attachments = (message.files ?? []).map((file) => ({
+      id: this.#id("part"),
+      filename: file.filename,
+      mimeType: file.mimeType,
+      size: file.content.byteLength,
+      inline: file.contentId !== undefined,
+      ...(file.contentId !== undefined && { contentId: file.contentId }),
+      data: file.content,
+    }));
     const sent = this.deliver({
       from: message.from,
       to: message.to,
@@ -346,6 +361,8 @@ export class MemoryMailbox {
       bcc: message.bcc,
       subject: message.subject,
       text: message.text,
+      ...(message.html !== undefined && { html: message.html }),
+      attachments,
       ...(message.inReplyTo !== undefined && { inReplyTo: message.inReplyTo }),
       ...(message.references !== undefined && { references: message.references }),
       ...(message.threadKey !== undefined && { threadKey: message.threadKey }),
@@ -353,7 +370,12 @@ export class MemoryMailbox {
       seen: true,
       placement: { inInbox: false },
     });
-    return this.sendNote ? { messageId: sent.messageId!, note: this.sendNote } : { messageId: sent.messageId! };
+    const content = {
+      text: message.text,
+      ...(message.html !== undefined && { html: message.html }),
+      attachments: attachments.map(({ filename, mimeType, size }) => ({ filename, mimeType, size })),
+    };
+    return { messageId: sent.messageId!, content, ...(this.sendNote && { note: this.sendNote }) };
   }
 
   fetchAttachment(ref: string, attachmentId: string): Uint8Array {

@@ -113,6 +113,12 @@ export interface HostLimits {
    * between chunks, instead of inside `start()`. A search still waits until what is stale is indexed. Node: false.
    */
   searchInBackground?: boolean;
+  /**
+   * The most the files of one draft may weigh together, in bytes, the forwarded mail's included
+   * (`ServerInfo.sending`, docs/contract-sending.md): all of them, encoded, are held at once as the mail goes out. Node:
+   * 25 MB, what Gmail takes in one mail.
+   */
+  draftFileBytes?: number;
 }
 
 /** Node's values for the limits a host leaves out; `keptPictureChars` left out keeps the shared plans. */
@@ -122,6 +128,7 @@ export const NODE_LIMITS: Required<Omit<HostLimits, "keptPictureChars">> = {
   searchChunk: 100,
   searchInBackground: false,
   searchReadChars: 4_000_000,
+  draftFileBytes: 25 * 1024 * 1024,
 };
 
 export interface Host {

@@ -504,7 +504,7 @@ export class FakeMailService implements MailService {
     this.enter("listDrafts", caller, [query]);
     if (query.inboxId) this.inbox(caller, query.inboxId);
     const drafts = this.drafts
-      .filter((draft) => this.sees(caller, draft.inboxId) && (draft.state === "draft" || draft.state === "failed"))
+      .filter((draft) => this.sees(caller, draft.inboxId) && ["draft", "queued", "failed"].includes(draft.state))
       .filter((draft) => !query.inboxId || draft.inboxId === query.inboxId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
     return page(drafts, query);
@@ -552,6 +552,29 @@ export class FakeMailService implements MailService {
     this.enter("sendDraft", caller, [id]);
     this.personOnly(caller, "send");
     throw new ServiceError("invalid", "The fake doesn't send.");
+  }
+  async unsendDraft(caller: Caller, id: Id): Promise<Draft> {
+    this.enter("unsendDraft", caller, [id]);
+    this.personOnly(caller, "take a send back");
+    throw new ServiceError("invalid", "The fake doesn't send.");
+  }
+  // The connector has no tool for a draft's files or for looking people up.
+  async addDraftFile(caller: Caller, id: Id): Promise<never> {
+    this.enter("addDraftFile", caller, [id]);
+    throw new ServiceError("invalid", "The fake holds no files.");
+  }
+  async removeDraftFile(caller: Caller, id: Id): Promise<never> {
+    this.enter("removeDraftFile", caller, [id]);
+    throw new ServiceError("invalid", "The fake holds no files.");
+  }
+  async draftFile(caller: Caller, id: Id): Promise<never> {
+    this.enter("draftFile", caller, [id]);
+    throw new ServiceError("invalid", "The fake holds no files.");
+  }
+  async people(caller: Caller): Promise<never> {
+    this.enter("people", caller, []);
+    this.personOnly(caller, "look up whom to write to");
+    throw new ServiceError("invalid", "The fake knows nobody.");
   }
 
   // Person only, and not an agent's to call: the connector has no tool for either.

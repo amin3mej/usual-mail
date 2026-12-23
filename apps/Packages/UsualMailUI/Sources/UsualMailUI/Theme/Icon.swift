@@ -67,6 +67,20 @@ enum Icon: String, CaseIterable, Sendable {
     // Search's Ask, a sentence turned into filters by the server's AI (2026-11-20), drawn from the same free set
     // (`SparklesIcon`).
     case ask = "sparkles"
+    // Writing mail (2026-12-23), drawn from the same free set: writing one (`PencilEdit02Icon`), answering
+    // (`ArrowTurnBackwardIcon`, `MailReplyAll01Icon`), Drafts (`NoteEditIcon`), sending later (`Clock01Icon`), an x
+    // (`Cancel01Icon`), a reply's locked address (`SquareLock01Icon`), files (`Image01Icon`, `File01Icon`) and what
+    // went wrong (`AlertCircleIcon`).
+    case write = "pencil-edit-02"
+    case reply = "arrow-turn-backward"
+    case replyAll = "mail-reply-all-01"
+    case drafts = "note-edit"
+    case sendLater = "clock-01"
+    case close = "cancel-01"
+    case lock = "square-lock-01"
+    case image = "image-01"
+    case file = "file-01"
+    case alert = "alert-circle"
 
     /// A profile's icon: the one its inbox chose.
     init(_ icon: InboxIcon) {

@@ -10,7 +10,8 @@ import Synchronization
 /// who decided, and its undo makes the person the decider; `allow_sender` lets in every screened thread of the sender
 /// in that inbox; Handled holds rules', agents' and the AI's records, carries trashed threads and leaves silent records
 /// out unless asked (and with `attentionOnly` gives what needs a look); a sent draft without a note isn't kept; a
-/// paused inbox answers `conflict` to sending, files and syncs; new credentials make an inbox `connecting`; a wrong
+/// paused inbox answers `conflict` to sending, files and syncs; drafts, held sends and their files are in
+/// `SampleServer+Sending`; new credentials make an inbox `connecting`; a wrong
 /// pairing code is `unauthorized`; the sample's sender pictures are drawn PNGs (`SampleServer+Avatars`); `block_sender`
 /// adds the sender to the blocked senders, and unsubscribing answers a request (`SampleServer+Senders`). The counts and the AI's status are the state's own (tests change them); a settings
 /// patch is kept, and its key never comes back. Tests can make one route fail once, hold every answer back until a
@@ -42,6 +43,12 @@ final class SampleServer: HTTPTransport {
         var sendRefusal: String?
         /// Set to make a send that works carry this note.
         var sendNote: String?
+        /// The people `GET /v1/people` picks from (`SampleServer+Sending`).
+        var people: [Person] = []
+        /// The most a mail's files may weigh, as `GET /v1/info` says.
+        var maxFilesBytes = 25_000_000
+        /// The bytes of the files put on drafts, by file.
+        var uploads: [String: Data] = [:]
         /// The event streams the next connections to `GET /v1/events` get, in order; with none left a connection fails.
         var streams: [StreamFeed] = []
         /// How many connections to `GET /v1/events` have been tried.
@@ -195,13 +202,16 @@ final class SampleServer: HTTPTransport {
             return values
         }
 
+        if let reply = try sendingReply(method: method, parts: parts, query: query, request: request) { return reply }
         if route("GET v1/codes/recent") != nil {
             let (code, link) = state.withLock { ($0.recentCode, $0.recentLink) }
             return .json(RecentCodeAnswer(code: code, link: link, now: data.now))
         } else if route("GET v1/info") != nil {
-            let (owner, providers) = state.withLock { ($0.ownerInfo, $0.providers) }
+            let (owner, providers, most) = state.withLock { ($0.ownerInfo, $0.providers, $0.maxFilesBytes) }
             return .json(
-                ServerInfo(name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner, providers: providers))
+                ServerInfo(
+                    name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner, providers: providers,
+                    sending: SendingInfo(maxFilesBytes: most)))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = sendersReply(method: method, parts: parts) {
@@ -321,19 +331,6 @@ final class SampleServer: HTTPTransport {
                 SearchResult(
                     items: page.items.map { SearchHit(thread: $0) }, nextCursor: page.nextCursor,
                     understood: SearchUnderstood(filters: SearchFilters(inboxIds: inboxIds), text: query["q"] ?? "")))
-        } else if route("GET v1/drafts") != nil {
-            return .json(Page(items: data.drafts.filter { [.draft, .failed].contains($0.state) }))
-        } else if route("POST v1/drafts") != nil {
-            return .json(saveDraft(try MailJSON.decoder().decode(DraftInput.self, from: body)))
-        } else if let id = route("POST v1/drafts/:id/send")?.first {
-            if paused(data.drafts.first { $0.id == id }?.inboxId) {
-                return .error("conflict", "This inbox is paused, so it can't send mail. Resume it first.", status: 409)
-            }
-            guard let draft = sendDraft(id) else { return .error("not_found", "No draft", status: 404) }
-            return .json(draft)
-        } else if let id = route("DELETE v1/drafts/:id")?.first {
-            state.withLock { $0.data.drafts.removeAll { $0.id == id } }
-            return .noContent
         } else if route("GET v1/briefs/latest") != nil {
             return .json(data.brief)
         } else if let id = route("GET v1/briefs/:id")?.first {
@@ -462,45 +459,6 @@ final class SampleServer: HTTPTransport {
                 }
             }
             return ActResult(records: records, threads: threads)
-        }
-    }
-
-    private func saveDraft(_ input: DraftInput) -> Draft {
-        state.withLock { state in
-            let id =
-                input.id
-                ?? {
-                    state.nextID += 1
-                    return "drf_\(state.nextID)"
-                }()
-            let existing = state.data.drafts.first { $0.id == id }
-            let draft = Draft(
-                id: id, inboxId: input.inboxId, threadId: input.threadId, inReplyToMessageId: input.inReplyToMessageId,
-                to: input.to, cc: input.cc ?? [], bcc: input.bcc ?? [], subject: input.subject, body: input.body,
-                createdBy: existing?.createdBy ?? .person(deviceId: "dev_test"), state: .draft,
-                updatedAt: state.data.now, version: (existing?.version ?? 0) + 1)
-            state.data.drafts.removeAll { $0.id == id }
-            state.data.drafts.append(draft)
-            return draft
-        }
-    }
-
-    private func sendDraft(_ id: String) -> Draft? {
-        state.withLock { state in
-            guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else { return nil }
-            if let refusal = state.sendRefusal {
-                state.data.drafts[index].state = .failed
-                state.data.drafts[index].error = refusal
-            } else {
-                state.data.drafts[index].state = .sent
-                state.data.drafts[index].error = nil
-                state.data.drafts[index].note = state.sendNote
-            }
-            state.data.drafts[index].version += 2  // sending, then sent or failed, in one answer
-            let draft = state.data.drafts[index]
-            // A sent draft without a note isn't kept.
-            if !draft.isKept { state.data.drafts.remove(at: index) }
-            return draft
         }
     }
 

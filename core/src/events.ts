@@ -5,7 +5,8 @@
  */
 import type { AiSettings, AiStatus } from "./ai.ts";
 import type { RecentCode, RecentLink } from "./codes.ts";
-import type { ActionRecord, BlockedSender, Counts, Draft, Id, Inbox, IsoTime, Rule, Thread } from "./domain.ts";
+import type { ActionRecord, BlockedSender, Counts, Id, Inbox, IsoTime, Rule, Thread } from "./domain.ts";
+import type { Draft } from "./sending.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 
 export type MailEvent =

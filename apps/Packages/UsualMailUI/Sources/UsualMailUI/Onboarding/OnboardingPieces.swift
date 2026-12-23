@@ -82,31 +82,47 @@ struct StepField: View {
     var prompt = ""
     @Binding var text: String
     var secure = false
+    /// A person's or a company's name, whose words start with capitals.
+    var names = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(Theme.sans(10, weight: .medium))
                 .foregroundStyle(Theme.secondary)
-            Group {
-                if secure {
-                    SecureField(label, text: $text, prompt: Text(prompt))
-                } else {
-                    TextField(label, text: $text, prompt: Text(prompt))
-                        .autocorrectionDisabled()
-                        // An address, a pairing code and a key are typed as they are.
-                        #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                        #endif
-                }
-            }
-            .labelsHidden()
-            .textFieldStyle(.plain)
-            .font(Theme.sans(12))
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+            StepInput(label: label, prompt: prompt, text: $text, secure: secure, names: names)
         }
+    }
+}
+
+/// The white box of a `StepField`, without its label over it: for a row of several, which say what they are inside.
+struct StepInput: View {
+    let label: String
+    /// What it shows while empty; its label when left out.
+    var prompt: String?
+    @Binding var text: String
+    var secure = false
+    var names = false
+
+    var body: some View {
+        Group {
+            if secure {
+                SecureField(label, text: $text, prompt: Text(prompt ?? label))
+            } else {
+                TextField(label, text: $text, prompt: Text(prompt ?? label))
+                    .autocorrectionDisabled()
+                    // An address, a pairing code and a key are typed as they are.
+                    #if os(iOS)
+                        .textInputAutocapitalization(names ? .words : .never)
+                    #endif
+            }
+        }
+        .labelsHidden()
+        .textFieldStyle(.plain)
+        .font(Theme.sans(12))
+        .padding(.horizontal, 12)
+        .frame(height: 32)
+        .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

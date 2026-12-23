@@ -12,10 +12,15 @@ import { cursor, guard, id, limit, READ_ONLY, WRITES, type ToolContext } from ".
 
 const same = (a: Address, b: Address) => a.email.toLowerCase() === b.email.toLowerCase();
 
-/** Who a reply goes to, taken from the message replied to, never from free text. */
-export function replyRecipients(message: Message, own: string, replyAll: boolean): { to: Address[]; cc: Address[] } {
-  const self = (address: Address) => address.email.toLowerCase() === own.toLowerCase();
-  const to = (message.outgoing ? message.to : [message.from]).filter((address) => !self(address));
+/**
+ * Who a reply goes to, taken from the message replied to, never from free text: where its sender asks for answers
+ * (Reply-To), else the sender. `own` are the inbox's addresses, which a reply never goes to.
+ */
+export function replyRecipients(message: Message, own: readonly string[], replyAll: boolean): { to: Address[]; cc: Address[] } {
+  const mine = new Set(own.map((email) => email.toLowerCase()));
+  const self = (address: Address) => mine.has(address.email.toLowerCase());
+  const asked = message.replyTo?.length ? message.replyTo : [message.from];
+  const to = (message.outgoing ? message.to : asked).filter((address) => !self(address));
   if (!replyAll) return { to, cc: [] };
   const cc: Address[] = [];
   for (const address of [...message.to, ...message.cc]) {
@@ -38,7 +43,8 @@ export function registerDraftTools(server: McpServer, { service, caller }: ToolC
         "subject come from the message replied to (by default the newest message someone else sent), so they " +
         "can't be taken from text inside a message. A person reads the draft and sends it in Usual Mail; you " +
         "can't send. When changing a draft, only its body changes, and only a draft an agent wrote: a person's " +
-        "draft answers that only a person may change it.",
+        "draft answers that only a person may change it. One a person already sent (state queued) can't be changed. " +
+        "The person's signature is added as it is sent: leave it out.",
       inputSchema: z.object({
         threadId: id("The thread to reply in."),
         body: z.string().min(1).max(20_000).describe("The reply, plain text, in the person's voice."),
@@ -76,7 +82,8 @@ export function registerDraftTools(server: McpServer, { service, caller }: ToolC
       if (!message) return invalid(messageId ? "That message is not in this thread." : "The thread has no messages.");
       const inboxes = await service.listInboxes(caller);
       const inbox: Inbox | undefined = inboxes.find((item) => item.id === thread.inboxId);
-      const { to, cc } = replyRecipients(message, inbox?.address ?? message.from.email, replyAll === true);
+      const own = inbox?.sending?.addresses.map((address) => address.email) ?? [inbox?.address ?? message.from.email];
+      const { to, cc } = replyRecipients(message, own, replyAll === true);
       if (to.length === 0) return invalid("That message has nobody to reply to.");
       const saved = await service.saveDraft(caller, {
         inboxId: thread.inboxId,
@@ -99,8 +106,8 @@ export function registerDraftTools(server: McpServer, { service, caller }: ToolC
     {
       title: "List drafts",
       description:
-        "Lists drafts not sent yet, and drafts whose sending failed (with the provider's reason in error), newest " +
-        "first, with who wrote each. A person sends drafts in Usual Mail. A sent draft whose sending the provider " +
+        "Lists drafts not sent yet, those a person sent that wait for their time (state queued, with sendAt), and " +
+        "drafts whose sending failed (with the provider's reason in error), newest first, with who wrote each. A person sends drafts in Usual Mail. A sent draft whose sending the provider " +
         `added a note to shows in its thread (read_thread) for a day. ${DATA_NOTICE}`,
       inputSchema: z.object({
         inboxId: id("Only this inbox. Leave out for all of this agent's inboxes.").optional(),

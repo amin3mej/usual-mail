@@ -139,6 +139,7 @@ extension SampleServer {
             inbox.guide = patch.guide ?? inbox.guide
             inbox.agentAccess = patch.agentAccess ?? inbox.agentAccess
             inbox.icon = patch.icon ?? inbox.icon
+            if let change = patch.sending { inbox.sending = Self.sending(change, for: inbox) }
             let wasPaused = inbox.status == .paused
             if let paused = patch.paused, paused != wasPaused {
                 inbox.status = paused ? .paused : .connecting

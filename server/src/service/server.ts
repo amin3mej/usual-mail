@@ -33,6 +33,8 @@ import {
   type Counts,
   type Device,
   type Draft,
+  type DraftFile,
+  type DraftFileInput,
   type DraftInput,
   type GoogleClientInput,
   type GoogleClientSaved,
@@ -59,6 +61,8 @@ import {
   type PairingCodeInput,
   type PairInput,
   type PairResult,
+  type PeopleQuery,
+  type Person,
   type RemoteSearchResult,
   type Rule,
   type RuleDraft,
@@ -66,6 +70,7 @@ import {
   type SearchAskResult,
   type SearchQuery,
   type SearchResult,
+  type SendInput,
   type RuleSource,
   type ServerInfo,
   type Stack,
@@ -102,7 +107,8 @@ import { askSearch } from "../search/ask.ts";
 import { SearchIndex } from "../search/indexer.ts";
 import { searchLocal } from "../search/local.ts";
 import * as remote from "../search/remote.ts";
-import { sentKey } from "../sync/identity.ts";
+import { people } from "../sending/people.ts";
+import * as sending from "../sending/queue.ts";
 import { errorMessage, iso } from "../util.ts";
 import * as acting from "./act.ts";
 import { canSee, isPerson, loadAccessCache, mayRead, requirePerson } from "./access.ts";
@@ -202,8 +208,8 @@ export class MailServer implements MailService {
    */
   async start(options: { signal?: AbortSignal } = {}): Promise<void> {
     const { signal } = options;
-    await this.#ctx.lock.run(() => drafts.failStoppedSends(this.#ctx));
-    await this.#ctx.lock.run(() => drafts.pruneSentIds(this.#ctx));
+    await this.#ctx.lock.run(() => sending.failStoppedSends(this.#ctx));
+    await this.#ctx.lock.run(() => sending.pruneSentIds(this.#ctx));
     // Since when the AI's usage is kept (the first start with it), and hours older than 90 days dropped.
     await this.#ctx.lock.run(async () => {
       await startUsage(this.#ctx);
@@ -244,7 +250,12 @@ export class MailServer implements MailService {
     return this.#search.current();
   }
 
-  /** Resolves once no sync, write-back or come-back work is queued or running. */
+  /** The most the files of one draft may weigh together, in bytes (`ServerInfo.sending`). */
+  get maxFilesBytes(): number {
+    return this.#ctx.limits.draftFileBytes;
+  }
+
+  /** Resolves once no sync, write-back, come-back or sending work is queued or running. */
   whenIdle(): Promise<void> {
     return this.#engine.idle();
   }
@@ -311,6 +322,7 @@ export class MailServer implements MailService {
       owner: await owner.ownerInfo(ctx),
       providers: ctx.providers.kinds(),
       tasks: true,
+      sending: { maxFilesBytes: ctx.limits.draftFileBytes },
     };
   }
 
@@ -514,20 +526,28 @@ export class MailServer implements MailService {
     return this.#ctx.lock.run(() => drafts.deleteDraft(this.#ctx, caller, id));
   }
 
-  async sendDraft(caller: Caller, id: Id): Promise<Draft> {
-    const ctx = this.#ctx;
-    const { draft, message } = await ctx.lock.run(() => drafts.startSending(ctx, caller, id));
-    let outcome: { error: unknown } | { note?: string; sentKey?: string };
-    try {
-      const sent = await (await ctx.hooks.provider(draft.inboxId)).send(message);
-      outcome = { sentKey: await sentKey(message, sent.messageId), ...(sent.note && { note: sent.note }) };
-    } catch (error) {
-      outcome = { error };
-    }
-    const result = await ctx.lock.run(() => drafts.finishSending(ctx, draft, outcome));
-    // The sent message joins its thread at the next sync.
-    if (result.state === "sent") ctx.hooks.requestSync(draft.inboxId);
-    return result;
+  sendDraft(caller: Caller, id: Id, input?: SendInput): Promise<Draft> {
+    return sending.sendDraft(this.#ctx, caller, id, input);
+  }
+
+  unsendDraft(caller: Caller, id: Id): Promise<Draft> {
+    return this.#ctx.lock.run(() => sending.unsendDraft(this.#ctx, caller, id));
+  }
+
+  addDraftFile(caller: Caller, id: Id, file: DraftFileInput): Promise<Draft> {
+    return this.#ctx.lock.run(() => drafts.addDraftFile(this.#ctx, caller, id, file));
+  }
+
+  removeDraftFile(caller: Caller, id: Id, fileId: Id): Promise<Draft> {
+    return this.#ctx.lock.run(() => drafts.removeDraftFile(this.#ctx, caller, id, fileId));
+  }
+
+  draftFile(caller: Caller, id: Id, fileId: Id): Promise<{ file: DraftFile; content: Uint8Array }> {
+    return drafts.draftFile(this.#ctx, caller, id, fileId);
+  }
+
+  people(caller: Caller, query: PeopleQuery): Promise<Person[]> {
+    return people(this.#ctx, caller, query);
   }
 
   // --- The server's AI ------------------------------------------------------------------------------------

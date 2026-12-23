@@ -199,7 +199,7 @@ export async function takeHeldCopy(ctx: Ctx, row: MessageRow): Promise<(Provider
  * The key a message the server sent is remembered by: its Message-ID with a hash of everything the content
  * fingerprint reads but the date (who it was from and to, its subject, text, HTML and attachments), so a copy that
  * comes back counts only when it is exactly what was sent: not the Message-ID reused with other recipients or words,
- * nor with HTML or attachments added to a message sent as text only. The Message-ID ties it to that one sending.
+ * nor with other HTML or files. The Message-ID ties it to that one sending.
  */
 export async function sentKey(m: Omit<Content, "date" | "attachments"> & { attachments?: Content["attachments"] }, messageId: string): Promise<string> {
   const hash = await sha256(JSON.stringify(contentParts(m, null)));

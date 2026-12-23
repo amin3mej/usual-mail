@@ -21,6 +21,7 @@ export type AttachmentRow = typeof schema.attachments.$inferSelect;
 export type ActionRow = typeof schema.actions.$inferSelect;
 export type RuleRow = typeof schema.rules.$inferSelect;
 export type DraftRow = typeof schema.drafts.$inferSelect;
+export type DraftFileRow = typeof schema.draftFiles.$inferSelect;
 export type BriefRow = typeof schema.briefs.$inferSelect;
 export type DeviceRow = typeof schema.devices.$inferSelect;
 export type OwnerRow = typeof schema.owner.$inferSelect;

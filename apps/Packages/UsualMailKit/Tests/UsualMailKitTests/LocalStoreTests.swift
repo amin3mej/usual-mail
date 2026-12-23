@@ -73,7 +73,7 @@ struct LocalStoreQueryTests {
             ])
     }
 
-    @Test func draftsAreThoseInDraftOrFailed() async throws {
+    @Test func draftsAreThoseNotSentYet() async throws {
         let store = try await LocalStore.sample()
         var failed = sample.drafts[0]
         failed.id = "drf_failed"
@@ -90,9 +90,9 @@ struct LocalStoreQueryTests {
         gone.note = nil  // the server doesn't keep a sent draft without a note
         let written = [failed, sent, gone]
         try await store.write { try $0.upsert(drafts: written) }
-        #expect(try await store.drafts().map(\.id) == ["drf_failed", "drf_1"])
+        #expect(try await store.drafts().map(\.id) == ["drf_failed", "drf_3", "drf_1", "drf_4"])
         // Harbor & Pine's sent drf_2 is in its thread, never in the list.
-        #expect(try await store.drafts(inboxId: "inb_harbor").isEmpty)
+        #expect(try await store.drafts(inboxId: "inb_harbor").map(\.id) == ["drf_4"])
         #expect(try await store.detail(threadId: "thr_7")?.drafts.map(\.id) == ["drf_2"])
         // The thread keeps its drafts and a sent one with a note; one without a note isn't kept at all.
         #expect(
@@ -115,7 +115,8 @@ struct LocalStoreQueryTests {
         #expect(lists.proposals(inbox: nil).map(\.id) == ["act_4"])
         #expect(lists.home(inbox: "inb_personal").map(\.id) == ["thr_12"])
         #expect(lists.screening(inbox: "inb_harbor").isEmpty)
-        #expect(lists.drafts.map(\.id) == ["drf_1"])
+        #expect(lists.drafts.map(\.id) == ["drf_3", "drf_1", "drf_4"])
+        #expect(lists.drafts(inbox: "inb_harbor").map(\.id) == ["drf_4"])
         #expect(lists.brief == sample.brief)
         #expect(lists.thread(id: "thr_10")?.stack == .setAside)
     }
@@ -250,9 +251,10 @@ struct LocalStoreRoundTripTests {
         }
         #expect(
             try await store.rules(inboxId: "inb_northwind") == sample.rules.filter { $0.inboxId == "inb_northwind" })
-        #expect(try await store.drafts() == sample.drafts.filter { [.draft, .failed].contains($0.state) })
+        #expect(
+            try await store.drafts()
+                == ["drf_3", "drf_1", "drf_4"].compactMap { id in sample.drafts.first { $0.id == id } })
         #expect(try await store.draft(id: "drf_2") == sample.drafts.first { $0.id == "drf_2" })
-        #expect(try await store.drafts(inboxId: "inb_harbor").isEmpty)
         let detail = try #require(try await store.detail(threadId: "thr_1"))
         #expect(detail == sample.detail(threadId: "thr_1"))
         #expect(try await store.actions(threadId: "thr_3").map(\.id) == ["act_2", "act_1"])
@@ -322,7 +324,7 @@ struct LocalStoreRoundTripTests {
         #expect(try await store.thread(id: "thr_1") == nil)
         #expect(try await store.detail(threadId: "thr_1") == nil)
         #expect(try await store.rules(inboxId: "inb_northwind").isEmpty)
-        #expect(try await store.drafts().isEmpty)
+        #expect(try await store.drafts().map(\.id) == ["drf_4"])  // Harbor & Pine's
         #expect(
             try await store.handled(includeSilent: true).map(\.record.id) == [
                 "act_4", "act_11", "act_8", "act_10", "act_17", "act_21", "act_18",
@@ -344,7 +346,7 @@ struct LocalStoreReconcileTests {
             inboxes: data.inboxes, openThreads: open, openThreadsComplete: true,
             listedThreads: open.filter { $0.stack != nil || $0.isWaiting(at: data.now) }, handled: handled,
             proposals: handled.filter { $0.record.state == .proposed }, proposalsComplete: true,
-            drafts: data.drafts.filter { [.draft, .failed].contains($0.state) }, draftsComplete: true,
+            drafts: data.drafts.filter { [.draft, .queued, .failed].contains($0.state) }, draftsComplete: true,
             // As ServerFetch does: every inbox gets an entry, empty when it has no rules.
             rules: Dictionary(
                 uniqueKeysWithValues: data.inboxes.map { inbox in
@@ -388,6 +390,20 @@ struct LocalStoreReconcileTests {
         #expect(try await store.latestBrief() == sample.brief)
     }
 
+    @Test func aDraftStoredAsBeingSentGoesOnceTheServerListsItNoMore() async throws {
+        let store = try await LocalStore.sample()
+        var going = sample.drafts[0]
+        going.state = .sending
+        going.version += 1
+        let stored = going
+        try await store.write { try $0.upsert(drafts: [stored]) }
+        // The events that said it was sent were missed: the list lacks it. A sent one with a note stays its day.
+        let fresh = snapshot { data in data.drafts.removeAll { $0.id == "drf_1" } }
+        try await store.write { try $0.reconcile(fresh) }
+        #expect(try await store.draft(id: "drf_1") == nil)
+        #expect(try await store.draft(id: "drf_2") != nil)
+    }
+
     @Test func anAnsweredProposalLeavesEvenWhenNotListed() async throws {
         let store = try await LocalStore.sample()
         let fresh = snapshot { data in data.actions.removeAll { $0.id == "act_4" } }
@@ -407,7 +423,7 @@ struct LocalStoreReconcileTests {
         try await store.write { try $0.reconcile(partial) }
         #expect(try await store.thread(id: "thr_2") != nil)
         #expect(try await store.action(id: "act_4") != nil)
-        #expect(try await store.drafts().count == 1)
+        #expect(try await store.drafts().count == 3)
     }
 
     @Test func whatChangedMeanwhileIsNotRemovedForBeingMissing() async throws {

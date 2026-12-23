@@ -3,15 +3,22 @@ import UsualMailKit
 
 /// What the capsules on the right do while a mail is open.
 enum BarAction: CaseIterable, Hashable, Sendable {
-    case replyLater, pin, snooze, archive, more, letIn, block
+    case reply, replyLater, pin, snooze, archive, more, letIn, block
 
     /// A mail opened from a tab or one of the pages that hide the tabs.
     static let mailActions: [BarAction] = [.replyLater, .pin, .snooze, .archive, .more]
+
+    /// The same, answering it first where it can be answered (`Answer`) and the row has room.
+    static func mailActions(reply: Bool) -> [BarAction] {
+        reply ? [.reply] + mailActions : mailActions
+    }
+
     /// A mail opened from Screening, from someone not yet let in.
     static let screeningActions: [BarAction] = [.letIn, .block, .more]
 
     var icon: Icon {
         switch self {
+        case .reply: .reply
         case .replyLater: .toReply
         case .pin: .pinned
         case .snooze: .snoozed
@@ -24,6 +31,7 @@ enum BarAction: CaseIterable, Hashable, Sendable {
 
     var title: String {
         switch self {
+        case .reply: "Reply"
         case .replyLater: "Reply later"
         case .pin: "Pin"
         case .snooze: "Snooze"
@@ -39,7 +47,7 @@ enum BarAction: CaseIterable, Hashable, Sendable {
         self == .block ? "Block sender" : title
     }
 
-    /// The action itself; snooze and more open a menu first.
+    /// The action itself; snooze and more open a menu first, and reply the composer.
     var input: ActionInput? {
         switch self {
         case .replyLater: .stack(.replyLater)
@@ -47,7 +55,7 @@ enum BarAction: CaseIterable, Hashable, Sendable {
         case .archive: .done
         case .letIn: .allowSender
         case .block: .blockSender
-        case .snooze, .more: nil
+        case .reply, .snooze, .more: nil
         }
     }
 

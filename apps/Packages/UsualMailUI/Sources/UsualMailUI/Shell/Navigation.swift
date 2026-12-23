@@ -1,12 +1,13 @@
 /// A sidebar destination, each its own stack (owner's words of 2026-11-20: "the stuff from sidebar will each be their
 /// own stack"): the mail stack, entered by choosing a profile in the switcher, with the four tabs and Screening; To
-/// reply, Pinned, Snoozed, the Inbox page and Settings, each entered by its rail button. Search isn't one: it opens
-/// over whichever shows.
+/// reply, Pinned, Snoozed, Drafts, the Inbox page and Settings, each entered by its rail button. Search isn't one: it
+/// opens over whichever shows.
 enum Destination: CaseIterable, Hashable, Sendable {
     case mail
     case toReply
     case pinned
     case snoozed
+    case drafts
     case inbox
     case settings
 }
@@ -20,6 +21,7 @@ extension Place {
         case .toReply: .toReply
         case .pinned: .pinned
         case .snoozed: .snoozed
+        case .drafts: .drafts
         case .inbox: .inbox
         case .settings: .settings
         case .search: nil
@@ -30,9 +32,9 @@ extension Place {
 /// Where the window is (the coordinator's spec of 2026-11-20, from the owner's words of that day): which stack shows,
 /// what each stack holds, and search over it. Each stack keeps its state while the app runs, so coming back to one
 /// finds it as it was left: the mail stack its profile, its page (a tab or Screening) and its open mail; To reply,
-/// Pinned, Snoozed and the Inbox page their open mail; Settings its tab. No stack has a way back to another: their rail
-/// buttons and the switcher are the way between them. Search is the one exception: it opens over any stack, leaving
-/// that stack as it was, and its capsule goes back to it ("← Pinned").
+/// Pinned, Snoozed, Drafts and the Inbox page their open mail; Settings its tab. No stack has a way back to another:
+/// their rail buttons and the switcher are the way between them. Search is the one exception: it opens over any stack,
+/// leaving that stack as it was, and its capsule goes back to it ("← Pinned").
 struct Navigation: Equatable, Sendable {
     /// The stack showing, under search too.
     private(set) var destination: Destination
@@ -94,6 +96,7 @@ struct Navigation: Equatable, Sendable {
         case .toReply: .toReply
         case .pinned: .pinned
         case .snoozed: .snoozed
+        case .drafts: .drafts
         case .inbox: .inbox
         case .settings: .settings
         }
@@ -106,7 +109,7 @@ struct Navigation: Equatable, Sendable {
     }
 
     /// The profile that scopes what shows: the mail stack's, there and on search over it. Elsewhere none, so To reply,
-    /// Pinned, Snoozed, the Inbox page, Settings and search over them take every inbox.
+    /// Pinned, Snoozed, Drafts, the Inbox page, Settings and search over them take every inbox.
     var activeProfile: String? { destination == .mail ? profile : nil }
 
     /// What the switcher marks: the mail stack's profile while the mail stack shows, nothing otherwise.
@@ -134,7 +137,8 @@ struct Navigation: Equatable, Sendable {
     }
 
     /// A tab in the iPhone's row (`TabSet`): Home, Feed, Receipts, Notifications or Screening on the mail stack, which
-    /// is as it was left when the page is the one it had; To reply, Pinned, Snoozed or the Inbox page as a rail button.
+    /// is as it was left when the page is the one it had; To reply, Pinned, Snoozed, Drafts or the Inbox page as a rail
+    /// button.
     mutating func show(_ page: Place) {
         guard page.destination == .mail else { return press(page) }
         go(to: .mail)

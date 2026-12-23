@@ -72,9 +72,10 @@ The contract is split by subject. This page is the entry point.
 
 | Page | Holds |
 |---|---|
-| `docs/contract.md` (this page) | The mailbox as the main database, parts, words, who may do what, trust, lists and counts, tasks, actions and undo, rules and learning (how a new thread is sorted), triage by an outside agent, inboxes, drafts, briefs, REST, pairing and sign-in, changing the contract |
+| `docs/contract.md` (this page) | The mailbox as the main database, parts, words, who may do what, trust, lists and counts, tasks, actions and undo, rules and learning (how a new thread is sorted), triage by an outside agent, inboxes, briefs, REST, pairing and sign-in, changing the contract |
 | [`docs/contract-ai.md`](contract-ai.md) | The server's AI: jobs and settings, status, what it processes and when, first sync and history, what leaves the server, mail as untrusted input, records and correcting |
 | [`docs/contract-sync.md`](contract-sync.md) | Sync (noticing new mail, Gmail's push, the first sync, spam, changes made at the provider, paused inboxes), providers (what is written to the mailbox, labels, what a provider must do), and connecting Gmail by signing in with Google |
+| [`docs/contract-sending.md`](contract-sending.md) | Writing and sending: drafts, taking a send back and sending later, who a mail is from (addresses, names, signature), what goes out (replies, forwards, HTML beside text), files, whom to write to |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -147,8 +148,8 @@ The contract is split by subject. This page is the entry point.
   unscreened, let in or blocked together. A thread that holds only the mailbox's own mail has none.
 - **The mailbox's own mail** (`outgoing`): mail the provider says the mailbox sent (Gmail's SENT label, IMAP's Sent
   folder), or a copy of exactly what the server itself sent from that inbox (its Message-ID with the same From, To,
-  Cc, subject and text, and no HTML or attachments, since the server sends text only; such a copy lets nobody in). **Never because its From names the inbox:** anyone can write
-  that, so such mail is treated like anyone else's (screened, held back, summarized as the sender's words, shown with
+  Cc, subject, text, HTML and attachments; such a copy lets nobody in). **Never because its From names the inbox:**
+  anyone can write that, so such mail is treated like anyone else's (screened, held back, summarized as the sender's words, shown with
   its From rather than "You"), and the inbox's own address is never let in by itself (decided 2026-11-18). A copy
   first stored without evidence becomes the inbox's own when its Sent copy arrives ([sync](contract-sync.md#sync),
   "Which stored message new mail is"). Migration 0009, run once, forgot the inbox's own address where it had been let
@@ -275,7 +276,7 @@ A token belongs to a person's device or to an agent.
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
   answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), renaming
   Gmail's notifications label back or forward ([providers](contract-sync.md#providers)), sending a
-  draft, turning a rule on, changing or deleting a rule a person made, making
+  draft and taking a send back, asking whom to write to, turning a rule on, changing or deleting a rule a person made, making
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
   ([search](contract-search.md#asking-in-a-sentence)), listing the blocked senders and letting one in by address
@@ -343,7 +344,7 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
 | Handled | Records made by rules, agents and the server's AI, in the states asked for (default `proposed` and `applied`), without silent ones unless `includeSilent` is set. A record that failed or carries a note is never silent, so it is always included. With `attentionOnly`, only records that failed or carry an `error` or a `note`, whoever made them (a person's own refused write-back too), from every state unless `states` is given. Each row carries its thread, trashed or not | The record's `at` |
 | Triage queue | Threads in `unknown` that nobody has decided, that aren't done, and that the server's AI won't process: the AI's state isn't `working`, or the AI's answer for them was dropped (until incoming mail joins them). Age is no reason: the AI's history is all synced mail. Each with its newest message a person sees | `lastMessageAt`, oldest first: the default order reversed, so equal times by id, ascending |
 | Search | Threads the text and filters find ([search](contract-search.md)): full text over the subject, who wrote and who else is in it, every message's text, the summary, the AI's facts and attachment names; done, screened, waiting and blocked senders' threads included | With text, relevance first with recency a strong tie-break ([how results rank](contract-search.md#how-results-rank)); filters alone, `lastMessageAt` |
-| Drafts (`listDrafts`) | Drafts in state `draft` or `failed` | `updatedAt` |
+| Drafts (`listDrafts`) | Drafts in state `draft`, `queued` or `failed` | `updatedAt` |
 | Inboxes | The inboxes the caller may see | `position` |
 | Rules (`listRules`) | An inbox's rules | The order they were made |
 
@@ -775,21 +776,10 @@ mail is passed to a model, and how its decisions are recorded and corrected are 
 
 ## Drafts and sending
 
-- Anyone with access to an inbox may write drafts in it. A person may change or delete any draft; an agent only a
-  draft an agent wrote (`needs_person` otherwise).
-- Only a person may send. Sending goes `sending`, then `sent` or `failed` with `error`. A refused send is not
-  an error response: the call returns the draft in state `failed`.
-- **A draft left `sending` by a stop** (the server stopped between starting the send and the provider's answer)
-  becomes `failed` at the next start, with an `error` that says the server stopped while sending it, that it may
-  have gone out, and to check the Sent folder before sending it again. `draft.changed` carries it. It can then be
-  changed, deleted or sent again like any failed draft.
-- If the provider sends it but adds a note, for example that no copy was saved to Sent, the draft is `sent` with
-  `note`. **A sent draft with a note is kept for a day** from its `updatedAt` (when it was sent), so the note can be
-  shown: `thread(id)` includes it in `drafts`, and `draft.changed` carries it. Then it is deleted with
-  `draft.removed`.
-- **A sent draft without a note isn't kept:** `draft.changed` carries it as `sent`, then `draft.removed` follows.
-- `listDrafts` lists only `draft` and `failed`.
-- A sent reply appears in its thread at the next sync.
+Drafts, the address a mail goes out from, a send held so it can be taken back or sent later, files, forwarding and
+suggestions of whom to write to are in [contract-sending.md](contract-sending.md). Three rules to keep in mind here:
+**only a person sends;** **a reply goes out from the address the mail came to;** and **what the server holds for later
+it sends itself,** with every app closed.
 
 ## Briefs
 
@@ -839,7 +829,12 @@ version rises.**
 | `GET /v1/ai/disclosure` | none (`gateway=vercel`, `provider=openai` or `provider=anthropic`) | `AiDisclosure`: the words to show before saving a key for that service |
 | `GET /v1/ai/usage` | none (`tz=<IANA time zone>`, default `UTC`) | `AiUsage`: today, the last 7 and the last 30 days, by job and model |
 | `GET /v1/first-sync`, `PATCH /v1/first-sync` | none; `{ "days": n }` | `FirstSyncWindow` |
-| `DELETE` routes, `POST /v1/inboxes/:id/sync` | none | `204` |
+| `DELETE` routes, `POST /v1/inboxes/:id/sync` | none | `204`, except a draft's file: the `Draft` |
+| `POST /v1/drafts/:id/send` | none, or `SendInput` (`{ "undoSeconds"?, "at"?, "tz"? }`) | `Draft` ([sending](contract-sending.md)) |
+| `POST /v1/drafts/:id/unsend` | none | `Draft`, a `draft` again |
+| `POST /v1/drafts/:id/files?name=<name>` | the file's bytes, its type in `Content-Type` | `Draft` |
+| `GET /v1/drafts/:id/files/:fileId` | none | the file's bytes with its type |
+| `GET /v1/people` | none (`q`, `inboxId`, `limit`) | `Person[]`: whom to write to |
 | `GET /v1/messages/:id/attachments/:attachmentId` | none | the file's bytes with its type |
 | `GET /v1/messages/:id/pictures/:pictureId` | none | the picture's bytes, with the type read from them ([pictures from the web](contract-pictures.md)) |
 | `GET /v1/avatars/:id` | none | a sender picture's bytes: PNG, JPEG or WebP, kept for good ([sender pictures](contract-avatars.md)) |
@@ -945,7 +940,9 @@ version rises.**
   with the same expiry; an agent's code is never shown as a link.
 - **`GET /v1/info`** also answers `providers` (since 0.2.0): the kinds of mailbox this server connects, `imap` and
   `gmail` on Node, `gmail` alone on Cloudflare. An interface offers only those; a server that leaves it out is older
-  and takes both.
+  and takes both. And `sending` (since 0.4.0): `maxFilesBytes`, the most a mail's files may weigh together. A server
+  that leaves it out sends plain text at once from the inbox's own address only, so an interface then offers no writing
+  ([sending](contract-sending.md)).
 
 ### The owner's password
 

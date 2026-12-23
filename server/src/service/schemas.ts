@@ -1,7 +1,10 @@
 // Input shapes, checked by the service itself so every interface (REST now, the chat connector later) gets
 // the same answers. Valibot strips nothing silently: unknown fields in bodies are refused.
 
-import { CATEGORIES, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, ServiceError, STACKS, TASK_ACTION_LIMIT, TASK_KINDS, TRUST_LEVELS } from "@usualmail/core";
+import {
+  CATEGORIES, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
+  TASK_KINDS, TRUST_LEVELS, UNDO_SEND_MAX_SECONDS,
+} from "@usualmail/core";
 import type { TaskDue } from "@usualmail/core";
 import * as v from "valibot";
 
@@ -147,6 +150,11 @@ export const InboxPatchSchema = v.strictObject({
   agentAccess: v.optional(v.boolean()),
   paused: v.optional(v.boolean()),
   credentials: v.optional(v.unknown()),
+  sending: v.optional(v.strictObject({
+    name: v.optional(v.nullable(line(100))),
+    signature: v.optional(v.pipe(v.string(), v.maxLength(SIGNATURE_MAX_LENGTH, `A signature is at most ${SIGNATURE_MAX_LENGTH} characters`))),
+    aliases: v.optional(v.pipe(v.array(address), v.maxLength(SEND_ALIASES_MAX, `An inbox can have at most ${SEND_ALIASES_MAX} added addresses`))),
+  })),
 });
 
 export const ListQuerySchema = v.strictObject({
@@ -216,16 +224,34 @@ export const DecisionsSchema = v.pipe(
   v.maxLength(200),
 );
 
+const timeZone = v.pipe(v.string(), v.maxLength(64));
+
 export const DraftInputSchema = v.strictObject({
   id: v.optional(id),
   inboxId: id,
   threadId: v.optional(id),
   inReplyToMessageId: v.optional(id),
+  from: v.optional(v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email(), v.maxLength(320))),
   to: addresses,
   cc: v.optional(addresses),
   bcc: v.optional(addresses),
   subject: v.pipe(v.string(), v.maxLength(1000)),
   body: v.pipe(v.string(), v.maxLength(1_000_000)),
+  quote: v.optional(v.boolean()),
+  forwardOf: v.optional(id),
+});
+
+/** How to send a draft (docs/contract-sending.md). Both times together, and one too far ahead, are the service's own check. */
+export const SendInputSchema = v.strictObject({
+  at: v.optional(time),
+  undoSeconds: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(UNDO_SEND_MAX_SECONDS))),
+  tz: v.optional(timeZone),
+});
+
+export const PeopleQuerySchema = v.strictObject({
+  q: v.optional(v.pipe(v.string(), v.maxLength(200))),
+  inboxId: v.optional(id),
+  limit: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(50))),
 });
 
 export const BriefInputSchema = v.strictObject({

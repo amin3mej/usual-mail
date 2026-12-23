@@ -67,7 +67,7 @@ struct MailStoreLoadingTests {
         #expect(store.lists.waiting.map(\.id) == ["thr_9"])
         #expect(store.lists.threads(in: .otp, inbox: nil).map(\.id) == ["thr_15"])
         #expect(store.lists.brief == SampleData.bundled.brief)
-        #expect(store.lists.drafts.map(\.id) == ["drf_1"])
+        #expect(store.lists.drafts.map(\.id) == ["drf_3", "drf_1", "drf_4"])
         #expect(store.lists.stacks[.setAside]?.map(\.id) == ["thr_10"])
         // act_8 and the AI's records are silent: the refresh fetched them (includeSilent), and Handled leaves them
         // out until asked.

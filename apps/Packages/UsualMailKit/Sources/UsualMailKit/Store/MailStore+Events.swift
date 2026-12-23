@@ -35,9 +35,11 @@ extension MailStore {
             }
         case .draftChanged(let draft):
             // A sent draft without a note goes at once: the server doesn't keep it, and `draft.removed` follows.
+            follow(draft, before: try? await local.draft(id: draft.id))
             await write(RefreshKeep(drafts: [draft.id])) { try $0.upsert(drafts: [draft]) }
         case .draftRemoved(let draftId, _):
             // A sent draft's note at the end of its day, or a draft deleted or sent elsewhere.
+            followRemoval(of: draftId)
             await write(RefreshKeep(drafts: [draftId])) { try $0.deleteDraft(id: draftId) }
         case .ruleChanged(let rule):
             await write(RefreshKeep(rules: [rule.id])) { try $0.upsert(rules: [rule]) }

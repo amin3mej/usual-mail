@@ -308,10 +308,11 @@ public struct LocalWriter {
             }
         }
 
-        // The drafts list holds drafts and failed sends; one stored in those states that it lacks is gone.
+        // The drafts list holds drafts, planned ones and failed sends; one stored in those states that it lacks is
+        // gone. So is one stored as being sent, whose end this device missed (it is listed again if it failed).
         if snapshot.draftsComplete {
             let drafts = Set(snapshot.drafts.map(\.id)).union(keeping.drafts)
-            for id in try String.fetchAll(db, sql: "SELECT id FROM draft WHERE state IN ('draft', 'failed')")
+            for id in try String.fetchAll(db, sql: "SELECT id FROM draft WHERE state != 'sent'")
             where !drafts.contains(id) {
                 try deleteDraft(id: id)
             }

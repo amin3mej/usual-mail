@@ -23,7 +23,6 @@ import type {
   Counts,
   Device,
   DeviceKind,
-  Draft,
   Id,
   Inbox,
   InboxIcon,
@@ -49,6 +48,7 @@ import type { GoogleSignIn, GoogleSignInInput, GoogleSignInStart } from "./googl
 import type { GoogleClientInput, GoogleClientSaved } from "./google-client.ts";
 import type { GoogleSetup } from "./google-setup.ts";
 import type { RemoteSearchResult, SearchAskInput, SearchAskResult, SearchQuery, SearchResult } from "./search.ts";
+import type { Draft, DraftFile, DraftFileInput, DraftInput, InboxSendingPatch, PeopleQuery, Person, SendInput } from "./sending.ts";
 
 /** Who is calling. Built by the server from the caller's token. */
 export interface Caller {
@@ -99,6 +99,8 @@ export interface ConnectInboxInput {
  */
 export type InboxPatch = Partial<Pick<Inbox, "name" | "color" | "icon" | "position" | "trust" | "guide" | "agentAccess">> & {
   paused?: boolean;
+  /** The name people see, the signature and, on IMAP, the other addresses to send from (docs/contract-sending.md). */
+  sending?: InboxSendingPatch;
   /**
    * New credentials for the same mailbox, in the shape used to connect it. Person only. They replace the stored
    * ones whole, so the secrets are sent again with the details `Inbox.connection` shows. The server verifies them
@@ -143,19 +145,6 @@ export interface HandledQuery extends ListQuery {
    * use it for "what needs you". REST takes it as `attentionOnly=true`.
    */
   attentionOnly?: boolean;
-}
-
-export interface DraftInput {
-  /** Set to change an existing draft. */
-  id?: Id;
-  inboxId: Id;
-  threadId?: Id;
-  inReplyToMessageId?: Id;
-  to: Address[];
-  cc?: Address[];
-  bcc?: Address[];
-  subject: string;
-  body: string;
 }
 
 /** One inbox's part of a brief, as the caller writes it. */
@@ -374,17 +363,28 @@ export interface MailService {
   triageQueue(caller: Caller, query: { inboxId?: Id; limit?: number }): Promise<TriageItem[]>;
   decide(caller: Caller, decisions: TriageDecision[]): Promise<ActResult>;
 
-  // Drafts. Anyone with access may write one. An agent may change or delete only a draft an agent wrote
-  // (`needs_person` otherwise). Only a person may send.
-  /** Drafts in state `draft` or `failed`. */
+  // Drafts (docs/contract-sending.md). Anyone with access may write one. An agent may change or delete only a draft an
+  // agent wrote (`needs_person` otherwise), and none that is `queued`. Only a person may send, or take a send back.
+  /** Drafts in state `draft`, `queued` or `failed`. */
   listDrafts(caller: Caller, query: ListQuery): Promise<Page<Draft>>;
   saveDraft(caller: Caller, input: DraftInput): Promise<Draft>;
+  /** Deleting a `queued` draft cancels its send (a person only). */
   deleteDraft(caller: Caller, id: Id): Promise<void>;
   /**
-   * A paused inbox sends nothing: `conflict`. A draft left `sending` by a stop is `failed` after the next start,
-   * saying it may have gone out.
+   * Sends a draft now, or `queued` when `input` holds it. A paused inbox sends nothing: `conflict`. A draft left
+   * `sending` by a stop is `failed` after the next start, saying it may have gone out.
    */
-  sendDraft(caller: Caller, id: Id): Promise<Draft>;
+  sendDraft(caller: Caller, id: Id, input?: SendInput): Promise<Draft>;
+  /** Takes a `queued` draft back: it is a `draft` again. `conflict` once it is being sent or was. */
+  unsendDraft(caller: Caller, id: Id): Promise<Draft>;
+  /** Adds a file. `invalid` when the draft's files would weigh more than `SendingInfo.maxFilesBytes`. */
+  addDraftFile(caller: Caller, id: Id, file: DraftFileInput): Promise<Draft>;
+  /** Takes a file off a draft, one the person added or one of the forwarded mail's. */
+  removeDraftFile(caller: Caller, id: Id, fileId: Id): Promise<Draft>;
+  /** A draft file's bytes; one of a forwarded mail's comes from the mailbox. */
+  draftFile(caller: Caller, id: Id, fileId: Id): Promise<{ file: DraftFile; content: Uint8Array }>;
+  /** People these inboxes have written to or heard from, for suggestions while typing. Person only. */
+  people(caller: Caller, query: PeopleQuery): Promise<Person[]>;
 
   // The server's AI. Settings and testing are person only; anyone may read the status.
   /** The settings, without the key: only whether credentials are set. */

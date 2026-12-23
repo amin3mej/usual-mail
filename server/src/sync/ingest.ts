@@ -6,7 +6,7 @@ import type { SyncBatch } from "@usualmail/core";
 import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { inboxes, messages, threads, type InboxRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
-import { sentByServer } from "../service/drafts.ts";
+import { sentByServer } from "../sending/queue.ts";
 import { blockedMailArrived } from "../service/senders.ts";
 import { blockedSenders, emitThread, getThread, markKnown, skippedWhileUnknown } from "../service/store.ts";
 import { settleThreadAvatars } from "../avatars/settle.ts";

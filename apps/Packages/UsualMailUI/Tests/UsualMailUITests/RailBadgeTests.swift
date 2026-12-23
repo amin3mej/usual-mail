@@ -5,7 +5,7 @@ import UsualMailKit
 
 @testable import UsualMailUI
 
-/// The counts' badges on To reply, Pinned and Snoozed draw over their buttons' glass, whole (owner's report of
+/// The counts' badges on To reply, Pinned, Snoozed and Drafts draw over their buttons' glass, whole (owner's report of
 /// 2026-11-20: "the number is beneath button"; a `GlassEffectContainer` draws its glass over everything else inside
 /// it, so the rail draws them over the container, `railBadges`). Rendered offscreen (`Picture`), which draws glass as
 /// its tint, without the lens: on the real rail, by the badge's number over its button; on stand-in buttons of red
@@ -42,18 +42,20 @@ struct RailBadgeTests {
         let counts = Counts(
             all: ThreadCounts(home: 0, unread: 0, stacks: [.replyLater: 42, .setAside: 120], waiting: 64, screened: 0),
             inboxes: [], version: 1)
-        // Mail dragged over Pinned: all three tinted as taking it, Pinned grown.
+        // Mail dragged over Pinned: the three that take it tinted, Pinned grown.
         let dragged = MailDragState(dropBeat: .seconds(60), watchEvery: .seconds(60), mouse: FakeMouse().read)
         dragged.over(.pinned)
         defer { dragged.ended() }
         // None chosen, each chosen (its glass tinted), and mail dragged.
         let states: [(Place, MailDragState?)] = [
-            (.tab(.home), nil), (.toReply, nil), (.pinned, nil), (.snoozed, nil), (.tab(.home), dragged),
+            (.tab(.home), nil), (.toReply, nil), (.pinned, nil), (.snoozed, nil), (.drafts, nil),
+            (.tab(.home), dragged),
         ]
         for (place, drag) in states {
             let rail = Rail(
                 place: place, mark: ProfileMark(profile: nil, active: true), inboxes: store.lists.inboxes,
-                counts: counts, room: 300, window: CGSize(width: 1512, height: 982), chooseProfile: { _ in },
+                counts: counts, drafts: 12, room: 300, window: CGSize(width: 1512, height: 982),
+                chooseProfile: { _ in },
                 press: { _ in }
             )
             .environment(store)
@@ -61,7 +63,7 @@ struct RailBadgeTests {
             .padding(Self.margin)
             .background(Self.ground)
             let picture = try Picture(of: rail)
-            // To reply, Pinned and Snoozed follow search and the switch, `spacing` apart.
+            // To reply, Pinned, Snoozed and Drafts follow search and the switch, `spacing` apart.
             let lists =
                 Self.margin + RailFit.button + 2 * RailFit.spacing
                 + RailFit.pill(inboxes: store.lists.inboxes.count)

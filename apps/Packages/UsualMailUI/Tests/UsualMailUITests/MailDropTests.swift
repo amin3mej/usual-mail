@@ -31,7 +31,9 @@ struct MailDropTests {
         #expect(outcome(["thr_a"], on: .pinned, mail) == .act(.stack(.setAside), ["thr_a"]))
         // Snoozed asks when it comes back first.
         #expect(outcome(["thr_a"], on: .snoozed, mail) == .chooseSnooze(["thr_a"]))
-        #expect(MailDrop.targets == Rail.lists)
+        // Drafts holds what the person writes, so mail can't be dropped on it.
+        #expect(MailDrop.targets == Rail.lists.filter { $0 != .drafts })
+        #expect(outcome(["thr_a"], on: .drafts, mail) == .nothing)
     }
 
     @Test func aGroupsRowMovesEveryThreadInIt() {

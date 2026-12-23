@@ -5,7 +5,8 @@
 import type { AiSettings, AiStatus } from "./ai.ts";
 import type { AiUsage } from "./ai-usage.ts";
 import type { RecentCode } from "./codes.ts";
-import type { ActionRecord, Address, AttachmentMeta, BlockedSender, Brief, Counts, Draft, Inbox, IsoTime, Message, Rule, Thread } from "./domain.ts";
+import type { ActionRecord, Address, AttachmentMeta, BlockedSender, Brief, Counts, Inbox, IsoTime, Message, Rule, Thread } from "./domain.ts";
+import type { Draft } from "./sending.ts";
 import type { FirstSyncWindow } from "./first-sync.ts";
 import type { SearchAskResult } from "./search.ts";
 

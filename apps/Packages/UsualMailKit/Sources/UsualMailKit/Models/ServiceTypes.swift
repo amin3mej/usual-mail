@@ -51,6 +51,8 @@ public struct InboxPatch: Codable, Hashable, Sendable {
     public var guide: String?
     public var agentAccess: Bool?
     public var paused: Bool?
+    /// The name people see, the signature and the other addresses it sends from. Person only.
+    public var sending: InboxSendingPatch?
     /// New credentials for the same mailbox, in the shape used to connect it (`InboxCredentials.json`). Person only.
     /// They replace the stored ones whole. The server checks them with the provider first; if that fails
     /// (`provider_error`, with the provider's words) or they are for another address (`invalid`), nothing in the patch
@@ -60,7 +62,7 @@ public struct InboxPatch: Codable, Hashable, Sendable {
     public init(
         name: String? = nil, color: String? = nil, icon: InboxIcon? = nil, position: Int? = nil,
         trust: TrustLevel? = nil, guide: String? = nil, agentAccess: Bool? = nil, paused: Bool? = nil,
-        credentials: JSONValue? = nil
+        sending: InboxSendingPatch? = nil, credentials: JSONValue? = nil
     ) {
         self.name = name
         self.color = color
@@ -70,6 +72,7 @@ public struct InboxPatch: Codable, Hashable, Sendable {
         self.guide = guide
         self.agentAccess = agentAccess
         self.paused = paused
+        self.sending = sending
         self.credentials = credentials
     }
 }
@@ -152,31 +155,44 @@ public struct HandledQuery: Hashable, Sendable {
     }
 }
 
+/// A draft as written (`DraftInput` in core's sending.ts). Changing one replaces its recipients, subject and body;
+/// `from`, `quote` and `forwardOf` left out stay as they are, and so do its files.
 public struct DraftInput: Codable, Hashable, Sendable {
     /// Set to change an existing draft.
     public var id: String?
+    /// A new mail's draft may move to another inbox; a reply's or a forward's can't.
     public var inboxId: String
     public var threadId: String?
     public var inReplyToMessageId: String?
+    /// One of the inbox's addresses. Left out of a new draft: the address the answered mail came to, else its own.
+    public var from: String?
     public var to: [Address]
     public var cc: [Address]?
     public var bcc: [Address]?
     public var subject: String
     public var body: String
+    /// Quote the answered mail under the reply.
+    public var quote: Bool?
+    /// A message of this inbox to pass on. Not with `threadId`.
+    public var forwardOf: String?
 
     public init(
         id: String? = nil, inboxId: String, threadId: String? = nil, inReplyToMessageId: String? = nil,
-        to: [Address], cc: [Address]? = nil, bcc: [Address]? = nil, subject: String, body: String
+        from: String? = nil, to: [Address], cc: [Address]? = nil, bcc: [Address]? = nil, subject: String, body: String,
+        quote: Bool? = nil, forwardOf: String? = nil
     ) {
         self.id = id
         self.inboxId = inboxId
         self.threadId = threadId
         self.inReplyToMessageId = inReplyToMessageId
+        self.from = from
         self.to = to
         self.cc = cc
         self.bcc = bcc
         self.subject = subject
         self.body = body
+        self.quote = quote
+        self.forwardOf = forwardOf
     }
 }
 

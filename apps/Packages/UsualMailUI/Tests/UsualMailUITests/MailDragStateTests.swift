@@ -30,8 +30,8 @@ struct MailDragStateTests {
         #expect(!drag.isDragging && !Rail.lists.contains { drag.accepts($0) })
         drag.itemMade(["thr_a"])
         #expect(drag.isDragging && drag.dragged == ["thr_a"])
-        #expect(Rail.lists.allSatisfy { drag.accepts($0) })
-        #expect(![.search, .inbox, .settings, .tab(.home)].contains { drag.accepts($0) })
+        #expect(MailDrop.targets.allSatisfy { drag.accepts($0) })
+        #expect(![.search, .drafts, .inbox, .settings, .tab(.home)].contains { drag.accepts($0) })
         // Asked again, or another row saying so while it goes on, changes nothing.
         drag.itemMade(["thr_b"])
         drag.began(["thr_b"])

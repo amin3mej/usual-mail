@@ -8,7 +8,7 @@ import SwiftUI
 /// Inside a scrolling area (`hostsTooltips()`), which would cut it off, the area draws the label instead.
 struct Tooltip: ViewModifier {
     let text: String?
-    /// `.bottom`: under the control; `.trailing`: to its right; `.leading`: to its left.
+    /// `.bottom`: under the control; `.top`: over it; `.trailing`: to its right; `.leading`: to its left.
     let edge: Edge
     @State private var hovering = false
     @State private var shown = false
@@ -48,6 +48,7 @@ struct Tooltip: ViewModifier {
     private var alignment: Alignment {
         switch edge {
         case .bottom: .bottom
+        case .top: .top
         case .leading: .leading
         default: .trailing
         }
@@ -70,10 +71,12 @@ struct HostedTooltip: Identifiable {
         }
     }
 
-    /// Where the label's frame of no size sits: the middle of the control's bottom, of its right side, or of its left.
+    /// Where the label's frame of no size sits: the middle of the control's bottom, of its top, of its right side, or
+    /// of its left.
     func point(in frame: CGRect) -> CGPoint {
         switch edge {
         case .bottom: CGPoint(x: frame.midX, y: frame.maxY)
+        case .top: CGPoint(x: frame.midX, y: frame.minY)
         case .leading: CGPoint(x: frame.minX, y: frame.midY)
         default: CGPoint(x: frame.maxX, y: frame.midY)
         }
@@ -95,6 +98,9 @@ private struct TooltipLabel: View {
         case .bottom:
             padding(.top, 6)
                 .frame(height: 0, alignment: .top)
+        case .top:
+            padding(.bottom, 6)
+                .frame(height: 0, alignment: .bottom)
         case .leading:
             padding(.trailing, 8)
                 .frame(width: 0, alignment: .trailing)
@@ -121,8 +127,8 @@ private struct TooltipLabel: View {
 }
 
 extension View {
-    /// Says what an icon-only control is, under it or to its right, once the pointer rests on it. Use in place of
-    /// `.help`, and keep an accessibility label.
+    /// Says what an icon-only control is, under it or at another of its edges, once the pointer rests on it. Use in
+    /// place of `.help`, and keep an accessibility label.
     func tooltip(_ text: String?, edge: Edge = .bottom) -> some View {
         modifier(Tooltip(text: text, edge: edge))
     }

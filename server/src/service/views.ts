@@ -22,11 +22,11 @@ import { inList } from "../db/params.ts";
 import { decodeCursor, encodeCursor, pageLimit } from "../util.ts";
 import { listScope, requireThread } from "./access.ts";
 import type { Ctx } from "./context.ts";
-import { keptSent } from "./drafts.ts";
+import { draftsOut, keptSent } from "./drafts.ts";
 import { picturesHeldBack, withPictures } from "./pictures.ts";
 import { blockedSenders, shownIn } from "./store.ts";
 import { categoryWhere, homeOrder, homeWhere, screeningWhere, stackWhere, tasksWhere, undecidedWhere, visible, waitingWhere } from "./lists.ts";
-import { publishedSecond, toDraft, toMessage, toRecord, toThread, wholeSecond } from "./rows.ts";
+import { publishedSecond, toMessage, toRecord, toThread, wholeSecond } from "./rows.ts";
 import { check, HandledQuerySchema, ListQuerySchema, TriageQuerySchema } from "./schemas.ts";
 
 /**
@@ -171,7 +171,7 @@ export async function threadDetail(ctx: Ctx, caller: Caller, id: string): Promis
   const draftRows = await ctx.db.select().from(drafts)
     .where(and(eq(drafts.threadId, thread.id), or(ne(drafts.state, "sent"), keptSent(ctx))))
     .orderBy(asc(drafts.createdAt), asc(drafts.id));
-  return { thread: toThread(thread), messages: await messagesOf(ctx, [thread]), drafts: draftRows.map(toDraft) };
+  return { thread: toThread(thread), messages: await messagesOf(ctx, [thread]), drafts: await draftsOut(ctx, draftRows) };
 }
 
 /**

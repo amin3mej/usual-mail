@@ -3,21 +3,23 @@ import UsualMailDesign
 import UsualMailKit
 
 /// The iPhone's two sets of tabs in the row at the card's foot (`TabSet`, the owner's words of 2026-11-29): Home, Feed,
-/// Receipts and Notifications, or To reply, Pinned, Snoozed and the Inbox page, one behind the other as on a drum, the
-/// screening capsule at the right of both. A swipe up or down that starts on the tabs turns the drum (`TabSwipe`): the
-/// set showing follows the finger and fades, the other comes in after it from the opposite side, and let go past 24
-/// points or flicked, the other stays, with a light tap on the finger; else it springs back. A tap opens a page, which
-/// is lit (and named when the row fits it) while its set shows. With a mail open the drum holds only the tab it was
-/// opened from, as the back, and doesn't turn. To reply, Pinned and Snoozed carry the server's counts as small badges
-/// (`CountBadge`, `RailCount`), but for the one lit, where white on white wouldn't read; while they show and a tab
-/// behind them has mail not seen yet, one small dot sits over the tabs' top edge, over their middle (`SetNewsDot`).
-/// VoiceOver offers the turn as each tab's action ("Show To reply, Pinned, Snoozed and Inbox").
+/// Receipts and Notifications, or To reply, Pinned, Snoozed, Drafts and the Inbox page, one behind the other as on a
+/// drum, the screening capsule at the right of both. A swipe up or down that starts on the tabs turns the drum
+/// (`TabSwipe`): the set showing follows the finger and fades, the other comes in after it from the opposite side, and
+/// let go past 24 points or flicked, the other stays, with a light tap on the finger; else it springs back. A tap opens
+/// a page, which is lit (and named when the row fits it) while its set shows. With a mail open the drum holds only the
+/// tab it was opened from, as the back, and doesn't turn. To reply, Pinned, Snoozed and Drafts carry their counts as
+/// small badges (`CountBadge`, `RailCount`), but for the one lit, where white on white wouldn't read; while they show
+/// and a tab behind them has mail not seen yet, one small dot sits over the tabs' top edge, over their middle
+/// (`SetNewsDot`). VoiceOver offers the turn as each tab's action ("Show To reply, Pinned, Snoozed, Drafts and Inbox").
 extension TopBar {
-    /// The row's items: on the iPhone's row of tabs the drum's (`setItems`), else the Mac's (`items`).
+    /// The row's items: on the iPhone's row of tabs the drum's (`setItems`), else the Mac's (`items`), which start with
+    /// answering a mail that can be answered. The iPhone's row has no room for that: it answers from the card's corner
+    /// (`ReplyButton`).
     var rowItems: [Item] {
-        tabSet == nil
-            ? TopBar.items(place: place, reading: reading, compact: compact, tasks: tasks)
-            : TopBar.setItems(place: place, reading: reading, tasks: tasks)
+        guard tabSet == nil else { return TopBar.setItems(place: place, reading: reading, tasks: tasks) }
+        let answers = !compact && compose != nil && mail?.screened == false
+        return TopBar.items(place: place, reading: reading, compact: compact, tasks: tasks, reply: answers)
     }
 
     /// The iPhone's row of tabs: the drum, a gap and the screening capsule; with a mail open from a tab, the drum with
@@ -101,7 +103,7 @@ extension TopBar {
                                 }
                             }
                             .accessibilityFocused($focusedTab, equals: item)
-                            // Over the gap after the second tab, the middle of the four, so it is no one tab's.
+                            // Over the gap after the second tab, near their middle, so it is no one tab's.
                             .overlay(alignment: .topTrailing) {
                                 if news, set == front, drawn.dropFirst().first == item {
                                     SetNewsDot().transition(.scale.combined(with: .opacity))
@@ -206,8 +208,9 @@ extension TopBar {
 
     // MARK: The second set's tabs
 
-    /// To reply, Pinned, Snoozed or the Inbox page as a tab: lit while its page shows; with a mail open from it, the
-    /// back to it, only its icon turning to the arrow, as a chosen tab does. Its count from the server, if it has one.
+    /// To reply, Pinned, Snoozed, Drafts or the Inbox page as a tab: lit while its page shows; with a mail open from
+    /// it, the back to it, only its icon turning to the arrow, as a chosen tab does. Its count from the server, if it
+    /// has one.
     @ViewBuilder func pageSlot(_ page: Place, names: Bool, behind: Bool = false) -> some View {
         if reading, page == place {
             Button(action: back) {
@@ -218,13 +221,13 @@ extension TopBar {
             .accessibilityLabel("Back to \(page.title)")
         } else {
             let selected = page == place
-            let count = RailCount.count(page, in: counts)
+            let count = RailCount.count(page, in: counts, drafts: drafts)
             Button {
                 withAnimation(Motion.move) { place = page }
             } label: {
                 capsule(
                     .page(page), icon: page.icon, title: title(of: .page(page), names: names), tinted: false,
-                    lit: selected, badge: TopBar.badge(page, place: place, counts: counts))
+                    lit: selected, badge: TopBar.badge(page, place: place, counts: counts, drafts: drafts))
             }
             .buttonStyle(PlainControlStyle())
             .accessibilityLabel(page.title)
@@ -239,8 +242,8 @@ extension TopBar {
 extension TopBar {
     /// A second-set tab's badge: its count from the server (`RailCount`), none for none and none on the tab lit, where
     /// the badge's white on the lit white wouldn't read (the list shows what it holds).
-    static func badge(_ page: Place, place: Place, counts: Counts?) -> String? {
-        page == place ? nil : RailCount.words(RailCount.count(page, in: counts))
+    static func badge(_ page: Place, place: Place, counts: Counts?, drafts: Int = 0) -> String? {
+        page == place ? nil : RailCount.words(RailCount.count(page, in: counts, drafts: drafts))
     }
 }
 

@@ -1,7 +1,8 @@
 // The sync engine: one work queue per inbox for syncing and writing back, providers opened on demand,
 // watching (where the provider can) and polling for new mail, how far a first sync has got (progress.ts), when an inbox
 // needs attention (health.ts) or has stopped syncing (watch.ts), repairing the provider after a start or a reconnect,
-// holding write-backs while an inbox is paused, and the timer for come-back times and sent drafts no longer kept.
+// holding write-backs while an inbox is paused, and the timer for come-back times, held sends and sent drafts no longer
+// kept.
 
 import { notSyncingAfterMs, type MailProvider, type ProviderOpResult, type SyncProgress } from "@usualmail/core";
 import { eq, inArray } from "drizzle-orm";
@@ -11,6 +12,8 @@ import { actions, inboxes, serverState, type InboxRow } from "../db/index.ts";
 import { failRecords, failUndo } from "../service/actions.ts";
 import { expireSentDrafts, nextSentExpiry } from "../service/drafts.ts";
 import type { Ctx, Hooks, WriteBackTask } from "../service/context.ts";
+import { ADDRESSES_KEPT_MS, readSendAddresses } from "../sending/mailbox.ts";
+import { deliverAll, nextHeldSend, startDue } from "../sending/queue.ts";
 import { syncSince } from "../service/inboxes.ts";
 import { noteRecord } from "../service/records.ts";
 import { toInbox } from "../service/rows.ts";
@@ -53,6 +56,10 @@ export class SyncEngine {
   readonly #openedWith = new Map<string, string>();
   /** The first sync's window (its start) each open provider was opened with. */
   readonly #openedSince = new Map<string, string>();
+  /** When each inbox was last asked which addresses it sends from (`readSendAddresses`), by the wall clock. */
+  readonly #addressesRead = new Map<string, number>();
+  /** Mails going out from each inbox: its connection closes only after them. */
+  readonly #sends = new Map<string, Set<Promise<unknown>>>();
   readonly #firstSync: FirstSyncCounts;
   /**
    * Inboxes being closed (paused, removed, given new credentials, the server stopping), each with how many closes are
@@ -90,6 +97,7 @@ export class SyncEngine {
       inboxOpened: (inboxId) => this.#open(inboxId),
       inboxClosed: (inboxId, options) => this.#closeInBackground(inboxId, options?.reopen ?? false),
       provider: (inboxId) => this.provider(inboxId),
+      sending: (inboxId, work) => this.#sending(inboxId, work),
     };
   }
 
@@ -284,6 +292,11 @@ export class SyncEngine {
       // An appointment whose day has passed loses Gmail's Tasks label (writeback.ts, `labelledTask`).
       const past = await ctx.lock.run(() => labelledPastAppointments(ctx, inboxId));
       if (past.length) this.#writeBack({ inboxId, threadIds: past, recordIds: [] });
+      // Which addresses it sends from, with their names: at the first good sync after opening, then now and then.
+      if (now - (this.#addressesRead.get(inboxId) ?? Number.NEGATIVE_INFINITY) >= ADDRESSES_KEPT_MS) {
+        this.#addressesRead.set(inboxId, now);
+        await readSendAddresses(ctx, inboxId, provider);
+      }
       // The rounds ran out: the next sync goes on at once, queued after those write-backs so they don't wait for it.
       if (!finished) this.requestSync(inboxId);
     } catch (error) {
@@ -421,12 +434,27 @@ export class SyncEngine {
       }
       // Let queued work for this inbox finish before its connection closes: a running sync stops after its batch in hand.
       await this.#queues.enqueue(inboxId, async () => {});
+      // A mail on its way out too: cut off, nobody could say whether it went.
+      await Promise.all(this.#sends.get(inboxId) ?? []);
     } finally {
       this.#markClosing(inboxId, -1);
     }
     this.#firstSync.forget(inboxId);
     this.#openedWith.delete(inboxId);
+    this.#addressesRead.delete(inboxId);
     await this.#dropProvider(inboxId);
+  }
+
+  /** Holds the inbox's connection open for a mail on its way out (`Hooks.sending`). */
+  #sending(inboxId: string, work: Promise<unknown>): void {
+    const sends = this.#sends.get(inboxId) ?? new Set<Promise<unknown>>();
+    this.#sends.set(inboxId, sends);
+    const done: Promise<unknown> = work.catch(() => undefined).finally(() => {
+      sends.delete(done);
+      if (sends.size === 0 && this.#sends.get(inboxId) === sends) this.#sends.delete(inboxId);
+    });
+    sends.add(done);
+    this.#queues.track(done);
   }
 
   // --- Writing back --------------------------------------------------------------------------------------
@@ -503,12 +531,12 @@ export class SyncEngine {
     }
   }
 
-  // --- Come back, and sent drafts no longer kept ---------------------------------------------------------
+  // --- Come back, held sends, and sent drafts no longer kept ---------------------------------------------
 
   #armTimer(): void {
     if (!this.#started) return;
     this.#queues.track(this.#armLock.run(async () => {
-      const times = [await nextComeBack(this.#ctx), await nextSentExpiry(this.#ctx)].filter((t): t is number => t !== null);
+      const times = [await nextComeBack(this.#ctx), await nextHeldSend(this.#ctx), await nextSentExpiry(this.#ctx)].filter((t): t is number => t !== null);
       this.#comeBackCancel?.();
       this.#comeBackCancel = null;
       if (times.length === 0 || !this.#started) return;
@@ -522,7 +550,8 @@ export class SyncEngine {
 
   /**
    * Announces the threads whose come-back time has passed, puts those that now show in Home back into the
-   * provider's inbox, removes sent drafts whose day has passed, then waits for the next time.
+   * provider's inbox, sends the held drafts that are due, removes sent drafts whose day has passed, then waits for the
+   * next time.
    */
   async #fireTimer(): Promise<void> {
     const ctx = this.#ctx;
@@ -534,6 +563,8 @@ export class SyncEngine {
     const byInbox = new Map<string, string[]>();
     for (const row of due) byInbox.set(row.inboxId, [...(byInbox.get(row.inboxId) ?? []), row.id]);
     for (const [inboxId, threadIds] of byInbox) this.#writeBack({ inboxId, threadIds, recordIds: [] });
+    // Marked `sending` before the timer is armed again, so none is due twice; the mails go out beside it.
+    this.#queues.track(deliverAll(ctx, await startDue(ctx)));
     this.#armTimer();
   }
 }

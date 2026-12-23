@@ -29,7 +29,7 @@ public struct MailLists: Hashable, Sendable {
     /// them, the person's own refused changes included, newest first (Handled with `attentionOnly`). Never silent. A
     /// record here may also be in `handled`.
     public var attention: [HandledItem]
-    /// Drafts and failed sends, newest first.
+    /// Drafts, planned mails and failed sends, newest first.
     public var drafts: [Draft]
     /// Each inbox's rules, oldest first, by inbox id.
     public var rules: [String: [Rule]]
@@ -126,6 +126,11 @@ public struct MailLists: Hashable, Sendable {
         handled(inbox: inboxId).filter { $0.record.state == .proposed }
     }
 
+    /// Drafts, planned mails and failed sends, in one inbox or all, newest first.
+    public func drafts(inbox inboxId: String?) -> [Draft] {
+        drafts.filter { inboxId == nil || $0.inboxId == inboxId }
+    }
+
     /// An inbox's rules, oldest first.
     public func rules(inbox inboxId: String) -> [Rule] {
         rules[inboxId] ?? []
@@ -170,7 +175,7 @@ public struct ServerSnapshot: Sendable {
     public var proposalsComplete: Bool
     /// The newest records that need a look (Handled with `attentionOnly`), from every state.
     public var attention: [HandledItem]
-    /// Drafts and failed sends.
+    /// Drafts, planned mails and failed sends.
     public var drafts: [Draft]
     public var draftsComplete: Bool
     /// Rules by inbox id. An inbox missing here keeps the rules stored for it.

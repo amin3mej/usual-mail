@@ -1,0 +1,40 @@
+import Foundation
+
+/// A mail sent from this device, from Send until the person has seen how it went: what the strip at the window's foot
+/// shows. A planned mail that failed is one too, whichever device planned it.
+public struct OutgoingMail: Hashable, Sendable, Identifiable {
+    public enum State: Hashable, Sendable {
+        /// Held by the server so it can be taken back, until then by this device's clock.
+        case held(until: Date)
+        /// Waiting for the time the person chose.
+        case planned(Date)
+        /// Going out: it can't be taken back any more.
+        case going
+        /// Sent, with what the mailbox had to say about it, if anything.
+        case sent(note: String?)
+        /// Not sent, and why. The draft is still there.
+        case failed(String)
+    }
+
+    /// The draft's id.
+    public let id: String
+    public let inboxId: String
+    /// Whom it goes to, in a few words.
+    public let people: String
+    public internal(set) var state: State
+
+    init(_ draft: Draft, state: State) {
+        id = draft.id
+        inboxId = draft.inboxId
+        people = (draft.to + draft.cc + draft.bcc).inWords
+        self.state = state
+    }
+
+    /// Whether it can still be taken back.
+    public var canBeTakenBack: Bool {
+        switch state {
+        case .held, .planned: true
+        case .going, .sent, .failed: false
+        }
+    }
+}

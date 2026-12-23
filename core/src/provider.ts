@@ -303,13 +303,27 @@ export interface ProviderOpResult {
   withoutTask?: true;
 }
 
+/** A file of a mail being sent, with its bytes. */
+export interface OutgoingFile {
+  filename: string;
+  mimeType: string;
+  content: Uint8Array;
+  /** Set for a picture the HTML shows by `cid:`, without angle brackets: it goes beside the HTML, not as a file. */
+  contentId?: string;
+}
+
 export interface OutgoingMessage {
+  /** One of the inbox's own addresses, or an alias it may send from. */
   from: Address;
   to: Address[];
   cc: Address[];
   bcc: Address[];
   subject: string;
   text: string;
+  /** The same mail as HTML, sent beside `text` (multipart/alternative). */
+  html?: string;
+  /** Sent as real files (`Content-Disposition: attachment`), the pictures its HTML shows beside it. */
+  files?: OutgoingFile[];
   /** For replies. */
   inReplyTo?: string;
   references?: string[];
@@ -320,6 +334,12 @@ export interface OutgoingMessage {
 export interface SendResult {
   /** The Message-ID it went out with, without angle brackets. */
   messageId: string;
+  /**
+   * What the mail says as `sync` would report it (its HTML sanitized, its files numbered and named), so the server knows
+   * a copy of it that comes back (docs/contract-sync.md, "Mail the server sent"). Left out, the server takes the
+   * message as given.
+   */
+  content?: { text?: string; html?: string; attachments: Array<{ filename: string; mimeType: string; size: number }> };
   /**
    * Something a person should know although it was sent, for example that no copy was saved to Sent. The server
    * puts it on the draft (`Draft.note`).
@@ -411,6 +431,11 @@ export interface MailProvider {
    */
   apply(ops: ProviderOp[]): Promise<ProviderOpResult[]>;
   send(message: OutgoingMessage): Promise<SendResult>;
+  /**
+   * Optional: the addresses the mailbox itself may send from, its own included, with the names it has for them (Gmail's
+   * "Send mail as", only those it confirmed). The server asks after a sync, now and then. IMAP has no such list.
+   */
+  sendAddresses?(): Promise<Address[]>;
   /**
    * Optional: call `onChange` whenever the mailbox may have changed. Returns a function that stops it. The server
    * checks every inbox on a timer as well, since a watch may miss changes. IMAP watches INBOX with IDLE; Gmail has

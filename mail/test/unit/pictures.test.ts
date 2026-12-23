@@ -297,3 +297,13 @@ describe("hostile mail through the picture pass", () => {
     });
   }
 });
+
+describe("keeping pictures for mail that goes out again", () => {
+  it("leaves a kept picture's address as the mail has it, takes a removed one out, and keeps none in CSS", () => {
+    const html = sanitizeHtml('<div style="background:url(https://cdn.shop.example/bg.png)"><img src="https://cdn.shop.example/a.png" alt="Sofa"><img src="https://track.example/o.gif" width="1" height="1"><img src="cid:logo@x.example"></div>')!;
+    const out = rewritePictures(html, (picture) => (picture.tiny ? { kind: "remove" } : { kind: "keep" }));
+    assert.match(out, /<img src="https:\/\/cdn\.shop\.example\/a\.png" alt="Sofa"/);
+    assert.match(out, /cid:logo@x\.example/);
+    assert.doesNotMatch(out, /track\.example|bg\.png/);
+  });
+});

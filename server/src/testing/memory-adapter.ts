@@ -32,6 +32,8 @@ export class MemoryProvider implements MailProvider {
   /** Like Gmail's: a memory "gmail" mailbox searches itself (memory-search.ts); an "imap" one can't. */
   search?: MailProvider["search"];
   fetchThread?: MailProvider["fetchThread"];
+  /** Like Gmail's: a memory "gmail" mailbox says which addresses it sends from; an "imap" one can't. */
+  sendAddresses?: MailProvider["sendAddresses"];
 
   constructor(mailbox: MemoryMailbox, options: ProviderOptions = {}, connection?: InboxConnection) {
     this.mailbox = mailbox;
@@ -61,6 +63,11 @@ export class MemoryProvider implements MailProvider {
         const failure = mailbox.failure();
         if (failure) throw failure;
         return memoryThread(mailbox.reported(), threadKey);
+      };
+      this.sendAddresses = async () => {
+        const failure = mailbox.failSendAs ? new Error(mailbox.failSendAs) : mailbox.failure();
+        if (failure) throw failure;
+        return structuredClone(mailbox.sendAs ?? [{ email: mailbox.address }]);
       };
     }
     if (mailbox.options.watch) {
@@ -103,6 +110,7 @@ export class MemoryProvider implements MailProvider {
   }
 
   async send(message: OutgoingMessage): Promise<SendResult> {
+    await this.mailbox.sendGate;
     return this.mailbox.send(message);
   }
 

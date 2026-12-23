@@ -111,7 +111,7 @@ struct SentDraftTests {
         await store.open(threadID: "thr_7", markingRead: false)
         let sent = try #require(store.openThread?.drafts.first)
         #expect(sent.id == "drf_2" && sent.state == .sent && sent.note != nil)
-        #expect(store.lists.drafts.map(\.id) == ["drf_1"])
+        #expect(store.lists.drafts.map(\.id) == ["drf_3", "drf_1", "drf_4"])
     }
 
     @Test func draftEventsForASentDraft() async throws {
@@ -124,7 +124,7 @@ struct SentDraftTests {
         await store.receive(.draftChanged(sent))
         #expect(try await store.local.draft(id: "drf_1") == nil)
         await store.receive(.draftRemoved(draftId: "drf_1", inboxId: "inb_northwind"))
-        #expect(store.lists.drafts.isEmpty)
+        #expect(store.lists.drafts.map(\.id) == ["drf_3", "drf_4"])
         // With a note it stays in its thread for its day, then `draft.removed` ends it.
         await store.open(threadID: "thr_7", markingRead: false)
         #expect(store.openThread?.drafts.map(\.id) == ["drf_2"])

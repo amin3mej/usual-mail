@@ -21,7 +21,7 @@ clicked or typed, because this Mac gives the session no Accessibility.
 ### `Packages/UsualMailKit` (no UI)
 
 Models, the API client, the on-device copy (SQLite through GRDB), the live event stream and `MailStore`, the state
-the screens show: described in [apps-kit.md](apps-kit.md).
+the screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 
@@ -192,8 +192,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   "Hide details". The header's line is a button now, so its words no longer select. The details' Date, Inbox and List
   words select on the Mac, where a click on "and N more" beside them still lands (`MessageDetailsHostedTests`, through
   AppKit's hit-testing); not on the iPhone, where selection took that button's taps (known-issues.md), so there the
-  Inbox and List lines copy from their menus. Copy Address is on every person's line. Reply-To isn't in the contract, so
-  it isn't shown. Tried on an iPhone 18 Pro simulator and the Mac with the sample (`-UsualMailRecipients YES` sends
+  Inbox and List lines copy from their menus. Copy Address is on every person's line. "Reply to"
+  shows when answers go somewhere other than the sender (since 0.4.0). Tried on an iPhone 18 Pro simulator and the Mac with the sample (`-UsualMailRecipients YES` sends
   thr_16 to two people and copies it to five): opening, "and 2 more", Copy Address (the simulator's pasteboard held the
   address), closing, VoiceOver's value; not with VoiceOver itself, a real trackpad or a phone.
 - **Reading, before the mail page** (replaced): clicking an item turned the card into the email: a glass "Home" button
@@ -201,7 +201,7 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   a rule's or agent's reason: "Invoice, sorted by the AI", "Receipt, as your mailbox files it", "Not sorted yet"),
   then each message with its sender's initials, name ("You" for your own) and time, and its text, or its HTML on the
   card's ground (no page colour of its own, the system font at 13, remote pictures held back). Opening marks it read, so
-  it is under Seen on the way back. Drafts and actions aren't shown yet.
+  it is under Seen on the way back. Its drafts show under it ([apps-compose.md](apps-compose.md)); actions don't.
 - **Screening** (`Screening/`, Figma frame "MacBook Pro 14" - 8", node 8:833, built 2026-11-17): the screening
   capsule at the top right is chosen, tinted and named "Screening" (elsewhere it shows how many wait), and every tab
   is plain. The card says how many new items wait ("16 New Items", 12-point bold #C7C7CC; the server's
@@ -525,8 +525,8 @@ The data layer's decisions are in [apps-kit.md](apps-kit.md) ("Decisions").
   implement". No list shows done mail, the Inbox page included ("like Gmail's inbox"); search, built since, is the only
   way to it (its Archived chip, [apps-search.md](apps-search.md)). So the Inbox page has no "include archived" switch
   planned.
-- Screens for reply, approve, compose, drafts, inbox settings and new credentials (the data layer has them); offline
-  and problem messages (recorded, not shown); keys beyond ⌘K, Esc, Return, search's and the first run's ←/→; dark mode.
+- Screens for approve and new credentials (the data layer has them); offline and problem messages (recorded, not
+  shown); dark mode. Writing mail is in [apps-compose.md](apps-compose.md).
 - Choosing a profile's order (`InboxPatch.position` exists; no server change needed); changing the first sync's
   window in Settings (`updateFirstSync(days:)` exists; onboarding uses it).
 - Actions taken offline are taken back, not queued (data layer).

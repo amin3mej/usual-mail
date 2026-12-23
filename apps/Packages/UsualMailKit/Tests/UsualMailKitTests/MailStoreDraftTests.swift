@@ -37,7 +37,7 @@ struct MailStoreDraftTests {
                     #"{"body":"Could we double the order?","inboxId":"inb_harbor","subject":"Beans for December","to":[{"email":"accounts@kestrel.example","name":"Kestrel Roasters"}]}"#
                 ))
         #expect(saved.state == .draft && saved.createdBy == .person(deviceId: "dev_test"))
-        #expect(store.lists.drafts.map(\.id) == [saved.id, "drf_1"])
+        #expect(store.lists.drafts.map(\.id) == [saved.id, "drf_3", "drf_1", "drf_4"])
     }
 
     @Test func editingAnAgentsDraftKeepsItsId() async throws {
@@ -55,20 +55,14 @@ struct MailStoreDraftTests {
         #expect(store.openThread?.drafts.map(\.body) == [input.body])
     }
 
-    @Test func sendingSavesThenSends() async throws {
+    @Test func aSentDraftLeaves() async throws {
         let server = SampleServer()
         let store = try await loadedStore(server)
-        let draft = sample.drafts[0]
-        let input = DraftInput(
-            id: draft.id, inboxId: draft.inboxId, threadId: draft.threadId,
-            inReplyToMessageId: draft.inReplyToMessageId, to: draft.to, subject: draft.subject, body: draft.body)
-        let sent = try #require(await store.send(input))
+        let sent = try #require(await store.send(draftID: "drf_1"))
         #expect(sent.state == .sent && sent.error == nil)
-        #expect(
-            server.requests.suffix(2).map { "\($0.httpMethod!) \($0.pathAndQuery)" } == [
-                "POST /v1/drafts", "POST /v1/drafts/drf_1/send",
-            ])
-        #expect(store.lists.drafts.isEmpty)  // Drafts lists drafts and failed sends only
+        #expect(server.requests.last.map { "\($0.httpMethod!) \($0.pathAndQuery)" } == "POST /v1/drafts/drf_1/send")
+        #expect(server.requests.last?.httpBody == nil)  // now
+        #expect(store.lists.drafts.map(\.id) == ["drf_3", "drf_4"])  // no sent one in the list
         // Sent without a note: the server doesn't keep it, so neither does the copy, not even in its thread.
         #expect(try await store.local.draft(id: "drf_1") == nil)
         await store.open(threadID: "thr_1", markingRead: false)
@@ -83,7 +77,8 @@ struct MailStoreDraftTests {
         let failed = try #require(await store.send(draftID: "drf_1"))
         #expect(failed.state == .failed)
         #expect(failed.error == "The mail server refused dana@lumen.example.")
-        #expect(store.lists.drafts.first?.error == "The mail server refused dana@lumen.example.")
+        let listed = try #require(store.lists.drafts.first { $0.id == "drf_1" })
+        #expect(listed.error == "The mail server refused dana@lumen.example.")
         #expect(store.problem == nil)  // a refused send is not an error response
         await store.open(threadID: "thr_1")
         #expect(store.openThread?.drafts.first?.state == .failed)
@@ -97,7 +92,7 @@ struct MailStoreDraftTests {
         #expect(sent.state == .sent && sent.note == "No copy was saved to Sent." && sent.version == 4)
         await store.open(threadID: "thr_1")
         #expect(store.openThread?.drafts.first?.note == "No copy was saved to Sent.")
-        #expect(store.lists.drafts.isEmpty)  // kept for its thread only
+        #expect(!store.lists.drafts.contains { $0.id == "drf_1" })  // kept for its thread only
         #expect(store.problem == nil)
     }
 
@@ -116,7 +111,7 @@ struct MailStoreDraftTests {
         let store = try await loadedStore(server)
         #expect(await store.deleteDraft(sample.drafts[0]))
         #expect(server.requests.last.map { "\($0.httpMethod!) \($0.pathAndQuery)" } == "DELETE /v1/drafts/drf_1")
-        #expect(store.lists.drafts.isEmpty)
+        #expect(store.lists.drafts.map(\.id) == ["drf_3", "drf_4"])
         #expect(try await store.local.draft(id: "drf_1") == nil)
     }
 
@@ -126,8 +121,8 @@ struct MailStoreDraftTests {
         failed.state = .failed
         failed.error = "Refused"
         await store.receive(.draftChanged(failed))
-        #expect(store.lists.drafts.first?.state == .failed)
+        #expect(store.lists.drafts.first { $0.id == "drf_1" }?.state == .failed)
         await store.receive(.draftRemoved(draftId: failed.id, inboxId: failed.inboxId))
-        #expect(store.lists.drafts.isEmpty)
+        #expect(!store.lists.drafts.contains { $0.id == "drf_1" })
     }
 }

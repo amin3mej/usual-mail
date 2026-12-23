@@ -29,12 +29,14 @@ import {
   type OwnerSignInInput,
   type PairingCodeInput,
   type PairInput,
+  type PeopleQuery,
   type RouteName,
   type RuleDraft,
   type SearchAskInput,
   type SearchKind,
   type SearchQuery,
   type SendersQuery,
+  type SendInput,
   type Stack,
   type TriageDecision,
 } from "@usualmail/core";
@@ -50,6 +52,7 @@ import type { MailServer } from "../service/server.ts";
 import { eventStream } from "./events.ts";
 import { attachmentResponse, avatarResponse, pictureResponse } from "./files.ts";
 import { mountInterfaces } from "./mount.ts";
+import { sizeWords } from "../sending/files.ts";
 
 export interface RestOptions {
   scheduler: Scheduler;
@@ -91,6 +94,9 @@ export function createApp(server: MailServer, options: RestOptions): Hono<Env> {
   for (const name of ["claimOwner", "startOwnerClaim", "signInOwner", "requestRecoveryCode", "setOwnerPassword"] as const) {
     limits[name] = limits.pair!;
   }
+  // A draft's file is the body itself: up to what all of a mail's files may weigh, and refused in the same words.
+  const files = server.maxFilesBytes;
+  limits.addDraftFile = bodyLimit({ maxSize: files, onError: tooLarge(`This file is too large to send: this server sends at most ${sizeWords(files)} of files with a mail`) });
   const general = bodyLimit({ maxSize: options.maxBodyBytes ?? 2 * 1024 * 1024, onError: tooLarge("The request body is too large") });
   for (const name of Object.keys(ROUTES) as RouteName[]) {
     const route = ROUTES[name];
@@ -212,7 +218,20 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     listDrafts: async ({ c, caller }) => c.json(await server.listDrafts(caller, listQuery(c))),
     saveDraft: async ({ c, caller }) => c.json(await server.saveDraft(caller, await body<DraftInput>(c))),
     deleteDraft: async (r) => (await server.deleteDraft(r.caller, r.c.req.param("id")!), noContent(r)),
-    sendDraft: async ({ c, caller }) => c.json(await server.sendDraft(caller, c.req.param("id")!)),
+    // No body: at once.
+    sendDraft: async ({ c, caller }) => c.json(await server.sendDraft(caller, c.req.param("id")!, await body<SendInput>(c, {}))),
+    unsendDraft: async ({ c, caller }) => c.json(await server.unsendDraft(caller, c.req.param("id")!)),
+    addDraftFile: async ({ c, caller }) => c.json(await server.addDraftFile(caller, c.req.param("id")!, {
+      filename: c.req.query("name") ?? "",
+      mimeType: c.req.header("content-type") ?? "",
+      content: new Uint8Array(await c.req.arrayBuffer()),
+    })),
+    removeDraftFile: async ({ c, caller }) => c.json(await server.removeDraftFile(caller, c.req.param("id")!, c.req.param("fileId")!)),
+    draftFile: async ({ c, caller }) => {
+      const { file, content } = await server.draftFile(caller, c.req.param("id")!, c.req.param("fileId")!);
+      return attachmentResponse({ data: content, filename: file.filename, mimeType: file.mimeType, inline: false });
+    },
+    people: async ({ c, caller }) => c.json(await server.people(caller, peopleQuery(c))),
 
     aiSettings: async ({ c, caller }) => c.json(await server.aiSettings(caller)),
     updateAiSettings: async ({ c, caller }) => c.json(await server.updateAiSettings(caller, await body<AiSettingsPatch>(c))),
@@ -297,6 +316,13 @@ function listQuery(c: Ctx): ListQuery {
   return query;
 }
 
+/** `q`, `inboxId` and `limit` for `GET /v1/people`. */
+function peopleQuery(c: Ctx): PeopleQuery {
+  const { inboxId, limit } = listQuery(c);
+  const q = c.req.query("q");
+  return { ...(q !== undefined && { q }), ...(inboxId && { inboxId }), ...(limit !== undefined && { limit }) };
+}
+
 /**
  * A search's query parameters (core's `SearchQuery`): `inboxIds` and `kinds` comma-separated (`inboxId`, which earlier
  * clients send, counts as one of `inboxIds`), `hasAttachment` and `unread` as `true` or `false`, the rest as given.
@@ -355,9 +381,13 @@ function refuseCrossSite(c: Ctx): void {
   }
 }
 
-async function body<T = unknown>(c: Ctx): Promise<T> {
+/** The JSON body; `empty` when the route takes none and none came. */
+async function body<T = unknown>(c: Ctx, empty?: T): Promise<T> {
   const text = await c.req.text();
-  if (!text.trim()) throw new ServiceError("invalid", "This route needs a JSON body");
+  if (!text.trim()) {
+    if (empty !== undefined) return empty;
+    throw new ServiceError("invalid", "This route needs a JSON body");
+  }
   try {
     return JSON.parse(text) as T;
   } catch {

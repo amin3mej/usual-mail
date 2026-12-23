@@ -95,6 +95,8 @@ export interface Hooks {
   inboxClosed(inboxId: string, options?: { reopen?: boolean }): void;
   /** The open provider for an inbox. */
   provider(inboxId: string): Promise<MailProvider>;
+  /** A mail is going out from the inbox: its connection closes only once `work` is done, and `whenIdle` waits for it. */
+  sending(inboxId: string, work: Promise<unknown>): void;
 }
 
 /** Sender pictures, while the server shows them (docs/contract-avatars.md). */
@@ -118,6 +120,7 @@ const noHooks: Hooks = {
   provider: async () => {
     throw new Error("No sync engine is attached");
   },
+  sending: (_inboxId, work) => void work.catch(() => undefined),
 };
 
 export class Ctx {

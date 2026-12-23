@@ -2,9 +2,9 @@
 // holds the sample's messages, and the server's AI on fake models that report the sample's own model ids. Times move
 // by `shiftMs` so the sample's "now" is the moment the demo starts.
 
-import type { ActionKind, Actor, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderPlacement, SampleData, Task, Thread } from "@usualmail/core";
+import type { ActionKind, Actor, Address, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderPlacement, SampleData, Task, Thread } from "@usualmail/core";
 import { FakeModels } from "../ai/fake.ts";
-import { actions, attachments, avatarSites, briefs, drafts, inboxes, messages, rules, senders, serverState, threads, type AiTask, type TaskChoice } from "../db/index.ts";
+import { actions, attachments, avatarSites, briefs, draftFileParts, draftFiles, drafts, inboxes, messages, rules, senders, serverState, threads, type AiTask, type TaskChoice } from "../db/index.ts";
 import { asciiHost } from "../avatars/host.ts";
 import { encodePng } from "../avatars/png.ts";
 import { toBase64 } from "../avatars/sites.ts";
@@ -37,6 +37,11 @@ export function demoProviders(now: () => number): Demo {
   return { providers, mailboxes };
 }
 
+/** The addresses the sample's inbox sends from, of these sources, with their names. */
+function sendingFrom(inbox: SampleData["inboxes"][number], sources: readonly string[]): Address[] {
+  return (inbox.sending?.addresses ?? []).filter((address) => sources.includes(address.source)).map(({ email, name }) => ({ email, name }));
+}
+
 /** Writes the sample into an empty store and its messages into memory mailboxes. */
 export async function seedSample(host: Host, demo: Demo, sample: SampleData, shiftMs = 0): Promise<void> {
   const db = host.db;
@@ -51,6 +56,8 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       connection: inbox.connection,
       now: () => host.clock.now(),
     });
+    // Gmail's own list of the addresses it sends from, as its next sync reads it again.
+    if (inbox.provider === "gmail") mailbox.sendAs = sendingFrom(inbox, ["inbox", "mailbox"]);
     demo.mailboxes.set(mailbox.address, mailbox);
     const inboxThreads = sample.threads.filter((thread) => thread.inboxId === inbox.id);
     for (const thread of inboxThreads) {
@@ -128,6 +135,10 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       firstSyncFetched: inbox.firstSync?.fetched ?? null,
       firstSyncTotal: inbox.firstSync?.total ?? null,
       resetListing: null,
+      senderName: inbox.sending?.name ?? null,
+      signature: inbox.sending?.signature ?? "",
+      sendAliases: sendingFrom(inbox, ["person"]),
+      mailboxAddresses: sendingFrom(inbox, ["inbox", "mailbox"]),
       version: inbox.version,
     });
 
@@ -284,6 +295,11 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       inboxId: draft.inboxId,
       threadId: draft.threadId ?? null,
       inReplyToMessageId: draft.inReplyToMessageId ?? null,
+      from: draft.from ?? null,
+      quote: draft.quote ?? false,
+      forwardOf: draft.forwardOf ?? null,
+      sendAt: draft.sendAt ? at(draft.sendAt) : null,
+      sentBy: draft.state === "queued" ? draft.createdBy : null,
       to: draft.to,
       cc: draft.cc,
       bcc: draft.bcc,
@@ -297,6 +313,12 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       updatedAt: at(draft.updatedAt),
       version: draft.version,
     });
+    for (const [index, file] of (draft.files ?? []).filter((f) => !f.forwarded).entries()) {
+      await db.insert(draftFiles).values({
+        id: file.id, draftId: draft.id, filename: file.filename, mimeType: file.mimeType, size: file.size, createdAt: at(draft.updatedAt) + index,
+      });
+      await db.insert(draftFileParts).values({ fileId: file.id, n: 0, data: placeholder(file.filename, file.size) });
+    }
   }
   await seedAi(host, sample, at);
   const brief = sample.brief;

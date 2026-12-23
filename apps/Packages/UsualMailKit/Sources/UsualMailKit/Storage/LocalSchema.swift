@@ -179,9 +179,9 @@ struct LocalReader {
                 """, arguments: arguments) ?? 0
     }
 
-    /// Drafts in state `draft` or `failed`, newest first.
+    /// Drafts not sent yet, planned ones and failed sends (`draft`, `queued`, `failed`), newest first.
     func drafts(inboxId: String?) throws -> [Draft] {
-        var sql = "SELECT json FROM draft WHERE state IN ('draft', 'failed')"
+        var sql = "SELECT json FROM draft WHERE state IN ('draft', 'queued', 'failed')"
         var arguments = StatementArguments()
         if let inboxId {
             sql += " AND inboxId = ?"

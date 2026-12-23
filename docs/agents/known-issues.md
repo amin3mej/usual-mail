@@ -4,6 +4,8 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **SwiftUI drops an alignment guide set inside an `if` in an overlay** (apps, 2026-12-23; worked around): the view then
+  sits as if it had none. Put the guide on a stack around the `if` ([apps-compose.md](apps-compose.md), "Gotchas").
 - **Going back below the Tasks build after notifications' label was renamed** (server and mail, 2026-12-05; corrected
   after the reviews of 1972de6 and 24be613; open, by design, with a fix in the build). The Tasks build renames Gmail's
   `Usual Mail/Notifications` to `Usual Mail/Updates` in place. 0.2.0 knows only the old name: it reads a notification

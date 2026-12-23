@@ -148,7 +148,11 @@ describe("demo mode", () => {
     for (const inbox of sample.inboxes) {
       assert.deepEqual(await server.listRules(person, inbox.id), sample.rules.filter((r) => r.inboxId === inbox.id));
     }
-    assert.deepEqual((await server.listDrafts(person, {})).items, sample.drafts.filter((d) => d.state === "draft" || d.state === "failed"));
+    const listed = sample.drafts.filter((d) => ["draft", "queued", "failed"].includes(d.state)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    assert.deepEqual((await server.listDrafts(person, {})).items, listed);
+    assert.deepEqual(listed.map((d) => [d.id, d.state]), [["drf_3", "queued"], ["drf_1", "draft"], ["drf_4", "failed"]]);
+    const file = listed[0]!.files![0]!;
+    assert.equal((await server.draftFile(person, "drf_3", file.id)).content.byteLength, file.size, "a draft's file has its bytes");
     assert.deepEqual(await server.latestBrief(person), sample.brief);
     // Undecided, not screened or done, that the AI won't process: none. Every inbox's synced mail goes to the AI once
     // a key is set, however old (since 2026-11-18), so thr_16, nine days old, is the AI's, not the queue's.

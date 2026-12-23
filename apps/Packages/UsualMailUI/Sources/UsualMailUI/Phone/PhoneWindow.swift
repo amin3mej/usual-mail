@@ -1,5 +1,6 @@
 #if os(iOS)
     import SwiftUI
+    import UIKit
     import UsualMailKit
 
     /// The paired iPhone, as the owner's concept of 2026-11-20 lays it out: over the wallpaper, a top row (search, the
@@ -32,6 +33,8 @@
         @State private var comeback = Comeback()
         /// What each tab holds that hasn't been seen on this iPhone, for the dots on the tabs.
         @State private var news = TabNews()
+        /// The mail being written, in a sheet over the window (`ComposeHost`).
+        @State private var composing: ComposeTarget?
         /// Which set of tabs the row at the card's foot shows (`TabSet`): the one holding the page the app opens on.
         @State private var tabSets = TabSets(opening: LaunchOptions.current.navigation)
 
@@ -52,12 +55,54 @@
             .background { Wallpaper().ignoresSafeArea() }
             .animation(Motion.move, value: stage)
             .environment(\.senderPictures, store.senderPictures)
+            .environment(\.compose, store.canWrite ? ComposeAction { composing = $0 } : nil)
+            .sheet(item: $composing) { target in
+                ComposeHost(target: target) {
+                    if composing == target { composing = nil }
+                } reopen: {
+                    composing = $0
+                }
+                .environment(\.senderPictures, store.senderPictures)
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.light)
+            }
+            .onAppear { ComposeDesk.shared.take(store) }
             .task { await store.start() }
+            .task(id: store.hasLoadedFromDisk) {
+                guard store.hasLoadedFromDisk, store.canWrite else { return }
+                if let target = LaunchOptions.current.compose { composing = target }
+            }
             // iOS stops the app's connection while it is in the background: back from it, the lists are asked for
             // afresh, the Feed holding its marks until they have come (`Comeback`).
             .onChange(of: scenePhase) { _, phase in
                 comeback.phone(phase, at: Date(), store: store, feed: feedSeen)
+                if phase == .background { saveOpenMail() }
             }
+        }
+
+        /// The app is leaving the front: what is being written goes to the server now, with the few seconds iOS gives.
+        private func saveOpenMail() {
+            guard store.hasUnsavedMail else { return }
+            let time = BackgroundTime()
+            Task {
+                await store.saveOpenMail()
+                time.end()
+            }
+        }
+
+        /// What the card's corner offers a thumb: a new mail over a list, an answer over an open mail that takes one.
+        private enum Corner: Equatable {
+            case write
+            case reply(MailThread, [Answer])
+        }
+
+        private var corner: Corner? {
+            guard store.canWrite else { return nil }
+            if let mail = store.openMail(nav.reading) {
+                let answers = store.answers(to: mail)
+                return answers.isEmpty ? nil : .reply(mail, answers)
+            }
+            return nav.reading == nil && nav.place != .search && nav.place != .settings ? .write : nil
         }
 
         /// The top row, the card and the row at its foot.
@@ -71,6 +116,7 @@
                 VStack(spacing: PhoneLayout.gap) {
                     PhoneTopBar(
                         nav: nav, inboxes: store.lists.inboxes, counts: store.counts,
+                        drafts: store.lists.drafts(inbox: nil).count,
                         chooseProfile: { id in withAnimation(Motion.move) { nav.choose(profile: id) } },
                         press: { target in
                             withAnimation(Motion.move) { nav.press(target) }
@@ -88,12 +134,28 @@
                         )
                         // The mail page's task check acts as the bar's buttons do (`TaskLine`).
                         .environment(
-                            \.actOnOpenMail, OpenMailAction { action, threadIDs in act(action, on: threadIDs) })
+                            \.actOnOpenMail, OpenMailAction { action, threadIDs in act(action, on: threadIDs) }
+                        )
+                        // The lists and the open mail end above the corner's button.
+                        .contentMargins(.bottom, corner == nil ? 0 : CornerButton.room, for: .scrollContent)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Group {
+                            switch corner {
+                            case .write: WriteButton(inboxId: nav.activeProfile).transition(.glassPop)
+                            case .reply(let mail, let answers):
+                                ReplyButton(mail: mail, answers: answers).transition(.glassPop)
+                            case nil: EmptyView()
+                            }
+                        }
+                        .padding(.trailing, PhoneLayout.barMargin)
+                        .padding(.bottom, 10)
                     }
                 }
                 // At the card's foot, over it: the lists scroll under the row and end above it.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 8) {
+                        SendStrip()
                         UndoStrip()
                         SampleMarker()
                         WindowBar(

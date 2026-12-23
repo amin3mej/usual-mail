@@ -101,8 +101,8 @@ Registered in this order, the same for every agent token. Nothing that needs a p
 | `act_on_threads` | `act` | All fourteen action kinds, flattened (`category`, `stack`, `comeBackAt`, `ifNoReply`, and for `task` since 2026-12-05 `taskKind`, `taskAction`, `dueDate`, `dueTime`; `not_task`); `categorize` replaces `move`; reason required; times made whole-second UTC. The lead counts silent records ("1 applied (1 silently)"). The corrections log isn't offered: it is a person's (server-tasks.md) |
 | `undo_action` | `undo` | |
 | `list_handled` | `handled` | Default states from the service; `includeSilent` and `attentionOnly` pass through (default off). The server's AI is an actor, "Usual Mail's AI (categorize with <model>)"; its records are silent, so they show only with `includeSilent` (or `attentionOnly` when something went wrong). With `attentionOnly` the service also gives the person's own refused changes (`actor: "person"`), only in inboxes the agent may see. Each record with its thread's subject and state (`trashed` too), and `silent`, `error`, `note` when set |
-| `write_draft` | `thread`, `listInboxes`, `saveDraft` | Replies only; with `draftId`, only the body of a draft an agent wrote (the server answers `needs_person` for a person's). See Decisions |
-| `list_drafts` | `listDrafts` | Drafts in state `draft` or `failed`, with who wrote each, `error` and `note`; default 20, at most 50 |
+| `write_draft` | `thread`, `listInboxes`, `saveDraft` | Replies only, to where the sender asks for answers (Reply-To) and never to one of the inbox's own addresses; with `draftId`, only the body of a draft an agent wrote (the server answers `needs_person` for a person's). See Decisions |
+| `list_drafts` | `listDrafts` | Drafts not sent yet, those a person sent that wait for their time (`queued`, with `sendAt`, since 0.4.0) and failed ones, with who wrote each, the address it goes out `from`, its `files`' names, `error` and `note`; default 20, at most 50 |
 | `delete_draft` | `deleteDraft` | Only a draft an agent wrote: the server answers `needs_person` for a person's. See Decisions |
 | `write_brief` | `writeBrief` | Times normalised; `from` before `to`. The server fills in counts and each highlight's `subject` |
 | `get_brief` | `latestBrief` or `brief`, `listInboxes` | Each highlight's `subject` as the brief carries it; no thread is read. Has the brief view |
@@ -316,7 +316,7 @@ Registered in this order, the same for every agent token. Nothing that needs a p
   server with trackers taken out and pictures pointing at the server's picture route, which an agent's token can't
   open (`needs_person`); nothing in the connector changed.
 - Draft notes reach an agent only through `read_thread`, for the day the server keeps a sent draft with a note;
-  `list_drafts` lists only unsent and failed drafts, as the contract says.
+  `list_drafts` lists only unsent, waiting and failed drafts, as the contract says.
 - **Not verified:** a real Claude Code, Codex or other client against this endpoint (only the SDK's own client, in
   both eras); the views in a real MCP Apps host or any browser (only a fake DOM in Node); a run on Cloudflare.
 

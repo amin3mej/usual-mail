@@ -55,16 +55,7 @@ public final class InboxIconChoice {
         if await store.updateInbox(inboxId, InboxPatch(icon: icon)) {
             state = .idle
         } else {
-            state = .refused(Self.refusal(since: shown, in: store))
+            state = .refused(store.takeRefusal(since: shown) ?? "Your server didn't keep the icon. Try again.")
         }
-    }
-
-    /// The store's words for a refusal it reported since `shown`, taken from it, since the row shows them.
-    private static func refusal(since shown: UUID?, in store: MailStore) -> String {
-        guard let problem = store.problem, problem.id != shown else {
-            return "Your server didn't keep the icon. Try again."
-        }
-        store.dismissProblem()
-        return problem.message
     }
 }

@@ -318,7 +318,7 @@ describe("Message-IDs the server sent", () => {
     const sent = mailbox.messages().find((m) => m.subject === "Hello")!;
     mailbox.remove(sent.ref);
     await t.sync(inbox);
-    mailbox.deliver({ from: ME, to: [{ email: "bo@people.example" }], bcc: [SPAMMER], subject: "Hello", text: "x", messageId: sent.messageId!, date: at(-HOUR) });
+    mailbox.deliver({ from: ME, to: [{ email: "bo@people.example" }], bcc: [SPAMMER], subject: "Hello", text: "x", html: sent.html!, messageId: sent.messageId!, date: at(-HOUR) });
     await t.sync(inbox);
     assert.equal((await t.server.thread(t.person, spam.id)).thread.screened, true);
     const copy = (await t.server.search(t.person, { q: "Hello" })).items[0]!;

@@ -69,11 +69,12 @@ struct RailPlusTests {
         #expect(Icon(InboxIcon.unknown("anchor")) == .allInboxes)
     }
 
-    @Test func fourInboxesFitTheSmallestWindowAboveSettings() {
-        // The circle for every inbox and the plus, in the pill; the rail's six buttons (search, To reply, Pinned,
-        // Snoozed, the classic inbox, settings) and the least room above settings.
+    @Test func threeInboxesFitTheSmallestWindowAboveSettings() {
+        // The circle for every inbox and the plus, in the pill; the rail's seven buttons (search, To reply, Pinned,
+        // Snoozed, Drafts, the classic inbox, settings) and the least room above settings.
+        #expect(RailFit.buttons == Rail.lists.count + 3)
         #expect(RailFit.pill(inboxes: 0) == 68)
-        #expect(RailFit.height(inboxes: 0) == 320)
+        #expect(RailFit.height(inboxes: 0) == 362)
         #expect(RailFit.pill(inboxes: 1) - RailFit.pill(inboxes: 0) == 28)
 
         // Settings sits as far above the window's bottom edge as the rail's top is below its top edge.
@@ -82,25 +83,25 @@ struct RailPlusTests {
         #expect(top + RailFit.column(windowHeight: 560) + top == 560)
         #expect(RailFit.column(windowHeight: 560) == 448)
 
-        #expect(RailFit.height(inboxes: 4) <= RailFit.column(windowHeight: 560))
-        #expect(RailFit.height(inboxes: 5) > RailFit.column(windowHeight: 560))
-        #expect(RailFit.inboxesThatFit(windowHeight: 560) == 4)
-        #expect(RailFit.inboxesThatFit(windowHeight: 982) == 16)
+        #expect(RailFit.height(inboxes: 3) <= RailFit.column(windowHeight: 560))
+        #expect(RailFit.height(inboxes: 4) > RailFit.column(windowHeight: 560))
+        #expect(RailFit.inboxesThatFit(windowHeight: 560) == 3)
+        #expect(RailFit.inboxesThatFit(windowHeight: 982) == 15)
         #expect(RailFit.inboxesThatFit(windowHeight: 100) == 0)
     }
 
     @Test func moreInboxesThanFitScrollBetweenTheCircleAndThePlus() {
         // Every one shows while they fit.
         #expect(RailFit.scrollHeight(inboxes: 0, windowHeight: 560) == nil)
-        #expect(RailFit.scrollHeight(inboxes: 4, windowHeight: 560) == nil)
-        #expect(RailFit.scrollHeight(inboxes: 16, windowHeight: 982) == nil)
-        // One more, and they scroll in the room of four, so the pill is as tall as with four and settings stays clear.
-        for count in [5, 12, 40] {
+        #expect(RailFit.scrollHeight(inboxes: 3, windowHeight: 560) == nil)
+        #expect(RailFit.scrollHeight(inboxes: 15, windowHeight: 982) == nil)
+        // One more, and they scroll in the room of three, so the pill is as tall as with three and settings stays clear.
+        for count in [4, 12, 40] {
             let scrolling = RailFit.scrollHeight(inboxes: count, windowHeight: 560)
-            #expect(scrolling == RailFit.rows(4))
+            #expect(scrolling == RailFit.rows(3))
             let pill = 2 * RailFit.pillPadding + 2 * RailFit.row + 2 * RailFit.rowSpacing + (scrolling ?? 0)
-            #expect(pill == RailFit.pill(inboxes: 4))
+            #expect(pill == RailFit.pill(inboxes: 3))
         }
-        #expect(RailFit.scrollHeight(inboxes: 17, windowHeight: 982) == RailFit.rows(16))
+        #expect(RailFit.scrollHeight(inboxes: 16, windowHeight: 982) == RailFit.rows(15))
     }
 }

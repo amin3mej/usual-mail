@@ -33,6 +33,7 @@ describe("Home", () => {
     app.fake.inboxes.forEach((inbox) => (inbox.status = "ok"));
     app.fake.actions = app.fake.actions.filter((record) => record.state !== "proposed");
     app.fake.rules = app.fake.rules.filter((rule) => rule.enabled);
+    app.fake.drafts = app.fake.drafts.filter((draft) => draft.state !== "failed");
     assert.match(textOf((await app.page("/")).body), /Nothing needs you right now\./);
     app.fake.inboxes = [];
     const empty = textOf((await app.page("/")).body);
@@ -289,7 +290,8 @@ describe("silent records, notes and failures (contract revision 3)", () => {
     assert.match(text, /2 changes need a look Open Handled 1 change didn't go through at the provider\. Each says what the provider said\./);
     assert.match(text, /It didn't go through: The folder is gone/);
     assert.match(text, /Note from the provider: This server can't keep stacks/);
-    assert.match(text, /1 draft didn't send/);
+    assert.match(text, /2 drafts didn't send/, "the sample's own and this one");
+    assert.doesNotMatch(text, /Notes from the workshop/, "one waiting for its time needs nothing");
     assert.match(text, /Re: Lease renewal To Quay Properties &lt;lettings@quayproperties\.example&gt; · 16 Nov 2026, 09:10 UTC It didn't send: The SMTP server refused the recipient/);
     assert.doesNotMatch(text, /Hermes/, "the silent record in Personal is not part of what needs you");
     assert.ok(app.fake.callsTo("handled").every((args) => !(args[1] as { includeSilent?: boolean }).includeSilent));
@@ -318,6 +320,7 @@ describe("silent records, notes and failures (contract revision 3)", () => {
     app.fake.inboxes.forEach((inbox) => (inbox.status = "ok"));
     app.fake.actions = app.fake.actions.filter((record) => record.state !== "proposed");
     app.fake.rules = app.fake.rules.filter((rule) => rule.enabled);
+    app.fake.drafts = app.fake.drafts.filter((draft) => draft.state !== "failed");
     assert.ok(app.fake.actions.some((record) => record.silent));
     assert.match(textOf((await app.page("/")).body), /Nothing needs you right now\./);
   });

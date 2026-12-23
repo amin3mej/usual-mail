@@ -133,7 +133,16 @@ export const ROUTES = {
   listDrafts: { method: "GET", path: "/v1/drafts", auth: "any", calls: "listDrafts" },
   saveDraft: { method: "POST", path: "/v1/drafts", auth: "any", calls: "saveDraft" },
   deleteDraft: { method: "DELETE", path: "/v1/drafts/:id", auth: "any", calls: "deleteDraft" },
+  /** Person only: `SendInput` (`at`, or `undoSeconds`), or no body to send at once. */
   sendDraft: { method: "POST", path: "/v1/drafts/:id/send", auth: "person", calls: "sendDraft" },
+  /** Person only: takes a held send back. No body. */
+  unsendDraft: { method: "POST", path: "/v1/drafts/:id/unsend", auth: "person", calls: "unsendDraft" },
+  /** The body is the file itself, its type in Content-Type and its name in `?name=`; answers the `Draft`. */
+  addDraftFile: { method: "POST", path: "/v1/drafts/:id/files", auth: "any", calls: "addDraftFile" },
+  removeDraftFile: { method: "DELETE", path: "/v1/drafts/:id/files/:fileId", auth: "any", calls: "removeDraftFile" },
+  draftFile: { method: "GET", path: "/v1/drafts/:id/files/:fileId", auth: "any", calls: "draftFile" },
+  /** Person only: `?q=`, `?inboxId=`, `?limit=`: who a mail may be written to. */
+  people: { method: "GET", path: "/v1/people", auth: "person", calls: "people" },
 
   aiSettings: { method: "GET", path: "/v1/ai", auth: "person", calls: "aiSettings" },
   updateAiSettings: { method: "PATCH", path: "/v1/ai", auth: "person", calls: "updateAiSettings" },

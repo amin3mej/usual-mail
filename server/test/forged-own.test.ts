@@ -106,7 +106,7 @@ describe("the inbox's own mail", () => {
     // The Sent copy goes (a mailbox that keeps none); the copy to the inbox arrives with the same Message-ID.
     mailbox.remove(sentCopy.ref);
     await t.sync(inbox);
-    await t.receive(inbox, { from: ME, to: [{ email: "bo@people.example" }], subject: "Copy to me", text: "x", messageId: sentCopy.messageId!, date: at(0) });
+    await t.receive(inbox, { from: ME, to: [{ email: "bo@people.example" }], subject: "Copy to me", text: "x", html: sentCopy.html!, messageId: sentCopy.messageId!, date: at(0) });
     const found = await t.server.search(t.person, { q: "Copy to me" });
     const detail = await t.server.thread(t.person, found.items[0]!.id);
     assert.equal(detail.messages.at(-1)!.outgoing, true);

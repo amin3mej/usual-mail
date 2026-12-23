@@ -369,7 +369,15 @@ Folders, keywords and placement, the cursor, sync, sending, watching and connect
 
 The raw message (with Bcc; Gmail removes it for recipients) goes to `messages.send`. A reply uses
 `threadKey` as the thread id; without one, the thread is found by searching `rfc822msgid:` for the parent.
-The Message-ID Gmail kept is read back (metadata form) and returned.
+The Message-ID Gmail kept is read back (metadata form) and returned. Since 0.4.0 (`src/gmail/send.ts`,
+`src/message/compose.ts`):
+
+- A mail carries HTML beside its text, files as real attachments, and pictures its HTML shows by `cid:` beside the HTML.
+  `SendResult.content` is the mail read back through the parser, so the server knows a copy of it that returns.
+- Over 1 MB the raw message is uploaded (`multipart/related`) instead of sent as base64 in JSON.
+- **A send is tried once.** A connection that broke off, or an error of Gmail's own, throws `SendUnsure` ("it may have
+  gone out"); only a try that never reached Google is made again. IMAP's SMTP was so already.
+- `sendAddresses` reads `settings/sendAs`: the account's own address and the ones Gmail has confirmed.
 
 ### Searching the mailbox (2026-11-20)
 

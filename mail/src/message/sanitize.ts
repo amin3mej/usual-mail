@@ -130,6 +130,7 @@ function decide(value: string, site: PictureSite, tiny: boolean, hook: PictureHo
   const url = canonicalPictureUrl(value);
   if (!url) return { kind: "hold" };
   const decision = hook({ url, site, tiny });
+  if (decision.kind === "keep") return { kind: "show", src: url };
   if (decision.kind === "show" && isRemote(decision.src)) return { kind: "hold" };
   return decision;
 }

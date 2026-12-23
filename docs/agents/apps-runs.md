@@ -147,6 +147,12 @@ launch options.
   fixes the same day, the same way: the pill says "quillpad.example" with "482 913" (the sample's name only repeats
   its domain). Not tried: a tap (the copy and "Copied"), the menu, a real code arriving live.
 
+- **Writing mail against the demo server (2026-12-23):** `server/` started with `--demo`, a preview copy of the Mac app
+  (`BUNDLE_ID_PREFIX=labs.usual.preview`) opened in the background and captured by window, and the iPhone app in an
+  iPhone Duo simulator (iOS 27.1) driven by touch. What was seen is under "Checked" in
+  [apps-compose.md](apps-compose.md). The preview's bundle id is its own, so the owner's app, its copy and its Keychain
+  item weren't touched.
+
 ## Not verified
 
 - **Signing in with Google:** the owner's own sign-ins on their server (from 2026-11-17, above) are the only runs

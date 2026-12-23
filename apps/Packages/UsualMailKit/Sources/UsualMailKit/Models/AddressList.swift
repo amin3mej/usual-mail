@@ -14,9 +14,9 @@ extension Address {
         list.map(\.formatted).joined(separator: ", ")
     }
 
-    /// Reads what a person typed into a To or Cc field: entries separated by commas or semicolons, each a bare
-    /// address or `Name <address>`, with or without quotes around the name. Entries that aren't an address come
-    /// back in `invalid`, as typed.
+    /// Reads what a person typed or pasted into a To or Cc field: entries separated by commas, semicolons or new lines,
+    /// each a bare address or `Name <address>`, with or without quotes around the name. Entries that aren't an address
+    /// come back in `invalid`, as typed.
     public static func parseList(_ text: String) -> (addresses: [Address], invalid: [String]) {
         var addresses: [Address] = []
         var invalid: [String] = []
@@ -51,7 +51,7 @@ extension Address {
         return !text.contains { $0.isWhitespace || "<>,;\"()[]".contains($0) }
     }
 
-    /// Splits on commas and semicolons outside quotes and angle brackets, dropping empty entries.
+    /// Splits on commas, semicolons and new lines outside quotes and angle brackets, dropping empty entries.
     private static func split(_ text: String) -> [String] {
         var entries: [String] = []
         var current = ""
@@ -62,7 +62,7 @@ extension Address {
             case "\"": quoted.toggle()
             case "<" where !quoted: bracketed = true
             case ">" where !quoted: bracketed = false
-            case ",", ";":
+            case ",", ";", "\n", "\r", "\r\n":
                 if !quoted && !bracketed {
                     entries.append(current)
                     current = ""

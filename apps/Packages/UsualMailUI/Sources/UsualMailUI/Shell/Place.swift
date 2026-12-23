@@ -59,6 +59,7 @@ public enum Place: Hashable, Sendable {
     case toReply
     case pinned
     case snoozed
+    case drafts
     case screening
     case search
     case inbox
@@ -75,6 +76,7 @@ public enum Place: Hashable, Sendable {
         case .toReply: "To reply"
         case .pinned: "Pinned"
         case .snoozed: "Snoozed"
+        case .drafts: "Drafts"
         case .screening: "Screening"
         case .search: "Search"
         case .inbox: "Inbox"
@@ -88,6 +90,7 @@ public enum Place: Hashable, Sendable {
         case .toReply: .toReply
         case .pinned: .pinned
         case .snoozed: .snoozed
+        case .drafts: .drafts
         case .screening: .screening
         case .search: .search
         case .inbox: .inbox

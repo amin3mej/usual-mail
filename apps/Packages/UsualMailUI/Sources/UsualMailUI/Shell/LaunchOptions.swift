@@ -20,13 +20,15 @@ import UsualMailKit
 ///   nothing left for the AI, a summary on every mail); implies `-UsualMailSample`.
 /// - `-UsualMailPairServer <address> -UsualMailPairCode <code>`: pair at launch when not paired. The code is used
 ///   once and kept nowhere; only the token pairing gives is saved, in the Keychain, as pairing by hand does.
-/// - `-UsualMailPlace home|reads|receipts|notifications|reply|pinned|snoozed|screening|search|inbox|settings`,
+/// - `-UsualMailPlace home|reads|receipts|notifications|reply|pinned|snoozed|drafts|screening|search|inbox|settings`,
 ///   `-UsualMailInbox <id>` (the profile) and `-UsualMailThread <id>` (read in the card): where the window opens.
 /// - `-UsualMailSettingsTab accounts|ai|appearance|blocked|about`: the tab Settings opens on, at launch with
 ///   `-UsualMailPlace settings` (Accounts when not given).
 /// - `-UsualMailSearch "<text>"`: the window opens on search, over `-UsualMailPlace`'s stack (Home without), with that
 ///   text in the field, searched at once as if typed but without typing's pause. Only the ordinary search: no sentence
 ///   is asked, and older mail waits for its button.
+/// - `-UsualMailCompose new|reply|replyAll|forward|draft:<id>`: the composer opens once the lists are here: a new mail
+///   from `-UsualMailInbox` (asked for without), an answer to `-UsualMailThread`'s mail, or a draft.
 /// - `-UsualMailRailOpen YES`: the rail stays open (wide, each button named) for the session, as if the pointer rested
 ///   on it, so its open state can be captured.
 /// - `-UsualMailWindowSize <width>x<height>`: the window opens at that content size.
@@ -162,6 +164,22 @@ public struct LaunchOptions: Sendable {
         return model
     }
 
+    /// `-UsualMailCompose`: what the composer opens for; nil without it, or for an answer without a thread.
+    var compose: ComposeTarget? {
+        guard let what = value("UsualMailCompose") else { return nil }
+        if what == "new" { return .new(inboxId: inbox) }
+        if let id = what.split(separator: ":", maxSplits: 1).last, what.hasPrefix("draft:") {
+            return .draft(String(id))
+        }
+        guard let thread else { return nil }
+        switch what {
+        case "reply": return .reply(threadId: thread)
+        case "replyAll": return .reply(threadId: thread, all: true)
+        case "forward": return .forward(threadId: thread)
+        default: return nil
+        }
+    }
+
     /// How the rail opens: as ever, or kept open with `-UsualMailRailOpen`.
     @MainActor
     func railOpening() -> RailOpening {
@@ -182,6 +200,7 @@ public struct LaunchOptions: Sendable {
         case "reply": return .toReply
         case "pinned": return .pinned
         case "snoozed": return .snoozed
+        case "drafts": return .drafts
         case "screening": return .screening
         case "search": return .search
         case "inbox": return .inbox

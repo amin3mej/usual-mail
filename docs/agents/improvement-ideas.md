@@ -3,6 +3,14 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## Writing mail (0.4.0, apps-compose.md, server-sending.md)
+
+- **Words kept on the device while the server can't be reached.** A composer closed then opens again; quitting the app
+  asks first; an iPhone app ended in the background loses what wasn't saved.
+- Pasting files and pictures into a mail; the camera on the iPhone; formatting; Backspace taking a chip off on the
+  iPhone's own keyboard (SwiftUI hears hardware keys only).
+- A size to shrink photos to before sending.
+
 ## Tasks (2026-12-05, server side built; server-tasks.md)
 
 - **"Never a task from this sender"** as a teach prompt after "Not a task" (a rule with `not_task` already works).

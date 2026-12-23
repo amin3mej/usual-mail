@@ -490,6 +490,47 @@ export function providerContract(name: string, makeHarness: () => Promise<Contra
       assert.match(reply.text ?? "", /Here is the answer/);
     });
 
+    it("a mail with HTML, a picture in it and files goes out whole, the files as real attachments", async () => {
+      const binary = everyByte();
+      const sent = await h.provider.send({
+        from: { name: "Fernhill, Studio", email: h.address },
+        to: [{ email: "ann@people.example" }],
+        cc: [],
+        bcc: [],
+        subject: "The offer",
+        text: "Here it is.\n\n-- \nFernhill Studio\n",
+        html: `<p>Here it is.</p><p><img src="cid:logo@fernhill.example" alt="Logo"></p>`,
+        files: [
+          { filename: "logo.png", mimeType: "image/png", content: TINY_PNG, contentId: "logo@fernhill.example" },
+          { filename: "Angebot März.pdf", mimeType: "application/pdf", content: binary },
+          // A picture added as a file stays a file: nothing makes it part of the text.
+          { filename: "photo.png", mimeType: "image/png", content: TINY_PNG },
+        ],
+      });
+      assert.equal(sent.note, undefined);
+      const state = await syncAll(h.provider, null);
+      const message = byMessageId(state, sent.messageId);
+      assert.ok(message, "it came back in a sync");
+      assert.equal(message.from.name, "Fernhill, Studio");
+      assert.match(message.text ?? "", /Here it is\./);
+      assert.match(message.html ?? "", /src="cid:logo@fernhill\.example"/);
+      const files = message.attachments.map(({ filename, mimeType, size, inline }) => ({ filename, mimeType, size, inline }))
+        .sort((a, b) => a.filename.localeCompare(b.filename));
+      assert.deepEqual(files, [
+        { filename: "Angebot März.pdf", mimeType: "application/pdf", size: binary.byteLength, inline: false },
+        { filename: "logo.png", mimeType: "image/png", size: TINY_PNG.byteLength, inline: true },
+        { filename: "photo.png", mimeType: "image/png", size: TINY_PNG.byteLength, inline: false },
+      ]);
+      const pdf = message.attachments.find((a) => a.mimeType === "application/pdf")!;
+      assert.deepEqual(Buffer.from(await h.provider.fetchAttachment(message.ref, pdf.id)), Buffer.from(binary));
+      // What the provider said it sent is what a sync reads back, so the server knows a copy of it.
+      const even = (text: string | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
+      assert.equal(even(sent.content?.text), even(message.text));
+      assert.equal(even(sent.content?.html), even(message.html));
+      assert.deepEqual([...(sent.content?.attachments ?? [])].sort((a, b) => a.filename.localeCompare(b.filename)),
+        files.map(({ filename, mimeType, size }) => ({ filename, mimeType, size })));
+    });
+
     it("removals are reported", async () => {
       const keep = await deliver("Keep");
       const gone = await deliver("Gone");

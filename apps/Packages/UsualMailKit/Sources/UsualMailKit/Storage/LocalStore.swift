@@ -123,7 +123,7 @@ public final class LocalStore: Sendable {
         try await database.read { try LocalReader(db: $0).attention(inboxId: inboxId, limit: limit) }
     }
 
-    /// Drafts in state `draft` or `failed`, newest first, in one inbox or all.
+    /// Drafts not sent yet, planned ones and failed sends, newest first, in one inbox or all.
     public func drafts(inboxId: String? = nil) async throws -> [Draft] {
         try await database.read { try LocalReader(db: $0).drafts(inboxId: inboxId) }
     }
@@ -157,6 +157,13 @@ public final class LocalStore: Sendable {
                 db, sql: "SELECT json FROM draft WHERE threadId = ? ORDER BY updatedAt, id", arguments: [threadId]
             ).map(StoredJSON.decode)
             return ThreadDetail(thread: thread, messages: messages, drafts: drafts)
+        }
+    }
+
+    /// A stored message of any thread.
+    public func message(id: String) async throws -> Message? {
+        try await database.read { db in
+            try Data.fetchOne(db, sql: "SELECT json FROM message WHERE id = ?", arguments: [id]).map(StoredJSON.decode)
         }
     }
 

@@ -1,7 +1,7 @@
 # Decisions
 
 Choices that shape the code. Each part records its own decisions in its own note; this page holds the ones
-that cross parts.
+that cross parts. The features of 0.4.0 have a page of their own, [decisions-features.md](decisions-features.md).
 
 ## 2026-11-16
 

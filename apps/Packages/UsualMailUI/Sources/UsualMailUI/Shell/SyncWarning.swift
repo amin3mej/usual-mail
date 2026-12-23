@@ -18,8 +18,8 @@ enum SyncWarning {
     }
 
     /// The inboxes stopped syncing whose mail the card shows at `nav`: on the mail stack, its profile's inbox or every
-    /// inbox; on To reply, Pinned, Snoozed and the Inbox page, every inbox. None on Settings, whose Accounts tab says
-    /// it already, on search, or with a mail open.
+    /// inbox; on To reply, Pinned, Snoozed, Drafts and the Inbox page, every inbox. None on Settings, whose Accounts
+    /// tab says it already, on search, or with a mail open.
     static func shown(nav: Navigation, inboxes: [Inbox]) -> [Inbox] {
         guard nav.reading == nil else { return [] }
         switch nav.place {

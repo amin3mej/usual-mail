@@ -2,13 +2,16 @@ import SwiftUI
 import UsualMailKit
 
 /// The mail's menu (`…`): why it is here (with, for a mail that skipped Screening, its line and the sender's let in and
-/// block, docs/contract.md "Skipped Screening"), then moving it to the feed or the paper trail, forward, label and remove,
-/// each with its icon.
+/// block, docs/contract.md "Skipped Screening"), then answering everyone and passing it on, moving it to the feed or
+/// the paper trail, label and remove, each with its icon.
 struct MoreMenu: View {
     let mail: MailThread
     let choose: (ActionInput) -> Void
     @Environment(MailStore.self) private var store
     @Environment(\.taskRows) private var taskRows
+    @Environment(\.compose) private var compose
+    /// Closes the popover, for a choice that opens the composer rather than acting on the mail.
+    @Environment(\.dismiss) private var dismiss
     @State private var paperTrail = false
 
     /// "Add to Tasks" or "Not a task" (`TaskRules.menuChoice`).
@@ -39,6 +42,17 @@ struct MoreMenu: View {
                     }
                 }
             }
+            // Replying is a button of its own.
+            let answers = store.answers(to: mail).filter { $0 != .reply }
+            if let compose, !answers.isEmpty {
+                Divider().padding(.vertical, 2)
+                ForEach(answers, id: \.self) { answer in
+                    MenuRow(icon: answer.icon, title: answer.title) {
+                        dismiss()
+                        compose(answer.target(threadID: mail.id))
+                    }
+                }
+            }
             Divider().padding(.vertical, 2)
             switch taskChoice {
             case .add: MenuRow(icon: .addTask, title: "Add to Tasks") { choose(.task()) }
@@ -62,8 +76,6 @@ struct MoreMenu: View {
                 }
                 .transition(.blurReveal)
             }
-            MenuRow(icon: .forward, title: "Forward", enabled: false) {}
-                .help("Forwarding comes with writing mail.")
             MenuRow(icon: .label, title: "Label", enabled: false) {}
                 .help("Labels aren't in the server's contract yet.")
             Divider().padding(.vertical, 2)
@@ -100,7 +112,7 @@ struct SnoozeMenu: View {
     /// On the iPhone, snooze's and more's choices as the system's menu, in its type, icons and dividers (the owner's
     /// words of 2026-11-25: "this menu does not look native"): snooze's times; or why the mail is here as the menu's
     /// title (with, for a mail that skipped Screening, its line and the sender's let in and block, docs/contract.md),
-    /// then moving it to the feed, the paper trail as a submenu (as an invoice, as a receipt), forward and label
+    /// then answering it, moving it to the feed, the paper trail as a submenu (as an invoice, as a receipt), label
     /// (not yet), and remove, in red, apart. The Mac keeps its popovers (`SnoozeMenu`, `MoreMenu`).
     struct PhoneBarMenu: View {
         let action: BarAction
@@ -109,6 +121,7 @@ struct SnoozeMenu: View {
         let choose: (ActionInput) -> Void
         @Environment(MailStore.self) private var store
         @Environment(\.taskRows) private var taskRows
+        @Environment(\.compose) private var compose
 
         /// "Add to Tasks" or "Not a task" (`TaskRules.menuChoice`).
         private var taskChoice: TaskRules.Choice? {
@@ -124,6 +137,15 @@ struct SnoozeMenu: View {
             } else {
                 let title = WhyWords.title(for: mail, rules: store.lists.rules(inbox: mail.inboxId))
                 let choices = WhyWords.senderChoices(mail)
+                // Replying is a button of its own (`ReplyButton`).
+                let answers = store.answers(to: mail).filter { $0 != .reply }
+                if let compose, !answers.isEmpty {
+                    Section {
+                        ForEach(answers, id: \.self) { answer in
+                            item(answer.title, icon: answer.icon) { compose(answer.target(threadID: mail.id)) }
+                        }
+                    }
+                }
                 if !choices.isEmpty {
                     // Out of Screening without its sender let in: the sender's choices Screening offers, under why.
                     Section(title) {
@@ -143,8 +165,8 @@ struct SnoozeMenu: View {
             }
         }
 
-        /// On a server with Tasks, adding it or taking it off; moving it to the feed or the paper trail; forward and
-        /// label, not yet.
+        /// On a server with Tasks, adding it or taking it off; moving it to the feed or the paper trail; label, not
+        /// yet.
         @ViewBuilder private var moves: some View {
             switch taskChoice {
             case .add: item("Add to Tasks", icon: .addTask) { choose(.task()) }
@@ -165,8 +187,7 @@ struct SnoozeMenu: View {
                 Text("Move to paper trail")
                 Icon.receipts.menuImage
             }
-            // Forwarding comes with writing mail; labels aren't in the server's contract yet.
-            item("Forward", icon: .forward) {}.disabled(true)
+            // Labels aren't in the server's contract yet.
             item("Label", icon: .label) {}.disabled(true)
         }
 

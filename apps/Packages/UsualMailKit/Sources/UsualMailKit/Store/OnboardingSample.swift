@@ -15,6 +15,8 @@ extension Onboarding {
         public static let noServer = "This is sample mail, so there's no server to ask."
         /// Pulling a list down to check for mail.
         public static let noNewMail = "This is sample mail, so no new mail comes in."
+        /// Pressing Send.
+        public static let noSending = "Sample mail can't be sent. Connect your server to write from your own inboxes."
         /// Adding a Gmail account, or signing one in with Google again.
         public static let gmail =
             "Gmail connects through your own server, and sample mail has none. Connect your server first."

@@ -56,8 +56,8 @@ export async function sendImap(
     } catch (error) {
       // The message went out; failing here would invite sending it twice. Say that its Sent copy is missing.
       const reason = (error as { responseText?: string; message?: string })?.responseText || (error as Error)?.message || String(error);
-      return { messageId: composed.messageId, note: `Sent, but no copy was saved to the Sent folder: ${reason}` };
+      return { messageId: composed.messageId, content: composed.content, note: `Sent, but no copy was saved to the Sent folder: ${reason}` };
     }
   }
-  return { messageId: composed.messageId };
+  return { messageId: composed.messageId, content: composed.content };
 }

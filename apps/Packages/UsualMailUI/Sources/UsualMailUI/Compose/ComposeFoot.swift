@@ -1,0 +1,182 @@
+import SwiftUI
+import UsualMailDesign
+import UsualMailKit
+
+/// The composer's foot: files, when it goes out, throwing it away, whether it is saved, and on the Mac, Send (the
+/// iPhone's is in its band, over the keyboard's reach).
+struct ComposeFoot: View {
+    let model: ComposeModel
+    let send: (Date?) -> Void
+    let discard: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            AttachButton(model: model)
+            #if os(iOS)
+                SendLaterButton(model: model, send: send)
+            #endif
+            Button(action: discard) {
+                FootIcon(icon: .remove)
+            }
+            .buttonStyle(PlainControlStyle())
+            .tooltip("Throw away", edge: .top)
+            .accessibilityLabel("Throw away")
+            Spacer(minLength: 8)
+            SavedWords(model: model)
+            #if os(macOS)
+                SendLaterButton(model: model, send: send)
+                SendButton(model: model) { send(nil) }
+            #endif
+        }
+        .frame(height: 48)
+        .disabled(model.phase != .writing)
+    }
+}
+
+/// An icon in the composer's foot: 32 points on the Mac, 40 for a finger, a soft circle under the pointer.
+struct FootIcon: View {
+    let icon: Icon
+    @Environment(\.isControlHovered) private var hovered
+
+    #if os(iOS)
+        static let side: CGFloat = 40
+        static let size: CGFloat = 20
+    #else
+        static let side: CGFloat = 32
+        static let size: CGFloat = 16
+    #endif
+
+    var body: some View {
+        icon.view(size: Self.size)
+            .frame(width: Self.side, height: Self.side)
+            .background(Color.black.opacity(hovered ? 0.05 : 0), in: Circle())
+            .contentShape(Circle())
+    }
+}
+
+/// Send, dark and filled: the one thing the composer is there for. ⌘Return too.
+struct SendButton: View {
+    let model: ComposeModel
+    let send: () -> Void
+
+    var body: some View {
+        let busy = model.phase == .sending
+        Button(action: send) {
+            DarkButtonLabel(title: "Send", busy: busy, enabled: model.canSend || busy)
+        }
+        .buttonStyle(PlainControlStyle())
+        .disabled(!model.canSend)
+        .keyboardShortcut(.return, modifiers: .command)
+        .tooltip("Send (⌘⏎)", edge: .top)
+    }
+}
+
+/// The clock: the times a mail may go out instead of now, and one of the person's choosing.
+struct SendLaterButton: View {
+    let model: ComposeModel
+    let send: (Date?) -> Void
+    @State private var choosing = false
+    @State private var time = Date()
+
+    var body: some View {
+        // Its times are worked out afresh every minute, as the snooze menu's are.
+        TimelineView(.everyMinute) { context in
+            Menu {
+                let choices = SendTime.choices(
+                    now: context.date, planned: model.wasPlanned, twelveHour: EventWords.usesTwelveHours(.current))
+                ForEach(choices) { choice in
+                    Button(choice.title) { send(choice.at) }
+                }
+                Divider()
+                Button("Choose a time…") {
+                    time = SendTime.start(now: Date())
+                    choosing = true
+                }
+            } label: {
+                FootIcon(icon: .sendLater)
+            }
+            .menuOrder(.fixed)
+            .menuStyle(.button)
+            .buttonStyle(PlainControlStyle())
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .disabled(!model.canSend)
+        .opacity(model.canSend ? 1 : 0.4)
+        .tooltip("Send later", edge: .top)
+        .accessibilityLabel("Send later")
+        #if os(iOS)
+            .sheet(isPresented: $choosing) {
+                SendTimePicker(time: $time) { send(time) }
+                .presentationDetents([.height(540)])
+            }
+        #else
+            .popover(isPresented: $choosing, arrowEdge: .top) {
+                SendTimePicker(time: $time) { send(time) }
+            }
+        #endif
+    }
+}
+
+/// A day and a time of the person's own, and what choosing it does.
+private struct SendTimePicker: View {
+    @Binding var time: Date
+    let send: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let now = Date()
+        VStack(alignment: .leading, spacing: 16) {
+            DatePicker(
+                "When it goes out", selection: $time, in: now...now.addingTimeInterval(SendTime.furthest),
+                displayedComponents: [.date, .hourAndMinute]
+            )
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            Button {
+                dismiss()
+                send()
+            } label: {
+                DarkButtonLabel(title: "Send \(SendWords.day(time, now: now))")
+            }
+            .buttonStyle(PlainControlStyle())
+            .keyboardShortcut(.defaultAction)
+        }
+        .padding(16)
+    }
+}
+
+/// Whether the server has what is written: "Saving…", "Saved", or why not, in red, with another try.
+private struct SavedWords: View {
+    let model: ComposeModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch model.saved {
+            case .nothing:
+                EmptyView()
+            case .saving:
+                words("Saving…")
+            case .saved:
+                words("Saved")
+            case .failed(let why):
+                Text(verbatim: "Not saved. \(why)")
+                    .font(Theme.sans(ComposeType.note))
+                    .foregroundStyle(UsualColor.danger)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+                    .help(why)
+                SettingsView.link("Try again", size: ComposeType.note) { Task { await model.save(anyway: true) } }
+            }
+        }
+        .animation(Motion.leave, value: model.saved)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func words(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(Theme.sans(ComposeType.note))
+            .foregroundStyle(Theme.time)
+            .transition(.opacity)
+    }
+}

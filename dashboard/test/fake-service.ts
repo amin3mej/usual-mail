@@ -396,7 +396,7 @@ export class FakeService implements MailService {
     const limit = Math.min(query.limit ?? 50, 200);
     const start = query.cursor ? Number(query.cursor) : 0;
     const all = this.drafts
-      .filter((draft) => draft.state === "draft" || draft.state === "failed")
+      .filter((draft) => ["draft", "queued", "failed"].includes(draft.state))
       .filter((draft) => !query.inboxId || draft.inboxId === query.inboxId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
     const items = structuredClone(all.slice(start, start + limit));
@@ -639,6 +639,11 @@ export class FakeService implements MailService {
   saveDraft = notUsed("saveDraft");
   deleteDraft = notUsed("deleteDraft");
   sendDraft = notUsed("sendDraft");
+  unsendDraft = notUsed("unsendDraft");
+  addDraftFile = notUsed("addDraftFile");
+  removeDraftFile = notUsed("removeDraftFile");
+  draftFile = notUsed("draftFile");
+  people = notUsed("people");
   unsubscribe = notUsed("unsubscribe");
   recentCode = notUsed("recentCode");
   latestBrief = notUsed("latestBrief");

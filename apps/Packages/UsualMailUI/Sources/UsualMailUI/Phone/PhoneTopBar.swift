@@ -18,6 +18,8 @@
         let inboxes: [Inbox]
         /// The server's counts, for To reply, Pinned and Snoozed in the menu (`RailCount`).
         let counts: Counts?
+        /// How many drafts there are.
+        var drafts = 0
         /// A profile was chosen in the menu (nil: every inbox).
         let chooseProfile: (String?) -> Void
         /// Search, Settings or one of the menu's pages was pressed.
@@ -77,7 +79,7 @@
                         } title: {
                             Text(page.title)
                         }
-                        .badge(RailCount.count(page, in: counts))
+                        .badge(RailCount.count(page, in: counts, drafts: drafts))
                     }
                 }
                 Section {

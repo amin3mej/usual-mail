@@ -455,7 +455,7 @@ filed category does, out of the inbox in its folder, so making it done changes n
   - Call a message `outgoing` only on its own evidence that the mailbox sent it: Gmail's SENT label, IMAP's Sent
     folder. Never because From names the mailbox: anyone can write that (the decision of 2026-11-18). The server adds
     one more piece of evidence of its own: a copy of exactly what it sent from that inbox (its Message-ID with the
-    same From, To, Cc, subject, text, HTML and attachments; what it sends is text only, so the copy has neither).
+    same From, To, Cc, subject, text, HTML and attachments, as `SendResult.content` says `sync` would read them).
   - Give each message a ref that stays its identity while it stays where it is; a new ref is a new message unless
     the server recognises it by content (above). **Report every ref the server holds as removed when it goes**,
     including a ref `apply` returned for a move the provider made itself (IMAP: a message another app moved on
@@ -509,6 +509,14 @@ filed category does, out of the inbox in its folder, so making it done changes n
   - Use `note` for something a person should know about a change that worked, and `error` only with
     `ok: false`. The server shows an op's note on the action record that caused it, and a send's note on the
     draft.
+  - **Send what it is given** (0.4.0): `text` and `html` side by side, `files` as real attachments
+    (`Content-Disposition: attachment`), a file with a `contentId` beside the HTML that shows it, from the address and
+    name given. Answer the Message-ID, and as `content` what the mail says as `sync` would report it. **Never try a send
+    again by itself once the mail may have gone out:** a connection lost after the bytes were sent is an error that says
+    so, since a second copy can't be taken back.
+  - **Say which addresses it may send from,** when the mailbox knows (`sendAddresses`; Gmail's "Send mail as", the
+    confirmed ones). The server asks after a good sync, at most every six hours. IMAP has no such list, so a person adds
+    an inbox's other addresses.
   - **Name a refused login** (0.1.2): when the mailbox refuses the stored credentials, throw an error whose `name` is
     `SignInRefused` (core's `SIGN_IN_REFUSED`), so the inbox needs attention at once with `needs_sign_in` rather than
     after the grace for failures that may pass. IMAP does for a refused login; Gmail's token errors are told apart by

@@ -101,8 +101,9 @@
     }
 
     extension View {
-        /// This rail button's count, for the rail to draw over it (`railBadges`); nothing but for To reply, Pinned and
-        /// Snoozed, the lists that have one (`RailCount`). `grows`: the button is 1.1 times its size, around its icon.
+        /// This rail button's count, for the rail to draw over it (`railBadges`); nothing but for To reply, Pinned,
+        /// Snoozed and Drafts, the lists that have one (`RailCount`). `grows`: the button is 1.1 times its size, around
+        /// its icon.
         func railBadge(_ place: Place, count: Int, grows: Bool) -> some View {
             anchorPreference(key: RailBadgeSpot.Key.self, value: .bounds) { bounds in
                 guard Rail.lists.contains(place) else { return [] }

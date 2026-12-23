@@ -16,6 +16,8 @@ the software. Private planning stays in the parent workspace.
     leaves the server, mail as untrusted input, records).
   - [docs/contract-sync.md](docs/contract-sync.md): sync and providers (what is written to the mailbox, labels, what
     a provider must do).
+  - [docs/contract-sending.md](docs/contract-sending.md): writing and sending (drafts, taking a send back and sending
+    later, who a mail is from, replies and forwards, files, whom to write to).
   - [docs/contract-pictures.md](docs/contract-pictures.md): pictures from the web (shown through the server,
     trackers taken out, held back for screened and blocked senders, the picture route, what is fetched and how).
   - [docs/contract-search.md](docs/contract-search.md): search (what a search takes, Gmail's operators, what is
@@ -47,7 +49,8 @@ the software. Private planning stays in the parent workspace.
   contributor agreement, the third-party notices and the checks before going public in
   [docs/agents/decisions-licence.md](docs/agents/decisions-licence.md); deploying beyond Cloudflare (the owner's order
   of 2026-11-23, the image's entry point, each host's file, publishing the image to GHCR) in
-  [docs/agents/decisions-deploy.md](docs/agents/decisions-deploy.md).
+  [docs/agents/decisions-deploy.md](docs/agents/decisions-deploy.md); the features of 0.4.0 in
+  [docs/agents/decisions-features.md](docs/agents/decisions-features.md).
 - [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [CONTRIBUTING.md](CONTRIBUTING.md) and
   [CLA.md](CLA.md) (a draft): the licence, what comes from others, how to contribute, the contributor agreement.
 - [docs/agents/known-issues.md](docs/agents/known-issues.md): bugs and gotchas found while building.
@@ -58,7 +61,8 @@ the software. Private planning stays in the parent workspace.
   password (claiming, signing in, recovery codes, the owner email through Google), `server-screening.md`, mail that
   skips Screening and senders let in without the AI, `server-tasks.md`, Tasks (the task on a thread, the AI's reading
   and its checks, the corrections log, the Updates and Tasks labels, the offline evaluation), `server-unsubscribe.md`, unsubscribing from a sender (one click,
-  email, or a page, by Browser Use when a key is set), and `server-cloudflare.md`, the
+  email, or a page, by Browser Use when a key is set), `server-sending.md`, writing and sending (held sends, the mail's
+  words, files, addresses), and `server-cloudflare.md`, the
   Cloudflare side: all seven build steps built and tested in local workerd, deployed once to a real account (the Worker, its Durable Object, the root
   `wrangler.jsonc` and `package.json`, the workerd tests; `server-cloudflare-limits.md`: the host's limits, start-up,
   pictures and site icons; `server-cloudflare-access.md`: the front Worker, the address, the Google client, the owner's
@@ -66,7 +70,7 @@ the software. Private planning stays in the parent workspace.
   "On Cloudflare" and the README's Deploy button, not tried yet), `mail.md` (with `mail-checks.md`, its check runs, `mail-imap.md`, the IMAP
   provider's folders, cursor, sync, sending, watching and connections, and `mail-gmail-large.md`, Gmail's
   large messages and bounded memory: the size check, the full form, attachments, the shared gate), `design.md`,
-  `apps.md` (with `apps-kit.md`, the data layer, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`, the iPhone app, `apps-runs.md`, what was seen when the Mac app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
+  `apps.md` (with `apps-kit.md`, the data layer, `apps-compose.md`, writing and sending mail, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`, the iPhone app, `apps-runs.md`, what was seen when the Mac app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
   `site.md` (the static website for mail.usual.dev: landing page, privacy policy, terms). The overview says which
   parts exist.
 

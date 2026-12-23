@@ -25,4 +25,7 @@ export const CLOUDFLARE_LIMITS: Required<HostLimits> = {
   // Start-up answers sooner, requests are answered between chunks, and a catch-up the object is reset during keeps the
   // chunks it finished.
   searchInBackground: true,
+  // A mail's files, held as bytes, as the composed mail (base64, a third larger) and as the request that carries it: about
+  // four times their size at once, so 10 MB takes about 40 MB of an isolate's 128 MB.
+  draftFileBytes: 10 * 1024 * 1024,
 };

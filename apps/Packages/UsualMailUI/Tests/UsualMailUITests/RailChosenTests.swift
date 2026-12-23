@@ -26,7 +26,7 @@ struct RailChosenTests {
     /// The least contrast of the chosen button's icon against its own fill.
     static let contrast = 3.0
     /// The buttons that can be chosen: search (while it shows) and each stack's.
-    static let buttons: [Place] = [.search, .toReply, .pinned, .snoozed, .inbox, .settings]
+    static let buttons: [Place] = [.search, .toReply, .pinned, .snoozed, .drafts, .inbox, .settings]
 
     @Test func theCurrentStacksButtonStandsOutOverTheSkyAndTheHills() async throws {
         let store = try await MailStore.sample()
@@ -112,7 +112,7 @@ struct RailChosenTests {
     }
 
     /// Where `place`'s round button is, from the window's top left: search at the rail's top, then the switch, To
-    /// reply, Pinned, Snoozed and the classic inbox, `spacing` apart; settings at the column's foot.
+    /// reply, Pinned, Snoozed, Drafts and the classic inbox, `spacing` apart; settings at the column's foot.
     static func square(of place: Place, inboxes: Int) -> CGRect {
         let top = layout.top
         let step = RailFit.button + RailFit.spacing
@@ -123,7 +123,8 @@ struct RailChosenTests {
             case .toReply: lists
             case .pinned: lists + step
             case .snoozed: lists + 2 * step
-            case .inbox: lists + 3 * step
+            case .drafts: lists + 3 * step
+            case .inbox: lists + 4 * step
             default: top + RailFit.column(windowHeight: window.height) - RailFit.button
             }
         return CGRect(x: left, y: y, width: RailFit.button, height: RailFit.button)

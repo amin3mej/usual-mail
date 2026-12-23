@@ -7,6 +7,8 @@ import type { GmailCredentials } from "@usualmail/core";
 import { backoffMs, type Clock, type Gate, type QuotaBucket } from "./limits.ts";
 
 export const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
+/** Where bytes are uploaded (a mail with files): the same paths under it. */
+export const GMAIL_UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
 export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -104,9 +106,35 @@ const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
 export interface RequestOptions {
   query?: Record<string, string | number | boolean | string[] | undefined>;
   body?: unknown;
+  /** Bytes to upload instead of a JSON body, to `GMAIL_UPLOAD`, with their type. */
+  upload?: { type: string; bytes: Uint8Array };
+  /**
+   * For a call that must not happen twice (sending): tried again only when Gmail said it didn't take it (a rate limit) or
+   * was never reached. A connection that broke off, or an error of Gmail's own, is `SendUnsure`: it may have gone through.
+   */
+  once?: boolean;
   /** Quota units this call costs. */
   cost: number;
 }
+
+/** A send Gmail may have taken although no good answer came: trying again could send the mail twice. */
+export class SendUnsure extends Error {
+  constructor(why: string) {
+    super(`${why}, so this mail may have gone out. Check the Sent folder before sending it again.`);
+    this.name = "SendUnsure";
+  }
+}
+
+/** Errors of a connection that was never made, by the code Node's fetch gives: nothing was sent. */
+const NEVER_CONNECTED = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+
+function neverConnected(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: unknown } } | null)?.cause?.code ?? (error as { code?: unknown } | null)?.code;
+  return typeof cause === "string" && NEVER_CONNECTED.has(cause);
+}
+
+/** An upload takes as long as the connection needs: five minutes at least. */
+const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
 export class GmailClient {
   readonly credentials: GmailCredentials;
@@ -182,7 +210,10 @@ export class GmailClient {
    * so a large body can be read as a stream. The caller must read or cancel the body.
    */
   async response(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, options: RequestOptions): Promise<Response> {
-    const url = GMAIL_API + path + queryString(options.query);
+    const url = (options.upload ? GMAIL_UPLOAD : GMAIL_API) + path + queryString(options.query);
+    const type = options.upload ? options.upload.type : options.body === undefined ? undefined : "application/json";
+    const body = options.upload ? (options.upload.bytes as Uint8Array<ArrayBuffer>) : options.body === undefined ? undefined : JSON.stringify(options.body);
+    const timeoutMs = options.upload ? Math.max(this.options.timeoutMs, UPLOAD_TIMEOUT_MS) : this.options.timeoutMs;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
       await this.options.quota.take(options.cost);
@@ -192,15 +223,13 @@ export class GmailClient {
         response = await this.options.gate.run(() =>
           this.options.fetch(url, {
             method,
-            headers: {
-              authorization: `Bearer ${token}`,
-              ...(options.body === undefined ? {} : { "content-type": "application/json" }),
-            },
-            body: options.body === undefined ? undefined : JSON.stringify(options.body),
-            signal: AbortSignal.timeout(this.options.timeoutMs),
+            headers: { authorization: `Bearer ${token}`, ...(type !== undefined && { "content-type": type }) },
+            body,
+            signal: AbortSignal.timeout(timeoutMs),
           }),
         );
       } catch (error) {
+        if (options.once && !neverConnected(error)) throw new SendUnsure("The connection to Gmail broke off while sending");
         if (attempt >= this.options.maxRetries) throw new GmailUnreachable(`Couldn't reach Gmail: ${(error as Error).message}`);
         await this.options.clock.sleep(backoffMs(attempt, null, this.options.clock.now()));
         continue;
@@ -216,6 +245,7 @@ export class GmailClient {
         await this.accessToken(true);
         continue;
       }
+      if (options.once && response.status >= 500) throw new SendUnsure(`Gmail had a problem of its own (${response.status}) while sending`);
       const retry = RETRY_STATUS.has(response.status) || (response.status === 403 && reason !== undefined && RETRY_REASONS.has(reason));
       if (retry && attempt < this.options.maxRetries) {
         await this.options.clock.sleep(backoffMs(attempt, response.headers.get("retry-after"), this.options.clock.now()));
