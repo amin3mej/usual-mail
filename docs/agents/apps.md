@@ -21,7 +21,7 @@ clicked or typed, because this Mac gives the session no Accessibility.
 ### `Packages/UsualMailKit` (no UI)
 
 Models, the API client, the on-device copy (SQLite through GRDB), the live event stream and `MailStore`, the state
-the screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md).
+the screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md). A mail's files: [apps-files.md](apps-files.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 

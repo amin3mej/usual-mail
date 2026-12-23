@@ -9,8 +9,12 @@
 	<true/>
 	<!-- Reads a file the person picks or drops, once: the picture for the background in Settings' Appearance tab,
 	     copied into the app's container (UsualMailUI's Background), the Google client file the guided set-up sends to
-	     the server (UsualMailUI's ClientFileDrop), and files attached to a mail (UsualMailUI's ComposeFiles). -->
-	<key>com.apple.security.files.user-selected.read-only</key>
+	     the server (UsualMailUI's ClientFileDrop), and files attached to a mail (UsualMailUI's ComposeFiles). Writes one
+	     where they say, "Save As…" on a mail's file (UsualMailUI's FileDesk). -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- "Save to Downloads" on a mail's file (UsualMailUI's FileDesk). -->
+	<key>com.apple.security.files.downloads.read-write</key>
 	<true/>
 </dict>
 </plist>

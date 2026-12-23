@@ -135,24 +135,3 @@ struct ReplyDraftTests {
         #expect([Address]().inWords.isEmpty)
     }
 }
-
-@MainActor
-struct AttachmentFileTests {
-    @Test func anAttachmentIsFetchedIntoAFileNamedAfterIt() async throws {
-        let server = SampleServer()
-        let store = try await makeStore(server)
-        let message = try #require(SampleData.bundled.messages.first { $0.id == "msg_6a" })
-        let url = try #require(await store.file(for: message.attachments[0], in: message))
-        defer { try? FileManager.default.removeItem(at: url) }
-        #expect(url.lastPathComponent == "Invoice-2026-118.pdf")
-        #expect(url.path.hasPrefix(MailStore.attachmentFolder.path))
-        #expect(try String(contentsOf: url, encoding: .utf8) == "bytes of Invoice-2026-118.pdf")
-        #expect(server.requests.last?.pathAndQuery == "/v1/messages/msg_6a/attachments/att_6")
-    }
-
-    @Test func fileNamesStayInsideTheirFolder() {
-        #expect(MailStore.safeName("../../etc/passwd", fallback: "x") == "_.._etc_passwd")
-        #expect(MailStore.safeName("...", fallback: "attachment") == "attachment")
-        #expect(MailStore.safeName("a:b\\c.pdf", fallback: "x") == "a_b_c.pdf")
-    }
-}

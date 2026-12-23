@@ -110,13 +110,6 @@ private struct FileChip: View {
     }
 }
 
-enum FileWords {
-    /// "120 KB", "2.4 MB".
-    static func size(_ bytes: Int) -> String {
-        bytes.formatted(.byteCount(style: .file))
-    }
-}
-
 /// The paperclip: on the Mac the system's file panel; on the iPhone a menu of photos and files.
 struct AttachButton: View {
     let model: ComposeModel

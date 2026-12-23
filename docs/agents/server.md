@@ -214,6 +214,7 @@ src/google/          Sign in with Google for Gmail
   words.ts, page.ts  the person's words (the client route's refusals in clientWords); the callback's page and its headers
 src/secrets.ts       AES-GCM sealing with Web Crypto
 src/demo/seed.ts     demo mode: sample.json into the store, memory mailboxes, fake models with the sample's ids
+src/demo/pdf.ts      the sample's attachments as one-page PDFs of the sizes the sample gives
 src/testing/         MemoryMailbox and MemoryProvider, ManualClock (clock and scheduler)
 src/client-address.ts  client addresses on both hosts: the keys a client counts under (IPv6 by /64 and /48), trusted
                      proxies' ranges (private, cloudflare, no /0) and the right-most-untrusted X-Forwarded-For rule

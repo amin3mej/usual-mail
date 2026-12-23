@@ -15,6 +15,7 @@ import type { Before, ThreadState } from "../service/state.ts";
 import { memoryFactory } from "../testing/memory-adapter.ts";
 import { MemoryMailbox } from "../testing/memory-provider.ts";
 import { belongsAt } from "../sync/writeback.ts";
+import { samplePdf } from "./pdf.ts";
 
 export interface Demo {
   providers: ProviderRegistry;
@@ -429,8 +430,9 @@ function guessBefore(thread: Thread, list: Message[], kind: ActionKind, actor: A
   return { threads: [{ id: thread.id, state: before }] };
 }
 
-/** Bytes standing in for a sample attachment, of the size the sample gives. */
+/** Bytes standing in for a sample attachment, of the size the sample gives: a page with its name for a PDF. */
 function placeholder(filename: string, size: number): Uint8Array {
+  if (filename.toLowerCase().endsWith(".pdf")) return samplePdf(filename, size);
   const text = new TextEncoder().encode(`Usual Mail demo attachment: ${filename}\n`);
   const data = new Uint8Array(size);
   for (let i = 0; i < size; i++) data[i] = text[i % text.length]!;

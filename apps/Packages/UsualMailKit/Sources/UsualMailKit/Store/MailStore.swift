@@ -88,6 +88,8 @@ public final class MailStore {
     @ObservationIgnored let clock: @Sendable () -> Date
     /// Sender pictures, loaded through this store's server with its token and kept on the device by id.
     @ObservationIgnored public let senderPictures: SenderPictures
+    /// The files of mail this device has fetched.
+    @ObservationIgnored public let files: MailFiles
     /// Called when the server refuses this device's token.
     @ObservationIgnored public var onUnauthorized: (@MainActor () -> Void)?
 
@@ -144,11 +146,14 @@ public final class MailStore {
     /// Whether Handled shows silent records; `lists.includesSilent` says what the lists hold.
     @ObservationIgnored private var showsSilent = false
 
-    /// - Parameter senderPictures: where sender pictures come from; by default through `client`, kept in the app's
-    ///   caches folder (`SenderPictures.defaultDirectory`).
+    /// - Parameters:
+    ///   - senderPictures: where sender pictures come from; by default through `client`, kept in the app's caches folder
+    ///     (`SenderPictures.defaultDirectory`).
+    ///   - files: where the files of mail come from; by default through `client`, kept in the app's temporary folder.
     public init(
         client: APIClient, local: LocalStore, events: EventStream? = nil,
-        clock: @escaping @Sendable () -> Date = { Date() }, senderPictures: SenderPictures? = nil
+        clock: @escaping @Sendable () -> Date = { Date() }, senderPictures: SenderPictures? = nil,
+        files: MailFiles? = nil
     ) {
         self.client = client
         self.local = local
@@ -156,6 +161,10 @@ public final class MailStore {
         streamUp = events == nil
         self.clock = clock
         self.senderPictures = senderPictures ?? SenderPictures(client: client)
+        self.files = files ?? MailFiles(client: client)
+        self.files.words = { [weak self] error, file in
+            self?.fileWords(error, file) ?? error.localizedDescription
+        }
     }
 
     /// The server this store talks to, for building links to its attachment route.

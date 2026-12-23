@@ -67,6 +67,12 @@ struct ReadingView: View {
                         .revealOnAppear(delay: Motion.delay(at: 1))
                 }
                 if let detail {
+                    let files = MailFileList.conversation(detail.messages)
+                    if !files.isEmpty {
+                        ConversationFiles(files: files)
+                            .id(threadID)
+                            .revealOnAppear(delay: Motion.delay(at: 2))
+                    }
                     MailMessages(
                         messages: detail.messages, client: store.apiClient, inbox: inbox, headerMessageID: latest?.id
                     )
@@ -322,7 +328,7 @@ private struct MessageFrom: View {
     }
 }
 
-/// A message as its sender wrote it: its HTML, or its text with links that open in the browser. Its pictures from
+/// A message as its sender wrote it: its files, then its HTML, or its text with links that open in the browser. Its pictures from
 /// the web come through the server, trackers taken out; one quiet line above says what the server took out or held
 /// back, or that the HTML was too long to show (`PictureWords`), with who made the trackers on hover. The Feed's posts
 /// show their mail with it too.
@@ -334,6 +340,7 @@ struct MessageBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            MessageFiles(files: MailFileList.files(of: message))
             if let line = PictureWords.line(for: message.remotePictures, htmlTooLarge: message.htmlTooLarge) {
                 let from = PictureWords.tooltip(for: message.remotePictures)
                 Text(verbatim: line)

@@ -136,6 +136,23 @@ describe("demo mode", () => {
     }
   });
 
+  test("the sample's PDFs are PDFs of the sizes the sample says, with their names on the page", async () => {
+    for (const message of sample.messages.filter((m) => m.attachments.length && m.inboxId !== "inb_personal")) {
+      for (const file of message.attachments) {
+        const { data, mimeType } = await server.fetchAttachment(person, message.id, file.id);
+        const text = new TextDecoder("latin1").decode(data);
+        assert.equal(mimeType, "application/pdf");
+        assert.equal(data.length, file.size);
+        assert.ok(text.startsWith("%PDF-1.4\n") && text.endsWith("%%EOF\n") && text.includes(`(${file.filename}) Tj`));
+        // Every object is where the table says, and the table where the end says.
+        const table = Number(/startxref\n(\d+)/.exec(text)![1]);
+        assert.ok(text.startsWith("xref\n0 7\n", table));
+        const starts = [...text.slice(table).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+        assert.deepEqual(starts.map((at) => text.slice(at, at + 7)), [1, 2, 3, 4, 5, 6].map((n) => `${n} 0 obj`));
+      }
+    }
+  });
+
   test("a thread's detail, the rules, the drafts, the brief and the triage queue are the sample's", async () => {
     const detail = await server.thread(person, "thr_1");
     assert.deepEqual(detail.thread, sample.threads.find((t) => t.id === "thr_1"));

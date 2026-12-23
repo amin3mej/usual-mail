@@ -74,6 +74,10 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Opening and saving files** (2026-12-23, for 0.4.0; [apps-files.md](apps-files.md)): a mail's files at its top and a
+  conversation's in one list, previewed with Quick Look, saved to Downloads or Files, shared, and dragged out on the Mac.
+  Web pages aren't previewed on the Mac, whose Quick Look would load their pictures from the web. The demo server's files
+  are real one-page PDFs. Seen in the simulator; nothing was pressed or dragged on the Mac.
 - **Writing mail** (2026-12-23, for 0.4.0; [the contract](../contract-sending.md), [server-sending.md](server-sending.md),
   [apps-compose.md](apps-compose.md)): reply, reply all, forward and new mail in both apps, from the address a mail came
   to or a company chosen first; files up to the provider's limit, other addresses, a signature per inbox, sending later,

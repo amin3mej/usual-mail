@@ -248,6 +248,8 @@ struct InlineParts {
     /// The attachments to list under a message's body: every file, and the inline pictures its HTML doesn't show
     /// (all of them for a message without HTML).
     static func listed(_ message: Message) -> [AttachmentMeta] {
+        // The HTML is only read when there is an inline picture to look for.
+        guard message.attachments.contains(where: \.inline) else { return message.attachments }
         let unshown =
             message.html == nil ? message.attachments.filter(\.inline) : InlineParts(message: message).unmatched
         let ids = Set(unshown.map(\.id))

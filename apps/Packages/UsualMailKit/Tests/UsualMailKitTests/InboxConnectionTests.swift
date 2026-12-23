@@ -217,11 +217,13 @@ struct PausedInboxTests {
         let (_, store) = try await pausedHarbor()
         let sample = SampleData.bundled
         let message = try #require(sample.messages.first { $0.inboxId == "inb_harbor" && !$0.attachments.isEmpty })
-        #expect(await store.file(for: message.attachments[0], in: message) == nil)
+        let file = MailFile(message.attachments[0], in: message)
+        #expect(await store.files.fetch(file) == nil)
         #expect(
-            store.problem?.message
-                == "Harbor & Pine is paused, so your server can't fetch this file from its mailbox until the inbox is resumed."
-        )
+            store.files.states[file.id]
+                == .failed(
+                    "Harbor & Pine is paused, so your server can't fetch this file from its mailbox until the inbox is resumed."
+                ))
     }
 
     @Test func aConflictForAnInboxNotPausedHereKeepsTheServersWords() async throws {

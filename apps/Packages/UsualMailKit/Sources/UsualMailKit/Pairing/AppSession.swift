@@ -215,6 +215,9 @@ public final class AppSession {
     /// shows why. `disconnect()` also revokes the device on the server.
     public func signOut(reason: String? = nil) {
         if let credentials { removeCopy(for: credentials.server) }
+        store?.files.clear()
+        // The system keeps what the server let it: files and pictures of mail among them.
+        URLCache.shared.removeAllCachedResponses()
         try? credentialStore.delete()
         credentials = nil
         pairingProblem = reason
@@ -226,6 +229,8 @@ public final class AppSession {
         let local = try databaseURL(for: saved.server).map { try LocalStore(url: $0) } ?? LocalStore()
         let store = MailStore(
             client: client, local: local, events: listens ? EventStream(client: client) : nil, clock: clock)
+        // Files opened when the app last ran.
+        store.files.clear()
         store.onUnauthorized = { [weak self] in
             self?.signOut(reason: "Your server signed this device out. Pair it again with a new code.")
         }

@@ -324,7 +324,7 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   - **Brief:** a refresh stores the latest brief; `brief.ready` fetches the new one. Only the newest is kept.
   - **Search:** `search(_:inboxId:after:limit:)` asks `GET /v1/search` for one page. It returns nil when the server
     can't be reached.
-  - **Attachments:** `file(for:in:)` fetches one into a temporary file named after it.
+  - **Files of mail:** `files` (`MailFiles`) fetches, keeps and copies them ([apps-files.md](apps-files.md)).
   - A 401 anywhere calls `onUnauthorized`.
 - **Pairing and disconnecting** (`AppSession`): a new pairing deletes the copy kept for that server's address before
   opening a new one, as signing out does. Found pairing again with a reset demo server: the old copy's higher versions

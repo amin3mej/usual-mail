@@ -3,6 +3,10 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **A mail's files** (2026-12-23; [apps-files.md](apps-files.md)): `MailFileTests` (fetched once, read-only, two of one
+  name, asked ahead or waited for, refusals, copies and their numbers, forgetting with one on its way, safe names) with a
+  folder of its own, since tests that sign in and out empty the app's; `MailFileListTests` (which files show, what a drag
+  carries, web pages by name and content); `MailFilesHostedTests` (their heights as SwiftUI lays them out).
 - **Writing mail** (2026-12-23; [apps-compose.md](apps-compose.md)):
   - Kit: `ComposeTests` and `ComposePeopleTests` (what each kind of answer starts with, saving a second after a change,
     one save at a time, a mail closed while the server can't be reached, who is suggested), `ComposeFileTests` (files up

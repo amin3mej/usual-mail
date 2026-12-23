@@ -15,16 +15,23 @@ struct FlowLayout: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(subviews.map { $0.sizeThatFits(.unspecified) }, width: proposal.width ?? .infinity).size
+        let width = proposal.width ?? .infinity
+        return arrange(subviews.map { size(of: $0, in: width) }, width: width).size
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = arrange(subviews.map { $0.sizeThatFits(.unspecified) }, width: bounds.width).frames
+        let frames = arrange(subviews.map { size(of: $0, in: bounds.width) }, width: bounds.width).frames
         for (subview, frame) in zip(subviews, frames) {
             subview.place(
                 at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.midY), anchor: .leading,
                 proposal: ProposedViewSize(width: frame.width, height: frame.height))
         }
+    }
+
+    /// As wide as it likes to be in `width`, and as tall as that makes it: words may take several lines.
+    private func size(of subview: LayoutSubview, in width: CGFloat) -> CGSize {
+        let own = min(subview.sizeThatFits(.unspecified).width, width)
+        return CGSize(width: own, height: subview.sizeThatFits(ProposedViewSize(width: own, height: nil)).height)
     }
 
     /// Where views of `sizes` go in `width`. Each line is as tall as its tallest, the others in its middle; none is

@@ -4,6 +4,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **The Mac's Quick Look loads what a web page names on the web** (macOS 27, 2026-12-23), scripts excepted, also from a
+  ".doc" or ".xls" that is HTML inside. The app doesn't preview those ([apps-files.md](apps-files.md)). Quick Look's
+  thumbnails (`qlmanage -t`) load nothing, so a thumbnail is no test of it.
+- **A custom `Layout` that measures its views unspecified cuts words that wrap** (2026-12-23): `FlowLayout` asked each for
+  its ideal size, one line high, then gave it a narrower place. It now asks again at the width it gives.
+
 - **SwiftUI drops an alignment guide set inside an `if` in an overlay** (apps, 2026-12-23; worked around): the view then
   sits as if it had none. Put the guide on a stack around the `if` ([apps-compose.md](apps-compose.md), "Gotchas").
 - **Going back below the Tasks build after notifications' label was renamed** (server and mail, 2026-12-05; corrected

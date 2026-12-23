@@ -22,3 +22,13 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **Write and Reply share the iPhone's bottom corner.** The row under an open mail holds five buttons and has no room
   for a sixth at 44 points.
 - **The apps offer nothing to write with against an older server**, rather than failing on Send.
+
+## A mail's files (2026-12-23)
+
+- **Files are over the words, not under them**, where a long mail hides them.
+- **One press saves on the Mac, to Downloads**, without a panel: "every file takes four clicks" is what people complain
+  about. "Save As…" is in the menu.
+- **Web pages aren't previewed on the Mac.** The app takes trackers out of mail, and a preview that loads a page's pictures
+  would undo that ([apps-files.md](apps-files.md) has the evidence). Cleaning the page first was weighed: a policy written
+  into a copy stops pictures, not every way a page can call home.
+- **Kept files are read-only and what leaves is a copy**, so nobody edits a file that disappears.
