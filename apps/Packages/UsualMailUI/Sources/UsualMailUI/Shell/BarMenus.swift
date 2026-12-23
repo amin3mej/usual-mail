@@ -3,7 +3,7 @@ import UsualMailKit
 
 /// The mail's menu (`…`): why it is here (with, for a mail that skipped Screening, its line and the sender's let in and
 /// block, docs/contract.md "Skipped Screening"), then answering everyone and passing it on, moving it to the feed or
-/// the paper trail, label and remove, each with its icon.
+/// the paper trail, whether its sender alerts, label and remove, each with its icon.
 struct MoreMenu: View {
     let mail: MailThread
     let choose: (ActionInput) -> Void
@@ -13,6 +13,7 @@ struct MoreMenu: View {
     /// Closes the popover, for a choice that opens the composer rather than acting on the mail.
     @Environment(\.dismiss) private var dismiss
     @State private var paperTrail = false
+    @State private var alerts = false
 
     /// "Add to Tasks" or "Not a task" (`TaskRules.menuChoice`).
     private var taskChoice: TaskRules.Choice? {
@@ -76,13 +77,27 @@ struct MoreMenu: View {
                 }
                 .transition(.blurReveal)
             }
+            if let choice = SenderAlertsChoice(mail, in: store) {
+                MenuRow(icon: .alerts, title: choice.title, trailing: alerts ? "⌃" : "⌄") {
+                    withAnimation(Motion.move) { alerts.toggle() }
+                }
+                if alerts {
+                    ForEach(SenderAlertsChoice.options, id: \.self) { option in
+                        MenuRow(
+                            icon: nil, title: SenderAlertsChoice.title(of: option), indent: true,
+                            chosen: option == choice.chosen
+                        ) { choice.choose(option, in: store) }
+                    }
+                    .transition(.blurReveal)
+                }
+            }
             MenuRow(icon: .label, title: "Label", enabled: false) {}
                 .help("Labels aren't in the server's contract yet.")
             Divider().padding(.vertical, 2)
             MenuRow(icon: .remove, title: "Remove") { choose(.trash) }
         }
         .padding(6)
-        .frame(width: 230)
+        .frame(width: 250)
     }
 }
 
@@ -112,8 +127,8 @@ struct SnoozeMenu: View {
     /// On the iPhone, snooze's and more's choices as the system's menu, in its type, icons and dividers (the owner's
     /// words of 2026-11-25: "this menu does not look native"): snooze's times; or why the mail is here as the menu's
     /// title (with, for a mail that skipped Screening, its line and the sender's let in and block, docs/contract.md),
-    /// then answering it, moving it to the feed, the paper trail as a submenu (as an invoice, as a receipt), label
-    /// (not yet), and remove, in red, apart. The Mac keeps its popovers (`SnoozeMenu`, `MoreMenu`).
+    /// then answering it, moving it to the feed, the paper trail as a submenu (as an invoice, as a receipt), whether its
+    /// sender alerts as another, label (not yet), and remove, in red, apart. The Mac keeps its popovers (`SnoozeMenu`, `MoreMenu`).
     struct PhoneBarMenu: View {
         let action: BarAction
         let mail: MailThread
@@ -187,6 +202,7 @@ struct SnoozeMenu: View {
                 Text("Move to paper trail")
                 Icon.receipts.menuImage
             }
+            if let choice = SenderAlertsChoice(mail, in: store) { SenderAlertsMenu(choice: choice) }
             // Labels aren't in the server's contract yet.
             item("Label", icon: .label) {}.disabled(true)
         }
@@ -208,6 +224,7 @@ struct MenuRow: View {
     let title: String
     var trailing: String? = nil
     var indent = false
+    var chosen = false
     var enabled = true
     let action: () -> Void
     @State private var hovering = false
@@ -229,6 +246,11 @@ struct MenuRow: View {
                         .font(Theme.sans(10))
                         .foregroundStyle(Theme.time)
                 }
+                if chosen {
+                    Text(verbatim: "✓")
+                        .font(Theme.sans(11))
+                        .foregroundStyle(Theme.ink)
+                }
             }
             .padding(.leading, indent ? 34 : 10)
             .padding(.trailing, 10)
@@ -239,6 +261,7 @@ struct MenuRow: View {
         }
         .buttonStyle(PlainControlStyle())
         .disabled(!enabled)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
         .opacity(enabled ? 1 : 0.4)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)

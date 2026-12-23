@@ -6,6 +6,7 @@ import type { SyncBatch } from "@usualmail/core";
 import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { inboxes, messages, threads, type InboxRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
+import { mailArrived } from "../alerts/decide.ts";
 import { sentByServer } from "../sending/queue.ts";
 import { blockedMailArrived } from "../service/senders.ts";
 import { blockedSenders, emitThread, getThread, markKnown, skippedWhileUnknown } from "../service/store.ts";
@@ -32,6 +33,8 @@ export interface IngestResult {
   tidy: string[];
   /** Threads with work for the server's AI that should start at once: new mail it may process now. */
   aiNow: string[];
+  /** Threads whose new mail may raise an alert (alerts/decide.ts): decided once nothing more is coming for it. */
+  alerts: string[];
 }
 
 /**
@@ -63,6 +66,7 @@ export async function ingest(
   const refresh = new Set<string>();
   const extraTidy = new Set<string>();
   const aiWork = new Set<string>();
+  const mayAlert = new Set<string>();
   /** Threads new incoming mail joined: what may want a sender picture looked at again. */
   const arrived = new Set<string>();
   /** Who new incoming mail in this batch is from, lower case. */
@@ -139,9 +143,13 @@ export async function ingest(
       created.add(thread.id);
       before.set(thread.id, { version: 0, lastMessageAt: 0 });
     }
-    await insertMessage(ctx, inbox, thread, incoming, listed, fingerprint);
+    const messageId = await insertMessage(ctx, inbox, thread, incoming, listed, fingerprint);
     refresh.add(thread.id);
     if (!incoming.outgoing) {
+      if (!history && !imported && !incoming.seen) {
+        const mail = { inbox, threadId: thread.id, messageId, from: incoming.from.email, date: dateOf(incoming, ctx.now()) };
+        if (await mailArrived(ctx, mail, addresses)) mayAlert.add(thread.id);
+      }
       arrived.add(thread.id);
       wrote.add(incoming.from.email.toLowerCase());
       // One of the person's own, proved (another inbox here, a colleague at its own domain): let in, before sorting.
@@ -237,7 +245,7 @@ export async function ingest(
   }
   // One event per rule for the batch, not one per thread it sorted.
   await emitRules(ctx, ruleHits);
-  return { tidy: [...new Set([...before.keys(), ...extraTidy])], aiNow: aiNow ? [...aiWork] : [] };
+  return { tidy: [...new Set([...before.keys(), ...extraTidy])], aiNow: aiNow ? [...aiWork] : [], alerts: [...mayAlert] };
 }
 
 /**

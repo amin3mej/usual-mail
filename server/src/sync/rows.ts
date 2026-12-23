@@ -94,6 +94,7 @@ export async function reviveThread(ctx: Ctx, row: ThreadRow, first: ProviderMess
   return (await getThread(ctx, row.id))!;
 }
 
+/** Stores a message with its attachments, and answers with its id. */
 export async function insertMessage(
   ctx: Ctx,
   inbox: InboxRow,
@@ -101,7 +102,7 @@ export async function insertMessage(
   m: ProviderMessage,
   listed: number | null,
   fingerprint: string | null = null,
-): Promise<void> {
+): Promise<string> {
   const id = ctx.id("msg");
   await runBatch(ctx, [
     ctx.db.insert(messages).values({
@@ -155,6 +156,7 @@ export async function insertMessage(
       position,
     })),
   ]);
+  return id;
 }
 
 export async function deleteMessage(ctx: Ctx, message: { id: string; threadId: string }): Promise<void> {

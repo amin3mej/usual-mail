@@ -1,5 +1,4 @@
 #if os(macOS)
-    import AppKit
     import SwiftUI
     import UsualMailKit
 
@@ -50,46 +49,6 @@
             case .forward: "Forward"
             case .draft: "Draft"
             }
-        }
-    }
-
-    /// Asks the app to wait while the mails being written are saved, before it quits.
-    @MainActor
-    public final class AppQuitting: NSObject, NSApplicationDelegate {
-        /// The longest quitting waits for the server.
-        static let patience: Duration = .seconds(6)
-
-        public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-            guard let store = ComposeDesk.shared.store, store.hasUnsavedMail else { return .terminateNow }
-            Task {
-                let saved = await Self.save(store)
-                sender.reply(toApplicationShouldTerminate: saved || Self.quitsAnyway())
-            }
-            return .terminateLater
-        }
-
-        /// Saves every open mail, giving up after `patience`.
-        static func save(_ store: MailStore) async -> Bool {
-            await withTaskGroup(of: Bool.self) { group in
-                group.addTask { await store.saveOpenMail() }
-                group.addTask {
-                    try? await Task.sleep(for: patience)
-                    return false
-                }
-                let first = await group.next() ?? false
-                group.cancelAll()
-                return first
-            }
-        }
-
-        /// Quit and lose what isn't saved, or go back to it.
-        private static func quitsAnyway() -> Bool {
-            let alert = NSAlert()
-            alert.messageText = "A mail you are writing isn't saved"
-            alert.informativeText = "Your server can't be reached. What you wrote is lost if you quit now."
-            alert.addButton(withTitle: "Keep writing")
-            alert.addButton(withTitle: "Quit").hasDestructiveAction = true
-            return alert.runModal() == .alertSecondButtonReturn
         }
     }
 #endif

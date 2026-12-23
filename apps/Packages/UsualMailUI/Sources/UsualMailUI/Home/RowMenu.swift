@@ -4,8 +4,8 @@ import UsualMailKit
 /// A mail row's right-click menu (owner's request of 2026-11-18: "add a menu on right click, to put some quick actions
 /// there"), on the rows of Home, Receipts, Notifications, To reply, Pinned, Snoozed and the Inbox page, and on Feed's
 /// post headers, in groups: open; read or unread; archive; reply later, pin and snooze, in the mail page's words
-/// (`BarAction`), with the way back for a mail already there; move to another category; then block the sender and
-/// move to the trash. Each choice is the person's own action, so the undo strip says what happened. On a notification
+/// (`BarAction`), with the way back for a mail already there; move to another category, and what its sender alerts for;
+/// then block the sender and move to the trash. Each choice is the person's own action, so the undo strip says what happened. On a notification
 /// group's row the choices act on every thread in the group, and read or unread follows the group (`unread`).
 enum RowMenu {
     enum Item: Hashable {
@@ -15,6 +15,8 @@ enum RowMenu {
         /// One of several choices with the current one ticked; choosing the current one does nothing.
         case pick(String, ActionInput, current: Bool)
         case menu(String, [Item])
+        /// The sender's own choice of alerts, a menu of its own (`SenderAlertsMenu`).
+        case alerts(SenderAlertsChoice)
         case divider
 
         var isDestructive: Bool {
@@ -30,10 +32,10 @@ enum RowMenu {
     /// group's row: any of its threads). A thread that waits to come back at `now` can be unsnoozed, and snoozed again
     /// to change its time.
     /// On a server with Tasks (`tasks`), "Add to Tasks" or "Not a task" as the mail page's menu offers them, by the
-    /// Tasks rows (`index`, `TaskRules.menuChoice`).
+    /// Tasks rows (`index`, `TaskRules.menuChoice`). `alerts`, on a server that raises them, is its sender's choice.
     static func items(
         for thread: MailThread, unread: Bool? = nil, now: Date, calendar: Calendar = .current, tasks: Bool = false,
-        index: TaskRowIndex = TaskRowIndex()
+        index: TaskRowIndex = TaskRowIndex(), alerts: SenderAlertsChoice? = nil
     ) -> [Item] {
         let read: Item = (unread ?? thread.unread) ? .act("Mark as read", .read) : .act("Mark as unread", .unread)
         // Reply later and pin as the mail page's buttons say them: "Remove from To reply" and "Unpin" for a mail
@@ -65,7 +67,7 @@ enum RowMenu {
             [.act(archive.title, archive.input ?? .done)],
             later,
             task,
-            [.menu("Move to", moveTo)],
+            [.menu("Move to", moveTo)] + (alerts.map { [.alerts($0)] } ?? []),
             last,
         ].filter { !$0.isEmpty }
         return Array(groups.joined(separator: [.divider]))
@@ -102,7 +104,9 @@ private struct RowMenuContent: View {
 
     var body: some View {
         RowMenuItems(
-            items: RowMenu.items(for: thread, unread: unread, now: now, tasks: store.hasTasks, index: taskRows),
+            items: RowMenu.items(
+                for: thread, unread: unread, now: now, tasks: store.hasTasks, index: taskRows,
+                alerts: SenderAlertsChoice(thread, in: store)),
             open: open
         ) { action in
             let ids = RowMenu.targets(of: action, for: thread, threads: threads, index: taskRows)
@@ -131,6 +135,8 @@ struct RowMenuItems: View {
                 Toggle(title, isOn: Binding(get: { current }, set: { _ in if !current { act(input) } }))
             case .menu(let title, let inner):
                 Menu(title) { RowMenuItems(items: inner, open: open, act: act) }
+            case .alerts(let choice):
+                SenderAlertsMenu(choice: choice)
             case .divider:
                 Divider()
             }

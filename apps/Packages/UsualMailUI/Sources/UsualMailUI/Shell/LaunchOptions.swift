@@ -22,7 +22,7 @@ import UsualMailKit
 ///   once and kept nowhere; only the token pairing gives is saved, in the Keychain, as pairing by hand does.
 /// - `-UsualMailPlace home|reads|receipts|notifications|reply|pinned|snoozed|drafts|screening|search|inbox|settings`,
 ///   `-UsualMailInbox <id>` (the profile) and `-UsualMailThread <id>` (read in the card): where the window opens.
-/// - `-UsualMailSettingsTab accounts|ai|appearance|blocked|about`: the tab Settings opens on, at launch with
+/// - `-UsualMailSettingsTab accounts|ai|alerts|appearance|blocked|about`: the tab Settings opens on, at launch with
 ///   `-UsualMailPlace settings` (Accounts when not given).
 /// - `-UsualMailSearch "<text>"`: the window opens on search, over `-UsualMailPlace`'s stack (Home without), with that
 ///   text in the field, searched at once as if typed but without typing's pause. Only the ordinary search: no sentence

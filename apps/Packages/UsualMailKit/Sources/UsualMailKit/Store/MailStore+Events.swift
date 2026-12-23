@@ -65,6 +65,13 @@ extension MailStore {
             codeEvents += 1
             show(code, link: link, serverNow: now)
             return
+        case .alertRaised(let alert):
+            take(alert)
+            return
+        case .alertSenderChanged(let change):
+            alertSenderEvents += 1
+            apply(change)
+            return
         case .unknown:
             break
         }

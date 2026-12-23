@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Keys Xcode can't generate from INFOPLIST_KEY_* build settings. -->
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.usernotifications.service</string>
+		<key>NSExtensionPrincipalClass</key>
+		<string>$(PRODUCT_MODULE_NAME).NotificationService</string>
+	</dict>
+	<!-- The Keychain group it shares with the app (UsualMailAlerts' KeychainPhoneReach), as in the app's Info.plist and
+	     both entitlements files. -->
+	<key>UsualMailAlertsGroup</key>
+	<string>$(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).UsualMail.alerts</string>
+</dict>
+</plist>

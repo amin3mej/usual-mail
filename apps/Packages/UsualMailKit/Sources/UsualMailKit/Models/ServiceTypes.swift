@@ -53,6 +53,8 @@ public struct InboxPatch: Codable, Hashable, Sendable {
     public var paused: Bool?
     /// The name people see, the signature and the other addresses it sends from. Person only.
     public var sending: InboxSendingPatch?
+    /// What it raises alerts for. Person only.
+    public var alerts: InboxAlertsPatch?
     /// New credentials for the same mailbox, in the shape used to connect it (`InboxCredentials.json`). Person only.
     /// They replace the stored ones whole. The server checks them with the provider first; if that fails
     /// (`provider_error`, with the provider's words) or they are for another address (`invalid`), nothing in the patch
@@ -62,7 +64,7 @@ public struct InboxPatch: Codable, Hashable, Sendable {
     public init(
         name: String? = nil, color: String? = nil, icon: InboxIcon? = nil, position: Int? = nil,
         trust: TrustLevel? = nil, guide: String? = nil, agentAccess: Bool? = nil, paused: Bool? = nil,
-        sending: InboxSendingPatch? = nil, credentials: JSONValue? = nil
+        sending: InboxSendingPatch? = nil, alerts: InboxAlertsPatch? = nil, credentials: JSONValue? = nil
     ) {
         self.name = name
         self.color = color
@@ -73,6 +75,7 @@ public struct InboxPatch: Codable, Hashable, Sendable {
         self.agentAccess = agentAccess
         self.paused = paused
         self.sending = sending
+        self.alerts = alerts
         self.credentials = credentials
     }
 }

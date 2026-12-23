@@ -62,9 +62,10 @@ struct TogetherRefusedTests {
                 found.append("\(file.lastPathComponent): \(text[match.range].prefix(32))")
             }
         }
-        // The helper itself (twice), and Screening's answer on the one thread it names.
+        // The helper itself (twice), and what names one thread: Screening's answer, and an alert's "Done".
         #expect(
             found.sorted() == [
+                "AlertDesk.swift: perform(.done, on: [thread])",
                 "Pages.swift: perform(action, on: [threadID]) ",
                 "TaskCheck.swift: perform(action, on: threadIDs)",
                 "TaskCheck.swift: perform(action, on: threadIDs, r",

@@ -2,7 +2,8 @@
  * The newest one-time code, for the apps' code pill (docs/contract-ai.md, "The newest one-time code"; the owner's
  * request of 2026-11-28): "whenever I'm getting an OTP, I can quickly open the application, see that code on top and
  * do my job". The server finds the code in the mail by fixed rules, never by a model, so the code shown is always
- * one the mail holds word for word. Only a person's devices get it: `GET /v1/codes/recent` and `code.changed`.
+ * one the mail holds word for word. Only a person's devices get it: `GET /v1/codes/recent`, `code.changed` and, since
+ * 0.4.0, its alert (docs/contract-alerts.md).
  */
 import type { Id, IsoTime } from "./domain.ts";
 
@@ -58,7 +59,8 @@ export const RECENT_LINK_HOST_MAX = 40;
  * and whose own words say it signs in or confirms an address or an account, and none that leads elsewhere; when unsure,
  * there is none. **The pill opens the mail, never the link** (the owner's "Always open the mail", 2026-12-01): this says
  * only that the mail holds such a link, where to and what for; the link itself never leaves the server. It stays a
- * secret like a code there: never in a log, a notification or a model's request, and never fetched (many work once).
+ * secret like a code there: never in a log, an alert (which says only that there is one) or a model's request, and never
+ * fetched (many work once).
  * Until that day the answer also carried the link (`url`) and whether one tap might open it (`direct`); no app released
  * reads them.
  */

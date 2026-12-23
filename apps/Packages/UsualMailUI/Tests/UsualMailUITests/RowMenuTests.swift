@@ -54,6 +54,38 @@ struct RowMenuTests {
                 ])
     }
 
+    @Test func itsSendersAlertsAreBesideWhereItMoves() async throws {
+        let choice = SenderAlertsChoice(
+            sender: Address(name: "Maya Kim", email: "maya@studio.example"), inboxId: "inb_northwind",
+            chosen: .always)
+        let items = RowMenu.items(for: thread(), now: now, calendar: calendar, alerts: choice)
+        let index = try #require(items.firstIndex(of: .alerts(choice)))
+        #expect(items[index - 1] == moveTo(current: .conversation) && items[index + 1] == .divider)
+        #expect(choice.title == "Alerts from Maya Kim")
+        #expect(
+            SenderAlertsChoice.options.map(SenderAlertsChoice.title(of:)) == ["Same as the inbox", "Always", "Never"])
+    }
+
+    @MainActor
+    @Test func onlyASenderLetInHasAlertsToChoose() async throws {
+        let store = try await MailStore.sample(.bundled)
+        // Always, in the sample.
+        var mail = thread(sender: "accounts@kestrel.example")
+        mail.inboxId = "inb_harbor"
+        mail.participants = [Address(name: "Kestrel", email: "Accounts@kestrel.example")]
+        let choice = try #require(SenderAlertsChoice(mail, in: store))
+        #expect(choice.chosen == .always && choice.title == "Alerts from Kestrel")
+        // Chosen anew, it is kept, and shows at once.
+        choice.choose(nil, in: store)
+        try await waitUntil("the choice is taken off") { SenderAlertsChoice(mail, in: store)?.chosen == nil }
+        #expect(SenderAlertsChoice(thread(sender: nil), in: store) == nil)
+        mail.screened = true
+        #expect(SenderAlertsChoice(mail, in: store) == nil)
+        // A server without alerts: the menu says nothing of them.
+        let older = try await heldStore()
+        #expect(SenderAlertsChoice(thread(), in: older) == nil)
+    }
+
     @Test func readMailCanBeMarkedUnread() {
         #expect(items(thread(unread: true)).contains(.act("Mark as read", .read)))
         #expect(!items(thread(unread: true)).contains(.act("Mark as unread", .unread)))
@@ -153,7 +185,7 @@ struct RowMenuTests {
                 switch item {
                 case .act(_, let input, _), .pick(_, let input, _): [input]
                 case .menu(_, let inner): every(inner)
-                case .open, .divider: []
+                case .open, .alerts, .divider: []
                 }
             }
         }

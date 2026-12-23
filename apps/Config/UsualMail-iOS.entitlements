@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Alerts come through Apple's push service. Xcode makes this "production" in a build for TestFlight or the App
+	     Store. A free (personal) team can't sign for push: take these two lines out to build for your own iPhone. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- First the app's own group, where its sign-in is and new items go; then the one it shares with its notification
+	     extension, which holds only what opens an alert (UsualMailAlerts' KeychainPhoneReach). -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).UsualMail</string>
+		<string>$(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).UsualMail.alerts</string>
+	</array>
+</dict>
+</plist>

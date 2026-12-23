@@ -19,6 +19,8 @@ import { claimsSignIn, providerCredentials, signedInToken } from "../google/cred
 import { revokeToken } from "../google/oauth.ts";
 import {
   actions,
+  alerts,
+  alertSenders,
   attachments,
   sentMessageIds,
   devices,
@@ -42,6 +44,7 @@ import { forgetPictures } from "./pictures.ts";
 import { toInbox } from "./rows.ts";
 import { asOneLine, check, ConnectInboxSchema, InboxPatchSchema } from "./schemas.ts";
 import { getInbox, runBatch } from "./store.ts";
+import { alertsOf, changedAlerts } from "../alerts/settings.ts";
 import { sectionsForgetting } from "./briefs.ts";
 import { correctionWordsClearing } from "./corrections.ts";
 import { loadState } from "../ai/state.ts";
@@ -175,6 +178,7 @@ export async function insertInbox(ctx: Ctx, data: NewInbox, createdAt: number): 
     signature: "",
     sendAliases: [],
     mailboxAddresses: null,
+    alerts: null,
     version: 1,
   };
   await ctx.lock.run(async () => {
@@ -248,6 +252,7 @@ async function changeInbox(
       ...(patch.agentAccess !== undefined && { agentAccess: patch.agentAccess }),
       ...(patch.paused !== undefined && { paused: patch.paused }),
       ...(patch.sending !== undefined && sendingFields(current, patch.sending)),
+      ...(patch.alerts !== undefined && { alerts: changedAlerts(current, patch.alerts) }),
     };
     if (patch.position !== undefined && patch.position !== current.position) next.position = await placeInbox(ctx, id, patch.position);
     // Unpausing, or new credentials that work, reconnect it: it is "connecting" until its next good sync.
@@ -265,8 +270,8 @@ async function changeInbox(
       "name", "color", "icon", "position", "trust", "guide", "agentAccess", "paused", "status", "statusDetail", "statusReason",
       "credentials", "senderName", "signature",
     ] as const;
-    const sameAliases = JSON.stringify(next.sendAliases) === JSON.stringify(current.sendAliases);
-    if (sameAliases && fields.every((key) => next[key] === current[key])) return { row: current, changed: false, reopen: false };
+    const same = JSON.stringify([next.sendAliases, alertsOf(next)]) === JSON.stringify([current.sendAliases, alertsOf(current)]);
+    if (same && fields.every((key) => next[key] === current[key])) return { row: current, changed: false, reopen: false };
     next.version = current.version + 1;
     await ctx.db.update(inboxes).set({
       name: next.name,
@@ -287,6 +292,7 @@ async function changeInbox(
       senderName: next.senderName,
       signature: next.signature,
       sendAliases: next.sendAliases,
+      alerts: next.alerts,
       version: next.version,
     }).where(eq(inboxes.id, id));
     await refreshAccess(ctx, id);
@@ -414,6 +420,8 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
       ctx.db.delete(threads).where(eq(threads.inboxId, id)),
       ctx.db.delete(actions).where(eq(actions.inboxId, id)),
       ctx.db.delete(rules).where(eq(rules.inboxId, id)),
+      ctx.db.delete(alerts).where(eq(alerts.inboxId, id)),
+      ctx.db.delete(alertSenders).where(eq(alertSenders.inboxId, id)),
       ctx.db.delete(teachPrompts).where(eq(teachPrompts.inboxId, id)),
       ctx.db.delete(draftFileParts).where(inArray(draftFileParts.fileId, ctx.db.select({ id: draftFiles.id }).from(draftFiles)
         .innerJoin(drafts, eq(drafts.id, draftFiles.draftId)).where(eq(drafts.inboxId, id)))),

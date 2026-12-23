@@ -2,8 +2,8 @@ import SwiftUI
 import UsualMailDesign
 import UsualMailKit
 
-/// Settings: the page of the tab chosen in its row (`SettingsTab`): Accounts, AI, Appearance, Blocked or About. No page
-/// carries a title of its own (its tab says it). Each is a form of sections (the owner's words of 2026-11-25: "the
+/// Settings: the page of the tab chosen in its row (`SettingsTab`): Accounts, AI, Alerts, Appearance, Blocked or About.
+/// No page carries a title of its own (its tab says it). Each is a form of sections (the owner's words of 2026-11-25: "the
 /// settings pages are not structured both in mac and iphone ... no good data architecture"): a section's title over
 /// its rows, each row a name at the left and its value or control at the right, and under the section a quiet line
 /// where a setting needs one. The system draws the form each platform's way (`page`): on the Mac as System Settings
@@ -34,6 +34,7 @@ struct SettingsView: View {
         switch tab {
         case .accounts: AccountsTab(session: session, signingIn: accountsSignIn, started: accountsSignInStarted)
         case .ai: AITab()
+        case .alerts: AlertsTab()
         case .appearance: AppearanceTab()
         case .blocked: BlockedTab(inboxId: inboxId)
         case .about: AboutTab()

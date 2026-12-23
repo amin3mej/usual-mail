@@ -4,14 +4,17 @@ import UsualMailUI
 
 @main
 struct UsualMailApp: App {
-    @State private var session = AppSession(
-        credentials: KeychainCredentialStore(), deviceName: Host.current().localizedName ?? "Mac")
-    /// Saves the mails being written before the app quits.
-    @NSApplicationDelegateAdaptor(AppQuitting.self) private var quitting
+    @State private var session: AppSession
+    @Environment(\.openWindow) private var openWindow
+    @NSApplicationDelegateAdaptor(MacDelegate.self) private var delegate
 
     init() {
         // Geist Serif, Geist Sans and Prociono come with the design package; register them before anything draws.
         Theme.registerFonts()
+        let session = AppSession(
+            credentials: KeychainCredentialStore(), deviceName: Host.current().localizedName ?? "Mac")
+        _session = State(initialValue: session)
+        AlertDesk.shared.start(session)
     }
 
     var body: some Scene {
@@ -42,6 +45,9 @@ struct UsualMailApp: App {
         .defaultSize(width: 1512, height: 982)
         .windowResizability(.contentMinSize)
         .commands { MailMenus() }
+        // The app outlives this window, and may even start without it: a Mac that restarts brings the app back as it
+        // was. So the app itself knows how to open it, for a pressed alert.
+        .onChange(of: 0, initial: true) { AlertDesk.shared.showWindow = { openWindow(id: "main") } }
 
         // A window for each mail being written, over the mail window's own store (`ComposeDesk`).
         WindowGroup("Mail", id: ComposeWindow.id, for: ComposeTarget.self) { $target in

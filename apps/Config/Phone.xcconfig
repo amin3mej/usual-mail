@@ -1,18 +1,14 @@
 // Build settings of the UsualMailPhone target (the iPhone app), over the project's (Shared.xcconfig, which the Mac app
 // uses as it is). Both configurations of the target use this file.
 
-SDKROOT = iphoneos
-SUPPORTED_PLATFORMS = iphoneos iphonesimulator
-IPHONEOS_DEPLOYMENT_TARGET = 26.0
-// iPhone only, upright: the design is a phone's.
-TARGETED_DEVICE_FAMILY = 1
-SUPPORTS_MACCATALYST = NO
-SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+#include "iOS.xcconfig"
+
+// Upright: the design is a phone's.
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 
-// The Mac app's sandbox entitlements and hardened runtime don't apply.
-CODE_SIGN_ENTITLEMENTS =
-ENABLE_HARDENED_RUNTIME = NO
+CODE_SIGN_ENTITLEMENTS = Config/UsualMail-iOS.entitlements
 LD_RUNPATH_SEARCH_PATHS = @executable_path/Frameworks
+// The notification extension inside the app is signed already, and stripped by its own build.
+COPY_PHASE_STRIP = NO

@@ -73,7 +73,7 @@ struct TabChosenTests {
     /// The real top row at the card's width in the design's window, `place` showing, over `ground`.
     private func bar(_ place: Place, settingsTab: SettingsTab = .accounts, ground: Color) -> some View {
         TopBar(
-            place: .constant(place), screeningCount: 0, mail: nil, settingsTab: .constant(settingsTab),
+            place: .constant(place), screeningCount: 0, mail: nil, settingsTab: .constant(settingsTab), alerts: true,
             back: {}, act: { _ in }
         )
         .frame(width: RailChosenTests.layout.center)

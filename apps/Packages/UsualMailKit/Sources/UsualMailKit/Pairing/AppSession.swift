@@ -23,6 +23,9 @@ public final class AppSession {
     public internal(set) var pairingProblem: String?
     public private(set) var credentials: Credentials?
 
+    /// Called once the device has forgotten its server, by any way, for what else belongs to it (the iPhone's alerts).
+    @ObservationIgnored public var onSignOut: (@MainActor () -> Void)?
+
     @ObservationIgnored private let credentialStore: any CredentialStore
     @ObservationIgnored let transport: any HTTPTransport
     @ObservationIgnored private let databaseDirectory: URL?
@@ -215,6 +218,7 @@ public final class AppSession {
     /// shows why. `disconnect()` also revokes the device on the server.
     public func signOut(reason: String? = nil) {
         if let credentials { removeCopy(for: credentials.server) }
+        store?.stopFollowing()
         store?.files.clear()
         // The system keeps what the server let it: files and pictures of mail among them.
         URLCache.shared.removeAllCachedResponses()
@@ -222,6 +226,7 @@ public final class AppSession {
         credentials = nil
         pairingProblem = reason
         state = .unpaired
+        onSignOut?()
     }
 
     private func open(_ saved: Credentials) throws {

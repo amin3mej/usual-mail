@@ -139,12 +139,25 @@ const checkSending = (inbox, where) => {
   sendsFrom.set(inbox.id, new Set(emails));
 };
 
+// Which new mail alerts, and when (docs/contract-alerts.md): days in order and once each, in a zone that exists.
+const checkAlerts = (alerts, where) => {
+  sameKeys(alerts, ["people", "codes", "newSenders", "hours"], where);
+  for (const key of ["people", "codes", "newSenders"]) need(typeof alerts[key] === "boolean", `${where}.${key}`);
+  if (alerts.hours === null) return;
+  const { days, from, to, timeZone } = alerts.hours;
+  sameKeys(alerts.hours, ["days", "from", "to", "timeZone"], `${where}.hours`);
+  need(days.length > 0 && days.every((day, i) => Number.isInteger(day) && day >= 1 && day <= 7 && (i === 0 || day > days[i - 1])), `${where}.hours.days`);
+  need(from !== null && to !== null && isClock(from) && isClock(to), `${where}.hours: a time that isn't HH:MM`);
+  need(Intl.supportedValuesOf("timeZone").includes(timeZone), `${where}.hours.timeZone: "${timeZone}"`);
+};
+
 // Inboxes: the list is in position order, positions from 0 with no gaps.
 data.inboxes.forEach((inbox, index) => {
   const where = `inbox ${inbox.id}`;
   need(inbox.position === index, `${where}: position ${inbox.position}, but it is number ${index} in the list`);
   oneOf(inbox.icon, ICONS, `${where}.icon`);
   checkSending(inbox, `${where}.sending`);
+  checkAlerts(inbox.alerts, `${where}.alerts`);
   oneOf(inbox.provider, PROVIDERS, `${where}.provider`);
   oneOf(inbox.trust, TRUST, `${where}.trust`);
   oneOf(inbox.status, ["connecting", "ok", "needs_attention", "paused"], `${where}.status`);
@@ -683,6 +696,18 @@ for (const entry of data.counts.inboxes) {
 }
 checkCounts(data.counts.all, countsOf(data.threads), "counts.all");
 isVersion(data.counts.version, "counts");
+
+// Senders chosen for: what `GET /v1/alerts/senders` answers, by inbox and address, each named as their newest mail there.
+for (const [i, sender] of (data.alertSenders ?? [undefined]).entries()) {
+  const where = `alertSenders[${i}]`;
+  sameKeys(sender, ["inboxId", "address", "alerts", "name"], where);
+  need(inboxById.has(sender?.inboxId), `${where}: no inbox ${sender?.inboxId}`);
+  oneOf(sender?.alerts, ["always", "never"], `${where}.alerts`);
+  const named = data.threads.flatMap((thread) => thread.inboxId === sender?.inboxId ? thread.participants : []).find((person) => person.email === sender?.address)?.name;
+  need(sender?.name === named, `${where}.name: not the name on their mail`);
+  const before = data.alertSenders?.[i - 1];
+  need(!before || `${before.inboxId} ${before.address}` < `${sender.inboxId} ${sender.address}`, `${where}: out of order, or twice`);
+}
 
 // Blocked senders: what `GET /v1/senders?state=blocked` answers, the newest block first. Each is blocked by an applied
 // `block_sender` record on a thread of theirs (whose actor is `blockedBy`, at `blockedAt`), their threads are done, and

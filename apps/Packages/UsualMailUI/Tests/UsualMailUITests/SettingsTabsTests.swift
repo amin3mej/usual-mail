@@ -9,20 +9,28 @@ import UsualMailKit
 /// and AI.
 @MainActor
 struct SettingsTabsTests {
-    @Test func fiveTabsInTheirOrderAndNoBackCapsule() {
-        #expect(SettingsTab.allCases.map(\.title) == ["Accounts", "AI", "Appearance", "Blocked", "About"])
+    @Test func theTabsInTheirOrderAndNoBackCapsule() {
+        #expect(SettingsTab.allCases.map(\.title) == ["Accounts", "AI", "Alerts", "Appearance", "Blocked", "About"])
         #expect(
-            TopBar.items(place: .settings, reading: false)
+            TopBar.items(place: .settings, reading: false, alerts: true)
                 == [
-                    .gap, .settings(.accounts), .settings(.ai), .settings(.appearance), .settings(.blocked),
-                    .settings(.about),
+                    .gap, .settings(.accounts), .settings(.ai), .settings(.alerts), .settings(.appearance),
+                    .settings(.blocked), .settings(.about),
                 ])
         // Each has its own icon from the free set, in this package's catalog (`AssetTests` checks they're bundled).
-        #expect(Set(SettingsTab.allCases.map(\.icon)).count == 5)
+        #expect(Set(SettingsTab.allCases.map(\.icon)).count == 6)
         #expect(
             SettingsTab.allCases.map(\.icon.rawValue) == [
-                "user-account", "ai-magic", "paint-board", "user-block-01", "information-circle",
+                "user-account", "ai-magic", "notification-01", "paint-board", "user-block-01", "information-circle",
             ])
+    }
+
+    @Test func alertsHaveATabOnlyWhereTheServerRaisesThem() {
+        #expect(SettingsTab.shown(alerts: true) == SettingsTab.allCases)
+        #expect(SettingsTab.shown(alerts: false) == [.accounts, .ai, .appearance, .blocked, .about])
+        #expect(
+            TopBar.items(place: .settings, reading: false, compact: true)
+                == SettingsTab.shown(alerts: false).map(TopBar.Item.settings))
     }
 
     @Test func theLastTabIsRememberedWhileTheAppRuns() {

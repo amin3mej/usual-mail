@@ -92,6 +92,8 @@ export class MemoryMailbox {
   sendNote: string | null = null;
   /** Held until resolved before each `send` goes on, so a test can look at a mail on its way out. */
   sendGate: Promise<void> | null = null;
+  /** Told of each mail that went out, with its copy in Sent (demo mode's people answer it). */
+  onSent: ((message: OutgoingMessage, sent: ProviderMessage) => void) | null = null;
   /** A "gmail" mailbox's own list of the addresses it sends from (Gmail's "Send mail as"). Default: its own, no name. */
   sendAs: Address[] | null = null;
   /** Reading that list fails with this, while the mailbox syncs as usual. */
@@ -370,6 +372,7 @@ export class MemoryMailbox {
       seen: true,
       placement: { inInbox: false },
     });
+    this.onSent?.(message, sent);
     const content = {
       text: message.text,
       ...(message.html !== undefined && { html: message.html }),

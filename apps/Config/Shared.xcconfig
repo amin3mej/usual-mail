@@ -1,5 +1,6 @@
-// Build settings shared by every configuration of both app targets: UsualMail (the Mac app) uses them as they are,
-// UsualMailPhone (the iPhone app) with Phone.xcconfig over them.
+// Build settings shared by every configuration of every target: UsualMail (the Mac app) uses them as they are,
+// UsualMailPhone (the iPhone app) with Phone.xcconfig over them and its notification extension, UsualMailPhoneAlerts,
+// with PhoneAlerts.xcconfig.
 // Your signing team (and a bundle prefix of your own, for a fork) go in Local.xcconfig, which is
 // gitignored; see Local.xcconfig.example. Unsigned builds need neither.
 
@@ -10,6 +11,11 @@ CURRENT_PROJECT_VERSION = 1
 
 BUNDLE_ID_PREFIX = labs.usual
 PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).UsualMail
+
+// The host of the relay that passes alerts to Apple for iPhones (relay/), without https://. Empty: the iPhone app
+// can't show alerts, and says so. Apple accepts them only from the holder of the app's own push key, so a fork's build
+// names a relay of its own.
+USUAL_MAIL_RELAY =
 
 // The Mac app's platform; Phone.xcconfig sets the iPhone app's.
 SDKROOT = macosx

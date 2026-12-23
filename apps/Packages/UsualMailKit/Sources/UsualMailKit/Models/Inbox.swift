@@ -39,6 +39,8 @@ public struct Inbox: Codable, Hashable, Sendable, Identifiable, Versioned {
     /// How it sends: the addresses it may send from, the name people see and the signature. Nil from a server before
     /// 0.4.0 (`sendAddresses` gives its own address then).
     public var sending: InboxSending?
+    /// What it raises alerts for. Nil from a server before 0.4.0, which raises none.
+    public var alerts: InboxAlerts?
     /// `connecting` after connecting, new credentials or resuming, until the next good sync; `paused` while the
     /// person paused it, when the server reads nothing from the mailbox and writes nothing to it.
     public var status: InboxStatus
@@ -60,8 +62,8 @@ public struct Inbox: Codable, Hashable, Sendable, Identifiable, Versioned {
     public init(
         id: String, name: String, address: String, color: String, icon: InboxIcon = .person, position: Int = 0,
         provider: ProviderKind, connection: InboxConnection, trust: TrustLevel, guide: String = "",
-        agentAccess: Bool = false, sending: InboxSending? = nil, status: InboxStatus = .ok,
-        statusDetail: String? = nil,
+        agentAccess: Bool = false, sending: InboxSending? = nil, alerts: InboxAlerts? = nil,
+        status: InboxStatus = .ok, statusDetail: String? = nil,
         statusReason: InboxStatusReason? = nil, firstSync: FirstSyncProgress? = nil, lastSyncedAt: Date? = nil,
         createdAt: Date, version: Int = 1
     ) {
@@ -77,6 +79,7 @@ public struct Inbox: Codable, Hashable, Sendable, Identifiable, Versioned {
         self.guide = guide
         self.agentAccess = agentAccess
         self.sending = sending
+        self.alerts = alerts
         self.status = status
         self.statusDetail = statusDetail
         self.statusReason = statusReason
@@ -157,10 +160,12 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// What this server's sending can do. Nil from a server before 0.4.0, which sends plain text at once from the
     /// inbox's own address only: the apps offer no writing there.
     public var sending: SendingInfo?
+    /// True: this server raises alerts for mail that matters. Nil from one before 0.4.0: the apps show nothing of them.
+    public var alerts: Bool?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
-        providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil
+        providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -170,6 +175,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.providers = providers
         self.tasks = tasks
         self.sending = sending
+        self.alerts = alerts
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

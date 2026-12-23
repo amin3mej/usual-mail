@@ -30,6 +30,8 @@ public struct SampleData: Codable, Sendable {
     public var recentLink: RecentLink?
     /// As a person's device gets them from `GET /v1/senders?state=blocked`: every inbox, the newest block first.
     public var blockedSenders: [BlockedSender]
+    /// As a person's device gets them from `GET /v1/alerts/senders`: every inbox.
+    public var alertSenders: [AlertSender]
     /// Mail a Gmail inbox's mailbox holds from before its first sync's window, which the server doesn't hold: what the
     /// server's demo mode finds when the mailbox itself is searched. Never in `threads` or `messages`.
     public var olderMail: [SampleOlderMail]

@@ -24,6 +24,7 @@ export type DraftRow = typeof schema.drafts.$inferSelect;
 export type DraftFileRow = typeof schema.draftFiles.$inferSelect;
 export type BriefRow = typeof schema.briefs.$inferSelect;
 export type DeviceRow = typeof schema.devices.$inferSelect;
+export type AlertRow = typeof schema.alerts.$inferSelect;
 export type OwnerRow = typeof schema.owner.$inferSelect;
 export type TeachRow = typeof schema.teachPrompts.$inferSelect;
 export type ServerStateRow = typeof schema.serverState.$inferSelect;

@@ -52,6 +52,9 @@ public final class MailStore {
     /// calls, and `sender.changed`; loaded again on reconnecting once loaded. Only a person's device gets them; nil
     /// until fetched. Not kept on disk.
     public internal(set) var blockedSenders: BlockedSenderList?
+    /// The senders the person chose alerts for on their own, in every inbox, in no order: from each connection and
+    /// `alert.sender.changed`. Only a person's device gets them; nil until fetched. Not kept on disk.
+    public internal(set) var alertSenders: [AlertSender]?
     /// What the server says it is (`/v1/info`): its version and API version, for Settings' About tab. Nil until
     /// `loadServerInfo()` hears from it. Not kept on disk.
     public internal(set) var serverInfo: ServerInfo?
@@ -92,6 +95,9 @@ public final class MailStore {
     @ObservationIgnored public let files: MailFiles
     /// Called when the server refuses this device's token.
     @ObservationIgnored public var onUnauthorized: (@MainActor () -> Void)?
+    /// Shows alerts on this device, oldest first: one as it is raised, or those raised while the event stream was down.
+    /// The Mac's; an iPhone's come from Apple, with the app closed too.
+    @ObservationIgnored public var onAlerts: (@MainActor ([MailAlert]) -> Void)?
 
     @ObservationIgnored var pendingThreads = PendingChanges<MailThread>()
     @ObservationIgnored var pendingRecords = PendingChanges<ActionRecord>()
@@ -106,6 +112,15 @@ public final class MailStore {
     @ObservationIgnored var senderChangesWhileLoading: [BlockedSenderChange]?
     /// How many `code.changed` events have come, so a fetch of the code that one overtook doesn't show an older code.
     @ObservationIgnored var codeEvents = 0
+    /// How many `alert.sender.changed` events have come, so an answer one overtook doesn't replace it.
+    @ObservationIgnored var alertSenderEvents = 0
+    /// The alerts this launch has shown or noted, and whether it has asked for those it may have missed.
+    @ObservationIgnored var alertsTold: Set<String> = []
+    @ObservationIgnored var alertsAsked = false
+    /// When the newest refresh that ended well began, by this device's clock.
+    @ObservationIgnored var fetchedSince: Date?
+    /// `start()`, running on its own (`keepFollowing()`).
+    @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored let composers = OpenComposers()
     /// Takes the code away when its five minutes end.
     @ObservationIgnored var codeEnd: Task<Void, Never>?
@@ -186,6 +201,21 @@ public final class MailStore {
         for await update in events.updates() {
             guard await follow(update) else { return }
         }
+    }
+
+    /// `start()` on a task of the store's own, for a window that may close while the app goes on: the Mac's, whose alerts
+    /// come then too. Asked again, as by the window opened again, it changes nothing.
+    public func keepFollowing() {
+        guard following == nil else { return }
+        following = Task { [weak self] in
+            await self?.start()
+            self?.following = nil
+        }
+    }
+
+    /// Ends `keepFollowing()`: this device no longer belongs to the server.
+    func stopFollowing() {
+        following?.cancel()
     }
 
     public func loadFromDisk() async {
@@ -276,6 +306,7 @@ public final class MailStore {
             let fetch = fetchesStarted
             watch.begin()
             let windowBefore = firstSyncWindow
+            let began = clock()
             do {
                 let snapshot = try await ServerFetch(client: client).snapshot()
                 // A window saved while the refresh fetched is newer than the one it brings.
@@ -296,6 +327,7 @@ public final class MailStore {
                 // The server answered, so an earlier failed request no longer says anything.
                 if case .offline = connection { connection = .live }
                 fetchedWell = max(fetchedWell, fetch)
+                fetchedSince = began
                 lastFetchFailed = false
             } catch {
                 lastFetchFailed = true

@@ -86,13 +86,13 @@ struct PhoneTests {
     }
 
     @Test func settingsTabsSitInTheMiddleOnTheIPhoneOnly() {
-        // The iPhone's row has Settings' five tabs with no gap before them and no back button, centred (the owner's
+        // The iPhone's row has Settings' tabs with no gap before them and no back button, centred (the owner's
         // words of 2026-11-25: "bring back the settings tabs to center and remove the back button"); the Mac's keeps
         // the gap, which puts them at the right.
         let tabs = SettingsTab.allCases.map(TopBar.Item.settings)
-        #expect(TopBar.items(place: .settings, reading: false, compact: true) == tabs)
+        #expect(TopBar.items(place: .settings, reading: false, compact: true, alerts: true) == tabs)
         #expect(TopBar.centres(place: .settings, compact: true))
-        #expect(TopBar.items(place: .settings, reading: false) == [.gap] + tabs)
+        #expect(TopBar.items(place: .settings, reading: false, alerts: true) == [.gap] + tabs)
         #expect(!TopBar.centres(place: .settings, compact: false))
     }
 

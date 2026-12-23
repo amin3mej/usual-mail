@@ -76,6 +76,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-ai.md`](contract-ai.md) | The server's AI: jobs and settings, status, what it processes and when, first sync and history, what leaves the server, mail as untrusted input, records and correcting |
 | [`docs/contract-sync.md`](contract-sync.md) | Sync (noticing new mail, Gmail's push, the first sync, spam, changes made at the provider, paused inboxes), providers (what is written to the mailbox, labels, what a provider must do), and connecting Gmail by signing in with Google |
 | [`docs/contract-sending.md`](contract-sending.md) | Writing and sending: drafts, taking a send back and sending later, who a mail is from (addresses, names, signature), what goes out (replies, forwards, HTML beside text), files, whom to write to |
+| [`docs/contract-alerts.md`](contract-alerts.md) | Alerts for mail that matters: what raises one and when, each inbox's choice (people, codes, new senders, hours, chosen senders), what an alert says, how it reaches a Mac, and an iPhone through a relay that can't read it |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -98,7 +99,7 @@ The contract is split by subject. This page is the entry point.
   come-back times, whether a thread in a filed category is done (a new server reads those its first sync takes as not
   done), whether a sender is let in or blocked (a new server lets in the senders of its
   first sync's history, except those filed under Screening, and knows no block), Handled's history, rules, drafts,
-  briefs, guides, devices, and the AI's settings and key. Losing the server loses them.
+  briefs, guides, what raises an alert, devices, and the AI's settings and key. Losing the server loses them.
 - **Gmail is the provider the product is built and proven for first.** IMAP with SMTP stays in the code and in this
   contract as it is. Outlook comes later.
 - The server takes in whatever arrives at the mailbox (see [Sync](contract-sync.md#sync)) and keeps the two in step:
@@ -116,6 +117,7 @@ The contract is split by subject. This page is the entry point.
 | `dashboard/` | The web dashboard, mounted by the server at its root (rebuilt later) | `core`, `design` |
 | `mcp/` | The connector for outside agents and chat apps, mounted by the server at `/mcp` | `core`, `design` |
 | `cli/` | The `usual-mail` command, with the Docker files | the REST routes |
+| `relay/` | The service that passes sealed alerts on to Apple for the iPhone app; run once by whoever publishes the app, not by each person ([alerts](contract-alerts.md#reaching-an-iphone)) | nothing |
 
 - Each TypeScript folder is its own package with its own `package.json` and lockfile. It uses core as
   `"@usualmail/core": "file:../core"`. Core ships TypeScript source, so run with Node 22's type stripping or a
@@ -276,7 +278,7 @@ A token belongs to a person's device or to an agent.
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
   answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), renaming
   Gmail's notifications label back or forward ([providers](contract-sync.md#providers)), sending a
-  draft and taking a send back, asking whom to write to, turning a rule on, changing or deleting a rule a person made, making
+  draft and taking a send back, asking whom to write to, everything about alerts ([alerts](contract-alerts.md)), turning a rule on, changing or deleting a rule a person made, making
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
   ([search](contract-search.md#asking-in-a-sentence)), listing the blocked senders and letting one in by address
@@ -849,6 +851,10 @@ version rises.**
 | `GET /v1/corrections` | none (`since`, `until` as ISO times; `inboxId`, `cursor`, `limit`) | `CorrectionsAnswer`: the corrections in the period, newest first, and its summary; a person only ([the server's AI](contract-ai.md#corrections)) |
 | `PUT /v1/labels/notifications` | `NotificationLabelInput` (`{ "use": "notifications" \| "updates" }`) | `NotificationLabelResult`: each inbox's outcome (`renamed`, `merged`, `taken`, `nothing`, `not_gmail`, `failed`) and messages moved; renames every Gmail inbox's notifications label back to `Usual Mail/Notifications` (before going back to 0.2.0) or forward to `Usual Mail/Updates`; a person only ([providers](contract-sync.md#providers)) |
 | `GET /v1/codes/recent` | none | `RecentCodeAnswer`: the newest one-time code whose mail arrived in the last five minutes, or `null`, the newest sign-in link's host and kind (never the link), or `null`, and the server's `now`; a person only ([the newest one-time code](contract-ai.md#the-newest-one-time-code), [the newest sign-in link](contract-ai.md#the-newest-sign-in-link-2026-12-01)) |
+| `GET /v1/alerts` | none (`since`) | `MailAlert[]`: the last hour's alerts that still tell of something ([alerts](contract-alerts.md)) |
+| `GET /v1/alerts/senders`, `PUT /v1/alerts/senders` | none; `AlertSenderInput` (`{ inboxId, address, alerts: "always" \| "never" \| "default" }`) | `AlertSender[]`; the `AlertSender`, or `null` for `default` |
+| `PUT /v1/devices/me/push` | `PushRegistration` (`{ relay, ticket, key }`) | `PushRegistered` (`{ kept }`): whether the server had this very one already ([reaching an iPhone](contract-alerts.md#reaching-an-iphone)) |
+| `POST /v1/devices/me/push/test` | none | `PushTest`: how handing one alert to the relay went |
 | `GET /healthz` | none | `{ "ok": true }` |
 | `POST /v1/google/sign-ins` | `GoogleSignInInput` | `GoogleSignInStart` |
 | `GET /v1/google/sign-ins/:id` | none | `GoogleSignIn` |
@@ -879,7 +885,8 @@ version rises.**
   devices only) carries an `Unsubscribe` with its `version` ([unsubscribing](#unsubscribing)). `code.changed` (people's
   devices only, at most once a second, no version) carries the newest one-time code and sign-in link as
   `GET /v1/codes/recent` would answer them now, or `null`, with the server's `now`; none is sent when a code merely ages out
-  ([the newest one-time code](contract-ai.md#the-newest-one-time-code)).
+  ([the newest one-time code](contract-ai.md#the-newest-one-time-code)). `alert.raised` and `alert.sender.changed`
+  (people's devices only, no version) are [alerts](contract-alerts.md)'.
 - **Syncing alone is not a change to an inbox.** When only `lastSyncedAt` moved, the inbox's version stays and no
   `inbox.changed` is sent; a client learns `lastSyncedAt` when it loads the inbox list. Any other change to the
   inbox (status, name, trust and so on) raises its version and sends the event.

@@ -6,12 +6,15 @@ import UsualMailUI
 /// The iPhone app: the same packages as the Mac app, in the iPhone's own shell (UsualMailUI's `PhoneWindow`).
 @main
 struct UsualMailPhoneApp: App {
-    @State private var session = AppSession(
-        credentials: KeychainCredentialStore(), deviceName: UIDevice.current.name)
+    @State private var session: AppSession
+    @UIApplicationDelegateAdaptor(PhoneDelegate.self) private var delegate
 
     init() {
         // Geist Serif, Geist Sans and Prociono come with the design package; register them before anything draws.
         Theme.registerFonts()
+        let session = AppSession(credentials: KeychainCredentialStore(), deviceName: UIDevice.current.name)
+        _session = State(initialValue: session)
+        AlertDesk.shared.start(session)
     }
 
     var body: some Scene {

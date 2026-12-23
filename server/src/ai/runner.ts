@@ -102,6 +102,7 @@ export class AiRunner implements AiQueue {
         // New mail that couldn't be processed is history now.
         this.#urgent = [];
         await ctx.lock.run(() => this.#releaseGates(true));
+        ctx.alerts.settleAll();
         this.#arm(gate.retryAt);
         return;
       }
@@ -113,6 +114,8 @@ export class AiRunner implements AiQueue {
       tried.add(next.id);
       const outcome = await processThread(ctx, next.id, () => this.#open());
       if (typeof outcome === "object") return this.#slowDown(next, outcome.slowed);
+      // Whatever came of it: an alert for its mail waits for nothing more.
+      if (next.urgent) ctx.alerts.settle([next.id]);
       this.#answered();
       // History goes at an even pace; new mail that arrives meanwhile wakes the queue at once.
       if (!next.urgent && this.#urgent.length === 0 && this.#historyPause > 0) return this.#arm(ctx.now() + this.#historyPause);
@@ -159,6 +162,7 @@ export class AiRunner implements AiQueue {
     // A stranger's thread held at the screening gate doesn't wait out the pause (the 0.2.0 review): it is let go, in
     // Screening, as while the AI can't run at all.
     await ctx.lock.run(() => this.#releaseGates(true));
+    ctx.alerts.settleAll();
     ctx.host.log.info(`AI: the service asked to slow down; the queue waits ${Math.round(wait / 1000)} s`);
     this.#arm(this.#slowUntil);
   }

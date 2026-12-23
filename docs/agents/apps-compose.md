@@ -35,7 +35,7 @@ inbox, sending later and ten seconds to take a send back (0.4.0). What the serve
   change (so every device has it) and carries `threadId` and `inReplyToMessageId` on every save, as the server takes a
   draft whole.
 - `ComposeDesk` keeps a model whose window closed before the server had its words, and opens it again. Quitting the Mac
-  app waits up to six seconds for saves (`AppQuitting`); the iPhone saves on its way to the background.
+  app waits up to six seconds for saves (`MacDelegate`); the iPhone saves on its way to the background.
 - `OutgoingMail` follows a send by the server's events, and by a refresh when they were missed.
 - `EnvironmentValues.compose` is nil on a server older than 0.4.0, whose inboxes don't say how they send
   (`MailStore.canWrite`), and nothing offers to write. In the sample the composer opens; Send says there is no server.

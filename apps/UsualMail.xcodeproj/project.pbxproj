@@ -11,7 +11,33 @@
 		5E0B00000000000000000102 /* UsualMailUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0B00000000000000000202 /* UsualMailUI */; };
 		5E0B00000000000000000103 /* UsualMailKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0B00000000000000000203 /* UsualMailKit */; };
 		5E0B00000000000000000104 /* UsualMailUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0B00000000000000000204 /* UsualMailUI */; };
+		5E0B00000000000000000105 /* UsualMailAlerts in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0B00000000000000000205 /* UsualMailAlerts */; };
+		5E0B00000000000000000106 /* UsualMailPhoneAlerts.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E0B00000000000000000310 /* UsualMailPhoneAlerts.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5E0B00000000000000001001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5E0B00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E0B00000000000000000703;
+			remoteInfo = UsualMailPhoneAlerts;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5E0B00000000000000000814 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5E0B00000000000000000106 /* UsualMailPhoneAlerts.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		5E0B00000000000000000301 /* UsualMail.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UsualMail.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -23,11 +49,18 @@
 		5E0B00000000000000000307 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5E0B00000000000000000308 /* UsualMail.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UsualMail.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E0B00000000000000000309 /* Phone.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Phone.xcconfig; sourceTree = "<group>"; };
+		5E0B00000000000000000310 /* UsualMailPhoneAlerts.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = UsualMailPhoneAlerts.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E0B00000000000000000311 /* PhoneAlerts.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = PhoneAlerts.xcconfig; sourceTree = "<group>"; };
+		5E0B00000000000000000315 /* iOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = iOS.xcconfig; sourceTree = "<group>"; };
+		5E0B00000000000000000312 /* PhoneAlerts-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "PhoneAlerts-Info.plist"; sourceTree = "<group>"; };
+		5E0B00000000000000000313 /* UsualMail-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "UsualMail-iOS.entitlements"; sourceTree = "<group>"; };
+		5E0B00000000000000000314 /* PhoneAlerts.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PhoneAlerts.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5E0B00000000000000000401 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
 		5E0B00000000000000000402 /* AppPhone */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AppPhone; sourceTree = "<group>"; };
+		5E0B00000000000000000403 /* AppPhoneAlerts */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AppPhoneAlerts; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -49,6 +82,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0B00000000000000000822 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E0B00000000000000000105 /* UsualMailAlerts in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -57,6 +98,7 @@
 			children = (
 				5E0B00000000000000000401 /* App */,
 				5E0B00000000000000000402 /* AppPhone */,
+				5E0B00000000000000000403 /* AppPhoneAlerts */,
 				5E0B00000000000000000603 /* Config */,
 				5E0B00000000000000000602 /* Products */,
 			);
@@ -67,6 +109,7 @@
 			children = (
 				5E0B00000000000000000301 /* UsualMail.app */,
 				5E0B00000000000000000308 /* UsualMail.app */,
+				5E0B00000000000000000310 /* UsualMailPhoneAlerts.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -77,10 +120,15 @@
 				5E0B00000000000000000302 /* Shared.xcconfig */,
 				5E0B00000000000000000303 /* Debug.xcconfig */,
 				5E0B00000000000000000304 /* Release.xcconfig */,
+				5E0B00000000000000000315 /* iOS.xcconfig */,
 				5E0B00000000000000000309 /* Phone.xcconfig */,
+				5E0B00000000000000000311 /* PhoneAlerts.xcconfig */,
 				5E0B00000000000000000305 /* Local.xcconfig.example */,
 				5E0B00000000000000000306 /* UsualMail-macOS.entitlements */,
+				5E0B00000000000000000313 /* UsualMail-iOS.entitlements */,
+				5E0B00000000000000000314 /* PhoneAlerts.entitlements */,
 				5E0B00000000000000000307 /* Info.plist */,
+				5E0B00000000000000000312 /* PhoneAlerts-Info.plist */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -119,10 +167,12 @@
 				5E0B00000000000000000811 /* Sources */,
 				5E0B00000000000000000812 /* Frameworks */,
 				5E0B00000000000000000813 /* Resources */,
+				5E0B00000000000000000814 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5E0B00000000000000001002 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5E0B00000000000000000402 /* AppPhone */,
@@ -135,6 +185,29 @@
 			productName = UsualMailPhone;
 			productReference = 5E0B00000000000000000308 /* UsualMail.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5E0B00000000000000000703 /* UsualMailPhoneAlerts */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E0B00000000000000000904 /* Build configuration list for PBXNativeTarget "UsualMailPhoneAlerts" */;
+			buildPhases = (
+				5E0B00000000000000000821 /* Sources */,
+				5E0B00000000000000000822 /* Frameworks */,
+				5E0B00000000000000000823 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5E0B00000000000000000403 /* AppPhoneAlerts */,
+			);
+			name = UsualMailPhoneAlerts;
+			packageProductDependencies = (
+				5E0B00000000000000000205 /* UsualMailAlerts */,
+			);
+			productName = UsualMailPhoneAlerts;
+			productReference = 5E0B00000000000000000310 /* UsualMailPhoneAlerts.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -150,6 +223,9 @@
 						CreatedOnToolsVersion = 27.0;
 					};
 					5E0B00000000000000000702 = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					5E0B00000000000000000703 = {
 						CreatedOnToolsVersion = 27.1;
 					};
 				};
@@ -174,6 +250,7 @@
 			targets = (
 				5E0B00000000000000000701 /* UsualMail */,
 				5E0B00000000000000000702 /* UsualMailPhone */,
+				5E0B00000000000000000703 /* UsualMailPhoneAlerts */,
 			);
 		};
 /* End PBXProject section */
@@ -187,6 +264,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5E0B00000000000000000813 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E0B00000000000000000823 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -210,7 +294,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0B00000000000000000821 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5E0B00000000000000001002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E0B00000000000000000703 /* UsualMailPhoneAlerts */;
+			targetProxy = 5E0B00000000000000001001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5E0B00000000000000000911 /* Debug */ = {
@@ -253,6 +352,20 @@
 			};
 			name = Release;
 		};
+		5E0B00000000000000000941 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5E0B00000000000000000311 /* PhoneAlerts.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		5E0B00000000000000000942 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5E0B00000000000000000311 /* PhoneAlerts.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -279,6 +392,15 @@
 			buildConfigurations = (
 				5E0B00000000000000000931 /* Debug */,
 				5E0B00000000000000000932 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E0B00000000000000000904 /* Build configuration list for PBXNativeTarget "UsualMailPhoneAlerts" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E0B00000000000000000941 /* Debug */,
+				5E0B00000000000000000942 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -316,6 +438,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5E0B00000000000000000502 /* XCLocalSwiftPackageReference "Packages/UsualMailUI" */;
 			productName = UsualMailUI;
+		};
+		5E0B00000000000000000205 /* UsualMailAlerts */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E0B00000000000000000501 /* XCLocalSwiftPackageReference "Packages/UsualMailKit" */;
+			productName = UsualMailAlerts;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

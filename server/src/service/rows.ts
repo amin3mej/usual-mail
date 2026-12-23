@@ -29,6 +29,7 @@ import type {
 import { isScreeningPass, PAYMENT_CATEGORIES } from "@usualmail/core";
 import { sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { servedPayment } from "../ai/payment.ts";
+import { alertsOf } from "../alerts/settings.ts";
 import { sendingOf } from "../sending/names.ts";
 import { iso, isoOrUndefined } from "../util.ts";
 import { normalizeListId } from "./match.ts";
@@ -61,6 +62,7 @@ export function toInbox(row: InboxRow): Inbox {
     guide: row.guide,
     agentAccess: row.agentAccess,
     sending: sendingOf(row),
+    alerts: alertsOf(row),
     status: row.paused ? "paused" : row.status,
     createdAt: iso(row.createdAt),
     version: row.version,

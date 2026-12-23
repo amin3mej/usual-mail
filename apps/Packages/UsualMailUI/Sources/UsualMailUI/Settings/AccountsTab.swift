@@ -205,8 +205,10 @@ enum InboxWords {
 enum SettingsWords {
     #if os(iOS)
         static let device = "this iPhone"
+        static let deviceTitle = "This iPhone"
     #else
         static let device = "this Mac"
+        static let deviceTitle = "This Mac"
     #endif
 
     /// What disconnecting does, under its button and in its question.

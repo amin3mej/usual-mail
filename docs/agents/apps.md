@@ -22,6 +22,7 @@ clicked or typed, because this Mac gives the session no Accessibility.
 
 Models, the API client, the on-device copy (SQLite through GRDB), the live event stream and `MailStore`, the state
 the screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md). A mail's files: [apps-files.md](apps-files.md).
+Alerts, with the iPhone's notification extension: [apps-alerts.md](apps-alerts.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 
@@ -416,7 +417,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
 
 `App/UsualMailApp.swift`, target `UsualMail`, bundle id `labs.usual.UsualMail` (`Config/Shared.xcconfig`): one
 `Window` with a hidden title bar, light, 1512 × 982 by default, and in debug builds the launch options. macOS 26,
-Swift 6 language mode. The iPhone app is the target `UsualMailPhone` (`AppPhone/`, `Config/Phone.xcconfig`).
+Swift 6 language mode. The iPhone app is the target `UsualMailPhone` (`AppPhone/`, `Config/Phone.xcconfig`), with the
+notification extension `UsualMailPhoneAlerts` inside it (`AppPhoneAlerts/`, `Config/PhoneAlerts.xcconfig`). Since 0.4.0 the
+Mac app goes on running when its window is closed ([apps-alerts.md](apps-alerts.md)).
 
 ## How to build and check
 
@@ -475,9 +478,12 @@ Earlier check runs are in [apps-tests.md](apps-tests.md).
 apps/
   UsualMail.xcodeproj     hand-written; App is a synchronized group; both packages are local
   App/, AppPhone/         the Mac's @main app, the iPhone's; each with its icon and privacy manifest
-  Config/                 xcconfigs (Phone.xcconfig: the iPhone's), Info.plist (ATS), Mac entitlements
-  Packages/UsualMailKit/  Models/ API/ Events/ Storage/ Store/ Pairing/ Sample/ Resources/sample.json
-  Packages/UsualMailUI/   Theme/ Pieces/ Shell/ Phone/ Home/ Reading/ Screening/ Lists/ Onboarding/ Settings/
+  AppPhoneAlerts/         the iPhone's notification extension, which opens a sealed alert
+  Config/                 xcconfigs (iOS.xcconfig: both iPhone targets', Phone.xcconfig and PhoneAlerts.xcconfig each
+                          one's own), Info.plist (ATS), entitlements
+  Packages/UsualMailKit/  Models/ API/ Events/ Storage/ Store/ Pairing/ Sample/ Resources/sample.json; and the small
+                          module UsualMailAlerts, all the extension links
+  Packages/UsualMailUI/   Theme/ Pieces/ Shell/ Phone/ Home/ Reading/ Screening/ Lists/ Onboarding/ Settings/ Alerts/
                           Thread/ Resources/Assets.xcassets, Resources/Licences (the About tab's texts)
   scripts/                check.sh, copy-sample.sh, run-mac.sh, testflight.sh (either app), mac-download.sh (the
                           notarized Mac download), mac-signing.sh (what those two share), make-app-icon.sh and

@@ -15,6 +15,7 @@ import type { GoogleOptions } from "../google/config.ts";
 import type { AiModelAccess } from "../ai/models.ts";
 import { HISTORY_PAUSE_MS } from "../ai/runner.ts";
 import { sdkModelAccess } from "../ai/sdk.ts";
+import { answerMail } from "../demo/answers.ts";
 import { DEMO_SUFFIXES, demoModels, demoProviders, seedSample, seedSamplePictures } from "../demo/seed.ts";
 import { consoleLog, MemoryEventBus, systemClock, webRandom, type Host } from "../host.ts";
 import { SERVER_VERSION } from "../index.ts";
@@ -173,6 +174,7 @@ if (demo) {
   const shift = Math.floor((host.clock.now() - Date.parse(data.now)) / 1000) * 1000;
   await seedSample(host, demo, data, shift);
   await seedSamplePictures(host, data);
+  answerMail(host, demo.mailboxes.values());
   await server.reload();
   quitIfAsked(() => store.close());
 }

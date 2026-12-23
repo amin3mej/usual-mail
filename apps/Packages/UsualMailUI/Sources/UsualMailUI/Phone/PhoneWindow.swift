@@ -66,7 +66,10 @@
                 .presentationDragIndicator(.visible)
                 .preferredColorScheme(.light)
             }
-            .onAppear { ComposeDesk.shared.take(store) }
+            .onAppear {
+                ComposeDesk.shared.take(store)
+                AlertDesk.shared.take(store)
+            }
             .task { await store.start() }
             .task(id: store.hasLoadedFromDisk) {
                 guard store.hasLoadedFromDisk, store.canWrite else { return }
@@ -173,6 +176,7 @@
                 .environment(\.windowSize, screen)
                 .environment(\.railWindow, screen)
             }
+            .modifier(AlertsInWindow(nav: $nav))
             // Another tab or profile in the mail stack starts its list at the top; the other lists stay where they
             // were left (`ScrollPlaces`).
             // Which threads are in a Tasks row, for every task control in the window.

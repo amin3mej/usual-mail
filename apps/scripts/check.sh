@@ -13,7 +13,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 checks() {
-    swift format lint --strict --recursive App AppPhone \
+    swift format lint --strict --recursive App AppPhone AppPhoneAlerts \
         Packages/UsualMailKit/Package.swift Packages/UsualMailKit/Sources Packages/UsualMailKit/Tests \
         Packages/UsualMailUI/Package.swift Packages/UsualMailUI/Sources Packages/UsualMailUI/Tests
     swift test --package-path Packages/UsualMailKit

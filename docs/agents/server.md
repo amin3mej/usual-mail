@@ -170,6 +170,7 @@ src/service/         MailServer and the service logic, one file per area
 src/avatars/         sender pictures, host-neutral: the suffix list, discovery, ICO and PNG, what may be kept,
                      the sites table, settling threads' pictures, the fetch queue, the backfill, the service
                      (server-avatars.md)
+src/alerts/          alerts for mail that matters: deciding, words, sealing, sending them to phones (server-alerts.md)
 src/codes/           the newest one-time code (docs/contract-ai.md, "The newest one-time code"; 2026-11-28)
   find.ts            the code in one mail by fixed rules (no model), near a word for one, the best by following its
                      word, length, the subject, nearness; cards and amounts never; who it is from (`codeSender`: the
@@ -215,6 +216,7 @@ src/google/          Sign in with Google for Gmail
 src/secrets.ts       AES-GCM sealing with Web Crypto
 src/demo/seed.ts     demo mode: sample.json into the store, memory mailboxes, fake models with the sample's ids
 src/demo/pdf.ts      the sample's attachments as one-page PDFs of the sizes the sample gives
+src/demo/answers.ts  made-up people who answer a mail after eight seconds (server-alerts.md)
 src/testing/         MemoryMailbox and MemoryProvider, ManualClock (clock and scheduler)
 src/client-address.ts  client addresses on both hosts: the keys a client counts under (IPv6 by /64 and /48), trusted
                      proxies' ranges (private, cloudflare, no /0) and the right-most-untrusted X-Forwarded-For rule
@@ -499,6 +501,7 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   screened everywhere: each of their screened threads is unscreened, with an event, and written back. Deciding a
   category lets nobody in.
 - **Writing and sending** (0.4.0): [server-sending.md](server-sending.md).
+- **Alerts** (0.4.0): [server-alerts.md](server-alerts.md), with what demo mode does so that one can be tried.
 - **Which stored message new mail is** (`src/sync/identity.ts`, 2026-11-18, after the pictures' third review; on IMAP
   by its bytes too since 0.2.0): `sameMessage` finds it by ref; on IMAP also by the same bytes (`messages.source_hash`,
   the provider's `sourceHash`, partial index) or the same Message-ID and `contentFingerprint` (From, To, Cc, subject,

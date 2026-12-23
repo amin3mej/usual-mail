@@ -5,6 +5,10 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
 
 ## What is implemented
 
+- **Alerts** (0.4.0; [apps-alerts.md](apps-alerts.md)): the module `UsualMailAlerts` (what an alert says, opening a sealed
+  one, the iPhone's key and ticket), `Models/Alerts.swift`, `Alerts/PhonePush.swift`, `Store/MailStore+Alerts.swift` (the
+  chosen senders, alerts missed while cut off, which shown ones have nothing left to tell) and `Store/AlertsForm.swift`.
+  `MailStore.keepFollowing()` keeps the event stream when no window shows.
 - **Models** mirror `core/src/domain.ts`, `ai.ts`, `service.ts` and `events.ts`, field for field, on the contract's
   **fifth revision** (2026-11-17, with its follow-ups: the contract in three pages, `docs/contract.md`,
   `contract-ai.md`, `contract-sync.md`). A test encodes the decoded `sample.json` back and compares it with the

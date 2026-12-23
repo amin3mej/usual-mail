@@ -110,6 +110,7 @@ export function startDue(ctx: Ctx): Promise<Going[][]> {
       const reason = heldBack(ctx, row, inbox);
       if (reason) {
         await announce(ctx, await write(ctx, row, { state: "failed", sendAt: null, error: reason }));
+        ctx.alerts.sendFailed(row);
         continue;
       }
       const going = { draft: await start(ctx, row), askedAt: row.updatedAt };
@@ -211,7 +212,9 @@ function messageById(ctx: Ctx, id: string | null): Promise<MessageRow | undefine
 async function finish(ctx: Ctx, draft: DraftRow, outcome: { error: unknown } | { note?: string; key: string }): Promise<Draft> {
   if (!await getInbox(ctx, draft.inboxId)) throw new ServiceError("not_found", "This inbox was removed while its mail was being sent");
   if ("error" in outcome) {
-    return announce(ctx, await write(ctx, draft, { state: "failed", error: errorMessage(outcome.error ?? "Sending failed") }));
+    const failed = await announce(ctx, await write(ctx, draft, { state: "failed", error: errorMessage(outcome.error ?? "Sending failed") }));
+    ctx.alerts.sendFailed(draft);
+    return failed;
   }
   // What it carried has gone out; a sent draft is kept only to show its note.
   await runBatch(ctx, fileDeletions(ctx, [draft.id]));
@@ -275,5 +278,8 @@ export const STOPPED_WHILE_SENDING =
  */
 export async function failStoppedSends(ctx: Ctx): Promise<void> {
   const rows = await ctx.db.select().from(drafts).where(eq(drafts.state, "sending"));
-  for (const row of rows) await announce(ctx, await write(ctx, row, { state: "failed", error: STOPPED_WHILE_SENDING, note: null }));
+  for (const row of rows) {
+    await announce(ctx, await write(ctx, row, { state: "failed", error: STOPPED_WHILE_SENDING, note: null }));
+    ctx.alerts.sendFailed(row);
+  }
 }

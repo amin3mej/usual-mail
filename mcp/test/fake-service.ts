@@ -588,6 +588,30 @@ export class FakeMailService implements MailService {
     this.personOnly(caller, "see one-time codes");
     throw new ServiceError("invalid", "The fake holds no codes.");
   }
+  // Alerts are a person's devices' only (docs/contract-alerts.md): no tool reaches any of this.
+  alerts(caller: Caller): Promise<never> {
+    return this.noAlerts("alerts", caller);
+  }
+  alertSenders(caller: Caller): Promise<never> {
+    return this.noAlerts("alertSenders", caller);
+  }
+  setAlertSender(caller: Caller): Promise<never> {
+    return this.noAlerts("setAlertSender", caller);
+  }
+  registerPush(caller: Caller): Promise<never> {
+    return this.noAlerts("registerPush", caller);
+  }
+  removePush(caller: Caller): Promise<never> {
+    return this.noAlerts("removePush", caller);
+  }
+  testPush(caller: Caller): Promise<never> {
+    return this.noAlerts("testPush", caller);
+  }
+  private async noAlerts(method: string, caller: Caller): Promise<never> {
+    this.enter(method, caller, []);
+    this.personOnly(caller, "choose alerts");
+    throw new ServiceError("invalid", "The fake raises no alerts.");
+  }
 
   async latestBrief(caller: Caller) {
     this.enter("latestBrief", caller, []);

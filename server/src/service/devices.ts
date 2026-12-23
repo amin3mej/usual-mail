@@ -103,6 +103,7 @@ export async function addDevice(
     createdAt: ctx.now(),
     lastSeenAt: null,
     revokedAt: null,
+    push: null,
   };
   await ctx.db.batch([ctx.db.insert(devices).values(row), ...extra]);
   return { token, device: toDevice(row) };
@@ -142,7 +143,7 @@ export async function revokeDevice(ctx: Ctx, caller: Caller, id: string): Promis
   if (id !== deviceIdOf(caller)) requirePerson(caller, "remove another device");
   const row = await ctx.db.select().from(devices).where(and(eq(devices.id, id), isNull(devices.revokedAt))).get();
   if (!row) throw new ServiceError("not_found", "No such device");
-  await ctx.db.update(devices).set({ revokedAt: ctx.now() }).where(eq(devices.id, id));
+  await ctx.db.update(devices).set({ revokedAt: ctx.now(), push: null }).where(eq(devices.id, id));
   if (row.kind === "person") await keepOwnerCodeCurrent(ctx);
 }
 

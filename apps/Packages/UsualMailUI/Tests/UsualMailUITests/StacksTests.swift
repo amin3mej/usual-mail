@@ -25,10 +25,10 @@ struct StacksTests {
         let mail = Tab.shown(tasks: false).map(TopBar.Item.tab) + [.gap, .screening]
         #expect(TopBar.items(place: Navigation().place, reading: false) == mail)
         #expect(TopBar.items(place: .screening, reading: false) == mail)
-        // Settings: only its five tabs, no capsule back.
+        // Settings: only its tabs, no capsule back.
         #expect(
             TopBar.items(place: on(.settings).place, reading: false)
-                == [.gap] + SettingsTab.allCases.map(TopBar.Item.settings))
+                == [.gap] + SettingsTab.shown(alerts: false).map(TopBar.Item.settings))
         // To reply, Pinned, Snoozed and the Inbox page: the quiet title capsule in the tabs' place, nothing to go back
         // to.
         for destination in Self.lists {

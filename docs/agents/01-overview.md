@@ -74,6 +74,13 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Alerts for mail that matters** (2026-12-24, for 0.4.0; [the contract](../contract-alerts.md),
+  [server-alerts.md](server-alerts.md), [relay.md](relay.md), [apps-alerts.md](apps-alerts.md)): people and codes by
+  default, new senders, chosen senders and quiet hours per inbox, decided by the server once per message (migration 0031).
+  The Mac app shows them itself, its window closed too; the iPhone's go sealed through a relay of ours (`relay/`) and
+  Apple, and are opened by a notification extension (`apps/AppPhoneAlerts`). Tried in both apps against the demo server,
+  on the iPhone with a stand-in for Apple. **The relay isn't deployed and no push has gone through Apple yet;** a build
+  that names no relay offers no alerts on the iPhone.
 - **Opening and saving files** (2026-12-23, for 0.4.0; [apps-files.md](apps-files.md)): a mail's files at its top and a
   conversation's in one list, previewed with Quick Look, saved to Downloads or Files, shared, and dragged out on the Mac.
   Web pages aren't previewed on the Mac, whose Quick Look would load their pictures from the web. The demo server's files
@@ -215,6 +222,8 @@ the guided Google set-up of 2026-11-21):**
   Deploy button, not tried yet (the repository is public since 2026-11-24). **Tested in local workerd and Miniflare,
   and deployed once to a real account on 2026-11-23 with `npx wrangler deploy`, where it answered over HTTPS; no Google
   sign-in, sync or AI has run there** (its "Checks still open" and "Seen on the first deploy").
+- **`relay/`** (see [relay.md](relay.md), 2026-12-23): the Cloudflare Worker that hands sealed alerts to Apple's push
+  service. Its own package without dependencies, stateless. Not deployed.
 - **`site/`** (see [site.md](site.md), 2026-11-19): the static website for `mail.usual.dev` that Google's console
   needs before the OAuth client leaves Testing: a landing page in the Mac app's look (the wallpaper, glass, the app
   drawn in HTML with made-up mail), a privacy policy and terms, served by the Cloudflare Worker `usual-mail-site` with

@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import sampleJson from "@usualmail/core/fixtures/sample.json" with { type: "json" };
-import { AI_SERVICE_CHOICES, CATEGORIES, HOME_CATEGORIES, STACKS, type ActionRecord, type Caller, type SampleData, type Thread } from "@usualmail/core";
-import { aesGcmSecrets, DEMO_SUFFIXES, demoModels, demoProviders, MailServer, MemoryEventBus, seedSample, seedSamplePictures, webRandom, type Demo, type FakeModels, type Host } from "../src/index.ts";
+import { AI_SERVICE_CHOICES, CATEGORIES, HOME_CATEGORIES, STACKS, type ActionRecord, type Caller, type MailAlert, type SampleData, type Thread } from "@usualmail/core";
+import { aesGcmSecrets, ANSWERS_AFTER_MS, answerMail, DEMO_SUFFIXES, demoModels, demoProviders, MailServer, MemoryEventBus, seedSample, seedSamplePictures, webRandom, type Demo, type FakeModels, type Host } from "../src/index.ts";
 import { openDatabase } from "../src/node/db.ts";
 import { ManualClock } from "../src/testing/index.ts";
 
@@ -41,6 +41,7 @@ before(async () => {
   server = await MailServer.create(host, { providers: demo.providers, models, aiHistory: false, avatars: { suffixes: DEMO_SUFFIXES } });
   await seedSample(host, demo, sample, 0);
   await seedSamplePictures(host, sample);
+  answerMail(host, demo.mailboxes.values());
   await server.reload();
   const code = await server.ownerPairingCode();
   person = (await server.authenticate((await server.pair({ code: code!.code, name: "Demo Mac" })).token))!;
@@ -263,5 +264,26 @@ describe("demo mode", () => {
     assert.deepEqual(await found("invoices from Kestrel this month"), ["Invoice 2026-118, due 30 November"]);
     assert.deepEqual(await found("dinner on saturday"), ["Dinner on Saturday?"]);
     assert.deepEqual(await found("receipts over 100 euros since March"), [], "an amount has no filter yet: its words stay in the text");
+  });
+
+  test("the choices of what alerts are the sample's, and someone you write to answers a few seconds later, with an alert", async () => {
+    assert.deepEqual(await server.alertSenders(person), sample.alertSenders);
+    const raised: MailAlert[] = [];
+    const stop = server.subscribe(person, (event) => void (event.type === "alert.raised" && raised.push(event.alert)));
+    const write = async (subject: string, body: string) => {
+      const draft = await server.saveDraft(person, { inboxId: "inb_harbor", to: [{ name: "Lotte Brandt", email: "lotte@brandtphoto.example" }], subject, body });
+      await server.sendDraft(person, draft.id);
+      await server.whenIdle();
+      clock.advance(ANSWERS_AFTER_MS);
+      await server.syncInbox(person, "inb_harbor");
+      await server.whenIdle();
+    };
+    await write("The harbour shoot", "Which day suits you?");
+    await write("Access", "Could you send me the code for the gallery?");
+    stop();
+    assert.deepEqual(raised.map((alert) => [alert.kind, alert.subtitle ?? ""]), [["person", "Re: The harbour shoot"], ["code", "Lotte Brandt · brandtphoto.example"]]);
+    assert.match(raised[1]!.title, /^Code: \d{3} \d{3}$/);
+    const thread = (await server.search(person, { q: "harbour shoot subject:shoot" })).items[0]!;
+    assert.equal(thread.messageCount, 2, "in the same thread");
   });
 });

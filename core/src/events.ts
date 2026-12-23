@@ -4,6 +4,7 @@
  * version may rise by more than one. An inbox whose `lastSyncedAt` alone moved sends no event.
  */
 import type { AiSettings, AiStatus } from "./ai.ts";
+import type { AlertSender, MailAlert } from "./alerts.ts";
 import type { RecentCode, RecentLink } from "./codes.ts";
 import type { ActionRecord, BlockedSender, Counts, Id, Inbox, IsoTime, Rule, Thread } from "./domain.ts";
 import type { Draft } from "./sending.ts";
@@ -48,6 +49,16 @@ export type MailEvent =
    * second, to people's devices only. Since 2026-12-01 it carries the newest sign-in link too (`RecentCodeAnswer.link`:
    * its host and kind, never the link), and is sent when either changes.
    */
-  | { type: "code.changed"; code: RecentCode | null; link?: RecentLink | null; now: IsoTime };
+  | { type: "code.changed"; code: RecentCode | null; link?: RecentLink | null; now: IsoTime }
+  /**
+   * Something the person wants to be told of at once (docs/contract-alerts.md). Sent once; an app that missed it asks
+   * `GET /v1/alerts`. Sent to people's devices only.
+   */
+  | { type: "alert.raised"; alert: MailAlert }
+  /**
+   * The person chose for a sender whether their mail alerts, or let them follow their inbox again (`sender` absent).
+   * Sent to people's devices only.
+   */
+  | { type: "alert.sender.changed"; inboxId: Id; address: string; sender?: AlertSender };
 
 export type MailEventType = MailEvent["type"];

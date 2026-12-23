@@ -29,12 +29,16 @@ public enum MailEvent: Codable, Hashable, Sendable {
     /// The newest one-time code changed: the code as `GET /v1/codes/recent` answers now, or nil, with the server's time
     /// as it sent it. People's devices only.
     case codeChanged(RecentCode?, link: RecentLink? = nil, now: Date?)
+    /// Mail that matters, in the words to show (docs/contract-alerts.md). Sent once. People's devices only.
+    case alertRaised(MailAlert)
+    /// What was chosen for a sender's alerts. People's devices only.
+    case alertSenderChanged(AlertSenderChange)
     /// A type a newer server sends. The app ignores it.
     case unknown(type: String)
 
     private enum Key: String, CodingKey {
         case type, inbox, inboxId, thread, threadId, record, draft, draftId, rule, ruleId, count, counts, status
-        case settings, briefId, address, blocked, sender, unsubscribe, code, link, now
+        case settings, briefId, address, blocked, sender, unsubscribe, code, link, now, alert
     }
 
     /// The `type` in the JSON, which is also the SSE `event:` name.
@@ -57,6 +61,8 @@ public enum MailEvent: Codable, Hashable, Sendable {
         case .senderChanged: "sender.changed"
         case .unsubscribeChanged: "unsubscribe.changed"
         case .codeChanged: "code.changed"
+        case .alertRaised: "alert.raised"
+        case .alertSenderChanged: "alert.sender.changed"
         case .unknown(let type): type
         }
     }
@@ -106,6 +112,13 @@ public enum MailEvent: Codable, Hashable, Sendable {
                 // stays (the re-check of 2026-12-01).
                 link: (try? c.decodeIfPresent(RecentLink.self, forKey: .link)) ?? nil,
                 now: try c.decodeIfPresent(Date.self, forKey: .now))
+        case "alert.raised": self = .alertRaised(try c.decode(MailAlert.self, forKey: .alert))
+        case "alert.sender.changed":
+            self = .alertSenderChanged(
+                AlertSenderChange(
+                    inboxId: try c.decode(String.self, forKey: .inboxId),
+                    address: try c.decode(String.self, forKey: .address),
+                    sender: try c.decodeIfPresent(AlertSender.self, forKey: .sender)))
         default: self = .unknown(type: type)
         }
     }
@@ -146,6 +159,11 @@ public enum MailEvent: Codable, Hashable, Sendable {
             try c.encode(code, forKey: .code)
             try c.encode(link, forKey: .link)
             try c.encodeIfPresent(now, forKey: .now)
+        case .alertRaised(let alert): try c.encode(alert, forKey: .alert)
+        case .alertSenderChanged(let change):
+            try c.encode(change.inboxId, forKey: .inboxId)
+            try c.encode(change.address, forKey: .address)
+            try c.encodeIfPresent(change.sender, forKey: .sender)
         case .unknown: break
         }
     }

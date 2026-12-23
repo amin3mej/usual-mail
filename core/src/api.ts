@@ -161,6 +161,15 @@ export const ROUTES = {
    */
   recentCode: { method: "GET", path: "/v1/codes/recent", auth: "person", calls: "recentCode" },
 
+  /** Person only: `?since=`: the last hour's alerts that still tell of something (docs/contract-alerts.md). */
+  alerts: { method: "GET", path: "/v1/alerts", auth: "person", calls: "alerts" },
+  alertSenders: { method: "GET", path: "/v1/alerts/senders", auth: "person", calls: "alertSenders" },
+  /** Answers the `AlertSender`, or null for `default`. */
+  setAlertSender: { method: "PUT", path: "/v1/alerts/senders", auth: "person", calls: "setAlertSender" },
+  registerPush: { method: "PUT", path: "/v1/devices/me/push", auth: "person", calls: "registerPush" },
+  removePush: { method: "DELETE", path: "/v1/devices/me/push", auth: "person", calls: "removePush" },
+  testPush: { method: "POST", path: "/v1/devices/me/push/test", auth: "person", calls: "testPush" },
+
   latestBrief: { method: "GET", path: "/v1/briefs/latest", auth: "any", calls: "latestBrief" },
   brief: { method: "GET", path: "/v1/briefs/:id", auth: "any", calls: "brief" },
   writeBrief: { method: "POST", path: "/v1/briefs", auth: "any", calls: "writeBrief" },

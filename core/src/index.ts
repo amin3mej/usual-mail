@@ -1,5 +1,6 @@
 export * from "./domain.ts";
 export * from "./sending.ts";
+export * from "./alerts.ts";
 export * from "./tasks.ts";
 export * from "./corrections.ts";
 export * from "./pictures.ts";

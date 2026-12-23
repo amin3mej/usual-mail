@@ -71,6 +71,20 @@ export interface Changes {
   touch(): void;
 }
 
+/** Alerts for mail that matters (`alerts/queue.ts`). Each decides or raises in the background, under the lock. */
+export interface AlertQueue {
+  /** Nothing more is coming for the new mail in these threads: decide it now. */
+  settle(threadIds: readonly string[]): void;
+  /** The AI won't sort any of what waits: decide all of it now. */
+  settleAll(): void;
+  /** Decide what has waited long enough. */
+  fire(): void;
+  /** These threads came back at the time the person chose. */
+  cameBack(threads: ReadonlyArray<{ id: string; inboxId: string }>): void;
+  /** This draft didn't go out. */
+  sendFailed(draft: { id: string; inboxId: string; threadId: string | null }): void;
+}
+
 export interface WriteBackTask {
   inboxId: string;
   threadIds: string[];
@@ -108,6 +122,7 @@ export interface AvatarContext {
 }
 
 const noQueue: AiQueue = { enqueue: () => {}, wake: () => {} };
+const noAlerts: AlertQueue = { settle: () => {}, settleAll: () => {}, fire: () => {}, cameBack: () => {}, sendFailed: () => {} };
 const noLookups = { wake: () => {} };
 const noChanges: Changes = { touch: () => {} };
 
@@ -143,6 +158,9 @@ export class Ctx {
   readonly lock = new Mutex();
   hooks: Hooks = noHooks;
   aiQueue: AiQueue = noQueue;
+  alerts: AlertQueue = noAlerts;
+  /** How the relay that passes alerts on to phones is reached: the host's own `fetch` unless tests give theirs. */
+  relayFetch: typeof fetch | null = null;
   /** The AI's cost lookups (`ai/costs.ts`): told when one is added or the settings change. */
   costLookups: { wake(): void } = noLookups;
   /** Unsubscribing in the background (`unsubscribe/queue.ts`): told when one is asked. */

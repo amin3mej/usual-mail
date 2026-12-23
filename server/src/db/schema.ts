@@ -8,6 +8,7 @@ import type {
   ActionState,
   Actor,
   Address,
+  AlertKind,
   Avatar,
   AvatarFit,
   AiConnection,
@@ -24,6 +25,7 @@ import type {
   InboxIcon,
   InboxStatusReason,
   FromCheck,
+  InboxAlerts,
   Need,
   NotificationEvent,
   PaymentDetails,
@@ -35,6 +37,7 @@ import type {
   RuleMatch,
   RuleSource,
   ScreeningPass,
+  SenderAlerts,
   Stack,
   CorrectionBy,
   CorrectionKind,
@@ -131,6 +134,8 @@ export const inboxes = sqliteTable("inboxes", {
    * as"; elsewhere its own with the name on the newest mail it sent). Null until read after a sync.
    */
   mailboxAddresses: json<Address[]>("mailbox_addresses"),
+  /** Which new mail raises an alert, and when (`Inbox.alerts`); null while nobody changed it (core's defaults). */
+  alerts: json<InboxAlerts>("alerts"),
   /** Rises with every change to the inbox as `Inbox` shows it, except `lastSyncedAt` moving. */
   version: integer("version").notNull().default(1),
 });
@@ -654,7 +659,43 @@ export const devices = sqliteTable("devices", {
   createdAt: integer("created_at").notNull(),
   lastSeenAt: integer("last_seen_at"),
   revokedAt: integer("revoked_at"),
+  /**
+   * How alerts reach it through a relay (`PushRegistration`) as JSON, sealed like mailbox credentials and bound to this
+   * device's id; null while they don't.
+   */
+  push: text("push"),
 });
+
+/**
+ * Alerts (docs/contract-alerts.md): a row for each message that may raise one, from when it is stored until it is
+ * decided (`due_by` set, `kind` null), then only for those raised, a day long, so an app that was cut off can ask. No
+ * words of the mail.
+ */
+export const alerts = sqliteTable("alerts", {
+  id: text("id").primaryKey(),
+  inboxId: text("inbox_id").notNull().references(() => inboxes.id, { onDelete: "cascade" }),
+  /** Null only for a new mail that didn't go out. */
+  threadId: text("thread_id"),
+  messageId: text("message_id"),
+  draftId: text("draft_id"),
+  /** What it turned out to be; null until decided. */
+  kind: text("kind").$type<AlertKind>(),
+  /** When it was raised; until then, when its mail was stored. */
+  at: integer("at").notNull(),
+  /** By when it is decided whatever the AI does; null once raised. */
+  dueBy: integer("due_by"),
+}, (t) => [
+  index("alerts_at").on(t.at),
+  index("alerts_due").on(t.dueBy).where(sql`due_by IS NOT NULL`),
+  index("alerts_thread").on(t.threadId),
+]);
+
+/** The senders a person chose "always" or "never" for (`AlertSender`), by inbox and lower-case address. */
+export const alertSenders = sqliteTable("alert_senders", {
+  inboxId: text("inbox_id").notNull().references(() => inboxes.id, { onDelete: "cascade" }),
+  address: text("address").notNull(),
+  alerts: text("alerts").$type<SenderAlerts>().notNull(),
+}, (t) => [primaryKey({ columns: [t.inboxId, t.address] })]);
 
 /** Only a SHA-256 hash of each code is kept. A code works once. */
 export const pairingCodes = sqliteTable("pairing_codes", {

@@ -32,3 +32,28 @@ why; what a feature does is in the contract and in the parts' own notes.
   would undo that ([apps-files.md](apps-files.md) has the evidence). Cleaning the page first was weighed: a policy written
   into a copy stops pictures, not every way a page can call home.
 - **Kept files are read-only and what leaves is a copy**, so nobody edits a file that disappears.
+
+## Alerts (2026-12-23)
+
+- **Out of the box only people and codes alert.** The most common complaint is a missing or late alert, the next one is too
+  many. Whoever wants more turns it on per inbox, or for one sender.
+- **The server decides, once per message**, so the Mac and the phone tell of the same mail, and it waits for the AI at most
+  45 seconds: long enough to keep a newsletter quiet and to say in a line what a mail wants, short enough for a code (which
+  plain rules find when the AI is slow).
+- **The iPhone's alerts pass a relay of ours, which can't read them.** Apple takes pushes only from the app's maker, so a
+  self-hosted server can't send its own. The server seals each alert with a key only the phone has. Weighed and dropped: a
+  push that says only "New mail" and lets the phone fetch the words (iOS gives no promise it will run, and a server at home
+  may not be reachable from outside), and a third party's push service (it would read the mail).
+- **The relay keeps nothing** ([relay.md](relay.md)): a table of phones would be a list of who uses Usual Mail.
+- **The relay's address is a build setting**, not the server's: Apple's key works for one team's app, so whoever builds the
+  app is who can run its relay.
+- **The code is in the alert** (the owner's order), and never a sign-in link, which the pill doesn't show either.
+- **Hours are each inbox's**, in the time zone they were set in: a company's mail may be quiet in the evening while a
+  private inbox isn't. A code and a sender chosen for "Always" ignore them.
+- **What comes outside the hours is not told later.** It is in Home, unread; a pile of old alerts in the morning is what
+  people turn alerts off for.
+- **The Mac app stays open without its window,** as mail apps do, and offers to open at login. It doesn't turn that on by
+  itself.
+- **"Copy Code" opens the iPhone app**, since iOS lets an app write to the pasteboard only in front.
+- **No count on the icon.** Home's unread count is already there when the app opens, and a red number is what several people
+  asked to be rid of.

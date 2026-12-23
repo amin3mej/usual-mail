@@ -1,8 +1,8 @@
 // The sync engine: one work queue per inbox for syncing and writing back, providers opened on demand,
 // watching (where the provider can) and polling for new mail, how far a first sync has got (progress.ts), when an inbox
 // needs attention (health.ts) or has stopped syncing (watch.ts), repairing the provider after a start or a reconnect,
-// holding write-backs while an inbox is paused, and the timer for come-back times, held sends and sent drafts no longer
-// kept.
+// holding write-backs while an inbox is paused, and the timer for come-back times, held sends, sent drafts no longer
+// kept and alerts that have waited long enough.
 
 import { notSyncingAfterMs, type MailProvider, type ProviderOpResult, type SyncProgress } from "@usualmail/core";
 import { eq, inArray } from "drizzle-orm";
@@ -12,6 +12,7 @@ import { actions, inboxes, serverState, type InboxRow } from "../db/index.ts";
 import { failRecords, failUndo } from "../service/actions.ts";
 import { expireSentDrafts, nextSentExpiry } from "../service/drafts.ts";
 import type { Ctx, Hooks, WriteBackTask } from "../service/context.ts";
+import { nextAlertDue } from "../alerts/queue.ts";
 import { ADDRESSES_KEPT_MS, readSendAddresses } from "../sending/mailbox.ts";
 import { deliverAll, nextHeldSend, startDue } from "../sending/queue.ts";
 import { syncSince } from "../service/inboxes.ts";
@@ -263,6 +264,11 @@ export class SyncEngine {
         this.#liveness.alive(inboxId);
         if (result.tidy.length) this.#writeBack({ inboxId, threadIds: result.tidy, recordIds: [] });
         if (result.aiNow.length) ctx.aiQueue.enqueue(result.aiNow);
+        // Mail the AI is about to sort waits for it (ai/runner.ts), and the timer sees that it doesn't wait for long.
+        if (result.alerts.length) {
+          ctx.alerts.settle(result.alerts.filter((id) => !result.aiNow.includes(id)));
+          this.#armTimer();
+        }
         cursor = batch.cursor;
         if (!batch.more) {
           finished = true;
@@ -536,7 +542,8 @@ export class SyncEngine {
   #armTimer(): void {
     if (!this.#started) return;
     this.#queues.track(this.#armLock.run(async () => {
-      const times = [await nextComeBack(this.#ctx), await nextHeldSend(this.#ctx), await nextSentExpiry(this.#ctx)].filter((t): t is number => t !== null);
+      const times = [await nextComeBack(this.#ctx), await nextHeldSend(this.#ctx), await nextSentExpiry(this.#ctx), await nextAlertDue(this.#ctx)]
+        .filter((t): t is number => t !== null);
       this.#comeBackCancel?.();
       this.#comeBackCancel = null;
       if (times.length === 0 || !this.#started) return;
@@ -550,8 +557,8 @@ export class SyncEngine {
 
   /**
    * Announces the threads whose come-back time has passed, puts those that now show in Home back into the
-   * provider's inbox, sends the held drafts that are due, removes sent drafts whose day has passed, then waits for the
-   * next time.
+   * provider's inbox, sends the held drafts that are due, removes sent drafts whose day has passed, decides the alerts
+   * that have waited long enough, then waits for the next time.
    */
   async #fireTimer(): Promise<void> {
     const ctx = this.#ctx;
@@ -563,6 +570,8 @@ export class SyncEngine {
     const byInbox = new Map<string, string[]>();
     for (const row of due) byInbox.set(row.inboxId, [...(byInbox.get(row.inboxId) ?? []), row.id]);
     for (const [inboxId, threadIds] of byInbox) this.#writeBack({ inboxId, threadIds, recordIds: [] });
+    ctx.alerts.cameBack(due);
+    ctx.alerts.fire();
     // Marked `sending` before the timer is armed again, so none is due twice; the mails go out beside it.
     this.#queues.track(deliverAll(ctx, await startDue(ctx)));
     this.#armTimer();

@@ -3,6 +3,14 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **Alerts** (2026-12-24; [apps-alerts.md](apps-alerts.md)):
+  - Kit: `AlertModelTests` (an alert sealed by the server's own code opened with its key and with another, what a push says
+    once opened, the buttons of each kind), `AlertStoreTests` (chosen senders set, refused and changed elsewhere, alerts
+    missed while cut off told once, which shown ones are settled, a form's hours) and `PhonePushTests` (a ticket asked for
+    once, again when old, for another token or relay, or when the server had forgotten the phone).
+  - UI: `AlertDeskTests` (the switch, the question asked once, nothing in front, what each press does, tidying, signing
+    out), `PhoneAlertsTests` in the same file (reaching and leaving, Apple's refusal, the test, which of Apple's services a
+    build uses) and `AlertWordsTests` (an inbox's choice in a line, days and hours).
 - **A mail's files** (2026-12-23; [apps-files.md](apps-files.md)): `MailFileTests` (fetched once, read-only, two of one
   name, asked ahead or waited for, refusals, copies and their numbers, forgetting with one on its way, safe names) with a
   folder of its own, since tests that sign in and out empty the app's; `MailFileListTests` (which files show, what a drag

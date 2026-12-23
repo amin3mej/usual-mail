@@ -83,6 +83,9 @@ enum Icon: String, CaseIterable, Sendable {
     case alert = "alert-circle"
     /// Saving a mail's file (2026-12-23), drawn from the same free set (`Download04Icon`).
     case download = "download-04"
+    /// Alerts (2026-12-24): their tab in Settings and a sender's in the mail's menus, drawn from the same free set
+    /// (`Notification01Icon`).
+    case alerts = "notification-01"
 
     /// A profile's icon: the one its inbox chose.
     init(_ icon: InboxIcon) {

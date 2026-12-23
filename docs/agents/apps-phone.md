@@ -455,6 +455,11 @@ the test depended on the Mac's memory pressure, not on the iPhone work, and was 
 The composer is a sheet, Drafts is in the second set between Snoozed and Inbox, and the card's bottom corner holds Write, or Reply over
 an open mail ([apps-compose.md](apps-compose.md)). The row under an open mail keeps its five buttons.
 
+## Alerts (0.4.0)
+
+They come through Apple with the app closed, opened by the extension `AppPhoneAlerts`, in a build that names a relay
+([apps-alerts.md](apps-alerts.md)). Not seen on a device yet.
+
 ## Not done, not verified
 
 - **Never on a device;** other screen sizes unseen; of the actions, only pin and its undo were tried on a server.
@@ -470,5 +475,5 @@ an open mail ([apps-compose.md](apps-compose.md)). The row under an open mail ke
   not seen on those screens.
 - **Text size:** the design's fixed 10 and 12 points, which don't follow the iPhone's text size setting.
 - Drag and drop; the corner note of what the server is doing; a launch screen of its own; dark
-  mode; iPad; notifications (the server would have to push); a run on a device.
+  mode; iPad; a run on a device.
 - `PhoneWindow` repeats `MailWindow`'s small helpers (read, back, act, the kept scroll places).

@@ -3,6 +3,7 @@
  * Rules for what each field means and who may change it are in docs/contract.md and the pages it names.
  */
 import type { AiJob } from "./ai.ts";
+import type { InboxAlerts } from "./alerts.ts";
 import type { Avatar } from "./avatars.ts";
 import type { FirstSyncProgress } from "./first-sync.ts";
 import type { InboxStatusReason } from "./inbox-health.ts";
@@ -238,6 +239,11 @@ export interface Inbox {
    * (docs/contract-sending.md). Absent from a server before 0.4.0.
    */
   sending?: InboxSending;
+  /**
+   * Which of its new mail raises an alert on the person's devices, and when (docs/contract-alerts.md). Absent from a
+   * server before 0.4.0, which raises none.
+   */
+  alerts?: InboxAlerts;
   /**
    * "connecting" from connecting or new credentials until the next good sync; "paused" while the person paused it,
    * when nothing is read from or written to the provider.
@@ -718,6 +724,11 @@ export interface ServerInfo {
    * signatures. Since 0.4.0; a server that leaves it out is older, and an app then offers no writing.
    */
   sending?: SendingInfo;
+  /**
+   * True: this server raises alerts for mail that matters (docs/contract-alerts.md). Since 0.4.0; a server that leaves it
+   * out is older, and an app then shows no setting for them.
+   */
+  alerts?: boolean;
 }
 
 export interface Page<T> {

@@ -19,7 +19,8 @@ extension TopBar {
     var rowItems: [Item] {
         guard tabSet == nil else { return TopBar.setItems(place: place, reading: reading, tasks: tasks) }
         let answers = !compact && compose != nil && mail?.screened == false
-        return TopBar.items(place: place, reading: reading, compact: compact, tasks: tasks, reply: answers)
+        return TopBar.items(
+            place: place, reading: reading, compact: compact, tasks: tasks, reply: answers, alerts: alerts)
     }
 
     /// The iPhone's row of tabs: the drum, a gap and the screening capsule; with a mail open from a tab, the drum with

@@ -4,6 +4,7 @@
  */
 import type { AiSettings, AiStatus } from "./ai.ts";
 import type { AiUsage } from "./ai-usage.ts";
+import type { AlertSender } from "./alerts.ts";
 import type { RecentCode } from "./codes.ts";
 import type { ActionRecord, Address, AttachmentMeta, BlockedSender, Brief, Counts, Inbox, IsoTime, Message, Rule, Thread } from "./domain.ts";
 import type { Draft } from "./sending.ts";
@@ -37,6 +38,8 @@ export interface SampleData {
    * what its own store holds).
    */
   recentCode: RecentCode | null;
+  /** As a person's device gets it from `GET /v1/alerts/senders`: by inbox and address. */
+  alertSenders: AlertSender[];
   /** As a person's device gets it from `GET /v1/senders?state=blocked`: every inbox, the newest block first. */
   blockedSenders: BlockedSender[];
   /**

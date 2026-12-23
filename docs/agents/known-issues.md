@@ -4,6 +4,10 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **The iPhone's notification extension has never run** (apps, 2026-12-24): only a push through Apple starts one, never a
+  simulated push, and the relay isn't deployed. What it does is tested in the Kit. To close: deploy the relay with the
+  maintainer's APNs key, install a build that names it, and press "Send a test alert"; the banner should say "Alerts are
+  on", not "New mail".
 - **The Mac's Quick Look loads what a web page names on the web** (macOS 27, 2026-12-23), scripts excepted, also from a
   ".doc" or ".xls" that is HTML inside. The app doesn't preview those ([apps-files.md](apps-files.md)). Quick Look's
   thumbnails (`qlmanage -t`) load nothing, so a thumbnail is no test of it.

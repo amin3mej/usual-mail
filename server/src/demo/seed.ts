@@ -4,7 +4,7 @@
 
 import type { ActionKind, Actor, Address, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderPlacement, SampleData, Task, Thread } from "@usualmail/core";
 import { FakeModels } from "../ai/fake.ts";
-import { actions, attachments, avatarSites, briefs, draftFileParts, draftFiles, drafts, inboxes, messages, rules, senders, serverState, threads, type AiTask, type TaskChoice } from "../db/index.ts";
+import { actions, alertSenders, attachments, avatarSites, briefs, draftFileParts, draftFiles, drafts, inboxes, messages, rules, senders, serverState, threads, type AiTask, type TaskChoice } from "../db/index.ts";
 import { asciiHost } from "../avatars/host.ts";
 import { encodePng } from "../avatars/png.ts";
 import { toBase64 } from "../avatars/sites.ts";
@@ -28,12 +28,15 @@ export function demoModels(sample: SampleData): FakeModels {
   return new FakeModels({ label: "demo (fake models)", defaults });
 }
 
-/** Memory mailboxes for every provider kind, so any inbox connected in demo mode works too. */
+/**
+ * Memory mailboxes for every provider kind, so any inbox connected in demo mode works too. As with real ones, IMAP
+ * tells of new mail at once and Gmail is polled.
+ */
 export function demoProviders(now: () => number): Demo {
   const mailboxes = new Map<string, MemoryMailbox>();
   const providers = new ProviderRegistry();
   for (const kind of ["imap", "gmail"] as const) {
-    providers.register(kind, memoryFactory(mailboxes, { kind, renameOnMove: kind === "imap", now }));
+    providers.register(kind, memoryFactory(mailboxes, { kind, renameOnMove: kind === "imap", watch: kind === "imap", now }));
   }
   return { providers, mailboxes };
 }
@@ -54,6 +57,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       address: inbox.address,
       kind: inbox.provider,
       renameOnMove: inbox.provider === "imap",
+      watch: inbox.provider === "imap",
       connection: inbox.connection,
       now: () => host.clock.now(),
     });
@@ -140,6 +144,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       signature: inbox.sending?.signature ?? "",
       sendAliases: sendingFrom(inbox, ["person"]),
       mailboxAddresses: sendingFrom(inbox, ["inbox", "mailbox"]),
+      alerts: inbox.alerts ?? null,
       version: inbox.version,
     });
 
@@ -289,6 +294,9 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
 
   for (const rule of sample.rules) {
     await db.insert(rules).values({ ...rule, createdAt: at(rule.createdAt) });
+  }
+  if (sample.alertSenders.length) {
+    await db.insert(alertSenders).values(sample.alertSenders.map(({ inboxId, address, alerts }) => ({ inboxId, address, alerts })));
   }
   for (const draft of sample.drafts) {
     await db.insert(drafts).values({

@@ -8,6 +8,8 @@ import CoreGraphics
 enum SettingsTab: String, CaseIterable, Hashable, Sendable {
     case accounts
     case ai
+    /// Only with a server that raises them (`shown`).
+    case alerts
     case appearance
     case blocked
     case about
@@ -16,6 +18,7 @@ enum SettingsTab: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .accounts: "Accounts"
         case .ai: "AI"
+        case .alerts: "Alerts"
         case .appearance: "Appearance"
         case .blocked: "Blocked"
         case .about: "About"
@@ -26,10 +29,16 @@ enum SettingsTab: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .accounts: .accounts
         case .ai: .ai
+        case .alerts: .alerts
         case .appearance: .appearance
         case .blocked: .blocked
         case .about: .about
         }
+    }
+
+    /// The tabs on a server that raises alerts, or doesn't yet (`MailStore.raisesAlerts`).
+    static func shown(alerts: Bool) -> [SettingsTab] {
+        allCases.filter { $0 != .alerts || alerts }
     }
 
     /// Whether the tabs not chosen show their names beside their icons: when the card is the design's full 700 wide

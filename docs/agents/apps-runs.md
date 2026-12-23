@@ -152,6 +152,15 @@ launch options.
   iPhone Duo simulator (iOS 27.1) driven by touch. What was seen is under "Checked" in
   [apps-compose.md](apps-compose.md). The preview's bundle id is its own, so the owner's app, its copy and its Keychain
   item weren't touched.
+- **Alerts against the demo server (2026-12-23 and 24):** `server/ --demo`, whose people answer a mail after eight seconds,
+  and sending from Harbor & Pine, which has no quiet hours. What was seen is under "Checked" in
+  [apps-alerts.md](apps-alerts.md).
+  - *The Mac:* the preview copy ran from a folder of the project's (`apps/build/preview`, ignored by Git) under a bundle id
+    no other copy had, or macOS refused its notifications; its window closed; the delivered alerts read back from the
+    notification centre. A press was simulated by calling the desk.
+  - *The iPhone:* the real relay's code on `https://localhost:8798` with a throwaway certificate the simulator and the server
+    (`NODE_EXTRA_CA_CERTS`) trusted, and a stand-in for Apple that handed each push to the simulator, opened as the
+    extension leaves it, since a simulated push never runs the extension.
 
 ## Not verified
 

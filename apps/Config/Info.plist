@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<!-- Keys Xcode can't generate from INFOPLIST_KEY_* build settings. -->
-	<!-- Its only encryption is Apple's own (HTTPS, the Keychain), so App Store Connect needn't ask
+	<!-- Its only encryption is Apple's own (HTTPS, the Keychain, CryptoKit), so App Store Connect needn't ask
 	     about export compliance on each upload. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
@@ -32,6 +32,13 @@
 			</array>
 		</dict>
 	</array>
+	<!-- The iPhone's alerts (UsualMailUI's PhoneAlerts): the relay's host, empty in a build without one, and the
+	     Keychain group the app shares with its notification extension (UsualMailAlerts' KeychainPhoneReach). The Mac
+	     app shows its own alerts and reads neither. -->
+	<key>UsualMailRelay</key>
+	<string>$(USUAL_MAIL_RELAY)</string>
+	<key>UsualMailAlertsGroup</key>
+	<string>$(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).UsualMail.alerts</string>
 	<!-- What a mail row carries while it is dragged onto the rail (UsualMailUI's MailDrag): the app's own type, so
 	     nothing from another app is taken for it. -->
 	<key>UTExportedTypeDeclarations</key>

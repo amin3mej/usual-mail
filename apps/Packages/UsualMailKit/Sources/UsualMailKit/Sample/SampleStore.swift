@@ -19,6 +19,7 @@ extension MailStore {
         store.firstSyncWindow = data.firstSync
         store.aiUsage = data.aiUsage
         store.blockedSenders = BlockedSenderList(data.blockedSenders)
+        store.alertSenders = data.alertSenders
         // At the sample's own moment, which doesn't move, so it stays.
         store.recentCode = data.recentCode
         store.recentLink = data.recentLink

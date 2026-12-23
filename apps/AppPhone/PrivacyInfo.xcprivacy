@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The app talks only to the person's own Usual Mail server: it collects nothing and tracks nobody. -->
+	<!-- The app talks to the person's own Usual Mail server and, so that alerts reach the iPhone, to a relay, which
+	     keeps nothing (relay/README.md): it collects nothing and tracks nobody. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>

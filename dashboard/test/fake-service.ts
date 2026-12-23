@@ -646,6 +646,12 @@ export class FakeService implements MailService {
   people = notUsed("people");
   unsubscribe = notUsed("unsubscribe");
   recentCode = notUsed("recentCode");
+  alerts = notUsed("alerts");
+  alertSenders = notUsed("alertSenders");
+  setAlertSender = notUsed("setAlertSender");
+  registerPush = notUsed("registerPush");
+  removePush = notUsed("removePush");
+  testPush = notUsed("testPush");
   latestBrief = notUsed("latestBrief");
   brief = notUsed("brief");
   writeBrief = notUsed("writeBrief");

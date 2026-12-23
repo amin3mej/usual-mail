@@ -32,6 +32,23 @@
         "name": null,
         "signature": "Northwind Studio\nDesign for small teams\nnorthwind.example"
       },
+      "alerts": {
+        "people": true,
+        "codes": true,
+        "newSenders": true,
+        "hours": {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "from": "08:00",
+          "to": "18:00",
+          "timeZone": "Europe/Berlin"
+        }
+      },
       "status": "ok",
       "lastSyncedAt": "2026-11-16T09:28:10Z",
       "createdAt": "2026-10-02T08:00:00Z",
@@ -80,6 +97,12 @@
         "name": null,
         "signature": ""
       },
+      "alerts": {
+        "people": true,
+        "codes": true,
+        "newSenders": false,
+        "hours": null
+      },
       "status": "ok",
       "lastSyncedAt": "2026-11-16T09:27:41Z",
       "createdAt": "2026-11-10T14:20:00Z",
@@ -122,6 +145,12 @@
         ],
         "name": null,
         "signature": ""
+      },
+      "alerts": {
+        "people": true,
+        "codes": true,
+        "newSenders": false,
+        "hours": null
       },
       "status": "needs_attention",
       "statusDetail": "The IMAP server at imap.home.example refused the user name or password.",
@@ -2980,6 +3009,20 @@
     "inboxId": "inb_northwind",
     "receivedAt": "2026-11-16T09:28:00Z"
   },
+  "alertSenders": [
+    {
+      "inboxId": "inb_harbor",
+      "address": "accounts@kestrel.example",
+      "alerts": "always",
+      "name": "Kestrel Roasters"
+    },
+    {
+      "inboxId": "inb_northwind",
+      "address": "marek@northwind.example",
+      "alerts": "never",
+      "name": "Marek Olsen"
+    }
+  ],
   "blockedSenders": [
     {
       "inboxId": "inb_harbor",

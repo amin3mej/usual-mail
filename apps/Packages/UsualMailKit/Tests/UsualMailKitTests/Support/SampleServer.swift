@@ -73,6 +73,8 @@ final class SampleServer: HTTPTransport {
         /// What `GET /v1/codes/recent` answers: none unless a test gives one.
         var recentCode: RecentCode?
         var recentLink: RecentLink?
+        /// Alerts and this phone's registration (`SampleServer+Alerts`).
+        var alerts = AlertState()
     }
 
     let state: Mutex<State>
@@ -207,14 +209,18 @@ final class SampleServer: HTTPTransport {
             let (code, link) = state.withLock { ($0.recentCode, $0.recentLink) }
             return .json(RecentCodeAnswer(code: code, link: link, now: data.now))
         } else if route("GET v1/info") != nil {
-            let (owner, providers, most) = state.withLock { ($0.ownerInfo, $0.providers, $0.maxFilesBytes) }
+            let (owner, providers, most, alerts) = state.withLock {
+                ($0.ownerInfo, $0.providers, $0.maxFilesBytes, $0.alerts.raises)
+            }
             return .json(
                 ServerInfo(
                     name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner, providers: providers,
-                    sending: SendingInfo(maxFilesBytes: most)))
+                    sending: SendingInfo(maxFilesBytes: most), alerts: alerts ? true : nil))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = sendersReply(method: method, parts: parts) {
+            return reply
+        } else if let reply = try alertsReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = try connectReply(method: method, parts: parts, body: body) {
             return reply

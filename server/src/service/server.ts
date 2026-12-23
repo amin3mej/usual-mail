@@ -16,6 +16,9 @@ import {
   type BlockedSender,
   type SendersQuery,
   type AiConnection,
+  type AlertSender,
+  type AlertSenderInput,
+  type AlertsQuery,
   type AiDisclosure,
   type AiSettings,
   type AiSettingsPatch,
@@ -48,6 +51,7 @@ import {
   type Inbox,
   type InboxPatch,
   type ListQuery,
+  type MailAlert,
   type MailEvent,
   type MailService,
   type Owner,
@@ -63,6 +67,9 @@ import {
   type PairResult,
   type PeopleQuery,
   type Person,
+  type PushRegistered,
+  type PushRegistration,
+  type PushTest,
   type RemoteSearchResult,
   type Rule,
   type RuleDraft,
@@ -91,6 +98,9 @@ import { AiRunner } from "../ai/runner.ts";
 import * as ai from "../ai/settings.ts";
 import { readUsage, startUsage } from "../ai/usage.ts";
 import { Avatars, suffixListOf, type AvatarOptions } from "../avatars/service.ts";
+import { Alerts, recentAlerts } from "../alerts/queue.ts";
+import * as push from "../alerts/push.ts";
+import { listAlertSenders, setAlertSender } from "../alerts/settings.ts";
 import { recentFinds } from "../codes/recent.ts";
 import { attachments, messages } from "../db/index.ts";
 import type { GoogleOptions } from "../google/config.ts";
@@ -145,6 +155,8 @@ export interface MailServerOptions extends ServiceOptions {
    * where none is set up or used.
    */
   browserAgent?: { fetch?: typeof fetch; base?: string; off?: boolean };
+  /** How the relay that passes alerts on to phones is reached, for tests; the host's own `fetch` otherwise. */
+  relayFetch?: typeof fetch;
 }
 
 export interface AttachmentFile {
@@ -163,6 +175,7 @@ export class MailServer implements MailService {
   readonly #unsubscribes: Unsubscribes;
   readonly #avatars: Avatars;
   readonly #search: SearchIndex;
+  readonly #pushes: push.Pushes;
 
   private constructor(ctx: Ctx, engine: SyncEngine, avatars: AvatarOptions) {
     this.#ctx = ctx;
@@ -176,6 +189,8 @@ export class MailServer implements MailService {
     this.#unsubscribes = new Unsubscribes(ctx, (work) => engine.track(work));
     ctx.unsubscribes = this.#unsubscribes;
     ctx.background = (work) => engine.track(work);
+    this.#pushes = new push.Pushes(ctx, (work) => engine.track(work));
+    ctx.alerts = new Alerts(ctx, this.#pushes, (work) => engine.track(work));
     this.#avatars = new Avatars(ctx, avatars, (work) => engine.track(work));
     this.#search = new SearchIndex(ctx, (work) => engine.track(work));
   }
@@ -185,6 +200,7 @@ export class MailServer implements MailService {
     const ctx = new Ctx(host, options.providers, options.models, options);
     ctx.google = options.google ?? null;
     ctx.browserAgentAccess = options.browserAgent ?? {};
+    ctx.relayFetch = options.relayFetch ?? null;
     const engine = new SyncEngine(ctx);
     ctx.hooks = engine.hooks();
     await upgradeStore(ctx);
@@ -236,6 +252,7 @@ export class MailServer implements MailService {
     this.#runner.stop();
     this.#costs.stop();
     this.#unsubscribes.stop();
+    this.#pushes.stop();
     this.#avatars.stop();
     this.#search.stop();
     this.#changes.stop();
@@ -323,6 +340,7 @@ export class MailServer implements MailService {
       providers: ctx.providers.kinds(),
       tasks: true,
       sending: { maxFilesBytes: ctx.limits.draftFileBytes },
+      alerts: true,
     };
   }
 
@@ -665,6 +683,32 @@ export class MailServer implements MailService {
     return this.#ctx.lock.run(async () => ({ ...(await recentFinds(this.#ctx)), now: iso(this.#ctx.now()) }));
   }
 
+  // --- Alerts --------------------------------------------------------------------------------------------
+
+  alerts(caller: Caller, query: AlertsQuery = {}): Promise<MailAlert[]> {
+    return recentAlerts(this.#ctx, caller, query);
+  }
+
+  alertSenders(caller: Caller): Promise<AlertSender[]> {
+    return listAlertSenders(this.#ctx, caller);
+  }
+
+  setAlertSender(caller: Caller, input: AlertSenderInput): Promise<AlertSender | null> {
+    return this.#ctx.lock.run(() => setAlertSender(this.#ctx, caller, input));
+  }
+
+  registerPush(caller: Caller, input: PushRegistration): Promise<PushRegistered> {
+    return this.#ctx.lock.run(() => push.registerPush(this.#ctx, caller, input));
+  }
+
+  removePush(caller: Caller): Promise<void> {
+    return this.#ctx.lock.run(() => push.removePush(this.#ctx, caller));
+  }
+
+  testPush(caller: Caller): Promise<PushTest> {
+    return push.testPush(this.#ctx, caller);
+  }
+
   // --- Events --------------------------------------------------------------------------------------------
 
   subscribe(caller: Caller, onEvent: (event: MailEvent) => void): () => void {
@@ -685,6 +729,9 @@ export class MailServer implements MailService {
       case "ai.settings.changed":
       case "code.changed":
         return isPerson(caller);
+      case "alert.raised":
+        return isPerson(caller) && canSee(ctx, caller, event.alert.inboxId);
+      case "alert.sender.changed":
       case "sender.changed":
         return isPerson(caller) && canSee(ctx, caller, event.inboxId);
       case "unsubscribe.changed":

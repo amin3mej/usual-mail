@@ -301,7 +301,9 @@ struct TabSetTests {
                 TopBar.setItems(place: .search, reading: reading)
                     == TopBar.items(place: .search, reading: reading, compact: true))
         }
-        #expect(TopBar.setItems(place: .settings, reading: false) == SettingsTab.allCases.map(TopBar.Item.settings))
+        #expect(
+            TopBar.setItems(place: .settings, reading: false)
+                == SettingsTab.shown(alerts: false).map(TopBar.Item.settings))
     }
 
     @Test func theDrumHoldsEachSetsTabsAndWithAMailOnlyTheOneItCameFrom() {

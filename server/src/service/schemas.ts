@@ -7,6 +7,7 @@ import {
 } from "@usualmail/core";
 import type { TaskDue } from "@usualmail/core";
 import * as v from "valibot";
+import { serverTimeZone } from "../ai/payment-dates.ts";
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(200));
 const time = v.pipe(v.string(), v.minLength(1), v.maxLength(40));
@@ -140,6 +141,9 @@ export const ConnectInboxSchema = v.strictObject({
   icon: v.optional(v.picklist(INBOX_ICONS)),
 });
 
+/** "HH:MM" by a 24-hour clock. */
+const clockTime = v.pipe(v.string(), v.regex(/^([01]\d|2[0-3]):[0-5]\d$/, "A time is HH:MM"));
+
 export const InboxPatchSchema = v.strictObject({
   name: v.optional(line(100)),
   color: v.optional(color),
@@ -155,7 +159,39 @@ export const InboxPatchSchema = v.strictObject({
     signature: v.optional(v.pipe(v.string(), v.maxLength(SIGNATURE_MAX_LENGTH, `A signature is at most ${SIGNATURE_MAX_LENGTH} characters`))),
     aliases: v.optional(v.pipe(v.array(address), v.maxLength(SEND_ALIASES_MAX, `An inbox can have at most ${SEND_ALIASES_MAX} added addresses`))),
   })),
+  alerts: v.optional(v.strictObject({
+    people: v.optional(v.boolean()),
+    codes: v.optional(v.boolean()),
+    newSenders: v.optional(v.boolean()),
+    hours: v.optional(v.nullable(v.strictObject({
+      days: v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(7))), v.minLength(1, "Choose at least one day"), v.maxLength(7)),
+      from: clockTime,
+      to: clockTime,
+      timeZone: v.pipe(v.string(), v.maxLength(64), v.check((name) => serverTimeZone(name) === name, "No such time zone")),
+    }))),
+  })),
 });
+
+export const AlertsQuerySchema = v.strictObject({ since: v.optional(time) });
+
+export const AlertSenderSchema = v.strictObject({
+  inboxId: id,
+  address: v.pipe(v.string(), v.minLength(3), v.maxLength(320)),
+  alerts: v.picklist(["always", "never", "default"]),
+});
+
+/** What a phone's app gives so that alerts reach it (`PushRegistration`). */
+export const PushRegistrationSchema = v.strictObject({
+  relay: v.pipe(v.string(), v.maxLength(200), v.check(isRelay, "The relay is an https address without a path")),
+  ticket: v.pipe(v.string(), v.minLength(1), v.maxLength(1_000)),
+  key: v.pipe(v.string(), v.regex(/^[A-Za-z0-9+/]{43}=$/, "The key is 32 bytes in base64")),
+});
+
+function isRelay(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const { protocol, username, password, pathname, search, hash } = new URL(address);
+  return protocol === "https:" && !username && !password && pathname === "/" && !search && !hash;
+}
 
 export const ListQuerySchema = v.strictObject({
   inboxId: v.optional(id),

@@ -19,7 +19,11 @@ extension MailStore {
             // server may be a newer one (what it can do, as unsubscribing, goes by its version).
             markBehind()
             Task { await refresh() }
-            Task { await loadServerInfo() }
+            Task {
+                await loadServerInfo()
+                await loadMissedAlerts()
+                await loadAlertSenders()
+            }
             if blockedSenders != nil { Task { await loadBlockedSenders() } }
         case .event(let event):
             await receive(event)

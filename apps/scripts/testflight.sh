@@ -17,7 +17,8 @@
 # and the check here catches what it would refuse. Either registers a build number with App Store Connect (an export
 # with cloud-managed signing announces it), so neither is run just to try the script.
 #
-# BUNDLE_ID_PREFIX (default labs.usual) is the reverse-DNS prefix of the bundle ID.
+# BUNDLE_ID_PREFIX (default labs.usual) is the reverse-DNS prefix of the bundle ID. USUAL_MAIL_RELAY is the host of the
+# relay that passes alerts to this app's iPhones (relay/README.md); without it, what Config/ says goes.
 set -eu
 cd "$(dirname "$0")/.."
 . scripts/mac-signing.sh
@@ -71,6 +72,7 @@ xcodebuild archive -quiet -project UsualMail.xcodeproj -scheme "$scheme" -config
     -destination "$generic" -archivePath "$archive" -allowProvisioningUpdates \
     CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY='Apple Development' \
     DEVELOPMENT_TEAM="$team" BUNDLE_ID_PREFIX="$prefix" \
+    ${USUAL_MAIL_RELAY:+"USUAL_MAIL_RELAY=$USUAL_MAIL_RELAY"} \
     MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build"
 
 # The resource bundles' development signatures come off before the export (mac-signing.sh).

@@ -6,3 +6,6 @@ DEVELOPMENT_TEAM =
 
 // A reverse-DNS prefix you own, so a fork's build doesn't clash with labs.usual.UsualMail.
 // BUNDLE_ID_PREFIX = com.example
+
+// The host of your own relay for iPhone alerts (relay/README.md); it holds your app's push key.
+// USUAL_MAIL_RELAY = push.example.com

@@ -942,7 +942,8 @@ through its indexes.
   in and show the domain alone. **The domain is proved only where the gate proved it** (a Gmail inbox's code from a
   sender who isn't let in); otherwise it is what the From address says, and on IMAP always so.
 - **Kept to the person.** The code goes only to the person's own devices: never into a log, an error's words, a
-  record, the AI's usage or a notification, and no model is asked about it. The apps hold it in memory only and put it
+  record or the AI's usage, and no model is asked about it. Since 0.4.0 its alert carries it, sealed on its way to a phone
+  ([alerts](contract-alerts.md#what-it-says)). The apps hold it in memory only and put it
   on the pasteboard only when the person taps it, for that device only ([apps.md](agents/apps.md)).
 - **Older servers.** A server before 0.1.6 answers the route `not_found` and never sends the event: the apps show no
   code and no problem.
@@ -1019,7 +1020,7 @@ mail, where the person reads it whole and opens the link themselves.
   at most `RECENT_LINK_HOST_MAX` (40) characters, cut in the middle; the apps show it as sent. `domain` is the proved
   one.
 - **The link stays a secret on the server:** it never leaves the finder: not in the answer, the event, a log, an error's
-  words, a record, the AI's usage or a notification, and no model is asked about it. **The server never fetches it**
+  words, a record, the AI's usage or an alert, and no model is asked about it. **The server never fetches it**
   (many sign-in links work once): nothing opens, previews or checks it. The apps never have it, so they can neither open
   nor copy it; the person does that from the mail.
 - **Known residual risk:** the pill names a link the person may then open from the mail. Its words can make an approval

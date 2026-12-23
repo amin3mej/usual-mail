@@ -75,6 +75,8 @@ export interface MakeOptions {
   oneClick?: (url: string) => Promise<number>;
   /** The browser agent's service: a fake fetch in place of Browser Use's, or `off` as in demo mode. */
   browserAgent?: { fetch?: typeof fetch; base?: string; off?: boolean };
+  /** The relay that passes alerts on to phones: a fake fetch in place of the network. */
+  relayFetch?: typeof fetch;
 }
 
 export async function makeServer(options: MakeOptions = {}): Promise<TestServer> {
@@ -115,6 +117,7 @@ export async function makeServer(options: MakeOptions = {}): Promise<TestServer>
     ...(options.syncRounds !== undefined && { syncRounds: options.syncRounds }),
     ...(options.aiHistoryPaceMs !== undefined && { aiHistoryPaceMs: options.aiHistoryPaceMs }),
     ...(options.browserAgent && { browserAgent: options.browserAgent }),
+    ...(options.relayFetch && { relayFetch: options.relayFetch }),
   });
   await server.start();
   const code = await server.ownerPairingCode();

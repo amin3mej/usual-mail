@@ -7,7 +7,8 @@
     /// wallpaper. Each sidebar destination is its own stack (`Navigation`). While
     /// the first run isn't done it shows the onboarding session's steps over the whole window instead
     /// (`Onboarding.isNeeded`: no inbox, no AI key, or the first run unfinished on this Mac). It starts the store (the
-    /// copy on disk, a refresh, the server's events) for as long as it is open, whichever it shows.
+    /// copy on disk, a refresh, the server's events), which goes on when the window closes, for the alerts
+    /// (`AlertDesk`).
     struct MailWindow: View {
         let session: AppSession
         @Environment(MailStore.self) private var store
@@ -64,8 +65,9 @@
             .background { Wallpaper().ignoresSafeArea() }
             .animation(Motion.move, value: stage)
             .environment(\.senderPictures, store.senderPictures)
-            .onAppear { ComposeDesk.shared.take(store) }
-            .task { await store.start() }
+            .onAppear { AlertDesk.shared.follow(store) }
+            // Closed with a mail open: nobody reads it any more, and what comes to it is unread.
+            .onDisappear { Task { await store.open(threadID: nil) } }
         }
 
         /// The rail, the tabs and the card.
@@ -131,6 +133,7 @@
                 }
             }
             .ignoresSafeArea()
+            .modifier(AlertsInWindow(nav: $nav))
             .environment(\.compose, compose)
             .environment(\.railWindow, windowSize)
             .focusedSceneValue(\.mailCommands, commands)

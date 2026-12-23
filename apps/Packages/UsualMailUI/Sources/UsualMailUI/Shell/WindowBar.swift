@@ -45,8 +45,8 @@ struct WindowBar: View {
             TopBar(
                 place: .constant(tabs ? .inbox : nav.place), screeningCount: 0,
                 mail: tabs ? nil : open, returnTitle: nav.searchReturnTitle, hidden: tabs,
-                settingsTab: $nav.settingsTab, namesSettingsTabs: namesSettingsTabs, compact: compact, room: room,
-                now: store.now, back: back, act: act)
+                settingsTab: $nav.settingsTab, namesSettingsTabs: namesSettingsTabs, compact: compact,
+                alerts: store.raisesAlerts, room: room, now: store.now, back: back, act: act)
         }
         .frame(maxWidth: compact ? .infinity : nil, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) {

@@ -17,7 +17,7 @@ import UsualMailKit
 /// - To reply, Pinned, Snoozed, Drafts and the Inbox page: a quiet title capsule with the page's icon and name where the
 ///   tabs are, not a button; with a mail open, it becomes the back to the list, as a chosen tab does, the mail's
 ///   actions popping in;
-/// - Settings: only its five tabs;
+/// - Settings: only its tabs (`SettingsTab`);
 /// - search, over any stack: a capsule back to where the person was ("← Pinned"), and with a mail open from the
 ///   results, back to them ("← Search").
 /// Whichever bar is `hidden` blurs out: its words and icons out of focus, its glass fading.
@@ -48,6 +48,8 @@ struct TopBar: View {
     var compact = false
     /// Whether the server has Tasks, so the mail stack's tabs include it (`Tab.shown`, `MailStore.hasTasks`).
     var tasks = false
+    /// Whether the server raises alerts, so Settings' tabs include them (`SettingsTab.shown`).
+    var alerts = false
     /// On the iPhone, the row's width, so a chosen tab is named only when it fits (`BarFit`); nil names it always.
     var room: CGFloat? = nil
     /// The moment the mail's buttons are drawn for: whether it still waits to come back (`BarAction.button`).
@@ -188,18 +190,19 @@ struct TopBar: View {
     /// On a tab's page: every tab, a gap, the screening queue. With a mail open from a tab: that tab, a gap, then the
     /// five mail actions. With a mail open from Screening: the screening capsule, a gap, let in, block and more. On To
     /// reply, Pinned, Snoozed, Drafts and the Inbox page: the title capsule, and with a mail open, the five mail
-    /// actions after it. On Settings: a gap, then its five tabs, at the right. On search: its capsule back, and with a
+    /// actions after it. On Settings: a gap, then its tabs, at the right. On search: its capsule back, and with a
     /// mail open, the five mail actions after it. `compact`, the iPhone's: no title capsule until a mail is open, and
     /// Settings' tabs with no gap, as the row centres them (`centres`).
     /// `reply`: the mail's buttons start with answering it.
     static func items(
-        place: Place, reading: Bool, compact: Bool = false, tasks: Bool = false, reply: Bool = false
+        place: Place, reading: Bool, compact: Bool = false, tasks: Bool = false, reply: Bool = false,
+        alerts: Bool = false
     ) -> [Item] {
         let actions = reading ? BarAction.mailActions(reply: reply).map(Item.action) : []
         if compact, !reading, [.toReply, .pinned, .snoozed, .drafts, .inbox].contains(place) { return [] }
         switch place {
         case .settings:
-            let tabs = SettingsTab.allCases.map(Item.settings)
+            let tabs = SettingsTab.shown(alerts: alerts).map(Item.settings)
             return compact ? tabs : [.gap] + tabs
         case .search:
             return [.back, .gap] + actions

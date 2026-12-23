@@ -4,6 +4,7 @@
  * names.
  */
 import type { AiConnection, AiSettings, AiSettingsPatch, AiStatus } from "./ai.ts";
+import type { AlertSender, AlertSenderInput, AlertsQuery, InboxAlertsPatch, MailAlert, PushRegistered, PushRegistration, PushTest } from "./alerts.ts";
 import type { AiUsage, AiUsageQuery } from "./ai-usage.ts";
 import type { AiDisclosure } from "./ai-words.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
@@ -101,6 +102,8 @@ export type InboxPatch = Partial<Pick<Inbox, "name" | "color" | "icon" | "positi
   paused?: boolean;
   /** The name people see, the signature and, on IMAP, the other addresses to send from (docs/contract-sending.md). */
   sending?: InboxSendingPatch;
+  /** Which new mail raises an alert, and when (docs/contract-alerts.md). */
+  alerts?: InboxAlertsPatch;
   /**
    * New credentials for the same mailbox, in the shape used to connect it. Person only. They replace the stored
    * ones whole, so the secrets are sent again with the details `Inbox.connection` shows. The server verifies them
@@ -422,6 +425,23 @@ export interface MailService {
    * fixed rules (docs/contract-ai.md, "The newest one-time code"). Person only.
    */
   recentCode(caller: Caller): Promise<RecentCodeAnswer>;
+
+  // Alerts (docs/contract-alerts.md). Person only.
+  /**
+   * The alerts raised in the last hour, or since `query.since`, oldest first, that still tell of something: a thread read,
+   * done or trashed since is left out. For an app that was cut off; the rest come as `alert.raised`.
+   */
+  alerts(caller: Caller, query: AlertsQuery): Promise<MailAlert[]>;
+  /** The senders the person chose "always" or "never" for, by inbox and address. */
+  alertSenders(caller: Caller): Promise<AlertSender[]>;
+  /** Chooses for one sender, or lets them follow their inbox again (`default`, answered as null). */
+  setAlertSender(caller: Caller, input: AlertSenderInput): Promise<AlertSender | null>;
+  /** Alerts reach the caller's own device through a relay from now on, in place of any registration it gave before. */
+  registerPush(caller: Caller, input: PushRegistration): Promise<PushRegistered>;
+  /** None reaches it that way any more. */
+  removePush(caller: Caller): Promise<void>;
+  /** Sends one alert to the caller's own device and says how handing it over went. `conflict` without a registration. */
+  testPush(caller: Caller): Promise<PushTest>;
 
   /**
    * The corrections log (docs/contract-ai.md, "Corrections"): each time a person, their agent or the mailbox overrode
