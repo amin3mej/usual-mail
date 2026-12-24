@@ -73,12 +73,18 @@
     }
 
     extension PressedKey {
-        /// Nil for a key with ⌘ or ⌃, which are the menus', and for one that types nothing the window knows.
+        /// Nil for a key with ⌘ or ⌃, which are the menus' but for ⌘A, and for one that types nothing the window knows.
         init?(_ event: NSEvent) {
             let flags = event.modifierFlags
+            repeats = event.isARepeat
+            if flags.intersection([.command, .control, .option, .shift]) == .command, event.specialKey == nil,
+                Self.letter(event) == "a"
+            {
+                key = .all
+                return
+            }
             guard flags.isDisjoint(with: [.command, .control]) else { return nil }
             shift = flags.contains(.shift)
-            repeats = event.isARepeat
             // A sign is matched by what is typed: on a British keyboard # is ⌥3.
             if let typed = event.characters?.first, MailKey.signCharacters.contains(typed) {
                 key = .types(typed)
@@ -86,10 +92,8 @@
             }
             guard !flags.contains(.option) else { return nil }
             switch event.specialKey {
-            // With Shift they stretch a selection in the mail's text.
-            case .upArrow where !shift: key = .up
-            case .downArrow where !shift: key = .down
-            case .upArrow, .downArrow: return nil
+            case .upArrow: key = .up
+            case .downArrow: key = .down
             case .pageUp: key = .pageUp
             case .pageDown: key = .pageDown
             case .home: key = .home

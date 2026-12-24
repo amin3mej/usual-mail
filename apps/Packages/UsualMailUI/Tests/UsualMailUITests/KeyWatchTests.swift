@@ -50,6 +50,15 @@ import Testing
             #expect(press("´", plain: "e", .option) == nil)
         }
 
+        /// ⌘A is heard, for a list's rows; ⌘A with another key held isn't.
+        @Test func commandAIsTheLists() {
+            #expect(press("a", .command) == PressedKey(key: .all))
+            #expect(press("a", [.command, .capsLock]) == PressedKey(key: .all))
+            #expect(press("a", .command, repeats: true)?.repeats == true)
+            let others: [NSEvent.ModifierFlags] = [.shift, .option, .control]
+            for other in others { #expect(press("a", [.command, other]) == nil) }
+        }
+
         /// Wherever a keyboard has them: # is ⇧3 on an American one and ⌥3 on a British one.
         @Test func aSignIsWhatItTypes() {
             #expect(press("#", plain: "#", .shift)?.key == .types("#"))
@@ -72,8 +81,8 @@ import Testing
             #expect(press("\u{1b}")?.key == .escape)
             #expect(press(" ") == PressedKey(key: .space))
             #expect(press(" ", .shift) == PressedKey(key: .space, shift: true))
-            // They stretch what is selected in a mail's text.
-            #expect(press(Self.character(NSDownArrowFunctionKey), pad.union(.shift)) == nil)
+            #expect(
+                press(Self.character(NSDownArrowFunctionKey), pad.union(.shift)) == PressedKey(key: .down, shift: true))
             // And these are nobody's here, whatever letter the keyboard would give their code.
             for code in [NSLeftArrowFunctionKey, NSF5FunctionKey, NSDeleteFunctionKey] {
                 #expect(press(Self.character(code), pad) == nil)

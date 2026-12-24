@@ -11,10 +11,11 @@ final class KeyDesk {
         case snooze(Snoozing)
     }
 
-    /// What a letter acts on: the open mail, or the chosen row.
+    /// What a letter acts on: the open mail, the chosen row, or the picked ones.
     enum Target: Equatable {
         case open(String)
         case row(ListCursor.Row)
+        case picks
     }
 
     /// "Snooze until": the times, each with its number, and which one Return takes.
@@ -29,13 +30,13 @@ final class KeyDesk {
         let choices: [Choice]
         var chosen = 0
 
-        /// The times the bar's menu has at `now`; for a mail that waits already, bringing it back too.
-        init(_ mail: MailThread, on target: Target, now: Date, calendar: Calendar = .current) {
+        /// The times the bar's menu has at `now`; for mail that waits already, bringing it back too.
+        init(_ mails: PickedMails, on target: Target, now: Date, calendar: Calendar = .current) {
             self.target = target
             let times = SnoozeChoice.choices(now: now, calendar: calendar).map {
                 Choice(title: $0.title, input: $0.input)
             }
-            let button = BarAction.snooze.button(for: mail, now: now)
+            let button = mails.button(for: .snooze, now: now)
             choices = times + (button.input.map { [Choice(title: button.title, input: $0)] } ?? [])
         }
     }

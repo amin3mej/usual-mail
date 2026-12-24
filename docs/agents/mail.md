@@ -28,9 +28,10 @@ against `FakeGmail` only.
 | `src/gmail/index.ts` | `@usualmail/mail/gmail`: `createGmailProvider`, `GmailProviderOptions`, `GMAIL_SMALL_MEMORY`, `createGate`, `MessageGate`, `GmailApiError`, `GoogleTokenError`, `FetchLike`, and nothing that reaches ImapFlow, an SMTP client or `src/imap/` (for the Cloudflare host; `test/unit/gmail-entry.test.ts` walks the import graph) |
 | `src/message/pictures.ts` | `@usualmail/mail/pictures`: the picture pass alone, without the providers, for host-neutral code (the server imports it from there) |
 | `src/message/` | MIME parsing, `automated`, thread keys, HTML sanitizer, CSS filter and the CSS reader it uses (`css-tokens.ts`), the picture pass (`pictures.ts`, `picture-refs.ts`), HTML to text, composing outgoing mail |
-| `src/imap/` | Folder discovery, cursor and refs, scanning, sync, write-back, the moves it made itself (`own-moves.ts`), SMTP sending, IDLE watching, the connection |
+| `src/imap/` | Folder discovery, cursor and refs, scanning, sync, write-back (`apply.ts`, `move.ts`), the moves it made itself (`own-moves.ts`), SMTP sending, IDLE watching, the connection |
 | `src/gmail/` | REST client with token refresh, quota and backoff, labels, cursor, sync, write-back and sending; reading messages (`messages.ts`), the full form for large messages (`full.ts`, rebuilt as MIME in `payload.ts`), attachments (`attachments.ts`, streamed by `download.ts`) |
 | `src/outlook/` | `@usualmail/mail/outlook`: Microsoft 365 and Outlook.com over Microsoft Graph ([mail-outlook.md](mail-outlook.md), with its files) |
+| `src/groups.ts` | Which changes may go to the mailbox together ([below](#changes-that-go-together)) |
 | `src/web-api.ts` | What Gmail and Outlook share: the `fetch` and clock they are given, the gate, the backoff, a send nobody can tell went out |
 | `src/testing/` | `@usualmail/mail/testing`: the contract suite, `syncAll` and `applyTracked`, a fake of Gmail's API (its full form in `fake-gmail/payload.ts`), a fake of Google's sign-in (`FakeGoogle`), fakes of Microsoft Graph and of Microsoft's sign-in (`FakeGraph` in `fake-graph/`, `FakeMicrosoft`), test message builders |
 | `test/unit/` | MIME fixtures, sanitizer against hostile HTML (the inputs and the check shared in `hostile-html.ts`), the picture pass, headers and thread keys, cursors, label state, limits, composer; the HTML's bound (`html-depth.test.ts`) and speed tests that run each reader in a worker stopped at its limit (`linear.ts`, `linear.test.ts`) |
@@ -299,6 +300,23 @@ to the same allow-list:
   a block or a class aren't seen. A length is trimmed before it's read (`pixels`): with three runs of spaces side by
   side, its pattern took time cubic in the spaces of a `width` (2,000 took 1.3 s; 0.1.3). `srcset`, `<picture>`'s sources and `poster` never reach the pass: the sanitizer
   drops them when the message is read.
+
+## Changes that go together
+
+`apply` gets every change that waits for a mailbox, hundreds after "Archive all" (0.4.0). What is alike goes in one
+request, and each change still gets a result of its own.
+
+- **A message named twice keeps its order.** `stretches` ends a stretch where a message comes up again, so the second
+  change goes out after the first has been answered.
+- **Gmail:** messages whose labels change alike go in one `messages.batchModify`, up to 1,000, once that costs less of
+  the quota than asking for each (50 units against 5 a message, 20 for the trash). Trash is the `TRASH` label there.
+- **IMAP:** messages of one folder that change alike go in one command, a hundred at a time
+  ([mail-imap.md](mail-imap.md#folders-keywords-and-placement)).
+- **Outlook:** twenty to a batch, as before ([mail-outlook.md](mail-outlook.md)).
+- **Refused together, they are asked one by one,** so only the message at fault is refused. What would stop any request
+  (no connection, a sign-in that ended, too many requests) stops them all at once.
+
+Not verified: what Gmail answers when one message of a `batchModify` no longer exists.
 
 ## IMAP with SMTP
 

@@ -5,7 +5,7 @@ import { ServiceError, type Caller } from "@usualmail/core";
 import { asc, eq } from "drizzle-orm";
 import { inboxes, type InboxRow, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "./context.ts";
-import { getInbox, getThread } from "./store.ts";
+import { getInbox, getThreads } from "./store.ts";
 
 export function isPerson(caller: Caller): boolean {
   return caller.actor.kind === "person";
@@ -46,10 +46,20 @@ export async function requireInbox(ctx: Ctx, caller: Caller, id: string): Promis
 }
 
 export async function requireThread(ctx: Ctx, caller: Caller, id: string): Promise<{ thread: ThreadRow; inbox: InboxRow }> {
-  const thread = await getThread(ctx, id);
-  const inbox = thread && await getInbox(ctx, thread.inboxId);
-  if (!thread || !inbox || !mayRead(caller, inbox)) throw new ServiceError("not_found", "No such thread");
-  return { thread, inbox };
+  return (await requireThreads(ctx, caller, [id]))[0]!;
+}
+
+/** Each of these threads with its inbox, in the order named; `not_found` when the caller can't see one of them. */
+export async function requireThreads(ctx: Ctx, caller: Caller, ids: readonly string[]): Promise<Array<{ thread: ThreadRow; inbox: InboxRow }>> {
+  const rows = await getThreads(ctx, ids);
+  const theirs = new Map<string, InboxRow | undefined>();
+  for (const inboxId of new Set([...rows.values()].map((row) => row.inboxId))) theirs.set(inboxId, await getInbox(ctx, inboxId));
+  return ids.map((id) => {
+    const thread = rows.get(id);
+    const inbox = thread && theirs.get(thread.inboxId);
+    if (!thread || !inbox || !mayRead(caller, inbox)) throw new ServiceError("not_found", "No such thread");
+    return { thread, inbox };
+  });
 }
 
 /** Loads every inbox's agentAccess into the cache that event filtering reads. */

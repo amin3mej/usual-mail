@@ -3,6 +3,20 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## Many mails at once (0.4.0, server-bulk.md, apps-bulk.md)
+
+- **A sender's older mail in the mailbox,** which the server never read: a sender's page could offer to archive or throw
+  that away too, by a search in the mailbox. Without it, a mailbox isn't much smaller after "Move all to Trash".
+- **An agent's many records as one line** on the dashboard and in Handled, with "Undo all 40": those of one
+  `act_on_threads` call share a `batch` already.
+- **"Try again"** on what was refused.
+- **A sender's page from search's People,** which open a search today.
+- **A `sort_threads` call as one batch,** as `act_on_threads` is.
+- **Undoing refused by the mailbox** isn't said in the strip; the mail goes back to where it was.
+- **An answer that got lost** is said as "your server can't be reached", though the server may have done it. For all of
+  a sender's mail there is then no Undo.
+- **A search row's lifted menu on the iPhone** is see-through and lies over the rows under it, as before.
+
 ## Outlook (0.4.0, server-microsoft.md, mail-outlook.md)
 
 - **One app registration for everybody** (the maintainer's to make): a public client's ID is no secret, so the project

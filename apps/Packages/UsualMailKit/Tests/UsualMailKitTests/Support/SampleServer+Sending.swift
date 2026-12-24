@@ -27,7 +27,9 @@ extension SampleServer {
             return state.withLock { state in
                 state.draftAsks.append(input)
                 let plain = DraftAskResult(text: "Answer \(state.draftAsks.count)", sentRead: 2)
-                return .json(state.draftAnswers.isEmpty ? plain : state.draftAnswers.removeFirst())
+                let answer = state.draftAnswers.isEmpty ? plain : state.draftAnswers.removeFirst()
+                state.drafted[input.threadId] = answer.text
+                return .json(answer)
             }
         case ("DELETE", "drafts", 3):
             state.withLock { $0.data.drafts.removeAll { $0.id == parts[2] } }
@@ -55,6 +57,9 @@ extension SampleServer {
     }
 
     func draft(_ id: String) -> Draft? { data.drafts.first { $0.id == id } }
+
+    /// The answer the AI wrote last for a thread.
+    func drafted(_ thread: String) -> String? { state.withLock { $0.drafted[thread] } }
 
     private static let noDraft = StubReply.error("not_found", "No such draft", status: 404)
     private static let waiting = StubReply.error(

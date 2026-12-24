@@ -88,6 +88,6 @@ struct SearchAskPageTests {
         // Settings is a stack: no way back; ⌘K opens search again, over it.
         #expect(nav.place == .settings && nav.settingsTab == .ai && nav.destination == .settings)
         nav.openSearch()
-        #expect(nav.place == .search && nav.searchReturnTitle == "Settings")
+        #expect(nav.place == .search && nav.returnTitle == "Settings")
     }
 }

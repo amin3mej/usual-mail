@@ -14,7 +14,7 @@ import { messages, senders, threads, type MessageRow, type ThreadRow } from "../
 import { endsWith } from "../db/match.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
-import { emitThread, getThread } from "../service/store.ts";
+import { emitThread, getThread, getThreads, runBatch } from "../service/store.ts";
 import { avatarDomain, organisational } from "./rules.ts";
 import { sitePictures, wantSite } from "./sites.ts";
 
@@ -26,20 +26,39 @@ interface Candidate {
   domain: string | null;
 }
 
-/** The registrable domain a thread's picture would come from, if everything but the picture itself holds. */
-async function candidate(ctx: Ctx, row: ThreadRow): Promise<string | null> {
+/** For each thread, the registrable domain its picture would come from, if everything but the picture itself holds. */
+async function candidates(ctx: Ctx, rows: readonly ThreadRow[]): Promise<Candidate[]> {
   const avatars = ctx.avatars;
-  if (!avatars || row.removed || row.screened || !row.sender) return null;
-  const status = await ctx.db.select({ status: senders.status }).from(senders)
-    .where(and(eq(senders.inboxId, row.inboxId), eq(senders.email, row.sender))).get();
-  if (status?.status !== "known") return null;
+  const open = avatars ? rows.filter((row) => !row.removed && !row.screened && row.sender) : [];
+  const known = await knownSenders(ctx, open);
+  const may = new Map(open.filter((row) => known.has(`${row.inboxId} ${row.sender}`)).map((row) => [row.id, row]));
   // The sender's own message: the oldest incoming one from that address (the one `sender` was taken from).
-  const incoming = await ctx.db.select({ from: messages.from, fromVerified: messages.fromVerified, automated: messages.automated })
-    .from(messages).where(and(eq(messages.threadId, row.id), eq(messages.outgoing, false)))
-    .orderBy(asc(messages.date), asc(messages.id));
-  const own = incoming.find((message) => message.from.email.toLowerCase() === row.sender);
-  if (!own || !organisational(row.category, own.automated)) return null;
-  return avatarDomain(own.fromVerified, row.sender, avatars.suffixes);
+  const own = new Map<string, Pick<MessageRow, "fromVerified" | "automated">>();
+  if (may.size) {
+    const incoming = await ctx.db.select({ threadId: messages.threadId, from: messages.from, fromVerified: messages.fromVerified, automated: messages.automated })
+      .from(messages).where(and(inList(messages.threadId, [...may.keys()]), eq(messages.outgoing, false)))
+      .orderBy(asc(messages.date), asc(messages.id));
+    for (const message of incoming) {
+      if (!own.has(message.threadId) && emailOf(message.from) === may.get(message.threadId)!.sender) own.set(message.threadId, message);
+    }
+  }
+  return rows.map((row) => {
+    const message = own.get(row.id);
+    const holds = avatars && message && organisational(row.category, message.automated);
+    return { row, domain: holds ? avatarDomain(message.fromVerified, row.sender!, avatars.suffixes) : null };
+  });
+}
+
+/** Which of these threads' senders are let in, as "inbox address". */
+async function knownSenders(ctx: Ctx, rows: readonly ThreadRow[]): Promise<Set<string>> {
+  const known = new Set<string>();
+  for (const inboxId of new Set(rows.map((row) => row.inboxId))) {
+    const emails = [...new Set(rows.flatMap((row) => (row.inboxId === inboxId && row.sender ? [row.sender] : [])))];
+    const found = await ctx.db.select({ email: senders.email }).from(senders)
+      .where(and(eq(senders.inboxId, inboxId), inList(senders.email, emails), eq(senders.status, "known")));
+    for (const { email } of found) known.add(`${inboxId} ${email}`);
+  }
+  return known;
 }
 
 /**
@@ -52,11 +71,9 @@ export async function settleThreadAvatars(
   threadIds: Iterable<string>,
   options: { emit?: boolean; want?: Want | ((threadId: string) => Want) } = {},
 ): Promise<ThreadRow[]> {
-  const found: Candidate[] = [];
-  for (const id of new Set(threadIds)) {
-    const row = await getThread(ctx, id);
-    if (row) found.push({ row, domain: await candidate(ctx, row) });
-  }
+  const ids = [...new Set(threadIds)];
+  const rows = await getThreads(ctx, ids);
+  const found = await candidates(ctx, ids.flatMap((id) => rows.get(id) ?? []));
   let wanted = false;
   for (const { row, domain } of found) {
     const want = typeof options.want === "function" ? options.want(row.id) : options.want ?? false;
@@ -64,15 +81,14 @@ export async function settleThreadAvatars(
   }
   if (wanted) ctx.avatars?.wake();
   const pictures = await sitePictures(ctx, found.flatMap(({ domain }) => (domain ? [domain] : [])));
-  const changed: ThreadRow[] = [];
-  for (const { row, domain } of found) {
-    const avatar = (domain && pictures.get(domain)) || null;
-    if (JSON.stringify(avatar) === JSON.stringify(row.avatar ?? null)) continue;
-    await ctx.db.update(threads).set({ avatar, version: sql`${threads.version} + 1` }).where(eq(threads.id, row.id));
-    const saved = (await getThread(ctx, row.id))!;
-    changed.push(saved);
-    if (options.emit) emitThread(ctx, saved);
-  }
+  const next = found.map(({ row, domain }) => ({ row, avatar: (domain && pictures.get(domain)) || null }))
+    .filter(({ row, avatar }) => JSON.stringify(avatar) !== JSON.stringify(row.avatar ?? null));
+  if (next.length === 0) return [];
+  await runBatch(ctx, next.map(({ row, avatar }) =>
+    ctx.db.update(threads).set({ avatar, version: sql`${threads.version} + 1` }).where(eq(threads.id, row.id))));
+  const saved = await getThreads(ctx, next.map(({ row }) => row.id));
+  const changed = next.map(({ row }) => saved.get(row.id)!);
+  if (options.emit) for (const row of changed) emitThread(ctx, row);
   return changed;
 }
 

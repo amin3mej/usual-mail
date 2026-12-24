@@ -59,6 +59,7 @@ private struct InboxList: View, Equatable {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(.horizontal, Theme.pageInset)
             .padding(.vertical, 16)
             if list.threads.isEmpty && store.hasLoadedFromDisk {
@@ -84,7 +85,11 @@ private struct InboxRow: View, Equatable {
     let inbox: Inbox?
     let dates: MailDate
     let open: (String) -> Void
+    private let press = PressesRow()
     @Environment(MailStore.self) private var store
+
+    /// How far the row's words and picture are from its top and its foot.
+    private static let margin: CGFloat = 8
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.thread == rhs.thread && lhs.inbox == rhs.inbox && lhs.dates == rhs.dates
@@ -94,7 +99,7 @@ private struct InboxRow: View, Equatable {
         let row = AllMailRow(thread, inbox: inbox, dates: dates)
         let weight: UsualFontWeight = row.strong ? .semibold : .regular
         Button {
-            open(thread.id)
+            press { open(thread.id) }
         } label: {
             MailLine {
                 Avatar(name: row.avatarName, key: row.avatarKey, avatar: row.avatar)
@@ -139,16 +144,23 @@ private struct InboxRow: View, Equatable {
             }
             // 8 above and below: the highlight, reaching 8 past the row, meets the next one's and doesn't cover it.
             .rowHover()
-            .padding(.vertical, 8)
+            .padding(.vertical, Self.margin)
             .contentShape(Rectangle())
         }
         .buttonStyle(PlainControlStyle())
+        #if os(macOS)
+            .pickMark(top: Self.margin)
+        #endif
         .rowMenu(for: thread) {
             open(thread.id)
         }
         .mailDraggable([thread.id], name: row.sender, subject: row.subject)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Self.accessibilityText(row))
+        .pickAction()
+        #if os(iOS)
+            .pickMark(top: Self.margin)
+        #endif
     }
 
     /// The subject in ink, then " — " and the opening words in the secondary tone, as one run that is cut at its end.

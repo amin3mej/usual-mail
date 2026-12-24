@@ -74,6 +74,8 @@ export class MemoryMailbox {
   readonly sent: OutgoingMessage[] = [];
   /** Every op `apply` was given, oldest first. */
   readonly applied: ProviderOp[] = [];
+  /** How many ops each call of `apply` was given, oldest first. */
+  readonly applyCalls: number[] = [];
   /** The refs each `fromChecks` call asked about, oldest first. */
   readonly fromCheckReads: string[][] = [];
   /** Every search the mailbox was asked, oldest first. */
@@ -92,6 +94,8 @@ export class MemoryMailbox {
   sendNote: string | null = null;
   /** Held until resolved before each `send` goes on, so a test can look at a mail on its way out. */
   sendGate: Promise<void> | null = null;
+  /** Each `apply` goes on once this ends, so a test can have more asked for meanwhile. */
+  applyGate: (() => Promise<void>) | null = null;
   /** Told of each mail that went out, with its copy in Sent (demo mode's people answer it). */
   onSent: ((message: OutgoingMessage, sent: ProviderMessage) => void) | null = null;
   /** A "gmail" mailbox's own list of the addresses it sends from (Gmail's "Send mail as"). Default: its own, no name. */
@@ -287,6 +291,7 @@ export class MemoryMailbox {
   }
 
   apply(ops: ProviderOp[]): ProviderOpResult[] {
+    this.applyCalls.push(ops.length);
     const results = ops.map((op) => this.#applyOne(op));
     if (results.some((r) => r.ok)) this.#changed();
     return results;

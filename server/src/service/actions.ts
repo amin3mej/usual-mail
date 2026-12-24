@@ -1,5 +1,5 @@
-// The action engine: trust, proposals, applying with an exact before-state, undo, approve and reject, and
-// putting things back when the provider refuses. Callers hold `ctx.lock`.
+// The action engine: trust, proposals, applying with an exact before-state, undo, approve and reject. What becomes of
+// an action the provider refuses is in refusals.ts. Callers hold `ctx.lock`.
 
 import {
   NEEDS_PERSON,
@@ -11,21 +11,25 @@ import {
   type ScreeningPass,
   type TrustLevel,
 } from "@usualmail/core";
-import { and, eq, gt, ne } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { actions, threads, type ActionRow, type InboxRow, type SenderStatus, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "./context.ts";
 import { categoryCorrection, dropCorrectionsOf, recordCorrections, taskCorrection } from "./corrections.ts";
-import { insertRecord, retireSenderUndo, retireUndo, updateRecord } from "./records.ts";
+import { insertRecord, insertRecords, retireSenderUndo, retireUndo, updateRecord, updateRecords } from "./records.ts";
 import { senderChanged, setSender } from "./senders.ts";
 import {
   emitThread,
   getThread,
-  newestMessageId,
+  getThreads,
+  messageFlags,
+  newestOf,
   saveThreadState,
+  saveThreadStates,
   senderRow,
   senderStatus,
   setSenderStatus,
   threadState,
+  threadStates,
 } from "./store.ts";
 import {
   allowState,
@@ -35,7 +39,7 @@ import {
   isSenderAction,
   decidedBy,
   sameIn,
-  WHERE,
+  stateOf,
   withGroups,
   type Before,
   type Group,
@@ -65,12 +69,21 @@ function silentFor(actor: Actor, trust: TrustLevel): boolean {
   return (actor.kind === "rule" || actor.kind === "agent") && trust === "act_silently";
 }
 
-/** Throws `conflict` for a thread no action may touch now. Checked for every named thread before any changes. */
+/** Why this action may not touch the thread now; undefined when it may. */
+export function outOfReach(thread: ThreadRow, kind: ActionKind): string | undefined {
+  if (thread.removed) return `${thread.id} is no longer in the mailbox`;
+  if (thread.trashed && kind !== "trash") return `${thread.id} is in the trash. Undo the trash first.`;
+}
+
+/** Throws `conflict` for a thread the action may not touch now. */
 export function assertActionable(thread: ThreadRow, kind: ActionKind): void {
-  if (thread.removed) throw new ServiceError("conflict", `${thread.id} is no longer in the mailbox`);
-  if (thread.trashed && kind !== "trash") {
-    throw new ServiceError("conflict", `${thread.id} is in the trash. Undo the trash first.`);
-  }
+  const why = outOfReach(thread, kind);
+  if (why) throw new ServiceError("conflict", why);
+}
+
+interface Target {
+  inbox: InboxRow;
+  thread: ThreadRow;
 }
 
 interface Change {
@@ -81,14 +94,26 @@ interface Change {
   sender?: { email: string; to: SenderStatus };
 }
 
-async function planChange(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, action: ActionInput, actor: Actor): Promise<Change> {
-  const targetState = await threadState(ctx, thread);
-  if (!isSenderAction(action.kind)) {
-    // Deciding a category lets nobody in (docs/contract.md, "Rules and learning").
-    const after = applyAction(targetState, action, ctx.now(), await newestMessageId(ctx, thread), actor);
-    return { targetId: thread.id, before: { threads: [{ id: thread.id, state: targetState }] }, after: new Map([[thread.id, after]]) };
+/** What an action would do to each of these threads, in their order. */
+async function planChanges(ctx: Ctx, targets: readonly Target[], action: ActionInput, actor: Actor): Promise<Change[]> {
+  if (isSenderAction(action.kind)) {
+    const changes: Change[] = [];
+    for (const { inbox, thread } of targets) changes.push(await planSenderChange(ctx, inbox, thread, action.kind));
+    return changes;
   }
-  const allow = action.kind === "allow_sender";
+  const flags = await messageFlags(ctx, targets.map(({ thread }) => thread));
+  return targets.map(({ thread }) => {
+    const seen = flags.get(thread.id)!;
+    const state = stateOf(thread, seen);
+    // Deciding a category lets nobody in (docs/contract.md, "Rules and learning").
+    const after = applyAction(state, action, ctx.now(), newestOf(seen), actor);
+    return { targetId: thread.id, before: { threads: [{ id: thread.id, state }] }, after: new Map([[thread.id, after]]) };
+  });
+}
+
+/** An allow or a block: the thread named and every other thread its sender began that it would change. */
+async function planSenderChange(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, kind: "allow_sender" | "block_sender"): Promise<Change> {
+  const allow = kind === "allow_sender";
   if (!thread.sender) throw new ServiceError("invalid", `This thread has no sender to ${allow ? "allow" : "block"}`);
   const status = await senderStatus(ctx, inbox.id, thread.sender);
   const fromSender = await ctx.db.select().from(threads).where(and(
@@ -98,14 +123,13 @@ async function planChange(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, action: 
     eq(threads.trashed, false),
     ne(threads.id, thread.id),
   ));
-  const before: Before = { threads: [{ id: thread.id, state: targetState }], sender: { email: thread.sender, status } };
-  const after = new Map([[thread.id, allow ? allowState(targetState) : blockState(targetState)]]);
-  for (const row of fromSender) {
-    const state = await threadState(ctx, row);
+  const before: Before = { threads: [], sender: { email: thread.sender, status } };
+  const after = new Map<string, ThreadState>();
+  for (const [id, state] of await threadStates(ctx, [thread, ...fromSender])) {
     const next = allow ? allowState(state) : blockState(state);
-    if (sameIn(ALL_GROUPS, state, next)) continue;
-    before.threads.push({ id: row.id, state });
-    after.set(row.id, next);
+    if (id !== thread.id && sameIn(ALL_GROUPS, state, next)) continue;
+    before.threads.push({ id, state });
+    after.set(id, next);
   }
   return { targetId: thread.id, before, after, sender: { email: thread.sender, to: allow ? "known" : "blocked" } };
 }
@@ -128,14 +152,18 @@ function withDecision(state: ThreadState, actor: Actor, action: ActionInput, rea
   return { ...state, ...(decidedBy(actor) ?? {}), reason: nextReason };
 }
 
-export interface PerformInput {
-  inbox: InboxRow;
-  thread: ThreadRow;
+/** What one call does, by whom and why: the same for every thread it names. */
+export interface Deed {
   action: ActionInput;
   actor: Actor;
   reason?: string;
   /** The actor is a rule the person taught (source `person` or `correction`): it applies whatever the trust. */
   taught?: boolean;
+  /** What the call's records share, when it is about several threads (`ActionRecord.batch`). */
+  batch?: string;
+}
+
+export interface PerformInput extends Deed, Target {
   /**
    * The server's AI categorized a thread at the screening gate (its sender isn't let in; not filed under Screening by
    * the mailbox). With `pass`, the kind of mail the server's own check confirmed, the thread stops being screened and
@@ -150,26 +178,54 @@ export interface PerformInput {
  * or null when the action wouldn't change the thread: such an action gets no record.
  */
 export async function perform(ctx: Ctx, input: PerformInput): Promise<ActionRow | null> {
-  const { inbox, thread, action } = input;
-  assertActionable(thread, action.kind);
+  const { inbox, thread, gate: screening, ...deed } = input;
+  return (await performTogether(ctx, deed, [{ inbox, thread, ...(screening && { gate: screening }) }]))[0]!;
+}
+
+/**
+ * `perform` on several threads, each named once: a record or null for each, in their order. Allowing or blocking a
+ * sender reaches all of their threads, so those go one thread after another, each found as the one before left it.
+ */
+export async function performAll(ctx: Ctx, deed: Deed, targets: readonly Target[]): Promise<Array<ActionRow | null>> {
+  if (!isSenderAction(deed.action.kind)) return performTogether(ctx, deed, targets);
+  const records: Array<ActionRow | null> = [];
+  for (const { inbox, thread } of targets) {
+    records.push(await perform(ctx, { ...deed, inbox, thread: (await getThread(ctx, thread.id)) ?? thread }));
+  }
+  return records;
+}
+
+async function performTogether(ctx: Ctx, deed: Deed, targets: ReadonlyArray<Target & Pick<PerformInput, "gate">>): Promise<Array<ActionRow | null>> {
+  const { action, actor } = deed;
+  for (const { thread } of targets) assertActionable(thread, action.kind);
   if (action.kind === "come_back" && Date.parse(action.at) <= ctx.now()) {
     throw new ServiceError("invalid", "A come-back time must be in the future");
   }
-  const change = await planChange(ctx, inbox, thread, action, input.actor);
-  if (input.gate) {
-    const before = change.before.threads[0]!.state;
-    const after = change.after.get(thread.id)!;
-    change.after.set(thread.id, input.gate.pass
-      ? { ...after, screened: false, screenedByMailbox: false, skippedScreening: input.gate.pass }
-      : { ...after, screened: before.screened, screenedByMailbox: before.screenedByMailbox, skippedScreening: before.skippedScreening ?? null });
+  const changes = await planChanges(ctx, targets, action, actor);
+  const records = new Map<string, ActionRow>();
+  const applied: Commit[] = [];
+  for (const [i, { inbox, thread, gate: screening }] of targets.entries()) {
+    const change = changes[i]!;
+    if (screening) screen(change, screening.pass);
+    if (isNoop(change, groupsOf(action.kind))) continue;
+    if (gate(actor, inbox.trust, action.kind, deed.taught) === "applied") applied.push({ inbox, change });
+    else records.set(thread.id, await propose(ctx, { ...deed, inbox, thread }, change));
   }
-  if (isNoop(change, groupsOf(action.kind))) return null;
-  if (gate(input.actor, inbox.trust, action.kind, input.taught) === "proposed") return propose(ctx, input, change);
-  return commit(ctx, { ...input, change });
+  for (const [i, record] of (await commit(ctx, deed, applied)).entries()) records.set(applied[i]!.change.targetId, record);
+  return targets.map(({ thread }) => records.get(thread.id) ?? null);
 }
 
-async function propose(ctx: Ctx, input: PerformInput, change: Change): Promise<ActionRow> {
-  const { inbox, thread, action, actor, reason } = input;
+/** What the screening gate made of a thread the AI categorized there (`PerformInput.gate`). */
+function screen(change: Change, pass: ScreeningPass | null): void {
+  const before = change.before.threads[0]!.state;
+  const after = change.after.get(change.targetId)!;
+  change.after.set(change.targetId, pass
+    ? { ...after, screened: false, screenedByMailbox: false, skippedScreening: pass }
+    : { ...after, screened: before.screened, screenedByMailbox: before.screenedByMailbox, skippedScreening: before.skippedScreening ?? null });
+}
+
+async function propose(ctx: Ctx, input: Deed & Target, change: Change): Promise<ActionRow> {
+  const { inbox, thread, action, actor, reason, batch } = input;
   const open = await ctx.db.select().from(actions)
     .where(and(eq(actions.threadId, thread.id), eq(actions.state, "proposed"), eq(actions.kind, action.kind)));
   const same = open.find((row) => JSON.stringify(row.action) === JSON.stringify(action));
@@ -179,67 +235,79 @@ async function propose(ctx: Ctx, input: PerformInput, change: Change): Promise<A
   const decided = withDecision(current, actor, action, reason);
   const saved = await saveThreadState(ctx, thread.id, decided);
   if (saved.version !== thread.version) emitThread(ctx, saved);
-  return insertRecord(ctx, { inbox, threadId: thread.id, action, actor, reason, state: "proposed", undoable: false, before: change.before });
+  return insertRecord(ctx, { inbox, threadId: thread.id, action, actor, reason, batch, state: "proposed", undoable: false, before: change.before });
 }
 
-interface CommitInput extends PerformInput {
+interface Commit {
+  inbox: InboxRow;
   change: Change;
   /** An approved proposal: updated instead of a new record. */
   existing?: ActionRow;
 }
 
-async function commit(ctx: Ctx, input: CommitInput): Promise<ActionRow> {
-  const { inbox, action, actor, reason, change, existing } = input;
+/** Carries out changes no two of which reach the same thread: a record for each, in their order. */
+async function commit(ctx: Ctx, deed: Deed, commits: readonly Commit[]): Promise<ActionRow[]> {
+  if (commits.length === 0) return [];
+  const { action, actor, reason, batch } = deed;
   const groups = groupsOf(action.kind);
-  const changed: ThreadRow[] = [];
-  // Each thread's revision after the action, so undoing an allow or a block can tell which were changed since.
-  const before: Before = { threads: [] };
-  const corrections: Array<ReturnType<typeof taskCorrection>> = [];
-  for (const { id, state } of change.before.threads) {
-    let next = change.after.get(id) ?? state;
-    if (id === change.targetId) next = withDecision(next, actor, action, reason);
-    const prior = await getThread(ctx, id);
-    const saved = await saveThreadState(ctx, id, next);
-    if (saved.version !== prior?.version) changed.push(saved);
-    before.threads.push({ id, state, revision: saved.revision, after: next });
-    // A person or their agent overriding the AI's category or task: the corrections log (corrections.ts), written with
-    // the record below, so undoing the record takes the rows away.
-    if (id === change.targetId) corrections.push(categoryCorrection(inbox.id, id, state, next, actor), taskCorrection(inbox.id, id, state, next, actor));
+  const next = new Map<string, ThreadState>();
+  for (const { change } of commits) {
+    for (const { id, state } of change.before.threads) {
+      const after = change.after.get(id) ?? state;
+      next.set(id, id === change.targetId ? withDecision(after, actor, action, reason) : after);
+    }
   }
-  if (change.sender && change.before.sender) {
+  const saved = await saveThreadStates(ctx, [...next].map(([threadId, state]) => ({ threadId, state })));
+  // Each thread's revision after the action, so undoing an allow or a block can tell which were changed since.
+  const befores = commits.map(({ change }): Before => ({
+    threads: change.before.threads.map(({ id, state }) => ({ id, state, revision: saved.rows.get(id)!.revision, after: next.get(id)! })),
+  }));
+  for (const [i, { inbox, change }] of commits.entries()) {
+    if (!change.sender || !change.before.sender) continue;
     const mark = await setSenderStatus(ctx, inbox.id, change.sender.email, change.sender.to);
-    before.sender = { ...change.before.sender, mark };
+    befores[i]!.sender = { ...change.before.sender, mark };
   }
   // As they are now: letting a sender in or blocking them may have changed their picture since (`settleSenders`).
-  for (const row of changed) emitThread(ctx, (await getThread(ctx, row.id)) ?? row);
+  const changed = isSenderAction(action.kind) ? await getThreads(ctx, [...saved.changed]) : saved.rows;
+  for (const id of saved.changed) emitThread(ctx, changed.get(id)!);
 
-  const record = existing
-    ? await updateRecord(ctx, existing.id, { state: "applied", at: ctx.now(), undoable: true, before, error: null, silent: false })
-    : await insertRecord(ctx, {
-      inbox, threadId: change.targetId, action, actor, reason, state: "applied", undoable: true, before, silent: silentFor(actor, inbox.trust),
-    });
+  const fresh = await insertRecords(ctx, commits.flatMap(({ inbox, change, existing }, i) => (existing ? [] : [{
+    inbox, threadId: change.targetId, action, actor, reason, batch, state: "applied" as const, undoable: true, before: befores[i]!, silent: silentFor(actor, inbox.trust),
+  }])));
+  const records: ActionRow[] = [];
+  for (const [i, { existing }] of commits.entries()) {
+    records.push(existing
+      ? await updateRecord(ctx, existing.id, { state: "applied", at: ctx.now(), undoable: true, before: befores[i]!, error: null, silent: false })
+      : fresh.shift()!);
+  }
 
-  await recordCorrections(ctx, corrections, record.id);
-
-  // A block began or ended: people's devices are told once its record exists, so the item says who blocked.
-  if (change.sender && change.before.sender && (change.before.sender.status === "blocked") !== (change.sender.to === "blocked")) {
-    await senderChanged(ctx, inbox.id, change.sender.email);
+  for (const [i, { inbox, change }] of commits.entries()) {
+    // A person or their agent overriding the AI's category or task: the corrections log (corrections.ts), written with
+    // the record, so undoing the record takes the rows away.
+    const { id, state } = change.before.threads.find((thread) => thread.id === change.targetId)!;
+    await recordCorrections(ctx, [categoryCorrection(inbox.id, id, state, next.get(id)!, actor), taskCorrection(inbox.id, id, state, next.get(id)!, actor)], records[i]!.id);
+    // A block began or ended: people's devices are told once its record exists, so the item says who blocked.
+    if (change.sender && change.before.sender && (change.before.sender.status === "blocked") !== (change.sender.to === "blocked")) {
+      await senderChanged(ctx, inbox.id, change.sender.email);
+    }
   }
 
   // An earlier action on the same parts of these threads can no longer be undone exactly; nor an earlier
   // allow or block of the same sender, once this one is an allow or a block.
-  await retireUndo(ctx, before.threads.map((t) => t.id), groups, record.id);
-  if (isSenderAction(action.kind) && change.sender) await retireSenderUndo(ctx, inbox.id, change.sender.email, record.id);
-
-  ctx.hooks.writeBack({ inboxId: inbox.id, threadIds: before.threads.map((t) => t.id), recordIds: [record.id] });
+  await retireUndo(ctx, [...next.keys()], groups, records.map((record) => record.id));
+  for (const [i, { inbox, change }] of commits.entries()) {
+    if (change.sender) await retireSenderUndo(ctx, inbox.id, change.sender.email, records[i]!.id);
+    const { id, kind } = records[i]!;
+    ctx.hooks.writeBack({ inboxId: inbox.id, threadIds: change.before.threads.map((thread) => thread.id), record: { id, kind } });
+  }
   if (groups.includes("comeBack") || groups.includes("trashed")) ctx.hooks.timersChanged();
-  return record;
+  return records;
 }
 
 // --- Undo ------------------------------------------------------------------------------------------------
 
 /** Whether this caller could have applied the opposite itself, and so may undo the action. */
-export function assertMayUndo(caller: Caller, record: ActionRow, inbox: InboxRow): void {
+export function assertMayUndo(caller: Caller, record: Pick<ActionRow, "kind">, inbox: InboxRow): void {
   if (caller.actor.kind === "person") return;
   if (gate(caller.actor, inbox.trust, record.kind) !== "applied") {
     throw new ServiceError("needs_person", "Only a person can undo this here");
@@ -252,7 +320,7 @@ export function assertMayUndo(caller: Caller, record: ActionRow, inbox: InboxRow
  * passing raises only the version, so it doesn't count. Other actions are retired as soon as a later change
  * touches what they changed, so their thread is always put back.
  */
-function putsBack(record: ActionRow, row: ThreadRow, revision: number | undefined): boolean {
+export function putsBack(record: ActionRow, row: ThreadRow, revision: number | undefined): boolean {
   if (!isSenderAction(record.kind)) return true;
   return revision !== undefined && row.revision === revision;
 }
@@ -263,7 +331,7 @@ function putsBack(record: ActionRow, row: ThreadRow, revision: number | undefine
  * else has let them in or blocked them since. Returns the sender as they were before this, or undefined when they
  * were left alone.
  */
-async function restoreSender(ctx: Ctx, record: ActionRow): Promise<Before["sender"]> {
+export async function restoreSender(ctx: Ctx, record: ActionRow): Promise<Before["sender"]> {
   const saved = record.before.sender;
   if (!saved) return undefined;
   const current = await senderRow(ctx, record.inboxId, saved.email);
@@ -273,58 +341,77 @@ async function restoreSender(ctx: Ctx, record: ActionRow): Promise<Before["sende
 }
 
 /** Puts the record's threads back as they were. The record becomes `undone`. */
-export async function undoRecord(ctx: Ctx, caller: Caller, record: ActionRow): Promise<{ record: ActionRow; threads: ThreadRow[] }> {
+export async function undoRecord(ctx: Ctx, caller: Caller, record: ActionRow): Promise<ActionRow> {
   if (record.state !== "applied") throw new ServiceError("conflict", `This action is ${record.state}, so there is nothing to undo`);
   if (!record.undoable) throw new ServiceError("conflict", "This action can no longer be undone");
-  const groups = groupsOf(record.kind);
-  const preUndo: Before = { threads: [] };
-  const changed: ThreadRow[] = [];
-  for (const { id, state: before, revision } of record.before.threads) {
-    const row = await getThread(ctx, id);
-    if (!row || row.removed || !putsBack(record, row, revision)) continue;
-    const current = await threadState(ctx, row);
-    preUndo.threads.push({ id, state: current });
-    let next = withGroups(groups, current, before, record.at);
-    if (id === record.threadId) {
-      if (record.kind === "categorize") {
-        // Undoing a category decides it: whoever undid it has, so the AI doesn't decide it again
-        // (docs/contract.md, "Actions and undo").
-        next = {
-          ...next,
-          ...(decidedBy(caller.actor) ?? { categorizedBy: before.categorizedBy, categorizedByActor: before.categorizedByActor ?? null }),
-          need: before.need,
-          reason: before.reason,
-        };
-        if (caller.actor.kind !== record.actorKind) next.reason = null;
-      } else if (caller.actor.kind === record.actorKind) {
-        next = { ...next, need: before.need, reason: before.reason };
+  return (await undoTogether(ctx, caller, [record]))[0]!;
+}
+
+/**
+ * `undoRecord` for several records that can be undone, no two of which changed the same thread. Putting a sender back as
+ * they were may change what the next record finds, so allows and blocks are undone one after another.
+ */
+export async function undoRecords(ctx: Ctx, caller: Caller, records: readonly ActionRow[]): Promise<ActionRow[]> {
+  const undone = await undoTogether(ctx, caller, records.filter((record) => !isSenderAction(record.kind)));
+  for (const record of records) if (isSenderAction(record.kind)) undone.push(...await undoTogether(ctx, caller, [record]));
+  return undone;
+}
+
+async function undoTogether(ctx: Ctx, caller: Caller, records: readonly ActionRow[]): Promise<ActionRow[]> {
+  if (records.length === 0) return [];
+  const rows = await getThreads(ctx, records.flatMap((record) => record.before.threads.map(({ id }) => id)));
+  const states = await threadStates(ctx, [...rows.values()]);
+  const next: Array<{ threadId: string; state: ThreadState }> = [];
+  const corrections: Parameters<typeof recordCorrections>[1][number][] = [];
+  const back = records.map((record): Before => {
+    const preUndo: Before = { threads: [] };
+    for (const { id, state: before, revision } of record.before.threads) {
+      const row = rows.get(id);
+      if (!row || row.removed || !putsBack(record, row, revision)) continue;
+      const current = states.get(id)!;
+      const state = undoneState(caller, record, id, current, before);
+      preUndo.threads.push({ id, state: current });
+      next.push({ threadId: id, state });
+      // Undoing the AI's category corrects it (docs/contract-ai.md, "Records and correcting"): the corrections log.
+      if (id === record.threadId && record.kind === "categorize" && record.actorKind === "ai") {
+        corrections.push(categoryCorrection(record.inboxId, id, current, state, caller.actor));
       }
     }
-    const saved = await saveThreadState(ctx, id, next);
-    if (saved.version !== row.version) emitThread(ctx, saved);
-    changed.push(saved);
-    // Undoing the AI's category corrects it (docs/contract-ai.md, "Records and correcting"): the corrections log.
-    if (id === record.threadId && record.kind === "categorize" && record.actorKind === "ai") {
-      await recordCorrections(ctx, [categoryCorrection(record.inboxId, id, current, next, caller.actor)]);
-    }
-  }
-  // Undoing a person's or an agent's own correction takes it out of the log: it never stood.
-  await dropCorrectionsOf(ctx, [record.id]);
-  const sender = await restoreSender(ctx, record);
-  if (sender) {
-    preUndo.sender = sender;
-    // Putting the sender back may change their picture; the threads are returned as they are now.
-    for (const [i, row] of changed.entries()) changed[i] = (await getThread(ctx, row.id)) ?? row;
-  }
-  const undone = await updateRecord(ctx, record.id, { state: "undone", undoneAt: ctx.now(), undoable: false, error: null });
-  ctx.hooks.writeBack({
-    inboxId: record.inboxId,
-    threadIds: changed.map((row) => row.id),
-    recordIds: [record.id],
-    undo: { recordId: record.id, before: preUndo },
+    return preUndo;
   });
-  if (groups.includes("comeBack") || groups.includes("trashed")) ctx.hooks.timersChanged();
-  return { record: undone, threads: changed };
+  const saved = await saveThreadStates(ctx, next);
+  for (const id of saved.changed) emitThread(ctx, saved.rows.get(id)!);
+  await recordCorrections(ctx, corrections);
+  const ids = records.map((record) => record.id);
+  // Undoing a person's or an agent's own correction takes it out of the log: it never stood.
+  await dropCorrectionsOf(ctx, ids);
+  for (const [i, record] of records.entries()) {
+    const sender = await restoreSender(ctx, record);
+    if (sender) back[i]!.sender = sender;
+  }
+  const undone = await updateRecords(ctx, ids, { state: "undone", undoneAt: ctx.now(), undoable: false, error: null });
+  for (const [i, { inboxId, id, kind }] of records.entries()) {
+    ctx.hooks.writeBack({ inboxId, threadIds: back[i]!.threads.map((thread) => thread.id), record: { id, kind }, undo: back[i]! });
+  }
+  const groups = new Set(records.flatMap((record) => groupsOf(record.kind)));
+  if (groups.has("comeBack") || groups.has("trashed")) ctx.hooks.timersChanged();
+  return undone;
+}
+
+/** A thread the record changed, as undoing the record leaves it. */
+function undoneState(caller: Caller, record: ActionRow, id: string, current: ThreadState, before: ThreadState): ThreadState {
+  const next = withGroups(groupsOf(record.kind), current, before, record.at);
+  if (id !== record.threadId) return next;
+  const same = caller.actor.kind === record.actorKind;
+  if (record.kind !== "categorize") return same ? { ...next, need: before.need, reason: before.reason } : next;
+  // Undoing a category decides it: whoever undid it has, so the AI doesn't decide it again (docs/contract.md, "Actions
+  // and undo").
+  return {
+    ...next,
+    ...(decidedBy(caller.actor) ?? { categorizedBy: before.categorizedBy, categorizedByActor: before.categorizedByActor ?? null }),
+    need: before.need,
+    reason: same ? before.reason : null,
+  };
 }
 
 // --- Approve and reject ----------------------------------------------------------------------------------
@@ -347,142 +434,11 @@ export async function assertFresh(ctx: Ctx, record: ActionRow, thread: ThreadRow
 export async function approveRecord(ctx: Ctx, inbox: InboxRow, record: ActionRow): Promise<ActionRow> {
   const thread = await getThread(ctx, record.threadId);
   if (!thread) throw new ServiceError("conflict", "The thread is no longer in the mailbox");
-  const change = await planChange(ctx, inbox, thread, record.action, record.actor);
-  return commit(ctx, {
-    inbox,
-    thread,
-    action: record.action,
-    actor: record.actor,
-    reason: record.reason ?? undefined,
-    change,
-    existing: record,
-  });
+  const [change] = await planChanges(ctx, [{ inbox, thread }], record.action, record.actor);
+  const deed = { action: record.action, actor: record.actor, reason: record.reason ?? undefined };
+  return (await commit(ctx, deed, [{ inbox, change: change!, existing: record }]))[0]!;
 }
 
 export async function rejectRecord(ctx: Ctx, record: ActionRow): Promise<ActionRow> {
   return updateRecord(ctx, record.id, { state: "rejected" });
-}
-
-// --- When the provider refuses ---------------------------------------------------------------------------
-
-/**
- * Puts a thread's parts back to `to`, but only the parts still as `left` has them: a part something changed
- * since (a later action, a change at the provider) keeps that later change. Who decided and why go back too when
- * every part did. Returns the parts that were left alone.
- */
-async function putBackUnchanged(
-  ctx: Ctx,
-  row: ThreadRow,
-  groups: readonly Group[],
-  left: ThreadState | undefined,
-  to: ThreadState,
-  decision: boolean,
-): Promise<{ saved: ThreadRow; kept: Group[] }> {
-  const current = await threadState(ctx, row);
-  const parts = left ? groups.filter((group) => sameIn([group], current, left)) : groups;
-  const kept = groups.filter((group) => !parts.includes(group));
-  let next = withGroups(parts, current, to);
-  if (decision && kept.length === 0) {
-    next = { ...next, categorizedBy: to.categorizedBy, categorizedByActor: to.categorizedByActor ?? null, need: to.need, reason: to.reason };
-  }
-  const saved = await saveThreadState(ctx, row.id, next);
-  if (saved.version !== row.version) emitThread(ctx, saved);
-  return { saved, kept };
-}
-
-/**
- * A record that failed never happened. Later applied records that changed a part it changed found that part as
- * it left it; they now remember the part as it was before it, so their undo or failure puts it back there.
- * `before` isn't part of a record as clients see it, so nothing is sent.
- */
-async function rebaseLater(ctx: Ctx, record: ActionRow, threadId: string, kept: Group[], left: ThreadState, to: ThreadState): Promise<void> {
-  if (kept.length === 0) return;
-  const later = await ctx.db.select().from(actions).where(and(
-    eq(actions.inboxId, record.inboxId),
-    eq(actions.state, "applied"),
-    gt(actions.id, record.id),
-  ));
-  for (const other of later) {
-    let touched = false;
-    const threads = other.before.threads.map((entry) => {
-      if (entry.id !== threadId) return entry;
-      const parts = kept.filter((group) => groupsOf(other.kind).includes(group) && sameIn([group], entry.state, left));
-      if (parts.length === 0) return entry;
-      touched = true;
-      return { ...entry, state: withGroups(parts, entry.state, to) };
-    });
-    if (touched) await ctx.db.update(actions).set({ before: { ...other.before, threads } }).where(eq(actions.id, other.id));
-  }
-}
-
-/**
- * The provider refused to carry out these records: each becomes `failed` (and never silent) and its threads are
- * put back, in each part nothing has changed since. A part a later action changed keeps that change, and that
- * action now remembers the part as it was before the failed one.
- */
-export async function failRecords(ctx: Ctx, recordIds: string[], error: string): Promise<void> {
-  for (const id of [...recordIds].reverse()) {
-    const record = await ctx.db.select().from(actions).where(eq(actions.id, id)).get();
-    if (!record || record.state !== "applied") continue;
-    const groups = groupsOf(record.kind);
-    for (const { id: threadId, state: before, revision, after } of record.before.threads) {
-      const row = await getThread(ctx, threadId);
-      if (!row || !putsBack(record, row, revision)) continue;
-      const { kept } = await putBackUnchanged(ctx, row, groups, after, before, threadId === record.threadId);
-      if (after) await rebaseLater(ctx, record, threadId, kept, after, before);
-    }
-    await restoreSender(ctx, record);
-    await dropCorrectionsOf(ctx, [id]);
-    await updateRecord(ctx, id, { state: "failed", undoable: false, error, silent: false });
-    if (groups.includes("comeBack")) ctx.hooks.timersChanged();
-  }
-}
-
-/**
- * The provider refused an undo: the threads go back to how they were before it, in each part nothing has changed
- * since the undo, and the record stays applied with the error. It stays undoable, so the person can try again,
- * unless a later action changed a part it changed (then that action keeps its change and remembers the part as it
- * was before the undo). It is never silent again. The record's revisions and the sender's mark are taken afresh,
- * so the next undo still finds the threads unchanged.
- */
-export async function failUndo(ctx: Ctx, recordId: string, preUndo: Before, error: string): Promise<void> {
-  const record = await ctx.db.select().from(actions).where(eq(actions.id, recordId)).get();
-  if (!record || record.state !== "undone") return;
-  const groups = groupsOf(record.kind);
-  const revisions = new Map<string, number>();
-  let overtaken = false;
-  for (const { id, state } of preUndo.threads) {
-    const row = await getThread(ctx, id);
-    if (!row) continue;
-    // The undo left each part as the record found it.
-    const entry = record.before.threads.find((item) => item.id === id);
-    const left = entry?.state;
-    const { saved, kept } = await putBackUnchanged(ctx, row, groups, left, state, id === record.threadId);
-    if (left && kept.length) {
-      overtaken = true;
-      await rebaseLater(ctx, record, id, kept, left, state);
-    }
-    // Only a thread that is again where the action left it counts as unchanged for the next undo; one changed
-    // since the undo keeps its old revision, so undoing an allow or a block again leaves it alone.
-    const back = kept.length === 0 && (!entry?.after || sameIn(WHERE, await threadState(ctx, saved), entry.after));
-    if (back) revisions.set(id, saved.revision);
-  }
-  const before: Before = {
-    ...record.before,
-    threads: record.before.threads.map((t) => (revisions.has(t.id) ? { ...t, revision: revisions.get(t.id)! } : t)),
-  };
-  if (preUndo.sender && record.before.sender) {
-    const mark = await setSender(ctx, record.inboxId, preUndo.sender.email, preUndo.sender.status);
-    before.sender = { ...record.before.sender, mark };
-  }
-  await updateRecord(ctx, recordId, {
-    state: "applied",
-    undoneAt: null,
-    // Allow and block stay undoable whatever happened to their threads since.
-    undoable: !overtaken || isSenderAction(record.kind),
-    silent: false,
-    before,
-    error: `Undo failed at the provider: ${error}`,
-  });
-  if (groups.includes("comeBack")) ctx.hooks.timersChanged();
 }

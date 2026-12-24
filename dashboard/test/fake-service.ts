@@ -641,6 +641,11 @@ export class FakeService implements MailService {
   askDraft = notUsed("askDraft");
   senders = notUsed("senders");
   allowSender = notUsed("allowSender");
+  senderMail = notUsed("senderMail");
+  senderThreads = notUsed("senderThreads");
+  actOnSender = notUsed("actOnSender");
+  blockSender = notUsed("blockSender");
+  undoBatch = notUsed("undoBatch");
   act = notUsed("act");
   triageQueue = notUsed("triageQueue");
   decide = notUsed("decide");

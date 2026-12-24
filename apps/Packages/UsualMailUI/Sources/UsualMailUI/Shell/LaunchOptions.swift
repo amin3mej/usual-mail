@@ -27,12 +27,15 @@ import UsualMailKit
 /// - `-UsualMailSearch "<text>"`: the window opens on search, over `-UsualMailPlace`'s stack (Home without), with that
 ///   text in the field, searched at once as if typed but without typing's pause. Only the ordinary search: no sentence
 ///   is asked, and older mail waits for its button.
+/// - `-UsualMailSender inb_personal/updates@parcelway.example`: that sender's page shows, over `-UsualMailPlace`'s
+///   stack (Home without), as opened from a mail of theirs.
 /// - `-UsualMailCompose new|reply|replyAll|forward|draft:<id>|all`: the composer opens once the lists are here: a new
 ///   mail from `-UsualMailInbox` (asked for without), an answer to `-UsualMailThread`'s mail, or a draft. `all` answers
 ///   the mails that wait on To reply one by one (`ReplySession`).
 /// - `-UsualMailKeys "jj return"`: on the Mac, presses those keys in the window once the lists are here
-///   (`KeysAtLaunch`): letters and signs, a capital with Shift; and by name between spaces `up`, `down`, `return`, `esc`,
-///   `space`, `home`, `end`, `pageup` and `pagedown`, with `wait` for a pause.
+///   (`KeysAtLaunch`): letters and signs, a capital with Shift; and by name between spaces `up`, `down`, `sup` and
+///   `sdown` (those with Shift), `return`, `esc`, `space`, `home`, `end`, `pageup`, `pagedown` and `all` (⌘A), with
+///   `wait` for a pause.
 /// - `-UsualMailRailOpen YES`: the rail stays open (wide, each button named) for the session, as if the pointer rested
 ///   on it, so its open state can be captured.
 /// - `-UsualMailWindowSize <width>x<height>`: the window opens at that content size.
@@ -145,16 +148,25 @@ public struct LaunchOptions: Sendable {
 
     var keys: String? { value("UsualMailKeys") }
 
+    var sender: SenderKey? {
+        guard let parts = value("UsualMailSender")?.split(separator: "/", maxSplits: 1), parts.count == 2 else {
+            return nil
+        }
+        return SenderKey(inboxId: String(parts[0]), address: String(parts[1]))
+    }
+
     var railStaysOpen: Bool { flag("UsualMailRailOpen") }
 
     var showsTooltips: Bool { flag("UsualMailShowTooltips") }
 
     /// Where the window opens: at `-UsualMailPlace` (Home without), with `-UsualMailThread` open there, the mail stack
-    /// on `-UsualMailInbox`, Settings on `-UsualMailSettingsTab`, and search over it all with `-UsualMailSearch`.
+    /// on `-UsualMailInbox`, Settings on `-UsualMailSettingsTab`, and over it all search with `-UsualMailSearch` and a
+    /// sender's page with `-UsualMailSender`.
     var navigation: Navigation {
         var nav = Navigation(place: place ?? .tab(.home), reading: thread, profile: inbox)
         if let settingsTab { nav.settingsTab = settingsTab }
         if searchText != nil, nav.place != .search { nav.openSearch() }
+        if let sender { nav.openSender(sender, name: sender.address) }
         return nav
     }
 

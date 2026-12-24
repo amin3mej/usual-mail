@@ -197,13 +197,16 @@ public struct ActionRecord: Codable, Hashable, Sendable, Identifiable, Versioned
     public var error: String?
     /// Something a person should know about a write-back that worked, for example "This server can't keep stacks".
     public var note: String?
+    /// Shared by the records of one call on several threads, which `MailStore` undoes together. Nil for a call on one,
+    /// and from a server before 0.4.0.
+    public var batch: String?
     /// Rises with every change to the record, maybe by more than one.
     public var version: Int
 
     public init(
         id: String, threadId: String, inboxId: String, action: ActionInput, actor: Doer, reason: String? = nil,
         state: ActionState, at: Date, undoneAt: Date? = nil, undoable: Bool, silent: Bool = false,
-        error: String? = nil, note: String? = nil, version: Int = 1
+        error: String? = nil, note: String? = nil, batch: String? = nil, version: Int = 1
     ) {
         self.id = id
         self.threadId = threadId
@@ -218,6 +221,7 @@ public struct ActionRecord: Codable, Hashable, Sendable, Identifiable, Versioned
         self.silent = silent
         self.error = error
         self.note = note
+        self.batch = batch
         self.version = version
     }
 

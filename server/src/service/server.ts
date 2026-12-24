@@ -14,7 +14,13 @@ import {
   type AllowSenderInput,
   type Unsubscribe,
   type BlockedSender,
+  type SenderActInput,
+  type SenderActResult,
+  type SenderMail,
+  type SenderRef,
   type SendersQuery,
+  type SenderThreadsQuery,
+  type UndoBatchResult,
   type AiConnection,
   type AlertSender,
   type AlertSenderInput,
@@ -144,6 +150,7 @@ import * as firstSync from "./first-sync.ts";
 import * as inboxes from "./inboxes.ts";
 import * as rules from "./rules.ts";
 import * as pictures from "./pictures.ts";
+import { actOnSender, senderMail, senderThreads } from "./sender-mail.ts";
 import { listSenders } from "./senders.ts";
 import { Unsubscribes } from "../unsubscribe/queue.ts";
 import { requestUnsubscribe } from "../unsubscribe/requests.ts";
@@ -357,6 +364,7 @@ export class MailServer implements MailService {
       tasks: true,
       answers: true,
       drafting: true,
+      senderMail: true,
       sending: { maxFilesBytes: ctx.limits.draftFileBytes },
       alerts: true,
       ...(microsoftSignIn && { microsoftSignIn }),
@@ -510,8 +518,24 @@ export class MailServer implements MailService {
     return acting.allowSender(this.#ctx, caller, input);
   }
 
+  blockSender(caller: Caller, input: SenderRef): Promise<ActResult> {
+    return acting.blockSender(this.#ctx, caller, input);
+  }
+
   unsubscribe(caller: Caller, threadId: Id): Promise<Unsubscribe> {
     return this.#ctx.lock.run(() => requestUnsubscribe(this.#ctx, caller, threadId));
+  }
+
+  senderMail(caller: Caller, input: SenderRef): Promise<SenderMail> {
+    return senderMail(this.#ctx, caller, input);
+  }
+
+  senderThreads(caller: Caller, query: SenderThreadsQuery): Promise<Page<Thread>> {
+    return senderThreads(this.#ctx, caller, query);
+  }
+
+  actOnSender(caller: Caller, input: SenderActInput): Promise<SenderActResult> {
+    return actOnSender(this.#ctx, caller, input);
   }
 
   act(caller: Caller, input: ActInput): Promise<ActResult> {
@@ -520,6 +544,10 @@ export class MailServer implements MailService {
 
   undo(caller: Caller, actionId: Id): Promise<ActResult> {
     return acting.undo(this.#ctx, caller, actionId);
+  }
+
+  undoBatch(caller: Caller, batch: Id): Promise<UndoBatchResult> {
+    return acting.undoBatch(this.#ctx, caller, batch);
   }
 
   approve(caller: Caller, actionIds: Id[]): Promise<ActResult> {

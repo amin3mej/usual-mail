@@ -52,8 +52,9 @@ public enum Tab: String, CaseIterable, Hashable, Sendable {
 }
 
 /// What the card shows: a tab, one of the places on the rail (search, the person's own lists, the classic inbox,
-/// settings), or the screening queue. Choosing one is the only choice: a rail place shows no tab chosen, and a tab
-/// lights no rail button. Each belongs to a stack (`destination`); the tabs show only in the mail stack's.
+/// settings), the screening queue, or one sender's mail. Choosing one is the only choice: a rail place shows no tab
+/// chosen, and a tab lights no rail button. Each but search and a sender's page belongs to a stack (`destination`); the
+/// tabs show only in the mail stack's.
 public enum Place: Hashable, Sendable {
     case tab(Tab)
     case toReply
@@ -62,6 +63,8 @@ public enum Place: Hashable, Sendable {
     case drafts
     case screening
     case search
+    /// Everything one sender sent an inbox (`SenderPageView`).
+    case sender(SenderKey)
     case inbox
     case settings
 
@@ -79,6 +82,7 @@ public enum Place: Hashable, Sendable {
         case .drafts: "Drafts"
         case .screening: "Screening"
         case .search: "Search"
+        case .sender: "Sender"
         case .inbox: "Inbox"
         case .settings: "Settings"
         }
@@ -93,6 +97,7 @@ public enum Place: Hashable, Sendable {
         case .drafts: .drafts
         case .screening: .screening
         case .search: .search
+        case .sender: .sender
         case .inbox: .inbox
         case .settings: .settings
         }

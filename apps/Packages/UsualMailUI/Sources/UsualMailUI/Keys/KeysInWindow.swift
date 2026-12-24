@@ -9,6 +9,7 @@ import UsualMailKit
     struct KeysInWindow: ViewModifier {
         @Binding var nav: Navigation
         let cursor: ListCursor
+        let picks: ListPicks
         let act: (ActionInput, String) -> Void
         let openSearch: () -> Void
         @Environment(MailStore.self) private var store
@@ -44,7 +45,7 @@ import UsualMailKit
 
         private var hand: KeyHand {
             KeyHand(
-                nav: $nav, store: store, cursor: cursor, desk: desk, taskRows: taskRows, letters: letters,
+                nav: $nav, store: store, cursor: cursor, picks: picks, desk: desk, taskRows: taskRows, letters: letters,
                 compose: compose, act: act, openSearch: openSearch, beep: { NSSound.beep() })
         }
     }

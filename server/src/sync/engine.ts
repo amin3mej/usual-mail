@@ -1,24 +1,22 @@
 // The sync engine: one work queue per inbox for syncing and writing back, providers opened on demand,
 // watching (where the provider can) and polling for new mail, how far a first sync has got (progress.ts), when an inbox
-// needs attention (health.ts) or has stopped syncing (watch.ts), repairing the provider after a start or a reconnect,
-// holding write-backs while an inbox is paused, and the timer for come-back times, held sends, sent drafts no longer
-// kept and alerts that have waited long enough.
+// needs attention (health.ts) or has stopped syncing (watch.ts), repairing the provider after a start or a reconnect
+// (writebacks.ts sends it), and the timer for come-back times, held sends, sent drafts no longer kept and alerts that
+// have waited long enough.
 
-import { notSyncingAfterMs, type MailProvider, type ProviderOpResult, type SyncProgress } from "@usualmail/core";
-import { eq, inArray } from "drizzle-orm";
+import { notSyncingAfterMs, type MailProvider, type SyncProgress } from "@usualmail/core";
+import { eq } from "drizzle-orm";
 import { mayProcess } from "../ai/state.ts";
 import { providerCredentials } from "../google/credentials.ts";
 import { keepRefreshTokens } from "../microsoft/credentials.ts";
-import { actions, inboxes, serverState, type InboxRow } from "../db/index.ts";
-import { failRecords, failUndo } from "../service/actions.ts";
+import { inboxes, serverState, type InboxRow } from "../db/index.ts";
 import { expireSentDrafts, nextSentExpiry } from "../service/drafts.ts";
-import type { Ctx, Hooks, WriteBackTask } from "../service/context.ts";
+import type { Ctx, Hooks } from "../service/context.ts";
 import { nextAlertDue } from "../alerts/queue.ts";
 import { nextAnswerLook, settleAnswers } from "../answers/settle.ts";
 import { ADDRESSES_KEPT_MS, readSendAddresses } from "../sending/mailbox.ts";
 import { deliverAll, nextHeldSend, startDue } from "../sending/queue.ts";
 import { syncSince } from "../service/inboxes.ts";
-import { noteRecord } from "../service/records.ts";
 import { toInbox } from "../service/rows.ts";
 import { getInbox } from "../service/store.ts";
 import { errorMessage, Mutex, WorkQueues } from "../util.ts";
@@ -29,7 +27,8 @@ import { afterFailure, afterSuccess, classifyFailure, settled } from "./health.t
 import { FirstSyncCounts } from "./progress.ts";
 import { markNotSyncing, storeHealth } from "./status.ts";
 import { SyncWatch } from "./watch.ts";
-import { labelledPastAppointments, planOps, recordResults } from "./writeback.ts";
+import { labelledPastAppointments } from "./writeback.ts";
+import { WriteBacks } from "./writebacks.ts";
 import { notificationLabelFound } from "../service/labels.ts";
 
 /** Timers longer than this are re-armed, so a sleeping laptop or a far-off time can't drift too far. */
@@ -48,12 +47,7 @@ export class SyncEngine {
   readonly #syncQueued = new Set<string>();
   /** Inboxes to repair after their next good sync: just opened, or their last sync failed. */
   readonly #repairDue = new Set<string>();
-  /**
-   * Write-backs held while their inbox is paused, in order. They run after the inbox's first good sync once it is
-   * resumed, so a refusal then still fails their records. Kept in memory: after a restart the repair sends the
-   * differences instead.
-   */
-  readonly #held = new Map<string, WriteBackTask[]>();
+  readonly #writeBacks: WriteBacks;
   readonly #armLock = new Mutex();
   /** The host's client secret each open provider of a signed-in inbox was opened with. */
   readonly #openedWith = new Map<string, string>();
@@ -83,6 +77,11 @@ export class SyncEngine {
     this.#ctx = ctx;
     this.#queues = new WorkQueues((error) => ctx.host.log.error("Background mail work failed", error));
     this.#firstSync = new FirstSyncCounts(ctx, (work) => this.#queues.track(work));
+    this.#writeBacks = new WriteBacks(ctx, this.#queues, {
+      provider: (inboxId) => this.provider(inboxId),
+      closing: (inboxId) => this.#closing.has(inboxId),
+      alive: (inboxId) => this.#liveness.alive(inboxId),
+    });
     const clock = ctx.host.clock;
     this.#monotonic = () => clock.monotonic?.() ?? clock.now();
     this.#liveness = new SyncWatch(this.#monotonic, notSyncingAfterMs(ctx.options.pollIntervalMs));
@@ -94,7 +93,7 @@ export class SyncEngine {
 
   hooks(): Hooks {
     return {
-      writeBack: (task) => this.#writeBack(task),
+      writeBack: (task) => this.#writeBacks.ask(task),
       requestSync: (inboxId) => this.requestSync(inboxId),
       timersChanged: () => this.#armTimer(),
       inboxOpened: (inboxId) => this.#open(inboxId),
@@ -265,7 +264,7 @@ export class SyncEngine {
         });
         if (!result) return;
         this.#liveness.alive(inboxId);
-        if (result.tidy.length) this.#writeBack({ inboxId, threadIds: result.tidy, recordIds: [] });
+        if (result.tidy.length) this.#writeBacks.ask({ inboxId, threadIds: result.tidy });
         if (result.aiNow.length) ctx.aiQueue.enqueue(result.aiNow);
         // Mail the AI is about to sort waits for it (ai/runner.ts), and the timer sees that it doesn't wait for long.
         if (result.alerts.length) {
@@ -292,15 +291,13 @@ export class SyncEngine {
       this.#liveness.alive(inboxId);
       if (history && finished) firstSync.forget(inboxId);
       // Once the provider's own changes are in: what was held while the inbox was paused, in order.
-      const held = this.#held.get(inboxId) ?? [];
-      this.#held.delete(inboxId);
-      for (const task of held) this.#writeBack(task);
+      this.#writeBacks.release(inboxId);
       // After a start or a reconnect: send whatever a write-back lost while the process was stopped or the mailbox
       // unreachable.
-      if (this.#repairDue.delete(inboxId)) this.#writeBack({ inboxId, threadIds: [], wholeInbox: true, recordIds: [] });
+      if (this.#repairDue.delete(inboxId)) this.#writeBacks.ask({ inboxId, threadIds: [], wholeInbox: true });
       // An appointment whose day has passed loses Gmail's Tasks label (writeback.ts, `labelledTask`).
       const past = await ctx.lock.run(() => labelledPastAppointments(ctx, inboxId));
-      if (past.length) this.#writeBack({ inboxId, threadIds: past, recordIds: [] });
+      if (past.length) this.#writeBacks.ask({ inboxId, threadIds: past });
       // Which addresses it sends from, with their names: at the first good sync after opening, then now and then.
       if (now - (this.#addressesRead.get(inboxId) ?? Number.NEGATIVE_INFINITY) >= ADDRESSES_KEPT_MS) {
         this.#addressesRead.set(inboxId, now);
@@ -466,80 +463,6 @@ export class SyncEngine {
     this.#queues.track(done);
   }
 
-  // --- Writing back --------------------------------------------------------------------------------------
-
-  /** Queued with the inbox's syncs; one done is a sign of life, since a long backlog delays them (watch.ts). */
-  #writeBack(task: WriteBackTask): void {
-    void this.#queues.enqueue(task.inboxId, () => this.#runWriteBack(task).finally(() => this.#liveness.alive(task.inboxId)));
-  }
-
-  async #runWriteBack(task: WriteBackTask): Promise<void> {
-    const ctx = this.#ctx;
-    const inbox = await getInbox(ctx, task.inboxId);
-    if (!inbox) {
-      this.#held.delete(task.inboxId);
-      return;
-    }
-    if (inbox.paused) {
-      // A paused inbox is written nothing. Its actions still apply here and go out once it is resumed.
-      this.#held.set(task.inboxId, [...(this.#held.get(task.inboxId) ?? []), task]);
-      return;
-    }
-    const scope = task.wholeInbox ? { inboxId: task.inboxId } : { threadIds: task.threadIds };
-    let refusal: string | null = null;
-    for (const phase of ["trash", "place"] as const) {
-      const planned = await ctx.lock.run(() => planOps(ctx, scope, phase));
-      if (planned.length === 0) continue;
-      let results: ProviderOpResult[];
-      try {
-        results = await (await this.provider(task.inboxId)).apply(planned.map((p) => p.op));
-      } catch (error) {
-        results = planned.map(() => ({ ok: false, error: errorMessage(error) }));
-      }
-      const recorded = await ctx.lock.run(async () => {
-        const out = await recordResults(ctx, planned, results);
-        await this.#notes(task, out.notes);
-        return out;
-      });
-      refusal = recorded.refusal;
-      if (refusal) break;
-    }
-    if (!refusal) return;
-    // Removed meanwhile: its records went with it, and a refusal (a Google sign-in is revoked at once) is nothing to tell.
-    if (!await getInbox(ctx, task.inboxId)) return;
-    if (!task.undo && task.recordIds.length === 0) {
-      ctx.host.log.error(`Couldn't update ${task.inboxId} at the provider: ${refusal}`);
-      return;
-    }
-    const error = refusal;
-    await ctx.lock.run(async () => {
-      if (task.undo) await failUndo(ctx, task.undo.recordId, task.undo.before, error);
-      else await failRecords(ctx, task.recordIds, error);
-    });
-    // Put back at the provider whatever did go through. A refusal here is only logged.
-    this.#writeBack({ inboxId: task.inboxId, threadIds: task.threadIds, recordIds: [] });
-  }
-
-  /**
-   * A provider's notes on changes that worked go on the record that caused the write-back: the undone record
-   * for an undo, else the latest record that touched the note's thread. A note on a tidy-up that no record
-   * caused is only logged.
-   */
-  async #notes(task: WriteBackTask, notes: Array<{ threadId: string; note: string }>): Promise<void> {
-    if (notes.length === 0) return;
-    const ctx = this.#ctx;
-    const records = task.recordIds.length
-      ? await ctx.db.select({ id: actions.id, before: actions.before }).from(actions).where(inArray(actions.id, task.recordIds))
-      : [];
-    for (const { threadId, note } of notes) {
-      const touching = task.undo
-        ? task.undo.recordId
-        : [...task.recordIds].reverse().find((id) => records.find((r) => r.id === id)?.before.threads.some((t) => t.id === threadId));
-      if (touching) await noteRecord(ctx, touching, note);
-      else ctx.host.log.info(`Note from inbox ${task.inboxId}: ${note}`);
-    }
-  }
-
   // --- Come back, held sends, and sent drafts no longer kept ---------------------------------------------
 
   #armTimer(): void {
@@ -573,7 +496,7 @@ export class SyncEngine {
     });
     const byInbox = new Map<string, string[]>();
     for (const row of due) byInbox.set(row.inboxId, [...(byInbox.get(row.inboxId) ?? []), row.id]);
-    for (const [inboxId, threadIds] of byInbox) this.#writeBack({ inboxId, threadIds, recordIds: [] });
+    for (const [inboxId, threadIds] of byInbox) this.#writeBacks.ask({ inboxId, threadIds });
     ctx.alerts.cameBack(due);
     ctx.alerts.fire();
     // Marked `sending` before the timer is armed again, so none is due twice; the mails go out beside it.

@@ -32,6 +32,11 @@ enum KeyWords {
             Line(keys: ["F"], words: "Forward"),
             Line(keys: ["C"], words: "New mail"),
         ]
+        let selecting = [
+            Line(keys: ["X"], words: "Select, or not"),
+            Line(keys: ["⇧", "↓"], words: "The next ones too"),
+            Line(keys: ["⌘", "A"], words: "Every mail"),
+        ]
         let sorting = [
             Line(keys: ["E"], words: "Archive"),
             Line(keys: ["B"], words: "Snooze"),
@@ -55,7 +60,10 @@ enum KeyWords {
         }
         return [
             [Group(title: "Moving", lines: moving)] + (writes ? [Group(title: "Writing", lines: writing)] : []),
-            [Group(title: "Sorting", lines: sorting), Group(title: "In Screening", lines: screening)],
+            [
+                Group(title: "Selecting", lines: selecting), Group(title: "Sorting", lines: sorting),
+                Group(title: "In Screening", lines: screening),
+            ],
             [Group(title: "Going to", lines: going)],
         ]
     }
@@ -78,6 +86,8 @@ extension BarAction {
         case .archive: chosen ? nil : "E"
         case .letIn: "Y"
         case .block: "N"
+        case .read: "⇧I"
+        case .trash: "#"
         case .more: nil
         }
     }

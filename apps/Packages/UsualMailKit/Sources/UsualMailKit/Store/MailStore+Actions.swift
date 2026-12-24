@@ -46,67 +46,107 @@ extension MailStore {
         await act(.unread, on: threadIDs, reason: nil, asked: false)
     }
 
+    /// How many threads one request names at most, as the server takes them. More go in several, one after another.
+    static let actAtOnce = 200
+
     /// `asked` is false for what the app does on the person's behalf, such as marking an opened thread read. `words`
     /// are the undo strip's, when the action's own don't fit (`RecentAction.words`). Returns whether the server took
-    /// it.
+    /// all of it. Of what goes in several requests, those the server took stand when a later one fails, and are one
+    /// step of undo.
     @discardableResult
     func act(
         _ action: ActionInput, on threadIDs: [String], reason: String?, asked: Bool, words: String? = nil,
         refusedWords: String? = nil
     ) async -> Bool {
-        guard !threadIDs.isEmpty else { return false }
+        let ids = threadIDs.eachOnce
+        guard !ids.isEmpty else { return false }
         let order = asked ? askBegan() : 0
         defer { if asked { askEnded() } }
         let token = UUID()
-        var before: [String: ThreadPlacement] = [:]
-        var shown: [MailThread] = []
-        for id in threadIDs {
-            guard let current = await currentThread(id: id) else { continue }
-            before[id] = current.placement
-            shown.append(pendingThreads.add({ $0.applying(action) }, to: id, current: current, token: token))
-        }
+        var threads = await currentThreads(ids: ids)
+        let before = threads.mapValues(\.placement)
         // Letting a sender in or blocking them changes every thread of theirs in that inbox; show it on all of them
         // at once. The server answers with the named threads; the others are confirmed by their events.
-        let siblings = await senderSiblings(of: threadIDs, for: action)
-        for id in siblings {
-            guard let current = await currentThread(id: id) else { continue }
-            shown.append(pendingThreads.add({ $0.applying(action) }, to: id, current: current, token: token))
-        }
-        await save(threads: shown)
+        let siblings = senderSiblings(of: threads, for: action)
+        if !siblings.isEmpty { threads.merge(await currentThreads(ids: siblings)) { named, _ in named } }
+        let standings = senderPages.decide(action, about: Set(threads.values.compactMap(\.senderKey)))
+        var waiting = ids + siblings
+        await save(threads: waiting.compactMap { show(action, on: threads[$0], token: token) })
         await reloadLists()
 
-        do {
-            let result = try await client.act(ActInput(threadIds: threadIDs, action: action, reason: reason))
-            let threads = settle(threadIDs + siblings, token: token, with: result.threads)
-            let records = result.records.map { pendingRecords.serverSent($0, for: $0.id) }
-            for record in records {
-                if let placement = before[record.threadId] { undoSnapshots[record.id] = placement }
+        var undoable: [ActionRecord] = []
+        var refusal: (any Error)?
+        for start in stride(from: 0, to: ids.count, by: Self.actAtOnce) {
+            let part = Array(ids[start..<min(start + Self.actAtOnce, ids.count)])
+            do {
+                let result = try await client.act(ActInput(threadIds: part, action: action, reason: reason))
+                let last = start + part.count == ids.count
+                let settled = settle(last ? waiting : part, token: token, with: result.threads)
+                waiting.removeFirst(last ? waiting.count : part.count)
+                let records = result.records.map { pendingRecords.serverSent($0, for: $0.id) }
+                for record in records {
+                    if let placement = before[record.threadId] { undoSnapshots[record.id] = placement }
+                    if let sender = threads[record.threadId]?.senderKey, let standing = standings[sender] {
+                        standingsBefore[record.id] = (sender, standing)
+                    }
+                }
+                await save(threads: settled, actions: records)
+                undoable += records.filter { $0.state == .applied && $0.undoable }
+                if asked { show(result.teach) }
+            } catch {
+                refusal = error
+                break
             }
-            await save(threads: threads, actions: records)
-            if asked {
-                let undoable = records.filter { $0.state == .applied && $0.undoable }
-                remember(
-                    undoable.isEmpty ? nil : RecentAction(action: action, records: undoable, words: words),
-                    order: order)
-                show(result.teach)
-            }
-        } catch {
-            let restored = (threadIDs + siblings).compactMap { pendingThreads.refused(token, for: $0) }
-            await save(threads: restored)
-            // Only the server's conflict for a thread removed or trashed meanwhile (its `assertActionable`); any other
-            // error (rate limited, a proxy's 502 while a server restarts, not paired) keeps its own words.
-            if let refusedWords, let refusal = error as? APIError, refusal.code == .conflict {
-                problem = Problem(message: refusedWords)
-                await reloadLists()
-                Task { await self.refresh() }
-                return false
-            }
-            report(error, quietlyIfOffline: !asked)
-            await reloadLists()
-            return false
         }
+        if asked, refusal == nil || !undoable.isEmpty {
+            remember(
+                undoable.isEmpty ? nil : RecentAction(action: action, records: undoable, words: words), order: order)
+        }
+        guard let refusal else {
+            await reloadLists()
+            return true
+        }
+        let named = waiting.count - siblings.count
+        await save(threads: waiting.compactMap { pendingThreads.refused(token, for: $0) })
+        senderPages.take(standings)
+        report(refusal, of: action, count: named, order: order, asked: asked, refusedWords: refusedWords)
         await reloadLists()
-        return true
+        return false
+    }
+
+    /// Puts `action` on top of a thread. Returns what to show.
+    func show(_ action: ActionInput, on thread: MailThread?, token: UUID) -> MailThread? {
+        guard let thread else { return nil }
+        return pendingThreads.add({ $0.applying(action) }, to: thread.id, current: thread, token: token)
+    }
+
+    /// Why an action didn't happen: as any problem, and, when the person asked for it, for the strip to say
+    /// (`refusedAsk`).
+    func report(
+        _ refusal: any Error, of action: ActionInput, count: Int, order: Int, asked: Bool, refusedWords: String? = nil,
+        sender: String? = nil
+    ) {
+        let code = (refusal as? APIError)?.code
+        // Only the server's conflict for a thread removed or trashed meanwhile (its `assertActionable`); any other
+        // error (rate limited, a proxy's 502 while a server restarts, not paired) keeps its own words.
+        let changed = code == .conflict ? refusedWords : nil
+        if let changed {
+            problem = Problem(message: changed)
+        } else {
+            report(refusal, quietlyIfOffline: !asked)
+        }
+        // The copy names a thread the server doesn't: it is behind.
+        if changed != nil || (asked && code == .notFound) { Task { await self.refresh() } }
+        guard asked, !(refusal is CancellationError), code != .unauthorized else { return }
+        let reason: RefusedAsk.Reason =
+            if let changed {
+                .changed(changed)
+            } else if (refusal as? APIError)?.isOffline == true {
+                .offline
+            } else {
+                .server(refusal.localizedDescription)
+            }
+        refusedAsk = RefusedAsk(id: order, action: action, count: count, reason: reason, sender: sender)
     }
 
     /// Undoes an applied action. The record shows as undone at once; for the person's own actions the thread
@@ -114,41 +154,16 @@ extension MailStore {
     @discardableResult
     public func undo(_ record: ActionRecord) async -> UndoneStep.Outcome {
         let token = UUID()
-        let now = clock()
-        let shownRecord = pendingRecords.add(
-            { record in
-                var record = record
-                record.state = .undone
-                record.undoneAt = now
-                record.undoable = false
-                return record
-            }, to: record.id, current: record, token: token)
-        var shownThreads: [MailThread] = []
-        if let placement = undoSnapshots[record.id], let current = await currentThread(id: record.threadId) {
-            // Undoing a categorize puts the category back and makes the person, who undid it, its decider.
-            let recategorized = if case .categorize = record.action { true } else { false }
-            shownThreads.append(
-                pendingThreads.add(
-                    { thread in
-                        var thread = thread
-                        thread.placement = placement
-                        if recategorized {
-                            thread.categorizedBy = .person
-                            thread.categorizedByActor = nil
-                        }
-                        return thread
-                    }, to: record.threadId, current: current, token: token))
-        }
-        await save(threads: shownThreads, actions: [shownRecord])
-        await reloadLists()
+        await showUndone(
+            [record], of: record.action, from: undoSnapshots[record.id].map { [record.threadId: $0] } ?? [:],
+            token: token)
 
         do {
             let result = try await client.undo(actionId: record.id)
             let records = settle(records: [record.id], token: token, with: result.records)
             let threads = settle([record.threadId], token: token, with: result.threads)
-            undoSnapshots[record.id] = nil
-            forgetFromLastAction(record.id)
-            restoreUnblocked(record.id)
+            forgetUndone(record.id)
+            forgetFromLastAction(record)
             await save(threads: threads, actions: records)
             show(result.teach)
         } catch {
@@ -161,6 +176,41 @@ extension MailStore {
         }
         await reloadLists()
         return .undone
+    }
+
+    /// Shows these records of `action` as undone, and the threads back where they were (`before`, by thread).
+    func showUndone(
+        _ records: [ActionRecord], of action: ActionInput, from before: [String: ThreadPlacement], token: UUID
+    ) async {
+        let now = clock()
+        let shownRecords = records.map { record in
+            pendingRecords.add(
+                { record in
+                    var record = record
+                    record.state = .undone
+                    record.undoneAt = now
+                    record.undoable = false
+                    return record
+                }, to: record.id, current: record, token: token)
+        }
+        // Undoing a categorize puts the category back and makes the person, who undid it, its decider.
+        let recategorized = if case .categorize = action { true } else { false }
+        let shownThreads = await currentThreads(ids: Array(before.keys)).values.compactMap { thread in
+            before[thread.id].map { placement in
+                pendingThreads.add(
+                    { thread in
+                        var thread = thread
+                        thread.placement = placement
+                        if recategorized {
+                            thread.categorizedBy = .person
+                            thread.categorizedByActor = nil
+                        }
+                        return thread
+                    }, to: thread.id, current: thread, token: token)
+            }
+        }
+        await save(threads: shownThreads, actions: shownRecords)
+        await reloadLists()
     }
 
     /// Says yes to proposals: each shows as applied, and its thread as changed, at once.
@@ -244,11 +294,11 @@ extension MailStore {
     /// The server accepted the change with `token` for these threads and answered with `copies`. Returns what to
     /// show: each thread as the server has it, with any other pending change on top, and any copy that had
     /// nothing pending.
-    private func settle(_ threadIDs: [String], token: UUID, with copies: [MailThread]) -> [MailThread] {
+    func settle(_ threadIDs: [String], token: UUID, with copies: [MailThread]) -> [MailThread] {
+        let byID = Dictionary(copies.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         var shown: [String: MailThread] = [:]
         for id in threadIDs {
-            let copy = copies.first { $0.id == id }
-            if let value = pendingThreads.accepted(token, for: id, copy: copy) { shown[id] = value }
+            if let value = pendingThreads.accepted(token, for: id, copy: byID[id]) { shown[id] = value }
         }
         for copy in copies where shown[copy.id] == nil {
             shown[copy.id] = pendingThreads.serverSent(copy, for: copy.id)
@@ -256,11 +306,11 @@ extension MailStore {
         return Array(shown.values)
     }
 
-    private func settle(records ids: [String], token: UUID, with copies: [ActionRecord]) -> [ActionRecord] {
+    func settle(records ids: [String], token: UUID, with copies: [ActionRecord]) -> [ActionRecord] {
+        let byID = Dictionary(copies.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         var shown: [String: ActionRecord] = [:]
         for id in ids {
-            let copy = copies.first { $0.id == id }
-            if let value = pendingRecords.accepted(token, for: id, copy: copy) { shown[id] = value }
+            if let value = pendingRecords.accepted(token, for: id, copy: byID[id]) { shown[id] = value }
         }
         for copy in copies where shown[copy.id] == nil {
             shown[copy.id] = pendingRecords.serverSent(copy, for: copy.id)
@@ -268,25 +318,22 @@ extension MailStore {
         return Array(shown.values)
     }
 
-    /// The other threads the copy's lists hold from the same sender in the same inbox as `threadIDs`, for letting in
+    /// The other threads the copy's lists hold from the same senders in the same inboxes as `named`, for letting in
     /// and blocking, which the contract applies to all of them together; none for any other action.
-    private func senderSiblings(of threadIDs: [String], for action: ActionInput) async -> [String] {
+    private func senderSiblings(of named: [String: MailThread], for action: ActionInput) -> [String] {
         guard action == .allowSender || action == .blockSender else { return [] }
-        var senders = Set<String>()
-        for id in threadIDs {
-            if let thread = await currentThread(id: id), let sender = thread.sender {
-                senders.insert(Self.senderKey(inboxId: thread.inboxId, sender: sender))
-            }
-        }
+        let senders = Set(named.values.compactMap(\.senderKey))
         guard !senders.isEmpty else { return [] }
-        let named = Set(threadIDs)
         return lists.everyThread.filter { thread in
-            guard !named.contains(thread.id), let sender = thread.sender else { return false }
-            return senders.contains(Self.senderKey(inboxId: thread.inboxId, sender: sender))
+            named[thread.id] == nil && thread.senderKey.map(senders.contains) == true
         }.map(\.id)
     }
+}
 
-    private static func senderKey(inboxId: String, sender: String) -> String {
-        "\(inboxId)\u{0}\(sender.lowercased())"
+extension [String] {
+    /// Each once, in its first place.
+    var eachOnce: [String] {
+        var seen = Set<String>()
+        return filter { seen.insert($0).inserted }
     }
 }

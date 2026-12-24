@@ -151,6 +151,7 @@ export function messageItem(message: Message, limit: number) {
 export function recordItem(record: ActionRecord) {
   return {
     actionId: record.id,
+    ...(record.batch ? { batch: record.batch } : {}),
     threadId: record.threadId,
     inboxId: record.inboxId,
     action: actionLabel(record.action),

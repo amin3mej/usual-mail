@@ -90,6 +90,14 @@ enum Icon: String, CaseIterable, Sendable {
     /// Alerts (2026-12-24): their tab in Settings and a sender's in the mail's menus, drawn from the same free set
     /// (`Notification01Icon`).
     case alerts = "notification-01"
+    // Several mails at once (2026-12-24), drawn from the same free set: "Mark as read" and "Mark as unread"
+    // (`MailOpen02Icon`, `Mail01Icon`), "Select" (`CheckListIcon`), a picked row's tick (`Tick02Icon`), and everything
+    // from one sender (`MailAccount01Icon`).
+    case markRead = "mail-open-02"
+    case markUnread = "mail-01"
+    case select = "check-list"
+    case tick = "tick-02"
+    case sender = "mail-account-01"
 
     /// A profile's icon: the one its inbox chose.
     init(_ icon: InboxIcon) {

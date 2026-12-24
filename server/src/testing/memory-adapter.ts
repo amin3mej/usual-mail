@@ -106,6 +106,7 @@ export class MemoryProvider implements MailProvider {
   }
 
   async apply(ops: ProviderOp[]): Promise<ProviderOpResult[]> {
+    await this.mailbox.applyGate?.();
     return this.mailbox.apply(ops);
   }
 

@@ -4,7 +4,8 @@ import UsualMailKit
 /// The accordion under a sender line (the owner's request of 2026-12-05, like Apple Mail's "Details" in this app's
 /// type): a label column (From, To, Cc, Bcc, Date, Inbox, List) and what each says (`MessageDetailsWords`). A long list
 /// of people shows its first few and "and N more", which opens the rest. Each address copies from its menu (a long
-/// press on the iPhone, a right click on the Mac); the person's own address says "you".
+/// press on the iPhone, a right click on the Mac); the person's own address says "you". Under them, the way to
+/// everything the sender sent (`SenderPageView`).
 struct MessageDetails: View {
     let message: Message
     let inbox: Inbox?
@@ -12,6 +13,7 @@ struct MessageDetails: View {
     @State private var opened: Set<MessageDetailsWords.Field> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(MailStore.self) private var store
+    @Environment(\.openSender) private var openSender
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
@@ -27,10 +29,29 @@ struct MessageDetails: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            if let openSender, let sender {
+                GridRow {
+                    // Of no size rather than unsized: one that could grow has the grid keep half the width for it.
+                    Color.clear.frame(width: 0, height: 0)
+                    Button {
+                        openSender(sender)
+                    } label: {
+                        MoreLabel(words: sender.title)
+                    }
+                    .buttonStyle(PlainControlStyle())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         }
         // Under the sender's words, past the picture.
         .padding(.leading, Avatar.side + 8)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The thread's sender, on a message they wrote: their page lists the conversations they began.
+    private var sender: SenderLink? {
+        let sender = store.openMail(message.threadId).flatMap(SenderLink.init)
+        return sender?.key.address == message.from.email.lowercased() ? sender : nil
     }
 
     @ViewBuilder
@@ -119,7 +140,7 @@ private struct PersonLine: View {
 }
 
 /// "Copy Address", in an address's menu.
-private struct CopyAddress: View {
+struct CopyAddress: View {
     let email: String
 
     var body: some View {

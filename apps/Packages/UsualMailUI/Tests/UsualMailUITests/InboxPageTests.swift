@@ -63,7 +63,7 @@ struct InboxPageTests {
         nav.press(.inbox)
         // Search over it stays wide, and leaving it is the Inbox page again.
         nav.press(.search)
-        #expect(nav.place == .search && nav.wide && nav.searchReturnTitle == "Inbox")
+        #expect(nav.place == .search && nav.wide && nav.returnTitle == "Inbox")
         nav.leaveSearch()
         #expect(nav.place == .inbox && nav.wide)
     }

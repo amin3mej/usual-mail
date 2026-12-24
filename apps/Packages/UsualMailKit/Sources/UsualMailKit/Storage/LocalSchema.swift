@@ -237,6 +237,34 @@ struct LocalReader {
             .map(StoredJSON.decode)
     }
 
+    /// See `LocalStore.mail(from:)`.
+    func mail(from sender: SenderKey) throws -> (SenderMail, [MailThread]) {
+        let threads = try threads(where: "1", arguments: [], inboxId: sender.inboxId).filter { $0.senderKey == sender }
+        let began = Set(threads.map(\.id))
+        let wrote: [Message] = try Data.fetchAll(
+            db, sql: "SELECT json FROM message WHERE inboxId = ? ORDER BY date, id", arguments: [sender.inboxId]
+        ).map(StoredJSON.decode).filter {
+            began.contains($0.threadId) && $0.from.email.lowercased() == sender.address
+        }
+        let mail = SenderMail(
+            inboxId: sender.inboxId, address: sender.address,
+            name: wrote.compactMap(\.from.name).last { !$0.isEmpty }, avatar: threads.compactMap(\.avatar).first,
+            standing: .letIn, threads: threads.count, open: threads.filter { !$0.done }.count,
+            unread: threads.filter(\.unread).count, messages: wrote.count, firstAt: wrote.first?.date,
+            lastAt: wrote.last?.date)
+        return (mail, threads)
+    }
+
+    /// Those of `table`'s things with these ids, by id. The ids go as one argument: SQLite takes only so many.
+    func byID<Value: Decodable & Identifiable & Sendable>(_ table: String, _ ids: [String]) throws -> [String: Value]
+    where Value.ID == String {
+        let list = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        let values: [Value] = try Data.fetchAll(
+            db, sql: "SELECT json FROM \(table) WHERE id IN (SELECT value FROM json_each(?))", arguments: [list]
+        ).map(StoredJSON.decode)
+        return Dictionary(values.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+    }
+
     private func handledCondition(states: [ActionState], inboxId: String?) -> (String, StatementArguments) {
         var condition = """
             action.actorKind IN ('rule', 'agent', 'ai') \

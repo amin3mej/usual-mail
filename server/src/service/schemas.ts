@@ -2,7 +2,7 @@
 // the same answers. Valibot strips nothing silently: unknown fields in bodies are refused.
 
 import {
-  ANSWER_OWED_BY, CATEGORIES, DRAFT_POINTS_LIMIT, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
+  ANSWER_OWED_BY, CATEGORIES, DRAFT_POINTS_LIMIT, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, SENDER_ACTIONS, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
   TASK_KINDS, TRUST_LEVELS, UNDO_SEND_MAX_SECONDS,
 } from "@usualmail/core";
 import type { TaskDue } from "@usualmail/core";
@@ -212,9 +212,21 @@ export const SendersQuerySchema = v.strictObject({
   state: v.optional(v.literal("blocked")),
 });
 
-export const AllowSenderSchema = v.strictObject({
+/** One sender of one inbox (docs/contract-senders.md). */
+export const SenderRefSchema = v.strictObject({
   inboxId: id,
   address: v.pipe(v.string(), v.minLength(3), v.maxLength(320)),
+});
+
+export const SenderThreadsQuerySchema = v.strictObject({
+  ...SenderRefSchema.entries,
+  cursor: v.optional(v.pipe(v.string(), v.maxLength(500))),
+  limit: v.optional(v.number()),
+});
+
+export const SenderActSchema = v.strictObject({
+  ...SenderRefSchema.entries,
+  action: v.strictObject({ kind: v.picklist(SENDER_ACTIONS, `All of a sender's mail can only be acted on with ${SENDER_ACTIONS.join(", ")}`) }),
 });
 
 export const HandledQuerySchema = v.strictObject({
@@ -326,6 +338,7 @@ export const PairInputSchema = v.strictObject({
   name: line(100),
 });
 
+export const IdSchema = id;
 export const IdsSchema = v.pipe(v.array(id), v.minLength(1), v.maxLength(200));
 
 /** Checks a value against a schema; anything else is `invalid` with a readable list of problems. */

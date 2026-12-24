@@ -19,6 +19,9 @@ struct StubReply: Sendable {
 
     static let noContent = StubReply(status: 204)
 
+    /// No answer at all: this device is offline (`SampleServer.failOnce`).
+    static let noConnection = StubReply(status: 0)
+
     static func error(_ code: String, _ message: String, status: Int) -> StubReply {
         .raw(#"{"error":{"code":"\#(code)","message":"\#(message)"}}"#, status: status)
     }
@@ -117,6 +120,14 @@ final class StreamFeed: Sendable {
 
     init() {
         (stream, continuation) = AsyncThrowingStream.makeStream()
+    }
+
+    /// The server says what changed, one event after another.
+    func send(_ events: [MailEvent]) {
+        for event in events {
+            let data = String(decoding: try! MailJSON.encoder().encode(event), as: UTF8.self)
+            continuation.yield(Data("event: \(event.type)\ndata: \(data)\n\n".utf8))
+        }
     }
 
     /// The connection is lost, as when the network goes.

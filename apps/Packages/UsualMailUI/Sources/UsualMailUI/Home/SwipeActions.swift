@@ -203,13 +203,13 @@ enum SwipeQuestion: Equatable, Sendable {
     var words: String {
         switch self {
         case .block:
-            "Their mail is archived, this and every later one. You can unblock them in Settings, under Blocked."
+            "Their mail is archived, now and later. You can unblock them in Settings, under Blocked."
         case .unsubscribe:
             // Every effect named (the security review of 2026-11-27): an email may go from this inbox's address, and
             // Browser Use may open their page; Undo takes back the block alone.
-            "Their mail is archived, this and every later one, and Usual Mail asks them to stop: with their one-click "
-                + "link, an email sent from this inbox's address, or, when you've set a Browser Use key, Browser Use "
-                + "opening their page. Undo only unblocks them; the request still goes."
+            "Their mail is archived, now and later, and Usual Mail asks them to stop: with their one-click link, an "
+                + "email sent from this inbox's address, or, when you've set a Browser Use key, Browser Use opening "
+                + "their page. Undo only unblocks them; the request still goes."
         }
     }
 

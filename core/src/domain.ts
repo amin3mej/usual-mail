@@ -516,6 +516,11 @@ export interface ActionRecord {
   actor: Actor;
   /** One line a person can read, for example "Promotion from a shop you never open". */
   reason?: string;
+  /**
+   * Shared by the records of one call that named more than one thread (`act`), or acted on all of a sender's mail
+   * (`actOnSender`), so `undoBatch` takes them back together (docs/contract.md, "Actions and undo"). Since 0.4.0.
+   */
+  batch?: Id;
   state: ActionState;
   at: IsoTime;
   undoneAt?: IsoTime;
@@ -768,6 +773,12 @@ export interface ServerInfo {
    * status.
    */
   drafting?: boolean;
+  /**
+   * True: this server shows one sender's mail as a whole and acts on all of it (`senderMail`, `senderThreads`,
+   * `actOnSender`; docs/contract-senders.md). Since 0.4.0; a server that leaves it out is older, and an app then has no
+   * page about a sender.
+   */
+  senderMail?: boolean;
   /**
    * Whether Outlook can be connected by signing in with Microsoft here. Since 0.4.0; a server that leaves it out can't,
    * and an app then doesn't offer it.

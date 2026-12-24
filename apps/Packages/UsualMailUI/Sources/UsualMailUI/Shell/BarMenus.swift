@@ -3,14 +3,15 @@ import UsualMailKit
 
 /// The mail's menu (`…`): why it is here (with, for a mail that skipped Screening, its line and the sender's let in and
 /// block, docs/contract.md "Skipped Screening"), then answering everyone and passing it on, moving it to the feed or
-/// the paper trail, whether its sender alerts, label and remove, each with its icon.
+/// the paper trail, everything its sender sent and whether they alert, label and remove, each with its icon.
 struct MoreMenu: View {
     let mail: MailThread
     let choose: (ActionInput) -> Void
     @Environment(MailStore.self) private var store
     @Environment(\.taskRows) private var taskRows
     @Environment(\.compose) private var compose
-    /// Closes the popover, for a choice that opens the composer rather than acting on the mail.
+    @Environment(\.openSender) private var openSender
+    /// Closes the popover, for a choice that opens something rather than acting on the mail.
     @Environment(\.dismiss) private var dismiss
     @State private var paperTrail = false
     @State private var alerts = false
@@ -80,6 +81,12 @@ struct MoreMenu: View {
                 }
                 .transition(.blurReveal)
             }
+            if let openSender, let sender = SenderLink(mail) {
+                MenuRow(icon: .sender, title: sender.title) {
+                    dismiss()
+                    openSender(sender)
+                }
+            }
             if let choice = SenderAlertsChoice(mail, in: store) {
                 MenuRow(icon: .alerts, title: choice.title, trailing: alerts ? "⌃" : "⌄") {
                     withAnimation(Motion.move) { alerts.toggle() }
@@ -130,8 +137,9 @@ struct SnoozeMenu: View {
     /// On the iPhone, snooze's and more's choices as the system's menu, in its type, icons and dividers (the owner's
     /// words of 2026-11-25: "this menu does not look native"): snooze's times; or why the mail is here as the menu's
     /// title (with, for a mail that skipped Screening, its line and the sender's let in and block, docs/contract.md),
-    /// then answering it, moving it to the feed, the paper trail as a submenu (as an invoice, as a receipt), whether its
-    /// sender alerts as another, label (not yet), and remove, in red, apart. The Mac keeps its popovers (`SnoozeMenu`, `MoreMenu`).
+    /// then answering it, moving it to the feed, the paper trail as a submenu (as an invoice, as a receipt), everything
+    /// its sender sent, whether they alert as another submenu, label (not yet), and remove, in red, apart. The Mac
+    /// keeps its popovers (`SnoozeMenu`, `MoreMenu`).
     struct PhoneBarMenu: View {
         let action: BarAction
         let mail: MailThread
@@ -140,6 +148,7 @@ struct SnoozeMenu: View {
         @Environment(MailStore.self) private var store
         @Environment(\.taskRows) private var taskRows
         @Environment(\.compose) private var compose
+        @Environment(\.openSender) private var openSender
 
         /// "Add to Tasks" or "Not a task" (`TaskRules.menuChoice`).
         private var taskChoice: TaskRules.Choice? {
@@ -206,6 +215,9 @@ struct SnoozeMenu: View {
                 Text("Move to paper trail")
                 Icon.receipts.menuImage
             }
+            if let openSender, let sender = SenderLink(mail) {
+                item(sender.title, icon: .sender) { openSender(sender) }
+            }
             if let choice = SenderAlertsChoice(mail, in: store) { SenderAlertsMenu(choice: choice) }
             // Labels aren't in the server's contract yet.
             item("Label", icon: .label) {}.disabled(true)
@@ -244,6 +256,7 @@ struct MenuRow: View {
                 Text(title)
                     .font(Theme.sans(12))
                     .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
                 Spacer(minLength: 8)
                 if let trailing {
                     Text(trailing)

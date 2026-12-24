@@ -74,6 +74,11 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Many mails at once** (2026-12-24, for 0.4.0; [the contract](../contract-senders.md),
+  [server-bulk.md](server-bulk.md), [apps-bulk.md](apps-bulk.md)): picking several mails in any list, "Archive all" for
+  a section, and a page per sender with one action for everything they sent, each taken back in one step (migration
+  0035). Up to a thousand changes go to a mailbox in one request. What a mailbox refuses is said, with the reason. Tried
+  in both apps against the demo server, and on GreenMail and Dovecot; never on a real mailbox.
 - **The Mac's keys** (2026-12-24, for 0.4.0; [apps-keys.md](apps-keys.md)): going through mail with Gmail's letters, in every
   list, on an open mail and in the Feed: J and K, E, B, S, T, #, R, A, F, C, Z, Y and N in Screening, G and a letter to a
   page, ? for the list of them. Z takes back one thing after another, up to twenty. Nothing is marked until a key is used, and

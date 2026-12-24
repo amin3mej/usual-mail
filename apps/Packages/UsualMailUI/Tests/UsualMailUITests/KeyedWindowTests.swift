@@ -19,6 +19,7 @@ import UsualMailKit
         fileprivate final class Window {
             var nav = Navigation()
             @ObservationIgnored let cursor = ListCursor()
+            let picks = ListPicks()
             @ObservationIgnored let feedSeen = FeedSeen()
             @ObservationIgnored let search = SearchModel()
             /// The rows wholly in sight, of a list whose rows have `ListRowID`s; and the Inbox page's threads.
@@ -129,12 +130,13 @@ import UsualMailKit
                 }
                 .modifier(
                     KeysInWindow(
-                        nav: $window.nav, cursor: window.cursor,
+                        nav: $window.nav, cursor: window.cursor, picks: window.picks,
                         act: { action, id in
                             window.nav.back()
                             Task { await window.store.perform(action, together: [id]) }
                         }, openSearch: { window.nav.openSearch() })
                 )
+                .modifier(PicksInWindow(picks: window.picks, nav: window.nav))
                 // An offscreen window is never the key one, and the Feed marks what is read only while it is looked at.
                 .environment(\.appearsActive, true)
                 .environment(\.scenePhase, .active)

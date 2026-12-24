@@ -45,34 +45,39 @@ extension View {
         #endif
     }
 
-    /// What a swipe asks before blocking or unsubscribing (`step.asks`): the system's action sheet on the iPhone, an
-    /// alert on the Mac, where a confirmation dialog reads its cancel "OK" (seen on the Mac, 2026-12-01). Its red
-    /// button does it (`yes`); Cancel is the system's, so Escape presses it, and Return presses nothing, the red button
-    /// being destructive (the re-check of 2026-12-01 read the alert's keys: making Cancel the default took Escape
-    /// away).
-    @ViewBuilder func swipeQuestion(
+    /// What a swipe asks before blocking or unsubscribing (`step.asks`).
+    func swipeQuestion(
         _ title: String, isPresented: Binding<Bool>, presenting step: SwipeStep?,
         yes: @escaping (SwipeStep) -> Void
     ) -> some View {
+        question(
+            title, isPresented: isPresented, presenting: step, words: { $0.asks?.words ?? "" },
+            button: { $0.asks?.button ?? $0.spoken }, yes: yes)
+    }
+
+    /// The system's question before something that is much to take back, about `subject`: an action sheet on the
+    /// iPhone, an alert on the Mac, where a confirmation dialog reads its cancel "OK" (seen on the Mac, 2026-12-01).
+    /// Its red button does it (`yes`); Cancel is the system's, so Escape presses it, and Return presses nothing, the
+    /// red button being destructive (the re-check of 2026-12-01 read the alert's keys: making Cancel the default took
+    /// Escape away).
+    @ViewBuilder func question<Subject>(
+        _ title: String, isPresented: Binding<Bool>, presenting subject: Subject?,
+        words: @escaping (Subject) -> String, button: @escaping (Subject) -> String, yes: @escaping (Subject) -> Void
+    ) -> some View {
+        let actions = { (subject: Subject) in
+            Group {
+                Button(button(subject), role: .destructive) { yes(subject) }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
+        let message = { (subject: Subject) in Text(verbatim: words(subject)) }
         #if os(iOS)
             confirmationDialog(
-                title, isPresented: isPresented, titleVisibility: .visible, presenting: step,
-                actions: { Self.questionButtons($0, yes: yes) }, message: { Self.questionWords($0) })
+                title, isPresented: isPresented, titleVisibility: .visible, presenting: subject, actions: actions,
+                message: message)
         #else
-            alert(
-                title, isPresented: isPresented, presenting: step, actions: { Self.questionButtons($0, yes: yes) },
-                message: { Self.questionWords($0) })
+            alert(title, isPresented: isPresented, presenting: subject, actions: actions, message: message)
         #endif
-    }
-
-    @ViewBuilder private static func questionButtons(_ step: SwipeStep, yes: @escaping (SwipeStep) -> Void) -> some View
-    {
-        Button(step.asks?.button ?? step.spoken, role: .destructive) { yes(step) }
-        Button("Cancel", role: .cancel) {}
-    }
-
-    private static func questionWords(_ step: SwipeStep) -> some View {
-        Text(verbatim: step.asks?.words ?? "")
     }
 }
 
@@ -121,6 +126,7 @@ struct SwipeRow: ViewModifier {
     @AppStorage private var left: SwipeAction
     @AppStorage private var right: SwipeAction
     @Environment(MailStore.self) private var store
+    @Environment(\.listPicks) private var picks
     @State private var own = SwipeModel()
 
     init(list: SwipeList, threads: [MailThread], shared: SwipeModel?, part: SwipePart) {
@@ -148,7 +154,9 @@ struct SwipeRow: ViewModifier {
         let stepFor = { (action: SwipeAction) in
             (action == .unsubscribe && !store.serverUnsubscribes ? .block : action).step(for: threads, now: now)
         }
-        let steps = (left: stepFor(left), right: stepFor(right))
+        // While rows are picked, what happens to them is chosen in the bar.
+        let rests = picks?.isPicking == true
+        let steps = (left: rests ? nil : stepFor(left), right: rests ? nil : stepFor(right))
         let step = { (side: SwipeDrag.Side?) in side == .left ? steps.left : side == .right ? steps.right : nil }
         let offset = model.offset
         let shown = step(SwipeDrag.side(of: offset))

@@ -121,6 +121,58 @@ describe("letting a blocked sender in by address", () => {
   });
 });
 
+describe("blocking a sender by address", () => {
+  const address = DEALS.email.toLowerCase();
+
+  test("does what block_sender on their newest thread does: every thread of theirs is done, and it can be undone", async () => {
+    const first = await t.receive(inbox, { from: DEALS, subject: "Sale" });
+    await t.tick(HOUR);
+    const newest = await t.receive(inbox, { from: DEALS, subject: "Sale extended" });
+    const result = await t.server.blockSender(t.person, { inboxId: inbox.id, address: "DEALS@brightbuy.example" });
+    const [record, ...others] = result.records;
+    assert.deepEqual([record!.action, record!.actor, record!.state, record!.undoable, record!.threadId, others], [{ kind: "block_sender" }, t.person.actor, "applied", true, newest.id, []]);
+    assert.deepEqual(result.threads.map((thread) => [thread.id, thread.done]).sort(), [[first.id, true], [newest.id, true]].sort());
+    assert.deepEqual((await blocked()).map((item) => item.address), [address]);
+    assert.deepEqual((await t.server.blockSender(t.person, { inboxId: inbox.id, address })).records, [], "blocked already: nothing to do, no record");
+
+    await t.server.undo(t.person, record!.id);
+    assert.deepEqual(await blocked(), []);
+    assert.equal((await t.server.thread(t.person, first.id)).thread.done, false);
+
+    // Their newest gone from the mailbox, it is recorded on the one before.
+    const mailbox = t.mailboxes.get(inbox.address)!;
+    mailbox.remove(mailbox.messages().find((message) => message.subject === "Sale extended")!.ref);
+    await t.sync(inbox);
+    assert.deepEqual((await t.server.blockSender(t.person, { inboxId: inbox.id, address })).records.map((r) => r.threadId), [first.id]);
+  });
+
+  test("with all of their mail deleted, they are blocked without a record, and what comes later arrives done", async () => {
+    const only = await t.receive(inbox, { from: DEALS, subject: "Sale" });
+    await t.server.act(t.person, { threadIds: [only.id], action: { kind: "trash" } });
+    const heard = listen(t);
+    const result = await t.server.blockSender(t.person, { inboxId: inbox.id, address });
+    heard.stop();
+    assert.deepEqual([result.records, result.threads], [[], []]);
+    assert.deepEqual((await blocked()).map((item) => item.address), [address]);
+    assert.deepEqual(changes(heard.events).map((event) => [event.address, event.blocked]), [[address, true]]);
+    const since = (await blocked())[0]!.blockedAt;
+    await t.tick(HOUR);
+    await t.server.blockSender(t.person, { inboxId: inbox.id, address });
+    assert.equal((await blocked())[0]!.blockedAt, since, "blocked again, they are blocked since the first time");
+    assert.equal((await t.receive(inbox, { from: DEALS, subject: "Again" })).done, true);
+    await t.server.allowSender(t.person, { inboxId: inbox.id, address });
+    assert.deepEqual(await blocked(), []);
+  });
+
+  test("is a person's, for an inbox there is and an address", async () => {
+    const agent = await t.agent([inbox.id]);
+    await assert.rejects(t.server.blockSender(agent.caller, { inboxId: inbox.id, address }), { code: "needs_person" });
+    await assert.rejects(t.server.blockSender(t.person, { inboxId: "inb_missing", address }), { code: "not_found" });
+    await assert.rejects(t.server.blockSender(t.person, { inboxId: inbox.id, address: "not an address" }), { code: "invalid" });
+    assert.deepEqual(await blocked(), []);
+  });
+});
+
 describe("sender.changed", () => {
   test("tells people's devices when a sender is blocked or let in again, by any way, and when blocked mail arrives; never an agent", async () => {
     const agent = await t.agent([inbox.id]);

@@ -223,7 +223,7 @@ async function finish(ctx: Ctx, draft: DraftRow, outcome: { error: unknown } | {
   await ctx.db.insert(sentMessageIds).values({ inboxId: draft.inboxId, messageId: outcome.key, sentAt: ctx.now() }).onConflictDoNothing();
   // The inbox wrote to them: they are let in, and their screened threads go where they belong.
   const unscreened = await markKnown(ctx, draft.inboxId, [...draft.to, ...draft.cc, ...draft.bcc].map((a) => a.email));
-  if (unscreened.length) ctx.hooks.writeBack({ inboxId: draft.inboxId, threadIds: unscreened, recordIds: [] });
+  if (unscreened.length) ctx.hooks.writeBack({ inboxId: draft.inboxId, threadIds: unscreened });
   const result = await announce(ctx, done);
   if (done.note === null) {
     await runBatch(ctx, draftDeletions(ctx, [draft.id]));

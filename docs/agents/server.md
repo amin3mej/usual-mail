@@ -150,8 +150,11 @@ src/ai/              the server's AI
                      (server-tasks.md)
   runner.ts          the queue: new mail first, then history; the screening gate let go when the AI can't answer
 src/service/         MailServer and the service logic, one file per area
-  act.ts             act, undo, approve, reject, decide: each answers with an ActResult
-  actions.ts         the action engine: trust, silence, proposals, commit, undo, approve, refusals at the provider
+  act.ts             act, undo, approve, reject, decide: each answers with an ActResult; undoBatch (server-bulk.md)
+  actions.ts         the action engine: trust, silence, proposals, commit, undo, approve, for one thread or many
+  refusals.ts        what the provider refused, put back: a failed record, a refused undo
+  turns.ts           long work a hundred threads at a time, other calls answered in between
+  sender-mail.ts     one sender's mail: how much, its threads, one action for all of it
   records.ts         adding and changing action records (versions, events, retiring undo, notes)
   first-sync.ts      the first sync's window: GET and PATCH /v1/first-sync
   state.ts           ThreadState, which parts each action touches, pure state changes
@@ -193,7 +196,8 @@ src/pictures/        pictures from the web, host-neutral
   refused.ts         PictureRefused, the one error a picture source throws
   rules.ts, kept.ts  what both hosts' fetchers and caches share: special ranges, limits, headers, ports; the cache's
                      caps and retries, the blank picture, checkedPicture
-src/sync/            the sync engine, batches (ingest, identity, rows, placement, sorting), write-back, come back; fit.ts:
+src/sync/            the sync engine, batches (ingest, identity, rows, placement, sorting), write-back (writeback.ts: what to
+                     ask and storing the answers; writebacks.ts: what waits, one run for all of it), come back; fit.ts:
                      a message made to fit a host's stored size (HostLimits.storedMessageBytes; Node: no limit);
                      progress.ts: how far a first sync has got (Inbox.firstSync); health.ts, watch.ts, status.ts:
                      when an inbox needs attention and why (Inbox.statusReason); let-in.ts: a person's own senders
@@ -223,6 +227,7 @@ src/demo/pdf.ts      the sample's attachments as one-page PDFs of the sizes the 
 src/demo/answers.ts  made-up people who answer a mail after eight seconds (server-alerts.md)
 src/demo/owed.ts     the sample's mail moved so that both lists of answers owed hold some on any weekday
 src/demo/drafts.ts   the answers demo mode gives when asked for a draft
+src/demo/issues.ts   a newsletter's 90 earlier issues, so one sender has a long history to act on at once
 src/testing/         MemoryMailbox and MemoryProvider, ManualClock (clock and scheduler)
 src/client-address.ts  client addresses on both hosts: the keys a client counts under (IPv6 by /64 and /48), trusted
                      proxies' ranges (private, cloudflare, no /0) and the right-most-untrusted X-Forwarded-For rule
@@ -486,21 +491,21 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   silent only in an `act_silently` inbox, as before. Agents and agents' rules stay under trust.
 - **Blocked senders** (2026-11-20, the owner's Settings tab; contract.md, "Blocked senders"). `senders.ts`:
   `listSenders` (person only, `SendersQuerySchema`: the lists' query plus `state`, only `blocked`) pages the `senders`
-  rows with status `blocked`, newest `updated_at` first (whole second, then `inbox_id || ' ' || email`, descending;
-  the usual cursor). `blockedItems` builds a page's items with, per inbox on the page, one read of the stored messages
-  from those addresses (`lower(json_extract(from_address, '$.email'))`, not outgoing; From and date only) and one of
-  the inbox's applied `block_sender` records joined to their threads: `blockedAt` is the row's `updated_at`,
-  `blockedBy` the newest such record's actor (matched by the record's `before.sender.email`, else its thread's
-  `sender`, which is how demo mode's seeded records match), `messagesSinceBlocked` the messages dated after
-  `updated_at`, `name` and `lastMessageAt` from the newest. No counter column and no migration: a query is enough at
-  these sizes (a handful of blocked senders; a scan of one inbox's message heads per page). `allowSender` (`act.ts`,
-  `AllowSenderSchema`, `senderAddress`): person only, under the lock, `perform` with `allow_sender` on the sender's
-  newest thread not trashed or removed; none left: `setSender(…, "known")` and no record. `sender.changed`:
+  rows with status `blocked`, newest `updated_at` first (whole second, then `inbox_id || ' ' || email`, descending; the
+  usual cursor). `blockedItems` builds a page's items with, per inbox on the page, one read of the stored messages from
+  those addresses (`lower(json_extract(from_address, '$.email'))`, not outgoing; From and date only) and one of the
+  inbox's applied `block_sender` records joined to their threads: `blockedAt` is the row's `updated_at`, `blockedBy` the
+  newest such record's actor (matched by the record's `before.sender.email`, else its thread's `sender`, which is how
+  demo mode's seeded records match), `messagesSinceBlocked` the messages dated after `updated_at`, `name` and
+  `lastMessageAt` from the newest. No counter column and no migration: a query is enough at these sizes (a handful of
+  blocked senders; a scan of one inbox's message heads per page). `allowSender` and, since 0.4.0, `blockSender`
+  (`act.ts`, `decideSender`, `SenderRefSchema`, `senderAddress`): person only, under the lock, `perform` with that
+  action on the sender's newest thread not trashed or removed; none left: `setSender` and no record. `sender.changed`:
   `senderChanged` emits the sender as they are now; `commit` calls it after the record exists when a block began or
-  ended, `setSender` (used by `restoreSender` and `failUndo`) when it changed that, and `ingest` once per batch for
-  each blocked address new incoming mail came from (`blockedMailArrived`). `#mayHear`: people who can see the inbox.
-  Demo mode seeds the sample's `blockedSenders` as blocked rows since their `blockedAt`. Tests: `senders` (6), a REST
-  case, the demo's list.
+  ended, `setSender` (used by `restoreSender` and `failUndo`) when it changed that, and `ingest` once per batch for each
+  blocked address new incoming mail came from (`blockedMailArrived`). `#mayHear`: people who can see the inbox. Demo
+  mode seeds the sample's `blockedSenders` as blocked rows since their `blockedAt`. Tests: `senders` (6), a REST case,
+  the demo's list.
 - **Letting senders in.** `allow_sender`; the inbox sending them mail (synced Sent mail, a draft sent through the
   server); the first sync's history (not senders of threads filed under Screening there, and history never lifts a
   filing under Screening); writing into a thread that isn't screened. A sender let in for the first time stops being
@@ -509,6 +514,7 @@ rules that let another inbox's address and a colleague at the inbox's own domain
 - **Writing and sending** (0.4.0): [server-sending.md](server-sending.md).
 - **Alerts** (0.4.0): [server-alerts.md](server-alerts.md), with what demo mode does so that one can be tried.
 - **Answers owed** (0.4.0): [server-answers.md](server-answers.md).
+- **Many mails at once, and one sender's mail** (0.4.0): [server-bulk.md](server-bulk.md), with how writing back works.
 - **Drafted answers** (0.4.0): [server-drafting.md](server-drafting.md).
 - **Signing in with Microsoft** (0.4.0): [server-microsoft.md](server-microsoft.md).
 - **Which stored message new mail is** (`src/sync/identity.ts`, 2026-11-18, after the pictures' third review; on IMAP

@@ -10,7 +10,8 @@ import UsualMailKit
 /// happened when it didn't help (`SearchAskNote`), offering the AI settings when the AI isn't set up.
 ///
 /// Keys (`SearchKeys`): the arrows move the selection through the rows, Enter opens the selected row (or the first
-/// thread), Esc clears the field and the filters, and a second Esc leaves, back to the stack it opened over, as it was.
+/// thread), Esc lets picked mails go, then clears the field and the filters, and then leaves, back to the stack it
+/// opened over, as it was.
 /// They are the window's key equivalents, so they work while the field has the focus; the page's back capsule then
 /// leaves only on a click (`TopBar`).
 struct SearchView: View {
@@ -27,6 +28,7 @@ struct SearchView: View {
     /// Told the mails found, so the keys go from one read here to the next (`ListCursor`). The page's own keys choose
     /// among the results.
     @Environment(\.listCursor) private var cursor
+    @Environment(\.listPicks) private var picks
     @FocusState private var fieldFocused: Bool
     @State private var keys = SearchKeys()
 
@@ -55,7 +57,15 @@ struct SearchView: View {
         .onChange(of: focusRequest) { fieldFocused = true }
         .onChange(of: rows) { _, rows in keys.keep(in: rows) }
         .onChange(of: model.hits.map(\.id), initial: true) { _, ids in
-            cursor?.show(ids.map { .init($0, id: .row($0)) }, in: ScrollPlaces.Key(place: .search, inbox: nil))
+            let rows = ids.map { ListCursor.Row($0, id: .row($0)) }
+            let list = ScrollPlaces.Key(place: .search, inbox: nil)
+            cursor?.show(rows, in: list)
+            let model = model
+            picks?.show(rows, in: list) { id in
+                model.hits.first { $0.id == id }?.thread
+            } acted: {
+                model.refresh()
+            }
         }
     }
 
@@ -129,6 +139,7 @@ struct SearchView: View {
                                 // The undo strip says what happened; the results are asked again to show it.
                                 model.refresh()
                             }
+                            .chosenGround(.row(hit.id), reaches: 0, keys: false)
                             .id(SearchRow.thread(hit.id))
                             .onAppear { if hit.id == model.hits.last?.id { model.loadMore() } }
                         }
@@ -147,6 +158,7 @@ struct SearchView: View {
                         RemoteSearchSection(model: model, dates: dates, selected: keys.selected, open: open)
                     }
                 }
+                .picksByDragging()
                 .padding(.horizontal, Theme.pageInset)
                 .padding(.bottom, 16)
             }
@@ -205,6 +217,7 @@ struct SearchView: View {
     }
 
     private func escape() {
+        if picks?.clear() == true { return }
         switch SearchKeys.escape(hasQuery: model.hasQuery) {
         case .clear:
             keys.selected = nil

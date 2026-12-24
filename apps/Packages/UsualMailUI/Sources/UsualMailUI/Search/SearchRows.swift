@@ -16,13 +16,16 @@ struct SearchHitRow: View {
     let open: () -> Void
     /// After a choice from the row's menu is done (the menu does it, `rowMenu`): search asks its results again.
     let acted: () -> Void
+    private let press = PressesRow()
 
     var body: some View {
         let thread = hit.thread
         let row = AllMailRow(thread, inbox: inbox, dates: dates)
         let weight: UsualFontWeight = row.strong ? .semibold : .regular
         let place = SearchWords.place(of: thread, now: now)
-        Button(action: open) {
+        Button {
+            press(open)
+        } label: {
             MailLine {
                 Avatar(name: row.avatarName, key: row.avatarKey, avatar: row.avatar)
             } sender: {
@@ -44,6 +47,9 @@ struct SearchHitRow: View {
             .searchRow(selected: selected)
         }
         .buttonStyle(PlainControlStyle())
+        #if os(macOS)
+            .pickMark(top: SearchRowLayout.margin)
+        #endif
         .rowMenu(for: thread, now: now, open: open, acted: acted)
         .mailDraggable([thread.id], name: row.sender, subject: row.subject)
         .accessibilityElement(children: .combine)
@@ -52,6 +58,10 @@ struct SearchHitRow: View {
                 separator: ". ")
         )
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .pickAction()
+        #if os(iOS)
+            .pickMark(top: SearchRowLayout.margin)
+        #endif
     }
 
     /// The subject (matched words strong) in ink, then " — " and the excerpt (matched words strong) in the secondary
@@ -212,6 +222,11 @@ private struct SearchTrailing: View {
     }
 }
 
+enum SearchRowLayout {
+    /// How far a row's words and picture are from its top and its foot, as the classic inbox's.
+    static let margin: CGFloat = 8
+}
+
 extension View {
     /// A search row's highlight: the pointer's soft one (`rowHover`), or a firmer one while the arrows select it, with
     /// the classic inbox's spacing.
@@ -222,7 +237,7 @@ extension View {
                     .fill(Color.black.opacity(selected ? 0.06 : 0))
                     .padding(-8)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, SearchRowLayout.margin)
             .contentShape(Rectangle())
     }
 }

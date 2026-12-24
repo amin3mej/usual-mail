@@ -239,6 +239,10 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   under it. A plain pan, not `UIScreenEdgePanGestureRecognizer`, whose start the simulator's injected touches never
   made. Seen in the simulator on the sample: a short slow pull stayed, a long one went back to Home with the list
   where it was, no flash; tapping a mail and the back button work as before.
+- **Several mails at once** (2026-12-24; [apps-bulk.md](apps-bulk.md)): a tap on a sender's picture picks the mail, and
+  pressing one and dragging picks every row the finger passes. While any is picked, the tabs' place holds how many, the
+  buttons for them and the x that ends it; a tap on a row picks, and swipes rest. A sender's page lies over the list or
+  the mail it was opened from, and a swipe in from the left edge goes back from it too (`SwipesBack`).
 - **Pulling a list down checks for new mail** (owner's words of 2026-11-26, "Add pull down to reload on iphone"):
   Home, Screening, Feed, Notifications, Receipts, the Inbox page, To reply, Pinned and Snoozed (`checksForMail` in
   `Pages`, a `refreshable`; not a mail, search or Settings). It asks the server to sync the profile's inbox, or every

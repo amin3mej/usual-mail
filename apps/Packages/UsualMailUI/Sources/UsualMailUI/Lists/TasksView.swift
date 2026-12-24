@@ -83,6 +83,7 @@ private struct TaskList: View {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(Theme.page)
             .animation(Motion.move, value: sections.rows.map(\.threadIDs))
         }

@@ -1,12 +1,13 @@
 /**
  * IMAP scenarios that need a second client, written once and run against every test server: changes
- * another mail app makes (flags, moves, deleted folders, UIDVALIDITY resets) and the `since` window.
+ * another mail app makes (flags, moves, deleted folders, UIDVALIDITY resets), the `since` window, and hundreds of
+ * changes in one `apply`.
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { ImapFlow } from "imapflow";
-import type { MailProvider, ProviderMessage } from "@usualmail/core";
-import { plainMessage, syncAll, type ContractHarness, type SyncResult } from "../../src/testing/index.ts";
+import type { MailProvider, ProviderMessage, ProviderOp } from "@usualmail/core";
+import { applyTracked, plainMessage, syncAll, type ContractHarness, type SyncResult } from "../../src/testing/index.ts";
 import { decodeRef } from "../../src/imap/cursor.ts";
 
 export interface ImapTestHarness extends ContractHarness {
@@ -241,6 +242,80 @@ export function externalChangeScenarios(name: string, makeHarness: (options?: { 
         for (const provider of opened) await provider.close();
         await h.close();
       }
+    });
+  });
+}
+
+/**
+ * More messages in one `apply` than one command names, as when a whole sender's mail is archived: on every server each
+ * ends up where its own op says, under the ref its own answer gave.
+ */
+export function manyChangesScenarios(name: string, makeHarness: () => Promise<ImapTestHarness>): void {
+  describe(`${name}: many changes at once`, () => {
+    /** A mailbox with `count` mails in INBOX, synced. `ask` applies an op to each and checks what came of it. */
+    async function withMails(count: number, work: (at: {
+      h: ImapTestHarness; state: () => SyncResult; ids: string[]; refs: () => string[];
+      ask: (what: string, opFor: (ref: string, index: number) => ProviderOp) => Promise<void>;
+    }) => Promise<void>): Promise<void> {
+      const h = await makeHarness();
+      try {
+        const mails = Array.from({ length: count }, (_, i) => plainMessage({ from: "Fernhill <deals@fernhill.example>", to: h.address, subject: `Offer ${i}` }));
+        await withOtherApp(h.login, async (client) => {
+          for (const mail of mails) await client.append("INBOX", mail.raw);
+        });
+        let state = await syncAll(h.provider, null);
+        const ids = mails.map((mail) => mail.messageId);
+        const refs = () => {
+          const byId = new Map([...state.view.values()].map((message) => [message.messageId, message.ref]));
+          return ids.map((id) => byId.get(id)!);
+        };
+        const held = (result: SyncResult) => [...result.view.values()].map(({ messageId, ref, seen, placement }) => ({ messageId, ref, seen, placement })).sort((a, b) => ids.indexOf(a.messageId!) - ids.indexOf(b.messageId!));
+        await work({ h, state: () => state, ids, refs, ask: async (what, opFor) => {
+          const results = await applyTracked(h.provider, state, refs().map(opFor));
+          assert.deepEqual(results.filter((result) => !result.ok), [], what);
+          state = await syncAll(h.provider, state);
+          assert.deepEqual([state.upserted, state.unknownChanged], [[], []], `${what}: nothing is fetched again`);
+          const other = h.reopen!({});
+          try {
+            assert.deepEqual(held(state), held(await syncAll(other, null)), `${what}: as someone finds it who starts from nothing`);
+          } finally {
+            await other.close();
+          }
+        } });
+      } finally {
+        await h.close();
+      }
+    }
+
+    it("flags, files, trashes and restores them, each under its own new ref", async () => {
+      await withMails(105, async ({ h, refs, ask }) => {
+        const keywords = h.supports?.keywords !== false;
+        await ask("read", (ref) => ({ op: "seen", ref, seen: true }));
+        await ask("every third unread", (ref, i) => ({ op: "seen", ref, seen: i % 3 > 0 }));
+        await ask("filed, some with a stack", (ref, i) => ({
+          op: "place", ref, inInbox: false, category: i % 2 ? "newsletter" : null, screened: false, ...(keywords && i % 5 === 0 && { stack: "reply_later" }),
+        }));
+        assert.equal(new Set(refs().map(folderOf)).size, 2);
+        await ask("trashed", (ref) => ({ op: "trash", ref }));
+        assert.equal(new Set(refs().map(folderOf)).size, 1);
+        await ask("restored", (ref) => ({ op: "untrash", ref, inInbox: true, category: null, screened: false }));
+        assert.deepEqual(new Set(refs().map(folderOf)), new Set(["INBOX"]));
+      });
+    });
+
+    it("one another app deleted meanwhile gets no new ref and is gone after the next sync, and the others go on", async () => {
+      await withMails(9, async ({ h, state, ids, refs }) => {
+        const before = refs();
+        await h.removeExternally!(ids[4]!);
+        const results = await applyTracked(h.provider, state(), before.map((ref) => ({ op: "place", ref, inInbox: false, category: null, screened: false })));
+        const { ok, ref, error } = results[4]!;
+        // A session that has the folder open may not have heard yet (Dovecot): the message counts as moved, without a new place.
+        assert.ok(ok ? ref === undefined : /Sync again/.test(error!), JSON.stringify(results[4]));
+        assert.equal(new Set(results.flatMap((result) => result.ref ?? [])).size, 8);
+        const next = await syncAll(h.provider, state());
+        assert.ok(next.removed.includes(before[4]!));
+        assert.deepEqual([...next.view.keys()].sort(), results.flatMap((result) => result.ref ?? []).sort());
+      });
     });
   });
 }

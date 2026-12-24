@@ -26,7 +26,7 @@ struct KeysPanelTests {
 
         @Test func theTimesFitItToo() throws {
             let mail = try #require(Self.sample.threads.first { $0.id == "thr_9" })
-            let size = size(.snooze(.init(mail, on: .open(mail.id), now: Self.sample.now)))
+            let size = size(.snooze(.init(PickedMails([mail]), on: .open(mail.id), now: Self.sample.now)))
             #expect(size.width >= SnoozeMenu.minWidth && size.width <= 500 && size.height <= 300, "\(size)")
         }
     #endif

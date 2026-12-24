@@ -129,6 +129,44 @@ describe("undo_action", () => {
     assert.equal((undone.structured!.records as Array<Record<string, unknown>>)[0]!.state, "undone");
   });
 
+  it("takes back everything one call did, by the batch its records share", async () => {
+    const one = await call(client, "act_on_threads", { threadIds: ["thr_1"], action: "read", reason: "r" });
+    assert.equal(records(one.data)[0]!.batch, undefined, "one thread is no batch");
+    const three = await call(client, "act_on_threads", { threadIds: ["thr_1", "thr_2", "thr_4"], action: "done", reason: "r" });
+    const batches = new Set(records(three.data).map((record) => record.batch));
+    assert.equal(batches.size, 1);
+    const [batch] = [...batches];
+    assert.match(String(batch), /^bat_/);
+    assert.match(three.next, /by their batch/);
+
+    // What something changed since stays, by name.
+    service.actions.find((record) => record.batch === batch && record.threadId === "thr_2")!.undoable = false;
+    const undone = await call(client, "undo_action", { batch });
+    assert.deepEqual(service.callsTo("undoBatch").at(-1)!.args, [batch]);
+    assert.equal(service.callsTo("undo").length, 0);
+    assert.equal(undone.lead, "Undone: 2 actions taken back. 1 thread stays as it is.");
+    assert.deepEqual(undone.data, [{ batch, undone: 2, left: ["thr_2"] }]);
+    assert.equal(undone.structured, undefined, "no view reads it, so a host shows the text");
+  });
+
+  it("says a batch in Handled too", async () => {
+    await call(client, "act_on_threads", { threadIds: ["thr_1", "thr_2"], action: "done", reason: "r" });
+    const handled = await call(client, "list_handled", {});
+    const [first, second] = handled.data.map(item);
+    assert.match(String(first!.batch), /^bat_/);
+    assert.equal(first!.batch, second!.batch);
+    assert.equal("batch" in item(handled.data.at(-1)), false, "nothing where there is none");
+  });
+
+  it("wants an action or a batch, one of the two, before the service", async () => {
+    for (const args of [{}, { actionId: "act_1", batch: "bat_1" }]) {
+      const result = await call(client, "undo_action", args);
+      assert.equal(result.isError, true, JSON.stringify(args));
+      assert.equal(item(result.data[0]).error, "invalid");
+    }
+    assert.equal(service.callsTo("undo").length + service.callsTo("undoBatch").length, 0);
+  });
+
   it("explains needs_person when an agent may not undo", async () => {
     const proposal = await call(client, "act_on_threads", { threadIds: ["thr_6"], action: "done", reason: "r" });
     const result = await call(client, "undo_action", { actionId: records(proposal.data)[0]!.actionId });

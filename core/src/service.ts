@@ -52,6 +52,7 @@ import type { GoogleClientInput, GoogleClientSaved } from "./google-client.ts";
 import type { GoogleSetup } from "./google-setup.ts";
 import type { MicrosoftSignIn, MicrosoftSignInFinish, MicrosoftSignInInput, MicrosoftSignInStart } from "./microsoft.ts";
 import type { RemoteSearchResult, SearchAskInput, SearchAskResult, SearchQuery, SearchResult } from "./search.ts";
+import type { SenderActInput, SenderActResult, SenderMail, SenderRef, SenderThreadsQuery, UndoBatchResult } from "./senders.ts";
 import type { Draft, DraftFile, DraftFileInput, DraftInput, InboxSendingPatch, PeopleQuery, Person, SendInput } from "./sending.ts";
 
 /** Who is calling. Built by the server from the caller's token. */
@@ -368,9 +369,28 @@ export interface MailService {
    */
   unsubscribe(caller: Caller, threadId: Id): Promise<Unsubscribe>;
 
+  // One sender's mail as a whole (docs/contract-senders.md). Person only.
+  /** How much a sender has sent an inbox, and how they stand with it. An address it never heard from has none. */
+  senderMail(caller: Caller, input: SenderRef): Promise<SenderMail>;
+  /** The threads a sender began, done and screened ones included, trashed ones not, newest first. */
+  senderThreads(caller: Caller, query: SenderThreadsQuery): Promise<Page<Thread>>;
+  /**
+   * One action on every thread a sender began that it would change: each gets a record, all with one `batch`. It answers
+   * once all are done, with how many. `invalid` for an action that isn't one of `SENDER_ACTIONS`.
+   */
+  actOnSender(caller: Caller, input: SenderActInput): Promise<SenderActResult>;
+  /** Blocks a sender by address, as `allowSender` lets one in: `block_sender` on their newest thread, when one is left. */
+  blockSender(caller: Caller, input: SenderRef): Promise<ActResult>;
+
   // Actions.
   act(caller: Caller, input: ActInput): Promise<ActResult>;
   undo(caller: Caller, actionId: Id): Promise<ActResult>;
+  /**
+   * Takes back what is left of a batch (`ActionRecord.batch`): each of its actions that can still be undone. The rest
+   * stay as they are, their threads named in `left`. `not_found` for a batch the caller may not see all of;
+   * `needs_person` when it holds an action the caller may not undo, and then none is.
+   */
+  undoBatch(caller: Caller, batch: Id): Promise<UndoBatchResult>;
   /** Person only: apply proposals. All of them or none. */
   approve(caller: Caller, actionIds: Id[]): Promise<ActResult>;
   /** Person only: turn proposals down. */

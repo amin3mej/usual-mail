@@ -3,14 +3,20 @@ import UsualMailKit
 
 /// A mail row's right-click menu (owner's request of 2026-11-18: "add a menu on right click, to put some quick actions
 /// there"), on the rows of Home, Receipts, Notifications, To reply, Pinned, Snoozed and the Inbox page, and on Feed's
-/// post headers, in groups: open; read or unread; archive; reply later, pin and snooze, in the mail page's words
-/// (`BarAction`), with the way back for a mail already there; move to another category, and what its sender alerts for;
-/// "No reply needed" on a mail whose answer is owed; then block the sender and move to the trash. Each choice is the person's own action, so the undo strip says what happened. On a notification
-/// group's row the choices act on every thread in the group, and read or unread follows the group (`unread`).
+/// post headers, in groups: open, pick it, to do one thing to several, and everything its sender sent; read or unread;
+/// archive; reply later, pin and snooze, in the mail page's words (`BarAction`), with the way back for a mail already
+/// there; move to another category, and what its sender alerts for; "No reply needed" on a mail whose answer is owed;
+/// then block the sender and move to the trash. Each choice is the person's own action, so the undo strip says what
+/// happened. On a notification group's row the choices act on every thread in the group, and read or unread follows the
+/// group (`unread`). On a row picked with others it is the menu of all of them (`PickedMails`).
 enum RowMenu {
     enum Item: Hashable {
         /// Opens the mail, as a click does.
         case open
+        /// Picks the row, or lets it go (`ListPicks`).
+        case select(picked: Bool)
+        /// Everything its sender sent (`SenderPageView`).
+        case sender(SenderLink)
         case act(String, ActionInput, destructive: Bool = false)
         /// One of several choices with the current one ticked; choosing the current one does nothing.
         case pick(String, ActionInput, current: Bool)
@@ -33,9 +39,11 @@ enum RowMenu {
     /// to change its time.
     /// On a server with Tasks (`tasks`), "Add to Tasks" or "Not a task" as the mail page's menu offers them, by the
     /// Tasks rows (`index`, `TaskRules.menuChoice`). `alerts`, on a server that raises them, is its sender's choice.
+    /// `picked`, where rows can be picked, is whether this one is; `sender`, where senders have pages, whose it opens.
     static func items(
         for thread: MailThread, unread: Bool? = nil, now: Date, calendar: Calendar = .current, tasks: Bool = false,
-        index: TaskRowIndex = TaskRowIndex(), alerts: SenderAlertsChoice? = nil
+        index: TaskRowIndex = TaskRowIndex(), alerts: SenderAlertsChoice? = nil, picked: Bool? = nil,
+        sender: SenderLink? = nil
     ) -> [Item] {
         let read: Item = (unread ?? thread.unread) ? .act("Mark as read", .read) : .act("Mark as unread", .unread)
         // Reply later and pin as the mail page's buttons say them: "Remove from To reply" and "Unpin" for a mail
@@ -63,7 +71,7 @@ enum RowMenu {
             choice.map { [$0 == .add ? .act("Add to Tasks", .task()) : .act("Not a task", .notTask)] } ?? []
         let owed: [Item] = thread.answerOwedBy == nil ? [] : [.act(OwedWords.settled, .noAnswer)]
         let groups: [[Item]] = [
-            [.open],
+            [.open] + (picked.map { [.select(picked: $0)] } ?? []) + (sender.map { [.sender($0)] } ?? []),
             [read],
             [.act(archive.title, archive.input ?? .done)],
             later,
@@ -103,18 +111,31 @@ private struct RowMenuContent: View {
     let acted: (() -> Void)?
     @Environment(MailStore.self) private var store
     @Environment(\.taskRows) private var taskRows
+    @Environment(\.listPicks) private var picks
+    @Environment(\.pickedRow) private var row
+    @Environment(\.openSender) private var openSender
 
     var body: some View {
-        RowMenuItems(
-            items: RowMenu.items(
-                for: thread, unread: unread, now: now, tasks: store.hasTasks, index: taskRows,
-                alerts: SenderAlertsChoice(thread, in: store)),
-            open: open
-        ) { action in
-            let ids = RowMenu.targets(of: action, for: thread, threads: threads, index: taskRows)
-            Task {
-                await store.perform(action, together: ids)
-                acted?()
+        if let picks, let row, picks.holds(row), picks.picked.count > 1 {
+            Section(PicksBar.words(picks.picked.count, compact: false)) {
+                RowMenuItems(
+                    items: RowMenu.items(
+                        for: PickedMails(picks.mails(in: store)), now: now, tasks: store.hasTasks, index: taskRows)
+                ) { picks.act($0, in: store, index: taskRows) }
+            }
+        } else {
+            RowMenuItems(
+                items: RowMenu.items(
+                    for: thread, unread: unread, now: now, tasks: store.hasTasks, index: taskRows,
+                    alerts: SenderAlertsChoice(thread, in: store), picked: row.flatMap { picks?.holds($0) },
+                    sender: openSender == nil ? nil : SenderLink(thread)),
+                open: open, select: { if let row { picks?.toggle(row) } }, openSender: { openSender?($0) }
+            ) { action in
+                let ids = RowMenu.targets(of: action, for: thread, threads: threads, index: taskRows)
+                Task {
+                    await store.perform(action, together: ids)
+                    acted?()
+                }
             }
         }
     }
@@ -123,7 +144,9 @@ private struct RowMenuContent: View {
 /// The menu's items as a macOS menu: buttons, ticks for the current choice, submenus and separators.
 struct RowMenuItems: View {
     let items: [RowMenu.Item]
-    let open: () -> Void
+    var open: () -> Void = {}
+    var select: () -> Void = {}
+    var openSender: (SenderLink) -> Void = { _ in }
     let act: (ActionInput) -> Void
 
     var body: some View {
@@ -131,12 +154,16 @@ struct RowMenuItems: View {
             switch item {
             case .open:
                 Button("Open", action: open)
+            case .select(let picked):
+                Button(picked ? "Deselect" : "Select", action: select)
+            case .sender(let sender):
+                Button(sender.title) { openSender(sender) }
             case .act(let title, let input, let destructive):
                 Button(title, role: destructive ? .destructive : nil) { act(input) }
             case .pick(let title, let input, let current):
                 Toggle(title, isOn: Binding(get: { current }, set: { _ in if !current { act(input) } }))
             case .menu(let title, let inner):
-                Menu(title) { RowMenuItems(items: inner, open: open, act: act) }
+                Menu(title) { RowMenuItems(items: inner, act: act) }
             case .alerts(let choice):
                 SenderAlertsMenu(choice: choice)
             case .divider:

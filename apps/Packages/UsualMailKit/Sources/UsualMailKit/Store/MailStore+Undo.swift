@@ -8,8 +8,9 @@ struct OwnAction {
     /// Its turn among everything the person asked for, mails sent among them (`MailStore.nextAsk`).
     let order: Int
     let recent: RecentAction
-
-    var recordIDs: [String] { recent.records.map(\.id) }
+    /// Where the mails this device showed were, by thread, when it was all of a sender's mail. Any other action's are
+    /// kept by record (`MailStore.undoSnapshots`).
+    var before: [String: ThreadPlacement] = [:]
 }
 
 /// What came of taking an action back, for the strip's words.
@@ -25,10 +26,28 @@ public struct UndoneStep: Hashable, Sendable, Identifiable {
     /// A new one each time, so the same mail taken back twice is said twice.
     public let id = UUID()
     public let outcome: Outcome
-    /// The mails it is about.
+    /// The mails it is about, those this device has.
     public let threadIDs: [String]
+    /// How many it is about.
+    public let count: Int
+    /// How many more were left as they are, since something changed them after the action.
+    public let left: Int
     /// The mail's subject, when it is about one.
     public let subject: String?
+    /// Who they are all from, when it was all of a sender's mail.
+    public let sender: String?
+
+    init(
+        outcome: Outcome, threadIDs: [String], subject: String? = nil, count: Int? = nil, left: Int = 0,
+        sender: String? = nil
+    ) {
+        self.outcome = outcome
+        self.threadIDs = threadIDs
+        self.count = count ?? threadIDs.count
+        self.left = left
+        self.subject = subject
+        self.sender = sender
+    }
 }
 
 /// What `MailStore.undoNewest()` did.
@@ -67,12 +86,15 @@ extension MailStore {
 
     /// The server did what the person asked for: the strip offers to undo it, and `undoNewest()` takes it back in its
     /// turn. Nil when it left nothing to undo.
-    func remember(_ recent: RecentAction?, order: Int) {
+    func remember(_ recent: RecentAction?, order: Int, before: [String: ThreadPlacement] = [:]) {
         lastAction = recent
         guard let recent else { return }
-        let place = ownActions.firstIndex { $0.order > order } ?? ownActions.endIndex
-        ownActions.insert(OwnAction(order: order, recent: recent), at: place)
+        keep(OwnAction(order: order, recent: recent, before: before))
         if ownActions.count > Self.undoDepth { ownActions.removeFirst() }
+    }
+
+    private func keep(_ own: OwnAction) {
+        ownActions.insert(own, at: ownActions.firstIndex { $0.order > own.order } ?? ownActions.endIndex)
     }
 
     /// Undoes the person's last action, on every thread it touched. A record that is no longer applied (failed since,
@@ -82,9 +104,8 @@ extension MailStore {
     public func undoLastAction() async {
         guard let recent = lastAction else { return }
         lastAction = nil
-        let ids = recent.records.map(\.id)
-        let own = ownActions.first { $0.recordIDs == ids }
-        ownActions.removeAll { $0.recordIDs == ids }
+        let own = ownActions.first { $0.recent.id == recent.id }
+        ownActions.removeAll { $0.recent.id == recent.id }
         let step = await takeBack(own ?? OwnAction(order: nextAsk(), recent: recent))
         // What went as asked shows in the lists; anything else has to be said.
         if let step, step.outcome != .undone { undoneStep = step }
@@ -112,7 +133,7 @@ extension MailStore {
             return .mail(draft)
         }
         while let own = ownActions.popLast() {
-            if lastAction?.records.map(\.id) == own.recordIDs { lastAction = nil }
+            if lastAction?.id == own.recent.id { lastAction = nil }
             guard let step = await takeBack(own) else { continue }
             undoneStep = step
             return .action
@@ -129,28 +150,100 @@ extension MailStore {
     /// Undoes an action on every thread where it still stands. Nil when it stands on none: taken back on another device,
     /// or by the mailbox's refusal. One the server couldn't be asked for stays to be tried again.
     private func takeBack(_ own: OwnAction) async -> UndoneStep? {
-        var ended: [UndoneStep.Outcome: [ActionRecord]] = [:]
-        for record in own.recent.records {
-            let known = (try? await local.action(id: record.id)) ?? nil
-            if let known, known.state != .applied { continue }
-            let outcome = known?.undoable == false ? .tooLate : await undo(record)
-            ended[outcome, default: []].append(record)
+        if let sender = own.recent.sender { return await takeBack(own, allFrom: sender) }
+        let known = (try? await local.actions(ids: own.recent.records.map(\.id))) ?? [:]
+        let standing = own.recent.records.filter { known[$0.id].map { $0.state == .applied } ?? true }
+        let late = standing.filter { known[$0.id]?.undoable == false }
+        var ended: [UndoneStep.Outcome: [String]] = late.isEmpty ? [:] : [.tooLate: late.map(\.threadId)]
+        let can = standing.filter { known[$0.id]?.undoable != false }
+        // What one request did, one request takes back.
+        for batch in can.compactMap(\.batch).eachOnce {
+            let records = can.filter { $0.batch == batch }
+            let before = records.compactMap { record in undoSnapshots[record.id].map { (record.threadId, $0) } }
+            let result = await undo(
+                batch, of: own.recent.action, records: records, from: Dictionary(before, uniquingKeysWith: { $1 }))
+            let threads = records.map(\.threadId)
+            guard let left = result?.left else {
+                ended[.failed, default: []] += threads
+                continue
+            }
+            ended[.undone, default: []] += threads.filter { !left.contains($0) }
+            ended[.tooLate, default: []] += threads.filter(left.contains)
         }
-        if ended[.failed] != nil {
-            ownActions.insert(own, at: ownActions.firstIndex { $0.order > own.order } ?? ownActions.endIndex)
+        for record in can where record.batch == nil {
+            ended[await undo(record), default: []].append(record.threadId)
         }
+        if ended[.failed] != nil { keep(own) }
         for outcome in [UndoneStep.Outcome.failed, .undone, .tooLate] {
-            guard let records = ended[outcome] else { continue }
-            let subject = records.count == 1 ? await currentThread(id: records[0].threadId)?.subject : nil
-            return UndoneStep(outcome: outcome, threadIDs: records.map(\.threadId), subject: subject)
+            guard let threads = ended[outcome], !threads.isEmpty else { continue }
+            let subject = threads.count == 1 ? await currentThread(id: threads[0])?.subject : nil
+            let left = outcome == .undone ? ended[.tooLate]?.count ?? 0 : 0
+            return UndoneStep(outcome: outcome, threadIDs: threads, subject: subject, left: left)
         }
         return nil
     }
 
-    /// A record just undone is nothing for the strip to offer any more.
-    func forgetFromLastAction(_ recordID: String) {
-        guard var recent = lastAction else { return }
-        recent.records.removeAll { $0.id == recordID }
-        lastAction = recent.records.isEmpty ? nil : recent
+    private func takeBack(_ own: OwnAction, allFrom sender: RecentAction.WholeSender) async -> UndoneStep? {
+        let result = await undo(sender.batch, of: own.recent.action, records: [], from: own.before)
+        senderPages.recount(sender.key)
+        guard let result else {
+            keep(own)
+            return UndoneStep(
+                outcome: .failed, threadIDs: Array(own.before.keys), count: sender.changed, sender: sender.name)
+        }
+        if result.undone == 0, result.left.isEmpty { return nil }
+        let undone = result.undone > 0
+        let left = Set(result.left)
+        return UndoneStep(
+            outcome: undone ? .undone : .tooLate, threadIDs: own.before.keys.filter { left.contains($0) != undone },
+            count: undone ? result.undone : left.count, left: undone ? left.count : 0, sender: sender.name)
+    }
+
+    /// Takes back what one call did to several threads, with one request: the threads this device shows go back at once
+    /// (`before`), and those the server left as they are come back as they were. Nil when it couldn't be asked, or
+    /// wouldn't.
+    private func undo(
+        _ batch: String, of action: ActionInput, records: [ActionRecord], from before: [String: ThreadPlacement]
+    ) async -> UndoBatchResult? {
+        let token = UUID()
+        await showUndone(records, of: action, from: before, token: token)
+        do {
+            let result = try await client.undo(batch: batch)
+            let left = Set(result.left)
+            // The server's copies come as events.
+            let stayed = before.keys.filter(left.contains).compactMap { pendingThreads.refused(token, for: $0) }
+            let threads = settle(before.keys.filter { !left.contains($0) }, token: token, with: [])
+            let refused = records.filter { left.contains($0.threadId) }
+                .compactMap { pendingRecords.refused(token, for: $0.id) }
+            let undone = records.filter { !left.contains($0.threadId) }.map(\.id)
+            await save(threads: stayed + threads, actions: refused + settle(records: undone, token: token, with: []))
+            undone.forEach(forgetUndone)
+            await reloadLists()
+            return result
+        } catch {
+            let threads = before.keys.compactMap { pendingThreads.refused(token, for: $0) }
+            await save(threads: threads, actions: records.compactMap { pendingRecords.refused(token, for: $0.id) })
+            report(error)
+            await reloadLists()
+            return nil
+        }
+    }
+
+    /// What was kept for undoing this record has served: the thread is back where it was, and the sender it let in or
+    /// blocked stands as before.
+    func forgetUndone(_ recordID: String) {
+        undoSnapshots[recordID] = nil
+        restoreUnblocked(recordID)
+        if let before = standingsBefore.removeValue(forKey: recordID) {
+            senderPages.take([before.sender: before.standing])
+        }
+    }
+
+    /// A record just undone, or refused by the mailbox, is nothing for the strip to offer any more.
+    func forgetFromLastAction(_ record: ActionRecord) {
+        guard var recent = lastAction, recent.made(record) else { return }
+        recent.records.removeAll { $0.id == record.id }
+        recent.sender?.changed -= 1
+        lastAction = recent.count > 0 ? recent : nil
     }
 }

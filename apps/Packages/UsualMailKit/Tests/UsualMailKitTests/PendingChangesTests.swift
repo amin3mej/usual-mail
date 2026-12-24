@@ -57,6 +57,31 @@ struct PendingChangesTests {
         #expect(pending.accepted(a, for: "x", copy: nil) == Counter(value: 11, version: 1))
     }
 
+    @Test func withoutACopyANewerOneThatCameMeanwhileHasTheChangeAlready() {
+        var pending = PendingChanges<Counter>()
+        let (a, b) = (UUID(), UUID())
+        _ = pending.add(add1, to: "x", current: Counter(value: 10, version: 1), token: a)
+        // The change's own event arrives before the answer, which brings no copy.
+        #expect(pending.serverSent(Counter(value: 11, version: 2), for: "x").value == 12)
+        _ = pending.add(double, to: "x", current: Counter(value: 12, version: 2), token: b)
+        #expect(pending.accepted(a, for: "x", copy: nil) == Counter(value: 22, version: 2))
+        // One made on the newer copy still joins it.
+        #expect(pending.accepted(b, for: "x", copy: nil) == Counter(value: 22, version: 2))
+    }
+
+    @Test func aCopyThatCameWhileTheChangeWasMadeTakesIt() {
+        var pending = PendingChanges<Counter>()
+        let (a, b) = (UUID(), UUID())
+        _ = pending.add(add1, to: "x", current: Counter(value: 10, version: 1), token: a)
+        _ = pending.add(double, to: "x", current: Counter(value: 11, version: 1), token: b)
+        #expect(pending.overtaken(by: Counter(value: 20, version: 1), for: "x") == nil, "it is no newer")
+        #expect(pending.overtaken(by: Counter(value: 20, version: 2), for: "y") == nil, "nothing is pending")
+        #expect(pending.overtaken(by: Counter(value: 20, version: 2), for: "x") == Counter(value: 42, version: 2))
+        // It doesn't have the changes yet: they were made after it came.
+        #expect(pending.accepted(a, for: "x", copy: nil) == Counter(value: 42, version: 2))
+        #expect(pending.refused(b, for: "x") == Counter(value: 21, version: 2))
+    }
+
     @Test func aRefusedChangeIsDroppedAndTheRestStay() {
         var pending = PendingChanges<Counter>()
         let a = UUID()

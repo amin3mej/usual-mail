@@ -5,11 +5,13 @@ import UsualMailKit
 /// `key` (their address, else their name: `key(for:in:)`) so a sender keeps their colour. With a sender picture
 /// (`avatar`, docs/contract-avatars.md) the picture fades in over the initials once it is loaded through the server, or
 /// shows at once when it is already in memory, without changing the size; until then, and whenever it can't be had,
-/// the initials show. No badge, and hidden from accessibility like the initials.
+/// the initials show. No badge, and hidden from accessibility like the initials. Larger at the head of the sender's own
+/// page (`size`).
 struct Avatar: View {
     let name: String
     let key: String
     var avatar: SenderPicture? = nil
+    var size = Avatar.side
     @Environment(\.senderPictures) private var pictures
     /// The still loaded for a picture id, so a changed picture never shows the old one.
     @State private var loaded: (id: String, still: CGImage)?
@@ -21,15 +23,15 @@ struct Avatar: View {
         let initials = Avatar.initials(name)
         Circle()
             .fill(colors.background)
-            .frame(width: Self.side, height: Self.side)
+            .frame(width: size, height: size)
             .overlay {
                 Text(initials)
-                    .font(Theme.sans(initials.count > 1 ? 7 : 9, weight: .semibold))
+                    .font(Theme.sans((initials.count > 1 ? 7 : 9) * size / Self.side, weight: .semibold))
                     .foregroundStyle(colors.ink)
             }
             .overlay {
                 if let avatar, let still = still(for: avatar) {
-                    SenderPictureFace(still: still, fit: avatar.fit)
+                    SenderPictureFace(still: still, fit: avatar.fit, size: size)
                         .transition(.opacity)
                 }
             }
@@ -92,6 +94,7 @@ struct Avatar: View {
 struct SenderPictureFace: View {
     let still: CGImage
     let fit: SenderPictureFit
+    var size = Avatar.side
 
     /// How much of the circle's width an inset picture may take.
     static let insetShare: CGFloat = 0.76
@@ -106,11 +109,11 @@ struct SenderPictureFace: View {
                     .fill(.white)
                     .overlay {
                         image.scaledToFit()
-                            .frame(width: Avatar.side * Self.insetShare, height: Avatar.side * Self.insetShare)
+                            .frame(width: size * Self.insetShare, height: size * Self.insetShare)
                     }
             }
         }
-        .frame(width: Avatar.side, height: Avatar.side)
+        .frame(width: size, height: size)
         .clipShape(Circle())
     }
 }

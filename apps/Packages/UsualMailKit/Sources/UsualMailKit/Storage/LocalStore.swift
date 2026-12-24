@@ -43,7 +43,10 @@ public final class LocalStore: Sendable {
     }
 
     /// Runs `updates` in one transaction.
-    public func write(_ updates: @escaping @Sendable (LocalWriter) throws -> Void) async throws {
+    @discardableResult
+    public func write<Result: Sendable>(
+        _ updates: @escaping @Sendable (LocalWriter) throws -> Result
+    ) async throws -> Result {
         try await database.write { db in try updates(LocalWriter(db: db)) }
     }
 
@@ -142,6 +145,18 @@ public final class LocalStore: Sendable {
         }
     }
 
+    /// Those of these threads the copy holds, by id.
+    public func threads(ids: [String]) async throws -> [String: MailThread] {
+        try await database.read { try LocalReader(db: $0).byID("thread", ids) }
+    }
+
+    /// The threads a sender began that the copy holds, trashed ones left out, newest first, and what they add up to as
+    /// the server would count them. For the sample, whose copy is all there is: a server's copy lacks most done
+    /// threads.
+    func mail(from sender: SenderKey) async throws -> (SenderMail, [MailThread]) {
+        try await database.read { try LocalReader(db: $0).mail(from: sender) }
+    }
+
     /// The thread with its stored messages (oldest first) and every stored draft for it, sent ones with a note
     /// included.
     public func detail(threadId: String) async throws -> ThreadDetail? {
@@ -172,6 +187,11 @@ public final class LocalStore: Sendable {
         try await database.read { db in
             try Data.fetchOne(db, sql: "SELECT json FROM action WHERE id = ?", arguments: [id]).map(StoredJSON.decode)
         }
+    }
+
+    /// Those of these records the copy holds, by id.
+    public func actions(ids: [String]) async throws -> [String: ActionRecord] {
+        try await database.read { try LocalReader(db: $0).byID("action", ids) }
     }
 
     /// Every stored record for a thread, newest first, the person's own included.

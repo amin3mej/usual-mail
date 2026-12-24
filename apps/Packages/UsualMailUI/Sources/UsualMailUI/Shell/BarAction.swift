@@ -1,9 +1,11 @@
 import Foundation
 import UsualMailKit
 
-/// What the capsules on the right do while a mail is open.
+/// What the capsules on the right do while a mail is open, or while several are picked (`PicksBar`).
 enum BarAction: CaseIterable, Hashable, Sendable {
     case reply, replyLater, pin, snooze, archive, more, letIn, block
+    /// Only for picked mails: an open one is read, and is moved to the trash from its menu.
+    case read, trash
 
     /// A mail opened from a tab or one of the pages that hide the tabs.
     static let mailActions: [BarAction] = [.replyLater, .pin, .snooze, .archive, .more]
@@ -26,6 +28,8 @@ enum BarAction: CaseIterable, Hashable, Sendable {
         case .more: .more
         case .letIn: .letIn
         case .block: .block
+        case .read: .markRead
+        case .trash: .remove
         }
     }
 
@@ -39,6 +43,8 @@ enum BarAction: CaseIterable, Hashable, Sendable {
         case .more: "More"
         case .letIn: "Let in"
         case .block: "Block"
+        case .read: "Mark as read"
+        case .trash: "Move to Trash"
         }
     }
 
@@ -55,6 +61,8 @@ enum BarAction: CaseIterable, Hashable, Sendable {
         case .archive: .done
         case .letIn: .allowSender
         case .block: .blockSender
+        case .read: .read
+        case .trash: .trash
         case .reply, .snooze, .more: nil
         }
     }
@@ -63,7 +71,7 @@ enum BarAction: CaseIterable, Hashable, Sendable {
     /// offer the way back instead of adding again: "Remove from To reply", "Unpin" (`unstack`) or "Unsnooze"
     /// (`cancel_come_back`, at once, with no menu), drawn chosen. Pinning a mail that waits to be replied to moves it
     /// to Pinned, as the contract's stacks are one at a time. Archive, for a mail already done (only search finds
-    /// one), offers "Move to Inbox" (`not_done`), drawn chosen.
+    /// one), offers "Move to Inbox" (`not_done`), drawn chosen. Mark as read, for a mail that is, marks it unread.
     func button(for mail: MailThread, now: Date) -> BarButton {
         switch self {
         case .replyLater where mail.stack == .replyLater:
@@ -74,6 +82,8 @@ enum BarAction: CaseIterable, Hashable, Sendable {
             BarButton(title: "Unsnooze", input: .cancelComeBack, chosen: true)
         case .archive where mail.done:
             BarButton(title: "Move to Inbox", input: .notDone, chosen: true)
+        case .read where !mail.unread:
+            BarButton(title: "Mark as unread", input: .unread, chosen: false)
         default:
             BarButton(title: title, input: input, chosen: false)
         }

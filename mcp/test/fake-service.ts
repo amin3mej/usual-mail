@@ -19,6 +19,12 @@ import {
   type Page,
   type SendersQuery,
   type RemoteSearchResult,
+  type SenderActInput,
+  type SenderActResult,
+  type SenderMail,
+  type SenderRef,
+  type SenderThreadsQuery,
+  type UndoBatchResult,
   type SearchAskInput,
   type SearchAskResult,
   type SearchQuery,
@@ -342,13 +348,33 @@ export class FakeMailService implements MailService {
     this.enter("allowSender", caller, [input]);
     throw new ServiceError("needs_person", "Only a person can let a sender in by address");
   }
+  // One sender's mail as a whole is a person's too, and no tool offers it.
+  async senderMail(caller: Caller, input: SenderRef): Promise<SenderMail> {
+    this.enter("senderMail", caller, [input]);
+    throw new ServiceError("needs_person", "Only a person can see a sender's mail as a whole");
+  }
+  async senderThreads(caller: Caller, query: SenderThreadsQuery): Promise<Page<Thread>> {
+    this.enter("senderThreads", caller, [query]);
+    throw new ServiceError("needs_person", "Only a person can see a sender's mail as a whole");
+  }
+  async actOnSender(caller: Caller, input: SenderActInput): Promise<SenderActResult> {
+    this.enter("actOnSender", caller, [input]);
+    throw new ServiceError("needs_person", "Only a person can act on a sender's mail as a whole");
+  }
+  async blockSender(caller: Caller, input: SenderRef): Promise<ActResult> {
+    this.enter("blockSender", caller, [input]);
+    throw new ServiceError("needs_person", "Only a person can block a sender by address");
+  }
 
-  private record(caller: Caller, thread: Thread, action: ActionRecord["action"], reason: string | undefined): ActionRecord {
+  private record(
+    caller: Caller, thread: Thread, action: ActionRecord["action"], reason: string | undefined, batch: Id | undefined,
+  ): ActionRecord {
     const inbox = this.inboxes.find((item) => item.id === thread.inboxId)!;
     const proposed =
       caller.actor.kind !== "person" && (inbox.trust === "suggest" || action.kind === "trash" || action.kind === "block_sender");
     const record: ActionRecord = {
       id: this.nextId("act"),
+      ...(batch ? { batch } : {}),
       threadId: thread.id,
       inboxId: thread.inboxId,
       action,
@@ -384,7 +410,8 @@ export class FakeMailService implements MailService {
   async act(caller: Caller, input: ActInput): Promise<ActResult> {
     this.enter("act", caller, [input]);
     const threads = input.threadIds.map((id) => this.threadOf(caller, id));
-    const records = threads.map((thread) => this.record(caller, thread, input.action, input.reason));
+    const batch = threads.length > 1 ? this.nextId("bat") : undefined;
+    const records = threads.map((thread) => this.record(caller, thread, input.action, input.reason, batch));
     return { records, threads };
   }
   async undo(caller: Caller, actionId: Id): Promise<ActResult> {
@@ -400,6 +427,16 @@ export class FakeMailService implements MailService {
     const thread = this.threadOf(caller, record.threadId);
     if (record.action.kind === "trash") thread.trashed = false;
     return { records: [record], threads: [thread] };
+  }
+  /** What can't be undone any more is left as it is; the server also leaves what is gone from the mailbox. */
+  async undoBatch(caller: Caller, batch: Id): Promise<UndoBatchResult> {
+    this.enter("undoBatch", caller, [batch]);
+    const records = this.actions.filter((record) => record.batch === batch);
+    if (!records.length || records.some((record) => !this.sees(caller, record.inboxId))) throw new ServiceError("not_found", `No batch ${batch}.`);
+    if (records.some((record) => record.state === "proposed")) throw new ServiceError("needs_person", "Only a person may undo this.");
+    const [can, left] = [records.filter((record) => record.undoable), records.filter((record) => record.state === "applied" && !record.undoable)];
+    for (const record of can) Object.assign(record, { state: "undone", undoneAt: NOW, undoable: false, version: record.version + 1 });
+    return { undone: can.length, left: left.map((record) => record.threadId) };
   }
   async approve(caller: Caller, actionIds: Id[]): Promise<ActResult> {
     this.enter("approve", caller, [actionIds]);
@@ -481,7 +518,7 @@ export class FakeMailService implements MailService {
     decisions.forEach((decision, index) => {
       const thread = threads[index]!;
       // A category that changes is a categorize, recorded; either way the agent (or person) has decided it.
-      const record = thread.category === decision.category ? undefined : this.record(caller, thread, { kind: "categorize", category: decision.category }, decision.reason);
+      const record = thread.category === decision.category ? undefined : this.record(caller, thread, { kind: "categorize", category: decision.category }, decision.reason, undefined);
       if (record) records.push(record);
       Object.assign(thread, { categorizedBy: caller.actor.kind === "person" ? "person" : "agent", categorizedByActor: caller.actor });
       Object.assign(thread, { reason: decision.reason, ...(decision.need ? { need: decision.need } : {}) });

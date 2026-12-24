@@ -29,7 +29,7 @@ struct CategoryListView: View {
             // Lazy, so a tab with hundreds of threads builds only the rows near the screen (as Home's); one stack of
             // titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
-                TitledRowsContent(rows: rows) { thread in
+                TitledRowsContent(rows: rows, archives: { [$0.id] }) { thread in
                     HomeItem(
                         thread: thread, inbox: store.lists.inbox(id: thread.inboxId),
                         words: CategoryList.words(for: thread, on: tab), dimsWhenRead: true
@@ -58,6 +58,7 @@ struct CategoryListView: View {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(Theme.page)
             .animation(Motion.move, value: rows.ids)
         }

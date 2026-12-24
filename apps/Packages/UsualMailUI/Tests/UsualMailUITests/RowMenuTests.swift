@@ -54,6 +54,18 @@ struct RowMenuTests {
                 ])
     }
 
+    @Test func openingIsWithPickingItAndItsSendersPage() throws {
+        let sender = try #require(SenderLink(thread()))
+        func first(picked: Bool?, sender: SenderLink?) -> [RowMenu.Item] {
+            let items = RowMenu.items(for: thread(), now: now, calendar: calendar, picked: picked, sender: sender)
+            return Array(items.prefix { $0 != .divider })
+        }
+        #expect(first(picked: false, sender: sender) == [.open, .select(picked: false), .sender(sender)])
+        #expect(first(picked: true, sender: nil) == [.open, .select(picked: true)])
+        #expect(first(picked: nil, sender: sender) == [.open, .sender(sender)])
+        #expect(first(picked: nil, sender: nil) == [.open])
+    }
+
     @Test func itsSendersAlertsAreBesideWhereItMoves() async throws {
         let choice = SenderAlertsChoice(
             sender: Address(name: "Maya Kim", email: "maya@studio.example"), inboxId: "inb_northwind",
@@ -185,7 +197,7 @@ struct RowMenuTests {
                 switch item {
                 case .act(_, let input, _), .pick(_, let input, _): [input]
                 case .menu(_, let inner): every(inner)
-                case .open, .alerts, .divider: []
+                case .open, .select, .sender, .alerts, .divider: []
                 }
             }
         }

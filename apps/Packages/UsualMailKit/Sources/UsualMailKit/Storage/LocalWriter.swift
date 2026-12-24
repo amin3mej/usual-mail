@@ -4,9 +4,10 @@ import GRDB
 /// Changes to the on-device copy, made inside one `LocalStore.write` transaction.
 ///
 /// Inboxes, threads, action records, drafts, rules, the counts and the AI's status and settings carry a `version`;
-/// writing one never replaces a stored copy with a higher version, so an older answer can arrive after a newer event without undoing it. An equal version replaces
-/// the copy, so the server's copy can take back a change shown before it answered. There are no foreign keys:
-/// events can name a thread before its inbox arrives, so removing an inbox or a thread removes what belongs to it.
+/// writing one never replaces a stored copy with a higher version, so an older answer can arrive after a newer event
+/// without undoing it. An equal version replaces the copy, so the server's copy can take back a change shown before it
+/// answered. There are no foreign keys: events can name a thread before its inbox arrives, so removing an inbox or a
+/// thread removes what belongs to it.
 public struct LocalWriter {
     let db: Database
 
@@ -53,8 +54,10 @@ public struct LocalWriter {
 
     // MARK: Threads and messages
 
-    /// Stores threads, unless the stored copy has a higher version.
-    public func upsert(threads: [MailThread]) throws {
+    /// Stores threads, unless the stored copy has a higher version: those copies are returned.
+    @discardableResult
+    public func upsert(threads: [MailThread]) throws -> [MailThread] {
+        var kept: [String] = []
         for thread in threads {
             try db.execute(
                 sql: """
@@ -75,7 +78,11 @@ public struct LocalWriter {
                     thread.lastMessageAt.timeIntervalSince1970, thread.trashed, thread.answerOwedBy?.rawValue,
                     thread.version, try StoredJSON.encode(thread),
                 ])
+            if db.changesCount == 0 { kept.append(thread.id) }
         }
+        guard !kept.isEmpty else { return [] }
+        let copies: [String: MailThread] = try LocalReader(db: db).byID("thread", kept)
+        return Array(copies.values)
     }
 
     /// Takes a thread and its messages off the device. Its action records stay, as the server keeps them.

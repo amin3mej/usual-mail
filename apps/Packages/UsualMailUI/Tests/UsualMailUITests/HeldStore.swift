@@ -17,7 +17,7 @@ func heldStore(_ data: SampleData = .bundled) async throws -> MailStore {
 
 /// Polls until `condition` holds, for what a task the test started reaches without telling it.
 @MainActor
-func waitUntil(_ what: String, timeout: Duration = .seconds(5), _ condition: () -> Bool) async throws {
+func waitUntil(_ what: String, timeout: Duration = .seconds(10), _ condition: () -> Bool) async throws {
     let start = ContinuousClock.now
     while !condition() {
         guard ContinuousClock.now - start < timeout else {

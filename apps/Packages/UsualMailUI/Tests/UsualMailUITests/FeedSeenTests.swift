@@ -491,6 +491,7 @@ struct FeedSeenTests {
         let seen = onStore(store, marks: marks, clock: clock)
         // What is sent, noted at once.
         seen.mark = { ids in marks.calls.append(ids) }
+        seen.wait = .seconds(60)
         seen.place("thr_8", frame(0, 300))
         clock.advance(0.5)
         // Counted: waiting its moment for others to join.

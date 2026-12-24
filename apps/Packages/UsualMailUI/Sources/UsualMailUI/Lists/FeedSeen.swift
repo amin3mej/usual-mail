@@ -41,6 +41,8 @@ final class FeedSeen {
 
     /// How long posts that count wait for others to join them in one action.
     static let batch: Duration = .milliseconds(400)
+    /// That, for this feed; a test that changes a post meanwhile gives itself longer.
+    @ObservationIgnored var wait = FeedSeen.batch
 
     /// The showing on screen; nil until the feed is next shown.
     private(set) var showing: FeedShowing?
@@ -290,7 +292,8 @@ final class FeedSeen {
             pending += fresh
             if flushing == nil {
                 flushing = Task { [weak self] in
-                    try? await Task.sleep(for: Self.batch)
+                    guard let wait = self?.wait else { return }
+                    try? await Task.sleep(for: wait)
                     guard !Task.isCancelled else { return }
                     self?.flush()
                 }

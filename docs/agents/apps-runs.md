@@ -164,6 +164,10 @@ launch options.
 
 - **The Mac's keys against the demo server (2026-12-24):** a preview copy opened with `-UsualMailKeys`, which presses keys in
   its own window, and captured by window. What was seen is under "Checked" in [apps-keys.md](apps-keys.md).
+- **Many mails at once against the demo server (2026-12-24):** the Mac's preview copy with `-UsualMailKeys` and
+  `-UsualMailSender`, and the iPhone app on an iPhone 18 Pro Simulator (iOS 27.0), driven by touch. The demo's Personal
+  inbox refuses every change, which is how a partly refused action was seen, and The Weekly Build has 91 mails to clear
+  out. What was seen is under "Checked" in [apps-bulk.md](apps-bulk.md).
 
 ## Not verified
 

@@ -4,6 +4,10 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **An allow or a block of a sender with thousands of open threads may not fit on Cloudflare** (server, in earlier
+  releases too; found 2026-12-24, worked out, not tried). Its one record keeps every thread it changed, some 1.5 kB
+  each, and a row there holds about 8 MB: about 5,000 threads. Node has no such limit. To close: keep them as records of
+  their own, as every other action does.
 - **Outlook has never met Microsoft** (mail, server and apps, 2026-12-24): the sign-in, the sync, writing back, sending and
   search are built from Microsoft's documentation and tested against stand-ins made from the same pages. What is only
   assumed is listed in [mail-outlook.md](mail-outlook.md#not-proved). Of the refusals' numbers in
@@ -390,7 +394,7 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   `usual-mail google set` on Cloudflare. Still open, none of them a status:
   - **IMAP skips a folder that has gone missing** (`mail/src/imap/sync.ts`, `mailboxMissing`): were INBOX itself to go
     (renamed at the provider), new mail would stop arriving while the inbox stays `ok`.
-  - **A write-back that fails is logged and fails its records, never the inbox** (`sync/engine.ts`, `#runWriteBack`):
+  - **A write-back that fails is logged and fails its records, never the inbox** (`sync/writebacks.ts`):
     Handled shows each failed action, but nothing says the mailbox stopped taking changes.
   - **Gmail leaves out a single message it can't read** (`failsTheBatch` false: a 400 or 404 on one message, data it
     can't parse): skipped or kept as a note, with no warning on the inbox.
@@ -1023,6 +1027,23 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **A mail just archived could come back into its list until the next change** (apps, every release before 0.4.0; found
+  2026-12-24 as a test that failed once in eight runs under load, fixed the same day): two readings of the copy on the
+  device overlapped and the older one ended last. A reading that a later one has overtaken shows nothing now
+  (`Readings`, `Store/MailStore+Lists.swift`), nor one of a mail that was left meanwhile.
+- **An action made just as a newer copy of its mail came didn't show until the server had answered** (apps, every
+  release before 0.4.0; found and fixed with the one above): it was put on top of the older copy, which the newer one in
+  the copy on the device then kept out. `LocalWriter.upsert(threads:)` says which it kept, and the action goes on top of
+  those (`PendingChanges.overtaken`). Opening an unread mail and archiving it at once was the likeliest way to meet it.
+- **An action the mailbox or the server refused was never said** (apps, every release before 0.4.0; fixed 2026-12-24):
+  the mail came back into the list without a word. The strip says it now, with the reason.
+- **The undo strip of a second action within six seconds vanished at once** (apps, every release before 0.4.0; fixed
+  2026-12-24): `.task(id:)`'s sleep was cancelled for the new action, and what stood after the sleep ran anyway. A
+  cancelled wait ends the task now.
+- **The strip's words or its Undo were cut on a narrow phone** (apps; fixed 2026-12-24): a frame with only a least
+  height hides its content's own least size. The words wrap now, and Undo is never cut.
+- **A seen row's initials shone through its dimmed site icon** (apps, every release before 0.4.0; fixed 2026-12-24):
+  `.opacity` dims views that overlap one by one. `.compositingGroup()` before it.
 - **A snoozed older thread that came back hid its group's live task in the Tasks tab** (core's `tabRows`, found
   2026-12-05 while building one AI task per group; fixed the same day at the coordinator's word). `tabRows` let the
   group's latest arrival decide (`threadArrival`: a passed come-back time counts), while the server keeps the AI's task
@@ -1824,11 +1845,12 @@ Earlier:
 
 - **A refused write-back overwrote a later action's change to the same thread** (server, fixed 2026-11-17, fourth
   revision). Two write-backs for one thread were queued; the first carried the thread as the second left it, the
-  provider refused, and `failRecords` put the thread back to the first action's before-state, losing the second
-  action's change (and a refused undo did the same through `failUndo`). Now each record stores every thread as it
-  left it, only parts still as it left them are put back, and later records are rebased to the state before the
-  failed one. Tests in `server/test/fourth-revision.test.ts` and `server/test/e2e-imap-filing.test.ts` (an IMAP
-  `UID MOVE` refused while a person's later move comes in) failed against the old rule and pass now.
+  provider refused, and `failRecords` (`failRecord` in `service/refusals.ts` now) put the thread back to the first
+  action's before-state, losing the second action's change (and a refused undo did the same through `failUndo`). Now
+  each record stores every thread as it left it, only parts still as it left them are put back, and later records are
+  rebased to the state before the failed one. Tests in `server/test/fourth-revision.test.ts` and
+  `server/test/e2e-imap-filing.test.ts` (an IMAP `UID MOVE` refused while a person's later move comes in) failed against
+  the old rule and pass now.
 - **The Docker image carried build tools** (fixed 2026-11-17, fourth revision). `npm prune --omit=dev` in the
   build stage left esbuild's binary, TypeScript and drizzle-kit's helpers in `node_modules` (36 MB), because npm
   keeps what the linked sibling packages pull in. The image now installs only `dist/runtime.package.json` (libSQL,

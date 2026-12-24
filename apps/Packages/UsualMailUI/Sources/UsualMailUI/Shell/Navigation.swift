@@ -1,7 +1,9 @@
+import UsualMailKit
+
 /// A sidebar destination, each its own stack (owner's words of 2026-11-20: "the stuff from sidebar will each be their
 /// own stack"): the mail stack, entered by choosing a profile in the switcher, with the four tabs and Screening; To
-/// reply, Pinned, Snoozed, Drafts, the Inbox page and Settings, each entered by its rail button. Search isn't one: it
-/// opens over whichever shows.
+/// reply, Pinned, Snoozed, Drafts, the Inbox page and Settings, each entered by its rail button. Search and a sender's
+/// page aren't: they open over whichever shows.
 enum Destination: CaseIterable, Hashable, Sendable {
     case mail
     case toReply
@@ -14,7 +16,7 @@ enum Destination: CaseIterable, Hashable, Sendable {
 
 extension Place {
     /// The stack this place is in: the tabs and Screening the mail stack's, each other rail place its own; nil for
-    /// search, which opens over any stack.
+    /// search and a sender's page, which open over any stack.
     var destination: Destination? {
         switch self {
         case .tab, .screening: .mail
@@ -24,7 +26,7 @@ extension Place {
         case .drafts: .drafts
         case .inbox: .inbox
         case .settings: .settings
-        case .search: nil
+        case .search, .sender: nil
         }
     }
 }
@@ -33,8 +35,9 @@ extension Place {
 /// what each stack holds, and search over it. Each stack keeps its state while the app runs, so coming back to one
 /// finds it as it was left: the mail stack its profile, its page (a tab or Screening) and its open mail; To reply,
 /// Pinned, Snoozed, Drafts and the Inbox page their open mail; Settings its tab. No stack has a way back to another:
-/// their rail buttons and the switcher are the way between them. Search is the one exception: it opens over any stack,
-/// leaving that stack as it was, and its capsule goes back to it ("← Pinned").
+/// their rail buttons and the switcher are the way between them. Search is one exception: it opens over any stack,
+/// leaving that stack as it was, and its capsule goes back to it ("← Pinned"). A sender's page is the other: it opens
+/// over a stack or over search, from a mail of theirs, and goes back to where that was.
 struct Navigation: Equatable, Sendable {
     /// The stack showing, under search too.
     private(set) var destination: Destination
@@ -65,29 +68,41 @@ struct Navigation: Equatable, Sendable {
     private var openMail: [Destination: String] = [:]
     /// Search, while it shows over the stack.
     private(set) var search: SearchOver?
+    /// A sender's page, while it shows over the stack or over search.
+    private(set) var sender: SenderOver?
 
     /// Search over a stack: the mail read from its results, if one is.
     struct SearchOver: Equatable, Sendable {
         var reading: String?
     }
 
-    /// Opens at `place` (search over the mail stack's Home), with `reading` open in it and the mail stack on `profile`.
+    /// A sender's page: whose, as the mail it was opened from names them, and the mail read from it, if one is.
+    struct SenderOver: Equatable, Sendable {
+        let key: SenderKey
+        let name: String
+        var reading: String?
+    }
+
+    /// Opens at `place` (search and a sender's page over the mail stack's Home), with `reading` open in it and the mail
+    /// stack on `profile`.
     init(place: Place = .tab(.home), reading: String? = nil, profile: String? = nil) {
         self.profile = profile
-        if let destination = place.destination {
-            self.destination = destination
-            if destination == .mail { mailPlace = place }
-        } else {
-            destination = .mail
-            search = SearchOver()
+        destination = place.destination ?? .mail
+        switch place {
+        case .search: search = SearchOver()
+        case .sender(let key): sender = SenderOver(key: key, name: key.address)
+        default: if destination == .mail { mailPlace = place }
         }
         if let reading { open(reading) }
     }
 
     // MARK: What shows
 
-    /// The place the card shows: search while it is open, else the stack's own page.
-    var place: Place { search == nil ? stackPlace : .search }
+    /// The place the card shows: a sender's page or search while it is open, else the stack's own page.
+    var place: Place {
+        if let sender { return .sender(sender.key) }
+        return search == nil ? stackPlace : .search
+    }
 
     /// The stack's own page, under search too.
     var stackPlace: Place {
@@ -102,8 +117,9 @@ struct Navigation: Equatable, Sendable {
         }
     }
 
-    /// The thread open in the card: search's, while it shows, else the stack's.
+    /// The thread open in the card: a sender's page's or search's, while it shows, else the stack's.
     var reading: String? {
+        if let sender { return sender.reading }
         if let search { return search.reading }
         return openMail[destination]
     }
@@ -115,14 +131,24 @@ struct Navigation: Equatable, Sendable {
     /// What the switcher marks: the mail stack's profile while the mail stack shows, nothing otherwise.
     var profileMark: ProfileMark { ProfileMark(profile: profile, active: destination == .mail) }
 
-    /// The tabs and the screening capsule show only on the mail stack, not under search.
-    var showsTabs: Bool { search == nil && destination == .mail }
+    /// Whether search or a sender's page shows over the stack.
+    var isCovered: Bool { search != nil || sender != nil }
 
-    /// The card is wider on the Inbox page and on search, with a mail open from them too (`MailLayout(size:wide:)`).
+    /// The tabs and the screening capsule show only on the mail stack, with nothing over it.
+    var showsTabs: Bool { !isCovered && destination == .mail }
+
+    /// The card is wider on the Inbox page and on search, with a mail open from them too (`MailLayout(size:wide:)`); a
+    /// sender's page is as wide as what it is over.
     var wide: Bool { search != nil || destination == .inbox }
 
-    /// Search's capsule: the name of where the person was ("← Receipts", "← Pinned").
-    var searchReturnTitle: String { stackPlace.title }
+    /// Search's and a sender's page's capsule: the name of where it goes back to ("← Receipts", "← Pinned"; from a mail
+    /// read there, "← Search", "← GitHub"). Nil for a mail left open under a sender's page, whose subject is too long.
+    var returnTitle: String? {
+        guard let sender else { return search?.reading == nil ? stackPlace.title : Place.search.title }
+        if sender.reading != nil { return ActionWords.cut(HomeWords.oneLine(sender.name), at: 28) }
+        if let search { return search.reading == nil ? Place.search.title : nil }
+        return openMail[destination] == nil ? stackPlace.title : nil
+    }
 
     // MARK: Moving
 
@@ -155,18 +181,20 @@ struct Navigation: Equatable, Sendable {
         openMail[.mail] = open
     }
 
-    /// Goes to a stack as it was left, leaving search.
+    /// Goes to a stack as it was left, leaving search and a sender's page.
     mutating func go(to destination: Destination) {
         search = nil
+        sender = nil
         accountsSignIn = nil
         self.destination = destination
     }
 
     /// A profile in the switcher: the mail stack on it, at the page it last had. Another profile closes the mail open
-    /// there; search stays, now in that profile, back at its results when its scope changed.
+    /// there; search stays, now in that profile, back at its results when its scope changed; a sender's page is left.
     mutating func choose(profile id: String?) {
         let scope = activeProfile
         accountsSignIn = nil
+        sender = nil
         if id != profile {
             profile = id
             openMail[.mail] = nil
@@ -178,6 +206,7 @@ struct Navigation: Equatable, Sendable {
     /// ⌘K and the magnifier: search over the stack, at its results; from a mail read from them, back to them.
     mutating func openSearch() {
         accountsSignIn = nil
+        sender = nil
         if search == nil {
             search = SearchOver()
         } else {
@@ -188,6 +217,13 @@ struct Navigation: Equatable, Sendable {
     /// Search's capsule, and its Esc once the field is clear: the stack exactly as it was.
     mutating func leaveSearch() {
         search = nil
+    }
+
+    /// Everything a sender sent, over the mail or the list the person is at, which stays as it is; from a mail read on
+    /// their own page, back to the page.
+    mutating func openSender(_ key: SenderKey, name: String) {
+        accountsSignIn = nil
+        sender = SenderOver(key: key, name: name)
     }
 
     /// Settings on one of its tabs, as from search's offer to set up the AI.
@@ -218,9 +254,11 @@ struct Navigation: Equatable, Sendable {
         }
     }
 
-    /// Opens a thread in the card: in search, or in the stack. Settings has no mail.
+    /// Opens a thread in the card: on a sender's page, in search, or in the stack. Settings has no mail.
     mutating func open(_ threadID: String) {
-        if search != nil {
+        if sender != nil {
+            sender?.reading = threadID
+        } else if search != nil {
             search?.reading = threadID
         } else if destination != .settings {
             openMail[destination] = threadID
@@ -230,14 +268,18 @@ struct Navigation: Equatable, Sendable {
     /// The code pill's "Open the mail": the mail in the stack showing, or from Settings, which has no mail, in the mail
     /// stack.
     mutating func openCode(_ threadID: String) {
-        if search == nil && destination == .settings { go(to: .mail) }
+        if !isCovered && destination == .settings { go(to: .mail) }
         open(threadID)
     }
 
-    /// The mail page's back, Esc and search's capsule: closes the open mail, back to the list it came from; else on
-    /// search, leaves it. Nothing otherwise: a stack has no way back.
+    /// The mail page's back, Esc and search's capsule: closes the open mail, back to the list it came from; else leaves
+    /// the sender's page, or search. Nothing otherwise: a stack has no way back.
     mutating func back() {
-        if search?.reading != nil {
+        if sender?.reading != nil {
+            sender?.reading = nil
+        } else if sender != nil {
+            sender = nil
+        } else if search?.reading != nil {
             search?.reading = nil
         } else if search != nil {
             search = nil

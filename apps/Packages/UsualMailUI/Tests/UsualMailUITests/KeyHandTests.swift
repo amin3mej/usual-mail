@@ -1,4 +1,3 @@
-import SwiftUI
 import Testing
 import UsualMailKit
 
@@ -7,95 +6,7 @@ import UsualMailKit
 /// The keys at work in a window (`KeyHand`), on the sample: what each does to the chosen row, to the open mail and to
 /// the panel over them.
 @MainActor
-struct KeyHandTests {
-    /// A window without its views: where it is, its list's cursor, and what the keys asked of it.
-    @MainActor
-    private final class Window {
-        var nav: Navigation {
-            didSet {
-                guard nav != oldValue else { return }
-                desk.panel = nil
-                if let id = nav.reading, id != oldValue.reading { cursor.opened(id) }
-            }
-        }
-        let store: MailStore
-        let cursor = ListCursor()
-        let desk = KeyDesk()
-        var letters = true
-        var writes = true
-        /// The page can still be scrolled.
-        var hasMore = true
-        /// What moved the page, and nil for each time it was held still.
-        private(set) var scrolls: [KeyScroll?] = []
-        var scrolled: [KeyScroll] { scrolls.compactMap { $0 } }
-        private(set) var done: [(action: ActionInput, on: String)] = []
-        private(set) var composed: [ComposeTarget] = []
-        private(set) var searches = 0
-        private(set) var beeps = 0
-
-        init(_ place: Place = .tab(.home), rows: [ListCursor.Row], store: MailStore) {
-            nav = Navigation(place: place)
-            self.store = store
-            show(rows)
-            cursor.sees(rows.map(\.id))
-        }
-
-        /// The list of the place showing.
-        func show(_ rows: [ListCursor.Row]) {
-            cursor.show(rows, in: .init(place: nav.place, inbox: nil))
-        }
-
-        var hand: KeyHand {
-            KeyHand(
-                nav: Binding(get: { self.nav }, set: { self.nav = $0 }), store: store, cursor: cursor, desk: desk,
-                letters: letters, compose: writes ? ComposeAction { self.composed.append($0) } : nil,
-                act: { self.done.append(($0, $1)) }, openSearch: { self.searches += 1 }, beep: { self.beeps += 1 })
-        }
-
-        /// Whether each key was taken.
-        @discardableResult
-        func press(_ keys: PressedKey...) -> [Bool] {
-            keys.map { key in
-                hand.hear(key) {
-                    scrolls.append($0)
-                    return hasMore
-                }
-            }
-        }
-
-        /// Whether every letter was taken.
-        @discardableResult
-        func type(_ letters: String) -> Bool {
-            letters.allSatisfy { press(PressedKey(key: .types($0)))[0] }
-        }
-    }
-
-    private func rows(_ ids: String...) -> [ListCursor.Row] {
-        ids.map { .init($0, id: .row($0)) }
-    }
-
-    private func window(
-        _ place: Place = .tab(.home), rows: [ListCursor.Row]? = nil, data: SampleData = .bundled
-    ) async throws -> Window {
-        Window(
-            place, rows: rows ?? self.rows("thr_1", "thr_2", "thr_14"),
-            store: try await MailStore.sample(data, keepsActions: true))
-    }
-
-    private func thread(_ id: String, in window: Window) throws -> MailThread {
-        try #require(window.store.lists.thread(id: id))
-    }
-
-    /// The mails the person's last action was on, once the server has done it.
-    private func touched(_ window: Window) -> [String] {
-        window.store.lastAction?.records.map(\.threadId) ?? []
-    }
-
-    /// An archived mail is in none of the lists.
-    private func isArchived(_ id: String, in window: Window) -> Bool {
-        window.store.lists.thread(id: id)?.done ?? true
-    }
-
+struct KeyHandTests: KeyHandTesting {
     // MARK: Sorting
 
     @Test func eArchivesTheChosenRowAndGoesOnToTheNext() async throws {

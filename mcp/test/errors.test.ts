@@ -90,6 +90,7 @@ describe("service errors", () => {
       ["list_threads", {}, "home"],
       ["act_on_threads", { threadIds: ["thr_1"], action: "done", reason: "r" }, "act"],
       ["undo_action", { actionId: "act_1" }, "undo"],
+      ["undo_action", { batch: "bat_1" }, "undoBatch"],
       ["list_handled", {}, "handled"],
       ["write_draft", { threadId: "thr_1", body: "b" }, "saveDraft"],
       ["list_drafts", {}, "listDrafts"],

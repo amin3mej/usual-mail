@@ -67,6 +67,11 @@ public struct SenderKey: Hashable, Sendable {
     }
 }
 
+extension MailThread {
+    /// Whose mail it is: who began it, in its inbox. Nil when nobody but the inbox wrote in it.
+    public var senderKey: SenderKey? { sender.map { SenderKey(inboxId: inboxId, address: $0) } }
+}
+
 /// `sender.changed`: a sender became blocked or stopped being blocked, by any way, or mail from a blocked sender was
 /// stored. `sender` is their item as it is now while blocked, and absent once they aren't. It carries no version: the
 /// newest event wins.

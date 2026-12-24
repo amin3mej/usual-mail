@@ -8,7 +8,10 @@ Going through mail with one key at a time on the Mac, with Gmail's letters (0.4.
 | --- | --- |
 | J and K, ↓ and ↑ | The next row and the one before; with a mail open, J and K go on to the next mail |
 | O, Return | Opens the row: a mail, or a draft in its composer |
-| U, Esc | Back to the list; in a list, Esc puts the mark away |
+| U, Esc | Back to the list, and from a sender's page; in a list, Esc lets go of what is picked, then puts the mark away |
+| X | Picks the row, or lets it go ([apps-bulk.md](apps-bulk.md)) |
+| ⇧↓, ⇧↑ | Picks the next row too, or the one before |
+| ⌘A | Picks every mail in the list |
 | Space, ⇧Space, Page Up and Down, Home, End | Move the page |
 | E, B, S, T | Archive, snooze, pin, reply later; S and T again take it back |
 | ⇧T, ⇧I, ⇧U, # | A task or not, read, unread, Trash |
@@ -20,8 +23,9 @@ Going through mail with one key at a time on the Mac, with Gmail's letters (0.4.
 
 - **Nothing is marked until a key is used.** The first J or K marks the first row in sight. The mark is the grey ground
   search's results have.
-- **A letter acts on the open mail, else on the marked row,** a group's row on every mail in it, in Screening on the
-  sender. It does what the bar's buttons and the row's menu do. Where they don't offer it, the Mac beeps.
+- **A letter acts on what is picked, else on the open mail, else on the marked row,** a group's row on every mail in it,
+  in Screening on the sender. It does what the bar's buttons and the row's menu do. Where they don't offer it, the Mac
+  beeps.
 - **The next row takes the mark** when one is archived, so "E E E" sorts three mails.
 - **B asks when** (`KeysPanel`): the bar's times, each with a number; J, K and Return choose too.
 - **Z says what it took back** in the strip ("Undone: Dinner on Saturday"), or that something changed the mail since. A

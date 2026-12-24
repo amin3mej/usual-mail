@@ -12,6 +12,8 @@ enum MailKey: Hashable, Sendable {
     case escape
     case scroll(KeyScroll)
     case archive, snooze, pin, replyLater, trash, read, unread, task
+    /// Picking the chosen row, or letting it go; the next one with it, with ⇧ and an arrow; and every row, with ⌘A.
+    case pick, stretch(Int), pickAll
     case undo
     case letIn, block
     case answer(Answer)
@@ -37,6 +39,8 @@ struct PressedKey: Hashable, Sendable {
         /// What it types, a letter in lower case.
         case types(Character)
         case up, down, `return`, escape, space, pageUp, pageDown, home, end
+        /// ⌘A.
+        case all
     }
 
     var key: Key
@@ -61,8 +65,9 @@ extension MailKey {
                 guard let key = (press.shift ? Self.withShift : Self.alone)[character] else { return nil }
                 self = key
             }
-        case .down: self = .down
-        case .up: self = .up
+        case .down: self = press.shift ? .stretch(1) : .down
+        case .up: self = press.shift ? .stretch(-1) : .up
+        case .all: self = .pickAll
         case .return: self = .open
         case .escape: self = .escape
         case .space: self = .scroll(.page(down: !press.shift))
@@ -76,7 +81,7 @@ extension MailKey {
     private static let alone: [Character: MailKey] = [
         "j": .next, "k": .previous, "o": .open, "u": .back,
         "e": .archive, "b": .snooze, "s": .pin, "t": .replyLater, "z": .undo,
-        "y": .letIn, "n": .block,
+        "x": .pick, "y": .letIn, "n": .block,
         "r": .answer(.reply), "a": .answer(.replyAll), "f": .answer(.forward), "c": .write,
         "g": .go,
     ]
@@ -95,7 +100,7 @@ extension MailKey {
     /// Whether holding it down goes on: moving does, and nothing that changes a mail.
     var goesOn: Bool {
         switch self {
-        case .next, .previous, .down, .up, .scroll: true
+        case .next, .previous, .down, .up, .stretch, .scroll: true
         default: false
         }
     }

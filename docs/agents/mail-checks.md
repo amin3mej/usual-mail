@@ -3,6 +3,11 @@
 What each pass ran and saw, newest first, split out of [mail.md](mail.md). Commands and the Docker notes are in
 mail.md, "Run and check".
 
+- **Changes that go together (2026-12-24, `twelve-features`, for 0.4.0):** new `groups`, `gmail/together`,
+  `imap/together` and `manyChangesScenarios` (many moved, flagged, stacked and trashed in one `apply`, results by place,
+  one refused among many, a message named twice), the last on hoodiecrow, GreenMail and Dovecot. Docker answered:
+  Dovecot 36 tests, 29 passed, 7 skipped; GreenMail all passed. 44 rules were broken one at a time: 37 noticed at first,
+  all after six more tests.
 - **IMAP for real mail, the onboarding release (2026-12-03, `onboarding`, 0.2.0):** mail `npm run check` with Docker
   answering (29.9.3), no skip switch: tsc clean; 720 tests in 106 suites, 692 passed, 28 skipped, 0 failed. The skips,
   none new: the search part on the five IMAP setups (15: three hoodiecrow profiles, GreenMail, Dovecot), "never loses its

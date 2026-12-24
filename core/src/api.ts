@@ -122,8 +122,19 @@ export const ROUTES = {
    */
   unsubscribe: { method: "POST", path: "/v1/threads/:id/unsubscribe", auth: "person", calls: "unsubscribe" },
 
+  /** Person only: one sender's mail as a whole, `?inboxId=` and `?address=` (docs/contract-senders.md). */
+  senderMail: { method: "GET", path: "/v1/senders/mail", auth: "person", calls: "senderMail" },
+  /** Person only: that mail listed, with the lists' `limit` and `cursor`. */
+  senderThreads: { method: "GET", path: "/v1/senders/threads", auth: "person", calls: "senderThreads" },
+  /** Person only: `SenderActInput`; answers how many threads changed and the `batch` that undoes them. */
+  actOnSender: { method: "POST", path: "/v1/senders/actions", auth: "person", calls: "actOnSender" },
+  /** Person only: blocks a sender by `{ inboxId, address }`, as `block_sender` on one of their threads would. */
+  blockSender: { method: "POST", path: "/v1/senders/block", auth: "person", calls: "blockSender" },
+
   act: { method: "POST", path: "/v1/actions", auth: "any", calls: "act" },
   undo: { method: "POST", path: "/v1/actions/:id/undo", auth: "any", calls: "undo" },
+  /** `{ "batch" }`: undoes what one call did to several threads (`ActionRecord.batch`). */
+  undoBatch: { method: "POST", path: "/v1/actions/undo", auth: "any", calls: "undoBatch" },
   approve: { method: "POST", path: "/v1/actions/approve", auth: "person", calls: "approve" },
   reject: { method: "POST", path: "/v1/actions/reject", auth: "person", calls: "reject" },
 

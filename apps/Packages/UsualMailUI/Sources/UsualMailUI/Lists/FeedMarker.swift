@@ -6,8 +6,10 @@ import SwiftUI
 /// ring, the seen tick's, then "You're all caught up" in the sections' look and under it, smaller, "Posts you've already
 /// seen", centred, then a hairline before the first seen post, as a post ends. At the very top when nothing is new, so
 /// that shows at once; not there when nothing has been seen (`FeedSplit.showsMarker`). Posts aren't dimmed: the marker
-/// is the cue.
+/// is the cue. "Archive all" beside the title is for the seen posts, as at a section's end (`SectionTitle`).
 struct FeedMarker: View {
+    /// The posts under it.
+    var seen = SectionMails()
     static let title = "You're all caught up"
     static let subtitle = "Posts you've already seen"
     /// Its id in the feed's stack, which keeps its place by its posts' ids (`scrollPosition`); never a thread's.
@@ -21,6 +23,7 @@ struct FeedMarker: View {
                 Text(verbatim: Self.title)
                     .font(Theme.sans(12, weight: .semibold))
                     .foregroundStyle(Theme.sectionTitle)
+                    .frame(maxWidth: .infinity)
                 Text(verbatim: Self.subtitle)
                     .font(Theme.sans(10))
                     .foregroundStyle(Theme.time)
@@ -31,6 +34,7 @@ struct FeedMarker: View {
             .padding(.top, FeedPostHeader.above)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            .overlay(alignment: .bottomTrailing) { ArchiveAll(section: seen, title: Self.subtitle) }
             Rectangle()
                 .fill(Theme.cardRule)
                 .frame(height: 1)

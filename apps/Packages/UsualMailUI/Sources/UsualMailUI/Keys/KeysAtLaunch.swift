@@ -32,12 +32,14 @@
             /// Empty for a pause.
             let characters: String
             var shift = false
+            var command = false
 
             @MainActor
             func event(in window: NSWindow) -> NSEvent? {
                 guard !characters.isEmpty else { return nil }
                 return NSEvent.keyEvent(
-                    with: .keyDown, location: .zero, modifierFlags: shift ? .shift : [],
+                    with: .keyDown, location: .zero,
+                    modifierFlags: (shift ? NSEvent.ModifierFlags.shift : []).union(command ? .command : []),
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                     characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: 0)
             }
@@ -49,10 +51,16 @@
             "pagedown": NSPageDownFunctionKey,
         ]
 
-        /// "jj return I" is J, J, Return and ⇧I; "wait" is a pause.
+        /// "jj return I" is J, J, Return and ⇧I, "sdown" ⇧↓ and "all" ⌘A; "wait" is a pause.
         static func presses(_ text: String) -> [Press] {
             text.split(separator: " ").flatMap { word -> [Press] in
                 if word == "wait" { return [Press(characters: "")] }
+                if word == "all" { return [Press(characters: "a", command: true)] }
+                if word.first == "s", let press = presses(String(word.dropFirst())).first,
+                    named[word.dropFirst()] != nil
+                {
+                    return [Press(characters: press.characters, shift: true)]
+                }
                 if let scalar = named[word].flatMap({ Unicode.Scalar(UInt32($0)) }) {
                     return [Press(characters: String(Character(scalar)))]
                 }

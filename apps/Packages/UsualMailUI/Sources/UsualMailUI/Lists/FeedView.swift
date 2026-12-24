@@ -50,14 +50,14 @@ struct FeedView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: Self.pinned) {
-                    if split.showsMarker && split.new.isEmpty { marker }
+                    if split.showsMarker && split.new.isEmpty { marker(over: split.seen) }
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, thread in
                         FeedSection(
                             thread: thread, inbox: store.lists.inbox(id: thread.inboxId), posts: posts, seen: seen,
                             // The first screenful comes into focus one after another; a post scrolled to, at once.
                             delay: index < 4 ? Motion.delay(at: index) : 0, last: index == shown.count - 1
                         ) { open(thread.id) }
-                        if split.showsMarker && index == split.new.count - 1 { marker }
+                        if split.showsMarker && index == split.new.count - 1 { marker(over: split.seen) }
                     }
                     if list.threads.isEmpty && store.hasLoadedFromDisk {
                         Text(verbatim: CategoryList.emptyWords(for: .reads))
@@ -177,8 +177,8 @@ struct FeedView: View {
     }
 
     /// The marker between the new posts and the seen ones.
-    private var marker: some View {
-        FeedMarker()
+    private func marker(over seen: [MailThread]) -> some View {
+        FeedMarker(seen: SectionMails(mails: seen.map(\.id)))
             .id(FeedMarker.id)
             .revealOnAppear()
             .transition(.opacity)

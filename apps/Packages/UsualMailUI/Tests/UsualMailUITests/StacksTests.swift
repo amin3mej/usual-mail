@@ -185,7 +185,7 @@ struct StacksTests {
             nav.openSearch()
             #expect(nav.place == .search && nav.reading == nil && nav.wide && !nav.showsTabs)
             // "← Receipts", "← To reply", "← Settings": where the person was.
-            #expect(nav.searchReturnTitle == words)
+            #expect(nav.returnTitle == words)
             #expect(TopBar.items(place: nav.place, reading: false) == [.back, .gap])
             // A mail from the results, then back to them.
             nav.open("thr_s")
@@ -247,7 +247,7 @@ struct StacksTests {
         nav.choose(profile: "inb_harbor")
         // Search stays, now in that inbox, back at its results; the mail stack is under it.
         #expect(nav.place == .search && nav.reading == nil && nav.activeProfile == "inb_harbor")
-        #expect(nav.profileMark.marks("inb_harbor") && nav.searchReturnTitle == "Home")
+        #expect(nav.profileMark.marks("inb_harbor") && nav.returnTitle == "Home")
         nav.leaveSearch()
         #expect(nav.destination == .mail && nav.place == .tab(.home))
     }

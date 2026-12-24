@@ -1,12 +1,13 @@
 import SwiftUI
 import UsualMailKit
 
-/// Pinned or Snoozed, and To reply on a server older than its lists of answers owed (`ToReplyView`) (the rail's lists, owner's words of 2026-11-20: "when I set something manually to
-/// snooze, reply or pin, it should appear in those lists"): the list from the copy (`RailList`) in every inbox, as each
-/// is a stack of its own that no profile scopes (`Navigation.activeProfile`), with Home's row and Home's look. A
-/// receipt or an invoice says its money words, a notification with an event its event; Snoozed says when each comes
-/// back where the hover time sits, always shown. Clicking a row opens the mail page; its right-click menu and the mail
-/// page's buttons take it off again. Empty, it says so quietly.
+/// Pinned or Snoozed, and To reply on a server older than its lists of answers owed (`ToReplyView`) (the rail's lists,
+/// owner's words of 2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those
+/// lists"): the list from the copy (`RailList`) in every inbox, as each is a stack of its own that no profile scopes
+/// (`Navigation.activeProfile`), with Home's row and Home's look. A receipt or an invoice says its money words, a
+/// notification with an event its event; Snoozed says when each comes back where the hover time sits, always shown.
+/// Clicking a row opens the mail page; its right-click menu and the mail page's buttons take it off again. Empty, it
+/// says so quietly.
 struct RailListView: View {
     /// One of `Rail.lists`.
     let place: Place
@@ -62,6 +63,7 @@ struct RailListView: View {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(Theme.page)
             .animation(Motion.move, value: list.threads.map(\.id))
         }

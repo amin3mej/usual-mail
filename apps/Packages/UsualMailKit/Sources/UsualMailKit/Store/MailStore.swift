@@ -25,6 +25,8 @@ public final class MailStore {
     public internal(set) var lastAction: RecentAction?
     /// What came of the last undo that has to be said (`MailStore+Undo`).
     public internal(set) var undoneStep: UndoneStep?
+    /// The last thing the person asked for that didn't happen, from the server's refusal or, later, the mailbox's.
+    public internal(set) var refusedAsk: RefusedAsk?
     /// The mails sent from this device that the person hasn't seen off yet, oldest first: held so they can be taken
     /// back, on their way, just sent, or not sent (`MailStore+Outgoing`).
     public internal(set) var outgoing: [OutgoingMail] = []
@@ -117,6 +119,9 @@ public final class MailStore {
     @ObservationIgnored var readsOnTheirWay: Set<String> = []
     /// The rows unblocking took away, by the record that unblocked them, so undoing it shows the row again at once.
     @ObservationIgnored var unblockedRows: [String: BlockedSender] = [:]
+    /// How senders with a page open stood before the person let them in or blocked them, by that action's record, for
+    /// undoing it.
+    @ObservationIgnored var standingsBefore: [String: (sender: SenderKey, standing: SenderStanding)] = [:]
     /// `sender.changed` and `unsubscribe.changed` events that came while the blocked senders were being fetched, to
     /// apply on top of the answer; nil while no fetch is under way.
     @ObservationIgnored var senderChangesWhileLoading: [BlockedSenderChange]?
@@ -132,6 +137,7 @@ public final class MailStore {
     /// `start()`, running on its own (`keepFollowing()`).
     @ObservationIgnored private var following: Task<Void, Never>?
     @ObservationIgnored let composers = OpenComposers()
+    @ObservationIgnored let senderPages = OpenSenderPages()
     /// Takes the code away when its five minutes end.
     @ObservationIgnored var codeEnd: Task<Void, Never>?
     @ObservationIgnored let watch = RefreshWatch()
@@ -155,9 +161,13 @@ public final class MailStore {
     /// Waits before each try of `catchUp`; the tests' own.
     @ObservationIgnored var catchUpSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     #if DEBUG
-        /// Called before the lists are read from the copy; the tests' own, to make a reading fail or wait.
+        /// Called before the lists are read from the copy, and once each part is; the tests' own, to make a reading
+        /// fail or wait.
         @ObservationIgnored var readingLists: (@MainActor () async throws -> Void)?
+        @ObservationIgnored var haveRead: (@MainActor (CopyPart) async -> Void)?
     #endif
+    @ObservationIgnored var listReadings = Readings()
+    @ObservationIgnored var openReadings = Readings()
     /// Waiting for the refresh under way to end, its lists loaded (`refreshed()`).
     @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     /// Each thread's unread stamp (`unreadStamp(of:)`), the unread flag and version each thread had when the lists last
@@ -169,7 +179,7 @@ public final class MailStore {
     @ObservationIgnored var unreadStampCount = 0
     @ObservationIgnored private var comeBackTimer: Task<Void, Never>?
     /// Whether Handled shows silent records; `lists.includesSilent` says what the lists hold.
-    @ObservationIgnored private var showsSilent = false
+    @ObservationIgnored var showsSilent = false
 
     /// - Parameters:
     ///   - senderPictures: where sender pictures come from; by default through `client`, kept in the app's caches folder
@@ -208,8 +218,8 @@ public final class MailStore {
             return
         }
         Task { await refresh() }
-        for await update in events.updates() {
-            guard await follow(update) else { return }
+        for await updates in events.gathered() {
+            guard await follow(updates) else { return }
         }
     }
 
@@ -268,7 +278,10 @@ public final class MailStore {
             await fetchAndReconcile()
             let loaded = await reloadLists()
             lastListsFailed = !loaded
-            if loaded, !lastFetchFailed { await settleOutgoing() }
+            if loaded, !lastFetchFailed {
+                await settleOutgoing()
+                senderPages.all.forEach { $0.refreshed() }
+            }
             // Level again once a fetch started after it fell behind has ended well and its lists are loaded, with the
             // event stream up, so nothing that changes from now on is missed.
             if loaded, streamUp, let mark = behindMark, fetchedWell > mark {
@@ -356,10 +369,11 @@ public final class MailStore {
             return
         }
         if openThread?.thread.id != threadID {
-            let copy = try? await local.detail(threadId: threadID)
+            try? await showOpenThread()
             // Left again meanwhile, or gone on to another.
             guard openThreadID == threadID else { return }
-            openThread = copy
+            // Not on this device yet.
+            if openThread?.thread.id != threadID { openThread = nil }
         }
         var marked = false
         if markingRead, let shown = openThread?.thread, shown.id == threadID, Self.opensUnread(shown) {
@@ -415,55 +429,46 @@ public final class MailStore {
 
     // MARK: Shared helpers
 
-    /// Reads the lists, the counts, the AI's status and settings and the open thread from the copy again: whether it
-    /// could.
+    /// Writes to the copy, noting the ids for a refresh that may be fetching. Nil when it can't.
     @discardableResult
-    func reloadLists() async -> Bool {
-        defer { scheduleComeBack() }
-        do {
-            #if DEBUG
-                try await readingLists?()
-            #endif
-            lists = try await local.lists(at: clock(), includeSilent: showsSilent)
-            // At once, so a reload that fails further on is still compared.
-            stampUnreadChanges()
-            let status = try await local.status()
-            if counts != status.counts { counts = status.counts }
-            if aiStatus != status.aiStatus { aiStatus = status.aiStatus }
-            if aiSettings != status.aiSettings { aiSettings = status.aiSettings }
-            if let openThreadID, let detail = try await local.detail(threadId: openThreadID) {
-                openThread = detail
-            }
-            return true
-        } catch {
-            report(error)
-            return false
-        }
-    }
-
-    /// Writes to the copy, noting the ids for a refresh that may be fetching.
-    func write(_ ids: RefreshKeep, _ updates: @escaping @Sendable (LocalWriter) throws -> Void) async {
+    func write<Result: Sendable>(
+        _ ids: RefreshKeep, _ updates: @escaping @Sendable (LocalWriter) throws -> Result
+    ) async -> Result? {
         watch.note(ids)
         do {
-            try await local.write(updates)
+            return try await local.write(updates)
         } catch {
             report(error)
+            return nil
         }
     }
 
     func save(threads: [MailThread] = [], actions: [ActionRecord] = []) async {
         guard !threads.isEmpty || !actions.isEmpty else { return }
-        await write(RefreshKeep(threads: Set(threads.map(\.id)), records: Set(actions.map(\.id)))) { writer in
-            try writer.upsert(threads: threads)
+        let kept = await write(RefreshKeep(threads: Set(threads.map(\.id)), records: Set(actions.map(\.id)))) {
+            writer in
             try writer.upsert(actions: actions)
+            return try writer.upsert(threads: threads)
         }
+        // The server sent these again while a change was being made on the copy before: it goes on top of the newer one.
+        let again = (kept ?? []).compactMap { pendingThreads.overtaken(by: $0, for: $0.id) }
+        if !again.isEmpty { await save(threads: again) }
     }
 
     /// The thread as stored, which is the newest copy this device has, or as a list shows it.
     func currentThread(id: String) async -> MailThread? {
-        if let stored = try? await local.thread(id: id) { return stored }
-        if openThread?.thread.id == id { return openThread?.thread }
-        return lists.thread(id: id)
+        await currentThreads(ids: [id])[id]
+    }
+
+    /// `currentThread` for several, by id; without those this device doesn't have.
+    func currentThreads(ids: [String]) async -> [String: MailThread] {
+        guard !ids.isEmpty else { return [:] }
+        var threads = (try? await local.threads(ids: ids)) ?? [:]
+        await hasRead(.threads)
+        for id in ids where threads[id] == nil {
+            threads[id] = openThread?.thread.id == id ? openThread?.thread : lists.thread(id: id)
+        }
+        return threads
     }
 
     func report(_ error: any Error, quietlyIfOffline: Bool = false) {
@@ -508,7 +513,7 @@ public final class MailStore {
     }
 
     /// Reloads the lists when the next thread is due to come back into Home.
-    private func scheduleComeBack() {
+    func scheduleComeBack() {
         comeBackTimer?.cancel()
         let now = clock()
         let next = lists.waiting.compactMap(\.comeBackAt).filter { $0 > now }.min()

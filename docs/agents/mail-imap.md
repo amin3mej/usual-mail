@@ -45,6 +45,12 @@ real provider's server.
   `inInbox`, from wherever it is (the trash included). The stack keyword is set where the message is, when that folder
   allows it, so it travels with the move. When a stack is wanted and the message moves, the target folder is
   checked and the keyword set there too. Only what differs is stored.
+- **Messages of one folder that change alike go in one command,** a hundred at a time (`TOGETHER`): a line every server
+  takes, and an answer well inside the socket's timeout. The new refs are matched by COPYUID, else by Message-ID among
+  the target's new UIDs.
+- **A message another app deleted meanwhile** isn't always refused: Dovecot answers `OK` in a session that has the
+  folder open and hasn't heard of it, so the result is `ok: true` with no new ref (a move) or the old one (seen). The
+  next sync reports it removed.
 - When the stack can't be kept where the message ends up, the result is `ok: true` with `note`. `error` comes
   only with `ok: false`.
 - `place` with `inInbox: true` and a category or Screening is refused (see Using it).

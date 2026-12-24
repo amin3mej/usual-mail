@@ -91,6 +91,17 @@ describe("category corrections", () => {
     assert.equal((await log()).length, 1, "the person's own category changed again is no correction of the AI");
   });
 
+  test("several moved in one call: a row each, and undoing one takes away its own", async () => {
+    const { inbox, thread: first } = await thread(NO_TASK);
+    const second = await t.receive(inbox, { from: KNOWN, subject: "Another", text: "Hello" });
+    const { records } = await t.server.act(t.person, { threadIds: [first.id, second.id], action: { kind: "categorize", category: "newsletter" } });
+    assert.deepEqual((await log()).map((row) => row.threadId).sort(), [first.id, second.id].sort());
+    await t.server.undo(t.person, records[1]!.id);
+    assert.deepEqual((await log()).map((row) => row.threadId), [first.id]);
+    await t.server.undoBatch(t.person, records[0]!.batch!);
+    assert.deepEqual(await log(), []);
+  });
+
   test("the same category agrees: none; undoing the AI's record corrects it: one", async () => {
     const { thread: th } = await thread(NO_TASK);
     await t.server.act(t.person, { threadIds: [th.id], action: { kind: "categorize", category: "conversation" } });

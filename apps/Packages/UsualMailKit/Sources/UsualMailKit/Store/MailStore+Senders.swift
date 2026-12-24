@@ -5,6 +5,7 @@ import Foundation
 extension MailStore {
     /// How many pages of blocked senders a load reads at most, 200 each.
     static let blockedSenderPages = 50
+    static let unblockedWords = "Unblocked."
 
     /// Fetches every blocked sender in every inbox, page by page; the tab filters by profile. `sender.changed` and
     /// `unsubscribe.changed` events that arrive meanwhile are applied on top of the answer, so the newest event still
@@ -53,7 +54,8 @@ extension MailStore {
             let undoable = records.filter { $0.state == .applied && $0.undoable }
             for record in undoable { unblockedRows[record.id] = sender }
             remember(
-                undoable.isEmpty ? nil : RecentAction(action: .allowSender, records: undoable, words: "Unblocked."),
+                undoable.isEmpty
+                    ? nil : RecentAction(action: .allowSender, records: undoable, words: Self.unblockedWords),
                 order: order)
             await reloadLists()
             return nil
@@ -77,6 +79,7 @@ extension MailStore {
     func apply(_ unsubscribe: Unsubscribe) {
         senderChangesWhileLoading?.append(.unsubscribe(unsubscribe))
         blockedSenders?.apply(unsubscribe)
+        senderPages.changed(unsubscribe)
     }
 
     /// After undoing an unblock: the row comes back at once, unless an event has already put the sender back as they

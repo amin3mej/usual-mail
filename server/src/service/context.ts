@@ -6,7 +6,7 @@ import type { AiModelAccess } from "../ai/models.ts";
 import type { SuffixList } from "../avatars/suffixes.ts";
 import type { GoogleOptions } from "../google/config.ts";
 import { SignIns } from "../google/store.ts";
-import type { Database } from "../db/index.ts";
+import type { ActionRow, Database } from "../db/index.ts";
 import { NODE_LIMITS, type Host, type HostLimits } from "../host.ts";
 import type { MicrosoftOptions } from "../microsoft/oauth.ts";
 import type { MicrosoftEntry } from "../microsoft/sign-in.ts";
@@ -92,10 +92,10 @@ export interface WriteBackTask {
   threadIds: string[];
   /** Compare every thread of the inbox instead: the repair after a start or a reconnect. */
   wholeInbox?: boolean;
-  /** The records this carries out, in the order they were applied. Empty when it only tidies the provider. */
-  recordIds: string[];
-  /** Set when this writes back an undo: the threads as they were before it, put back if the provider refuses. */
-  undo?: { recordId: string; before: Before };
+  /** The record this carries out, or undoes. Absent when it only tidies the provider. */
+  record?: Pick<ActionRow, "id" | "kind">;
+  /** Set when this writes back the record's undo: the threads as they were before it, put back if the provider refuses. */
+  undo?: Before;
 }
 
 export interface Hooks {

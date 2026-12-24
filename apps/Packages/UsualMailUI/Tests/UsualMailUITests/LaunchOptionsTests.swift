@@ -121,9 +121,9 @@ struct LaunchOptionsTests {
 
     @Test func searchOpensOverTheStackGiven() {
         let home = options(["UsualMailSearch": "renewal"]).navigation
-        #expect(home.place == .search && home.searchReturnTitle == "Home" && home.reading == nil)
+        #expect(home.place == .search && home.returnTitle == "Home" && home.reading == nil)
         let pinned = options(["UsualMailSearch": "renewal", "UsualMailPlace": "pinned"]).navigation
-        #expect(pinned.place == .search && pinned.searchReturnTitle == "Pinned")
+        #expect(pinned.place == .search && pinned.returnTitle == "Pinned")
         // Search given as the place too: the same, a mail read from it kept.
         let read = options(["UsualMailSearch": "renewal", "UsualMailPlace": "search", "UsualMailThread": "thr_1"])
         #expect(read.navigation.place == .search && read.navigation.reading == "thr_1")
@@ -196,6 +196,11 @@ struct LaunchOptionsTests {
             #expect(LaunchKeys.presses("down end").map(\.characters) == ["\u{F701}", "\u{F72B}"])
             // A pause is no key.
             #expect(LaunchKeys.presses("g wait h").map(\.characters) == ["g", "", "h"])
+            #expect(
+                LaunchKeys.presses("all sdown sj") == [
+                    Press(characters: "a", command: true), Press(characters: "\u{F701}", shift: true),
+                    Press(characters: "s"), Press(characters: "j"),
+                ])
             #expect(LaunchKeys.presses("").isEmpty)
         }
     #endif

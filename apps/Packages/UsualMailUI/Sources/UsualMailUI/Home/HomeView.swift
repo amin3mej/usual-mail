@@ -18,7 +18,7 @@ struct HomeView: View {
             // Lazy, so a tab with hundreds of threads builds only the rows near the screen, on choosing it and on each
             // change to the copy; one stack of titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
-                TitledRowsContent(rows: rows) { thread in
+                TitledRowsContent(rows: rows, archives: { [$0.id] }) { thread in
                     HomeItem(thread: thread, inbox: store.lists.inbox(id: thread.inboxId)) { open(thread.id) }
                         // A swipe either way, on the iPhone or the Mac's trackpad, does what Settings says (`SwipeAction`).
                         .homeSwipes(thread)
@@ -44,6 +44,7 @@ struct HomeView: View {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(Theme.page)
             .animation(Motion.move, value: rows.ids)
         }
@@ -99,15 +100,22 @@ struct HomeItem: View {
     /// 2026-11-29: "reduce the opacity of the ones which are seen or read already, just like how we do it in
     /// notifications").
     var dimsWhenRead = false
+    /// On a sender's page, an archived row drawn dimmed among the others, and an unread one's title stronger, as on the
+    /// Inbox page: there are no New and Seen to tell them apart.
+    var dims = false
+    var strong = false
     let open: () -> Void
+    private let press = PressesRow()
     @Environment(MailStore.self) private var store
     @Environment(\.taskRows) private var taskRows
     @State private var hovering = false
 
     var body: some View {
         let sender = HomeWords.shownSender(of: thread, inbox: inbox)
-        let look = Self.look(seen: seen?.state, dimsWhenRead: dimsWhenRead, unread: unread)
-        Button(action: open) {
+        let look = dims ? .seen : Self.look(seen: seen?.state, dimsWhenRead: dimsWhenRead, unread: unread)
+        Button {
+            press(open)
+        } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -119,9 +127,11 @@ struct HomeItem: View {
                                 Avatar(name: sender.name ?? thread.subject, key: sender.key, avatar: sender.avatar)
                             }
                         }
+                        // Dimmed as one, or the initials would show through the picture over them.
+                        .compositingGroup()
                         .opacity(look.avatar)
                         Text(verbatim: title)
-                            .font(Theme.sans(12))
+                            .font(Theme.sans(12, weight: strong ? .semibold : .regular))
                             .foregroundStyle(look.title)
                             .lineLimit(1)
                         if showsTaskMark {
@@ -166,6 +176,9 @@ struct HomeItem: View {
         }
         .buttonStyle(PlainControlStyle())
         .onHover { hovering = $0 }
+        #if os(macOS)
+            .pickMark()
+        #endif
         // On a group's row the menu acts on the whole group; "Not a task" on a Tasks row on that row (`RowMenu.targets`).
         .rowMenu(for: thread, unread: unread, now: store.now, threads: (group ?? [thread]).map(\.id), open: open)
         // Onto the rail's To reply, Pinned or Snoozed; a group's row carries the whole group, as its menu acts on it.
@@ -180,6 +193,10 @@ struct HomeItem: View {
                 Button(seen.state.words) { Task { await seen.state.click.apply(to: store) } }
             }
         }
+        .pickAction()
+        #if os(iOS)
+            .pickMark()
+        #endif
         .overlay(alignment: .bottomTrailing) {
             if let updates { updates.padding(.trailing, seen == nil && check == nil ? 0 : SeenTick.side + 8) }
         }

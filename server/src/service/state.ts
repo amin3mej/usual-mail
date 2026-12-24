@@ -41,6 +41,16 @@ export function groupsOf(kind: ActionKind): readonly Group[] {
   return GROUPS[kind];
 }
 
+/** What of a message a provider is asked to change: whether it was read, or where it is kept (its folder and labels). */
+export type Asked = "seen" | "place";
+
+/** Which of the two carrying out an action asks for; null when it changes nothing at the provider. */
+export function askedOf(kind: ActionKind): Asked | null {
+  const groups = groupsOf(kind);
+  if (groups.includes("unread")) return "seen";
+  return groups.includes("answer") ? null : "place";
+}
+
 /** Action kinds that touch this part. */
 export function kindsTouching(group: Group): ActionKind[] {
   return (Object.keys(GROUPS) as ActionKind[]).filter((kind) => GROUPS[kind].includes(group));

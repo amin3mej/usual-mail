@@ -1,13 +1,14 @@
 import SwiftUI
 import UsualMailKit
 
-/// Does what the keys ask in the mail window, on the open mail or the chosen row, as the bar's buttons and the row's menu
-/// would.
+/// Does what the keys ask in the mail window, on the open mail, the picked rows or the chosen one, as the bar's buttons
+/// and the row's menu would.
 @MainActor
 struct KeyHand {
     let nav: Binding<Navigation>
     let store: MailStore
     let cursor: ListCursor
+    let picks: ListPicks
     let desk: KeyDesk
     var taskRows = TaskRowIndex()
     var letters = true
@@ -46,28 +47,40 @@ struct KeyHand {
     /// What a key finds in the window now.
     var place: KeyPlace {
         let nav = nav.wrappedValue
-        let listed = cursor.list?.place == nav.place && !cursor.rows.isEmpty
-        let row = nav.reading == nil && listed ? cursor.target : nil
-        let mail = nav.reading.map(store.openMail) ?? row?.mail.flatMap { store.lists.thread(id: $0) }
-        let owed = nav.place == .toReply && nav.reading == nil && mail?.stack != .replyLater
+        let hasRows = cursor.list?.place == nav.place && !cursor.rows.isEmpty
+        let row = nav.reading == nil && hasRows ? cursor.target : nil
+        let mail = nav.reading.map(store.openMail) ?? row?.mail.flatMap(listed)
+        let picked = nav.reading == nil && picks.isPicking ? PickedMails(picks.mails(in: store)) : nil
+        let sorted = picked ?? PickedMails(mail.map { [$0] } ?? [])
+        let unread =
+            picked?.mails.contains(where: \.unread) ?? row?.threads.contains { listed($0)?.unread == true }
+            ?? mail?.unread ?? false
+        // To reply's own lists: of several, when the same side owes every answer.
+        let owes = Set(sorted.mails.map { $0.stack == .replyLater ? nil : $0.answerOwedBy })
+        let owedBy = nav.place == .toReply && nav.reading == nil && owes.count == 1 ? owes.first ?? nil : nil
         return KeyPlace(
             reading: nav.reading != nil,
+            covering: nav.sender != nil,
             searching: nav.place == .search && nav.reading == nil,
-            hasRows: listed,
+            hasRows: hasRows,
             hasRow: row != nil,
+            canPick: nav.reading == nil && picks.list?.place == nav.place && !picks.rows.isEmpty,
             mail: mail,
-            unread: row.map { $0.threads.contains { store.lists.thread(id: $0)?.unread == true } } ?? mail?.unread
-                ?? false,
-            owedBy: owed ? mail?.answerOwedBy : nil,
+            picked: picked,
+            unread: unread,
+            read: picked?.mails.contains { !$0.unread } ?? !unread,
+            owedBy: owedBy,
             answers: store.answers(to: mail),
-            task: mail.flatMap {
-                TaskRules.menuChoice(
-                    for: $0, index: taskRows, today: CalendarDay(store.now, in: .current), tasks: store.hasTasks)
-            },
+            task: sorted.task(index: taskRows, today: CalendarDay(store.now, in: .current), tasks: store.hasTasks),
             tasks: store.hasTasks,
             writes: compose != nil,
             profile: nav.activeProfile,
             now: store.now)
+    }
+
+    /// A mail of the list on show; its rows may stand for mail that no other list has.
+    private func listed(_ id: String) -> MailThread? {
+        picks.list == cursor.list ? picks.mail(id, in: store) : store.lists.thread(id: id)
     }
 
     /// What the menus do here: write from the profile showing, answer the open mail or the chosen row, and show the keys.
@@ -104,13 +117,19 @@ struct KeyHand {
             open(row)
         case .back: withAnimation(Motion.move) { nav.wrappedValue.back() }
         case .hide: return cursor.hide()
+        case .pick:
+            guard let row = cursor.target else { return false }
+            picks.toggle(row.id)
+        case .stretch(let by): return stretch(by)
+        case .pickAll: picks.pickAll()
+        case .unpick: picks.clear()
         case .scroll: break
         case .act(let action):
             guard let target else { return false }
             act(action, on: target)
         case .snooze:
-            guard let target, let mail = place.mail else { return false }
-            desk.panel = .snooze(.init(mail, on: target, now: store.now))
+            guard let target else { return false }
+            desk.panel = .snooze(.init(place.sorted, on: target, now: store.now))
         case .compose(let target):
             guard let compose else { return false }
             compose(target)
@@ -122,9 +141,18 @@ struct KeyHand {
         return true
     }
 
-    /// The open mail, else the chosen row.
+    /// The open mail, else the picked rows, else the chosen one.
     private var target: KeyDesk.Target? {
-        nav.wrappedValue.reading.map { .open($0) } ?? cursor.target.map { .row($0) }
+        if let reading = nav.wrappedValue.reading { return .open(reading) }
+        return picks.isPicking ? .picks : cursor.target.map { .row($0) }
+    }
+
+    /// The keys go on to the next row and pick it with the one they were on.
+    private func stretch(_ step: Int) -> Bool {
+        let start = cursor.target
+        guard cursor.move(step), let row = cursor.target else { return false }
+        if let start { picks.stretch(to: row.id, walkingFrom: start.id) } else { picks.stretch(to: row.id) }
+        return true
     }
 
     /// From row to row, or from the open mail to the next one of its list.
@@ -145,7 +173,7 @@ struct KeyHand {
                 compose?(store.composeTarget(for: draft))
             }
         case .mail(let id):
-            let threads = row.threads.compactMap { store.lists.thread(id: $0) }
+            let threads = row.threads.compactMap(listed)
             let unread = threads.count > 1 ? threads.filter { $0.unread && !$0.screened }.map(\.id) : []
             if !unread.isEmpty { Task { await store.markRead(opening: unread) } }
             withAnimation(Motion.move) { nav.wrappedValue.open(id) }
@@ -155,8 +183,11 @@ struct KeyHand {
     private func act(_ action: ActionInput, on target: KeyDesk.Target) {
         switch target {
         case .open(let id): act(action, id)
+        case .picks:
+            if let row = cursor.target, picks.holds(row.id) { cursor.acted(on: row) }
+            picks.act(action, in: store, index: taskRows)
         case .row(let row):
-            guard let id = row.mail, let mail = store.lists.thread(id: id) else { return }
+            guard let id = row.mail, let mail = listed(id) else { return }
             cursor.acted(on: row)
             // In Screening it is about the sender, whom one mail names.
             let ids = RowMenu.targets(

@@ -20,11 +20,12 @@ clicked or typed, because this Mac gives the session no Accessibility.
 
 ### `Packages/UsualMailKit` (no UI)
 
-Models, the API client, the on-device copy (SQLite through GRDB), the live event stream and `MailStore`, the state
-the screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md). A mail's files: [apps-files.md](apps-files.md).
-Alerts, with the iPhone's notification extension: [apps-alerts.md](apps-alerts.md). To reply's lists of answers owed:
-[apps-answers.md](apps-answers.md). Answers the AI writes, and answering one by one: [apps-drafting.md](apps-drafting.md).
-Going through mail by key, on the Mac: [apps-keys.md](apps-keys.md).
+Models, the API client, the on-device copy (SQLite through GRDB), the live event stream and `MailStore`, the state the
+screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md). A
+mail's files: [apps-files.md](apps-files.md). Alerts, with the iPhone's notification extension:
+[apps-alerts.md](apps-alerts.md). To reply's lists of answers owed: [apps-answers.md](apps-answers.md). Answers the AI
+writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Going through mail by key, on the Mac:
+[apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 

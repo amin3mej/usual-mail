@@ -109,6 +109,34 @@ describe("an organisation's picture", () => {
   });
 });
 
+test("several sorted by a person in one call: each is as its own sorting says, and all of a sender's mail shows what its threads do", async () => {
+  await start();
+  const [brand, shop] = ["brand.example", "shop.example"];
+  sites.icons.set(brand, icon());
+  sites.icons.set(shop, icon(64, "fill"));
+  // A person at each might have written these: a picture only while they are sorted as an organisation's.
+  const mail = (domain: string) => ({ fromCheck: { result: "verified", domain } as const, date: at(-DAY) });
+  const history = [brand, shop].flatMap((domain) => [
+    brandMail(`News of ${domain}`, { ...mail(domain), from: { email: `news@${domain}` } }),
+    brandMail(`From ${domain}`, { ...mail(domain), from: { email: `hello@${domain}` }, automated: false, listId: undefined }),
+  ]);
+  const { inbox } = await t.connect({ address: "me@inbox.example", history });
+  const both = [await t.threadBySubject(`From ${brand}`), await t.threadBySubject(`From ${shop}`)];
+  const sort = (category: "newsletter" | "conversation") => t.server.act(t.person, { threadIds: both.map((thread) => thread.id), action: { kind: "categorize", category } });
+  const theirs = async () => Promise.all([brand, shop].map(async (domain) => (await t.server.senderMail(t.person, { inboxId: inbox.id, address: `hello@${domain}` })).avatar));
+
+  await sort("newsletter");
+  await t.tick(6 * HOUR);
+  const shown = await Promise.all(both.map(async (thread) => (await t.threadBySubject(thread.subject)).avatar));
+  assert.deepEqual(shown.map((avatar) => avatar?.fit), ["inset", "fill"]);
+  assert.deepEqual(await theirs(), shown);
+
+  const { threads: letters } = await sort("conversation");
+  assert.deepEqual(letters.map((thread) => thread.avatar), [undefined, undefined]);
+  assert.deepEqual(await theirs(), [undefined, undefined]);
+  assert.deepEqual((await sort("newsletter")).threads.map((thread) => thread.avatar), shown);
+});
+
 describe("never a picture", () => {
   test("for a screened stranger: nothing is fetched until they are let in", async () => {
     await start();
@@ -155,6 +183,10 @@ describe("never a picture", () => {
       assert.equal(forged.avatar, undefined, subject);
       assert.equal((await t.server.thread(t.person, forged.id)).messages[0]!.avatar, undefined, subject);
     }
+    // In the real one's own thread it is no reason to take the picture away: the mail that began it was proved.
+    const real = t.mailboxes.get("me@inbox.example")!.messages().find((message) => message.subject === "Weekly news")!;
+    const joined = await t.receive(inbox, brandMail("Weekly news", { fromCheck: { result: "unverified" }, inReplyTo: real.messageId! }));
+    assert.deepEqual([joined.messageCount, joined.avatar !== undefined], [2, true]);
     const noCheck = await t.receive(inbox, brandMail("Never asked", { fromCheck: undefined }));
     assert.equal(noCheck.avatar, undefined);
     // A proved domain that isn't the address's own counts for nothing either.

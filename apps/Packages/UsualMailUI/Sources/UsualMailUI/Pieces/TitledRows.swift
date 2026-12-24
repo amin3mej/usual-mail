@@ -37,6 +37,17 @@ struct TitledRows<Row: Identifiable> where Row.ID == String {
         }
         self.items = items
     }
+
+    /// A section's rows, and the mails `mails` says each stands for.
+    func section(_ title: String, _ mails: (Row) -> [String]) -> SectionMails {
+        var section = SectionMails()
+        for item in items {
+            guard case .row(let row, title) = item else { continue }
+            section.rows.append(item.id)
+            section.mails += mails(row)
+        }
+        return section
+    }
 }
 
 /// `TitledRows` in a lazy stack with `scrollTargetLayout()`: each title in the sections' look (32 points from the
@@ -45,6 +56,8 @@ struct TitledRows<Row: Identifiable> where Row.ID == String {
 /// list didn't come back to a kept row on its first screen (`scrollPosition(id:)`, `KeptPlaceTests`).
 struct TitledRowsContent<Row: Identifiable, RowView: View>: View where Row.ID == String {
     let rows: TitledRows<Row>
+    /// The mails a row stands for, in a list whose sections can be archived in one go (`SectionTitle`).
+    var archives: ((Row) -> [String])? = nil
     @ViewBuilder let row: (Row) -> RowView
 
     var body: some View {
@@ -52,11 +65,7 @@ struct TitledRowsContent<Row: Identifiable, RowView: View>: View where Row.ID ==
             VStack(alignment: .leading, spacing: 0) {
                 switch item {
                 case .title(let title, let first):
-                    Text(verbatim: title)
-                        .font(Theme.sans(12, weight: .semibold))
-                        .foregroundStyle(Theme.sectionTitle)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityAddTraits(.isHeader)
+                    SectionTitle(title: title, section: archives.map { rows.section(title, $0) } ?? .init())
                         .padding(.top, first ? 0 : 8)
                 case .row(let shown, _):
                     row(shown).chosenGround(item.id)

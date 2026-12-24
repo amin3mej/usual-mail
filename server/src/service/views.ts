@@ -34,7 +34,7 @@ import { AnswersQuerySchema, check, HandledQuerySchema, ListQuerySchema, TriageQ
  * A page of threads, by `order` (default `lastMessageAt`) in the whole seconds it is published in, then by id: newest
  * first (both descending) unless `ascending`. Trashed threads and threads gone from the mailbox are never listed.
  */
-async function threadPage(
+export async function threadPage(
   ctx: Ctx,
   scope: string[],
   where: SQL | undefined,

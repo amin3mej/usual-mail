@@ -59,6 +59,11 @@ public struct EventStream: Sendable {
         }
     }
 
+    /// `updates()`, those that came meanwhile together.
+    public func gathered() -> GatheredUpdates {
+        GatheredUpdates(updates())
+    }
+
     /// Drops the connection, or the wait before the next try, and connects again at once (`StreamRestart`): coming
     /// back to the app or the Mac waking, when a connection may have died without a word. Nothing is said for the
     /// connection dropped; the next `connected(isReconnect: true)` says the lists should reload. Returns how many

@@ -3,6 +3,9 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **Many mails at once** (2026-12-24; [apps-bulk.md](apps-bulk.md)): the tests are listed there. The one that asks
+  before a sender's mail goes to the trash shows its question on the screen for about a second, so it runs only with
+  `USUAL_MAIL_ONSCREEN_TESTS=1`.
 - **The Mac's keys** (2026-12-24; [apps-keys.md](apps-keys.md)):
   - Kit: `UndoNewestTests` (one thing after another, mail sent in its turn, what is still on its way, too late, failed,
     undone elsewhere), `BlockedSendersTests` (unblocking taken back) and `MailStoreOpeningTests` (a mail left at once).

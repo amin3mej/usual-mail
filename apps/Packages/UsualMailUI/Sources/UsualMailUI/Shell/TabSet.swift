@@ -49,9 +49,10 @@ enum TabSet: CaseIterable, Hashable, Sendable {
     }
 
     /// Whether the row of tabs shows for `nav`: on the mail stack and on To reply, Pinned, Snoozed, Drafts and the
-    /// Inbox page, with a mail open from them too; not under search or on Settings, which have rows of their own.
+    /// Inbox page, with a mail open from them too; not under search or a sender's page, nor on Settings, which have
+    /// rows of their own.
     static func showsRow(_ nav: Navigation) -> Bool {
-        nav.place != .search && nav.stackPlace != .settings
+        !nav.isCovered && nav.stackPlace != .settings
     }
 
     /// The page the row of tabs is drawn for: the stack's own, or on Settings the mail stack's, as the row blurs out

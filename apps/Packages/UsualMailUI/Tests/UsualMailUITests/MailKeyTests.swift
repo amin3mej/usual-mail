@@ -15,7 +15,7 @@ struct MailKeyTests {
             "z": .undo, "r": .answer(.reply), "a": .answer(.replyAll), "f": .answer(.forward), "c": .write, "g": .go,
             "#": .trash, "/": .search, "?": .help,
             // The app's own.
-            "t": .replyLater, "y": .letIn, "n": .block,
+            "t": .replyLater, "x": .pick, "y": .letIn, "n": .block,
         ]
         for character in "abcdefghijklmnopqrstuvwxyz0123456789#/?.,;-=[]" {
             #expect(key(character) == expected[character], "\(character)")
@@ -56,11 +56,21 @@ struct MailKeyTests {
         #expect(MailKey(PressedKey(key: .space, shift: true)) == .scroll(.page(down: false)))
     }
 
+    @Test func shiftWithAnArrowPicksOnAndCommandAPicksEverything() {
+        for letters in [true, false] {
+            #expect(MailKey(PressedKey(key: .down, shift: true), letters: letters) == .stretch(1))
+            #expect(MailKey(PressedKey(key: .up, shift: true), letters: letters) == .stretch(-1))
+            #expect(MailKey(PressedKey(key: .all), letters: letters) == .pickAll)
+        }
+        // Whatever G waits for.
+        #expect(MailKey(PressedKey(key: .all), going: true) == .pickAll)
+    }
+
     @Test func onlyMovingGoesOnWhileAKeyIsHeld() {
-        let moving: [MailKey] = [.next, .previous, .up, .down, .scroll(.page(down: true))]
+        let moving: [MailKey] = [.next, .previous, .up, .down, .stretch(1), .scroll(.page(down: true))]
         let once: [MailKey] = [
             .open, .back, .escape, .archive, .snooze, .pin, .replyLater, .trash, .read, .unread, .task, .undo, .letIn,
-            .block, .answer(.reply), .write, .search, .help, .go, .place(.pinned),
+            .block, .answer(.reply), .write, .search, .help, .go, .place(.pinned), .pick, .pickAll,
         ]
         for key in moving { #expect(key.goesOn, "\(key)") }
         for key in once { #expect(!key.goesOn, "\(key)") }
@@ -79,6 +89,8 @@ struct MailKeyTests {
             return MailKey(PressedKey(key: named[one] ?? .types(Character(one.lowercased()))))
         }
         guard caps.count == 2, let last = caps[1].lowercased().first else { return nil }
+        if let arrow = named[caps[1]] { return MailKey(PressedKey(key: arrow, shift: caps[0] == "⇧")) }
+        if caps == ["⌘", "A"] { return MailKey(PressedKey(key: .all)) }
         return key(last, shift: caps[0] == "⇧", going: caps[0] == "G")
     }
 
@@ -90,7 +102,7 @@ struct MailKeyTests {
             "New mail": .write, "Archive": .archive, "Snooze": .snooze, "Pin, or unpin": .pin,
             "Reply later, or not": .replyLater, "A task, or not": .task, "Mark as read": .read,
             "Mark as unread": .unread, "Move to Trash": .trash, "Undo, step by step": .undo, "Let in": .letIn,
-            "Block": .block,
+            "Block": .block, "Select, or not": .pick, "The next ones too": .stretch(1), "Every mail": .pickAll,
         ]
         for line in lines() {
             let does = pressed(line.keys)
@@ -143,11 +155,14 @@ struct MailKeyTests {
     @Test func theLetterOfAButtonIsTheKeyThatDoesItsWork() {
         let expected: [BarAction: MailKey] = [
             .reply: .answer(.reply), .replyLater: .replyLater, .pin: .pin, .snooze: .snooze, .archive: .archive,
-            .letIn: .letIn, .block: .block,
+            .letIn: .letIn, .block: .block, .read: .read, .trash: .trash,
         ]
         for action in BarAction.allCases {
             let letter = action.letter(chosen: false)
-            #expect(letter.flatMap { key(Character($0.lowercased())) } == expected[action], "\(action)")
+            let does = letter.flatMap { caps in
+                caps.last.flatMap { key(Character($0.lowercased()), shift: caps.first == "⇧") }
+            }
+            #expect(does == expected[action], "\(action)")
         }
         // The way back by the same letter, where it is one.
         #expect(BarAction.pin.letter(chosen: true) == "S")

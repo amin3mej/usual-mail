@@ -101,7 +101,7 @@ export async function releaseGate(ctx: Ctx, threadId: string): Promise<void> {
   const row = await getThread(ctx, threadId);
   if (!row?.gatePending) return;
   await ctx.db.update(threads).set({ gatePending: false }).where(eq(threads.id, threadId));
-  ctx.hooks.writeBack({ inboxId: row.inboxId, threadIds: [threadId], recordIds: [] });
+  ctx.hooks.writeBack({ inboxId: row.inboxId, threadIds: [threadId] });
 }
 
 /** Clears what the AI was asked about, unless incoming mail joined the thread since the request was built. */

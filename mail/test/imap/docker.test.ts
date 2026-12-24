@@ -8,7 +8,7 @@ import { after, before, describe, test } from "node:test";
 import { createImapProvider } from "../../src/index.ts";
 import { providerContract } from "../../src/testing/index.ts";
 import { DOVECOT, DOVECOT_PASSWORD, GREENMAIL, dockerProblem, type Container } from "./docker.ts";
-import { externalChangeScenarios } from "./scenarios.ts";
+import { externalChangeScenarios, manyChangesScenarios } from "./scenarios.ts";
 
 const problem = await dockerProblem();
 
@@ -26,6 +26,7 @@ if (problem) {
       });
       providerContract(server.name, () => server.harness(container!));
       externalChangeScenarios(server.name, (options) => server.harness(container!, options));
+      manyChangesScenarios(server.name, () => server.harness(container!));
       if (server === DOVECOT) {
         test("a password sent in the clear is refused in words that say so, not as a wrong password", async () => {
           // Dovecot sees Docker's gateway, not this machine, so it takes no password without encryption on 31143.

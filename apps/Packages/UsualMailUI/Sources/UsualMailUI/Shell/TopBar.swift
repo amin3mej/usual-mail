@@ -3,8 +3,7 @@ import UsualMailDesign
 import UsualMailKit
 
 /// The row above the card. On a page it is the four tabs (Home, Feed, Receipts, Notifications) and, at the right, the
-/// screening queue with how many wait. With a mail open (owner's direction of
-/// 2026-11-17):
+/// screening queue with how many wait. With a mail open (owner's direction of 2026-11-17):
 /// - the chosen tab stays where it is and becomes the back button: only its icon changes, to the arrow, in a blur;
 /// - the mail's buttons (reply, reply later, pin, snooze, archive, more) pop in as glass, from small to full size, and
 ///   the other tabs and the screening queue pop out the same way. (Until 2026-11-19 To reply, Pinned and Snoozed were tabs
@@ -19,25 +18,26 @@ import UsualMailKit
 ///   actions popping in;
 /// - Settings: only its tabs (`SettingsTab`);
 /// - search, over any stack: a capsule back to where the person was ("← Pinned"), and with a mail open from the
-///   results, back to them ("← Search").
+///   results, back to them ("← Search");
+/// - a sender's page, over a stack or search: the same, "← GitHub" with a mail open from it.
 /// Whichever bar is `hidden` blurs out: its words and icons out of focus, its glass fading.
 ///
 /// On the iPhone the same row sits at the foot of the card (`compact`, the owner's concept of 2026-11-20: the tabs and
 /// controls "come down from the top"), with what a narrow screen and a finger ask for: capsules 44 points high
-/// (`ControlSize`); a back button is the arrow alone once a mail is open, so the mail's five buttons fit, and replying is
-/// in the card's corner (`ReplyButton`); the tabs come in two sets, Home, Feed, Receipts and Notifications or To reply,
-/// Pinned, Snoozed, Drafts and the Inbox page, one behind the other, which a swipe up or down on them turns (`TabSet`,
-/// `TopBar+Sets`), so those five pages are tabs there and have no title capsule; Settings' tabs sit in the middle of the row, not at its right; the chosen tab is
-/// named only when the row fits it (`BarFit`), else it is its lit icon alone; snooze and more are the system's menus
-/// (`PhoneBarMenu`), where the Mac has popovers; and a tab holding mail not seen yet has a dot at its icon's corner
-/// (`TabNews`).
+/// (`ControlSize`); a back button is the arrow alone once a mail is open, so the mail's five buttons fit, and replying
+/// is in the card's corner (`ReplyButton`); the tabs come in two sets, Home, Feed, Receipts and Notifications or To
+/// reply, Pinned, Snoozed, Drafts and the Inbox page, one behind the other, which a swipe up or down on them turns
+/// (`TabSet`, `TopBar+Sets`), so those five pages are tabs there and have no title capsule; Settings' tabs sit in the
+/// middle of the row, not at its right; the chosen tab is named only when the row fits it (`BarFit`), else it is its
+/// lit icon alone; snooze and more are the system's menus (`PhoneBarMenu`), where the Mac has popovers; and a tab
+/// holding mail not seen yet has a dot at its icon's corner (`TabNews`).
 struct TopBar: View {
     @Binding var place: Place
     let screeningCount: Int
     /// The open mail, while one is.
     let mail: MailThread?
-    /// On search's results, the name of where its capsule goes back to.
-    var returnTitle = Place.tab(.home).title
+    /// On search and a sender's page, the name of where the capsule goes back to; nil says only "Back".
+    var returnTitle: String? = Place.tab(.home).title
     /// Out of sight and out of reach: no clicks, no Esc, nothing for accessibility.
     var hidden = false
     /// On Settings: the tab its page shows, which its capsules at the right choose.
@@ -159,7 +159,7 @@ struct TopBar: View {
             if reading && place == .screening { return backTitle("Screening") }
             if place == .screening { return names ? "Screening" : nil }
             return screeningCount > 0 ? "\(screeningCount)" : nil
-        case .back: return backTitle(reading ? place.title : returnTitle)
+        case .back: return backTitle(returnTitle ?? "Back")
         case .title: return reading ? backTitle(place.title) : place.title
         case .action, .gap, .drum: return nil
         }
@@ -176,7 +176,8 @@ struct TopBar: View {
         case action(BarAction)
         case gap
         case screening
-        /// Search's capsule: back to where the person was, or with a mail open, to the results.
+        /// Search's and a sender's page's capsule: back to where the person was, or with a mail open, to the results or
+        /// the page.
         case back
         /// The page's name on To reply, Pinned, Snoozed, Drafts and the Inbox page; with a mail open, the back to the
         /// list.
@@ -190,10 +191,10 @@ struct TopBar: View {
     /// On a tab's page: every tab, a gap, the screening queue. With a mail open from a tab: that tab, a gap, then the
     /// five mail actions. With a mail open from Screening: the screening capsule, a gap, let in, block and more. On To
     /// reply, Pinned, Snoozed, Drafts and the Inbox page: the title capsule, and with a mail open, the five mail
-    /// actions after it. On Settings: a gap, then its tabs, at the right. On search: its capsule back, and with a
-    /// mail open, the five mail actions after it. `compact`, the iPhone's: no title capsule until a mail is open, and
-    /// Settings' tabs with no gap, as the row centres them (`centres`).
-    /// `reply`: the mail's buttons start with answering it.
+    /// actions after it. On Settings: a gap, then its tabs, at the right. On search and a sender's page: the capsule
+    /// back, and with a mail open, the five mail actions after it. `compact`, the iPhone's: no title capsule until a
+    /// mail is open, and Settings' tabs with no gap, as the row centres them (`centres`). `reply`: the mail's buttons
+    /// start with answering it.
     static func items(
         place: Place, reading: Bool, compact: Bool = false, tasks: Bool = false, reply: Bool = false,
         alerts: Bool = false
@@ -204,7 +205,7 @@ struct TopBar: View {
         case .settings:
             let tabs = SettingsTab.shown(alerts: alerts).map(Item.settings)
             return compact ? tabs : [.gap] + tabs
-        case .search:
+        case .search, .sender:
             return [.back, .gap] + actions
         case .toReply, .pinned, .snoozed, .drafts, .inbox:
             return [.title, .gap] + actions
@@ -381,18 +382,20 @@ struct TopBar: View {
         act(input)
     }
 
-    /// Search's capsule, where the tabs were, in the mail page's back button's style: on the results, back to where the
-    /// person was ("← Home", "← Pinned"), only on a click, as its Esc clears the field first (`SearchView`); with a
-    /// mail open from them, back to the results ("← Search"), Esc too, its name changing in place.
+    /// Search's and a sender's page's capsule, where the tabs were, in the mail page's back button's style: back to
+    /// where the person was ("← Home", "← Pinned"); with a mail open from them, back to the results or the page ("←
+    /// Search"), its name changing in place. Esc too, but not on search's results, where it clears the field first
+    /// (`SearchView`).
     private var backButton: some View {
-        let title = reading ? place.title : returnTitle
+        let words = returnTitle.map { "Back to \($0)" } ?? "Back"
+        let escapes = reading || place != .search
         return Button(action: back) {
             capsule(.back, icon: .back, title: self.title(of: .back, names: true), tinted: true)
         }
         .buttonStyle(PlainControlStyle())
-        .keyboardShortcut(reading ? .cancelAction : nil)
-        .tooltip(reading ? "Back to \(title) (Esc)" : "Back to \(title)")
-        .accessibilityLabel("Back to \(title)")
+        .keyboardShortcut(escapes ? .cancelAction : nil)
+        .tooltip(escapes ? "\(words) (Esc)" : words)
+        .accessibilityLabel(words)
     }
 
     /// To reply's, Pinned's, Snoozed's or the Inbox page's name where the tabs are (the coordinator's spec of

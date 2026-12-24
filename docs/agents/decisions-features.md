@@ -114,9 +114,9 @@ why; what a feature does is in the contract and in the parts' own notes.
 
 ## The Mac's keys (2026-12-24)
 
-- **Gmail's letters, not our own.** The people who asked named Gmail's, and their hands know them. T for To reply, and Y and
-  N in Screening, are the app's, where Gmail has nothing like it. Left out: X, `[`, `]`, V, L and `!`, which ask for things
-  the app does another way or not at all.
+- **Gmail's letters, not our own.** The people who asked named Gmail's, and their hands know them. T for To reply, and Y
+  and N in Screening, are the app's, where Gmail has nothing like it. Left out: `[`, `]`, V, L and `!`, which ask for
+  things the app does another way or not at all.
 - **On from the start, with a switch.** Someone who never presses a letter sees nothing of it. The switch is for people who
   dictate, or press letters by accident ([WCAG 2.1.4](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts)).
 - **The mark appears with the first key,** so nobody who uses the mouse sees a row marked that they didn't mark.
@@ -127,3 +127,22 @@ why; what a feature does is in the contract and in the parts' own notes.
   only what was done on this Mac since the app was opened.
 - **In the Feed there is no mark.** The post at the top is the one being read.
 - **Not on the iPhone.** Its rows are swiped, and few people carry a keyboard for it.
+
+## Many mails at once (2026-12-24)
+
+- **The sender's picture is the checkbox.** No column of boxes and no "Edit" to press first: the picture is there
+  anyway, and picking one starts it.
+- **While mails are picked, the row of tabs is theirs.** A second bar would cover mail, on a phone above all.
+- **"All" means all.** "Archive all" takes the mails with a task or an owed answer too: an exception would be found
+  later and look like a fault. It can be taken back for ten seconds, and pinned mail isn't in these lists.
+- **All of a sender's mail to the trash asks first; archiving it doesn't.** Their page reaches mail the person hasn't
+  looked at in years, and Gmail empties its trash after 30 days. Picked mail going there is mail they see, so it has
+  Undo only.
+- **Trash, not deleting.** Nothing in the apps deletes mail for good.
+- **A sender is one address in one inbox.** Two companies may each hear from the same supplier, and what is done in one
+  says nothing about the other.
+- **Their page says what it reaches:** "This is what your server has. Older mail may still be in the mailbox." A number
+  that is silently too low is worse than none.
+- **What didn't happen is said, with the reason.** With one mail, seeing it come back was a hint. With forty it isn't.
+- **A sender's page is a page, not a filter on a list,** so it holds what is about them: whether they are let in, their
+  alerts, unsubscribing, and later the rules for them.

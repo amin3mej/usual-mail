@@ -210,17 +210,18 @@ final class MailDragState {
 }
 
 extension MailDragState {
-    /// A row's drag item carrying `threadIDs`, made when SwiftUI asks for it as the drag starts; it tells `drag`
+    /// A row's drag item with the threads it carries, made when SwiftUI asks for it as the drag starts; it tells `drag`
     /// (`itemMade`), so the rail opens at once. SwiftUI asks on the main thread; asked elsewhere, `drag` hears right
-    /// after.
-    nonisolated static func item(_ threadIDs: [String], telling drag: MailDragState?) -> MailDrag {
-        if let drag {
-            if Thread.isMainThread {
-                MainActor.assumeIsolated { drag.itemMade(threadIDs) }
-            } else {
-                Task { @MainActor in drag.itemMade(threadIDs) }
-            }
+    /// after, and the item has the row's own threads alone.
+    nonisolated static func item(_ carried: Carried, telling drag: MailDragState?) -> MailDrag {
+        guard Thread.isMainThread else {
+            if let drag { Task { @MainActor in drag.itemMade(carried.own) } }
+            return MailDrag(threadIDs: carried.own)
         }
-        return MailDrag(threadIDs: threadIDs)
+        return MainActor.assumeIsolated {
+            let ids = carried.ids
+            drag?.itemMade(ids)
+            return MailDrag(threadIDs: ids)
+        }
     }
 }

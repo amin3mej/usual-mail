@@ -1,6 +1,6 @@
 // The calls that change threads on purpose: act, undo, approve, reject and decide, and letting a sender in by
 // address. Each answers with an `ActResult`: one record per thread it changed or proposed to change, and every named
-// thread as it is now.
+// thread as it is now. Undoing a whole batch answers with how many instead, since there may be thousands.
 
 import {
   ServiceError,
@@ -10,53 +10,52 @@ import {
   type AllowSenderInput,
   type Caller,
   type Id,
+  type SenderRef,
   type TeachPrompt,
   type TriageDecision,
+  type UndoBatchResult,
 } from "@usualmail/core";
 import { and, desc, eq } from "drizzle-orm";
-import { threads, type ActionRow, type InboxRow, type ThreadRow } from "../db/index.ts";
+import { actions, threads, type ActionRow, type InboxRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { iso, parseTime, unique } from "../util.ts";
-import { isPerson, mayRead, requireInbox, requirePerson, requireThread } from "./access.ts";
-import { approveRecord, assertActionable, assertFresh, assertMayUndo, perform, rejectRecord, undoRecord } from "./actions.ts";
+import { isPerson, mayRead, requireInbox, requirePerson, requireThreads } from "./access.ts";
+import { approveRecord, assertActionable, assertFresh, assertMayUndo, outOfReach, perform, performAll, rejectRecord, undoRecord, undoRecords } from "./actions.ts";
 import type { Ctx } from "./context.ts";
 import { toRecord, toThread } from "./rows.ts";
-import { ActInputSchema, AllowSenderSchema, check, DecisionsSchema, IdsSchema } from "./schemas.ts";
+import { ActInputSchema, check, DecisionsSchema, IdSchema, IdsSchema, SenderRefSchema } from "./schemas.ts";
 import { senderAddress, setSender } from "./senders.ts";
-import { decidedBy, groupsOf } from "./state.ts";
-import { emitThread, getInbox, getRecord, getThread, saveThreadState, senderStatus, threadState } from "./store.ts";
+import { decidedBy, groupsOf, isSenderAction } from "./state.ts";
+import { emitThread, getInbox, getRecord, getRecords, getThread, getThreads, saveThreadState, senderStatus, threadState } from "./store.ts";
 import { offerTeach } from "./teach.ts";
+import { inTurns } from "./turns.ts";
 
 export async function act(ctx: Ctx, caller: Caller, input: ActInput): Promise<ActResult> {
   const data = check(ActInputSchema, input, "Action");
   const action = canonical(data.action);
   return ctx.lock.run(async () => {
     const ids = unique(data.threadIds);
-    const targets: Array<{ thread: ThreadRow; inbox: InboxRow }> = [];
-    for (const id of ids) targets.push(await requireThread(ctx, caller, id));
+    const named = await requireThreads(ctx, caller, ids);
+    // Among several, one that went to the trash or left the mailbox meanwhile stays as it is: the rest is still wanted.
+    const targets = named.filter(({ thread }) => !outOfReach(thread, action.kind));
+    if (!targets.length) assertActionable(named[0]!.thread, action.kind);
     // Every thread is checked before any is changed, so a refusal changes nothing.
     for (const { thread } of targets) {
-      assertActionable(thread, action.kind);
       if ((action.kind === "allow_sender" || action.kind === "block_sender") && !thread.sender) {
         throw new ServiceError("invalid", `${thread.id} has no sender to ${action.kind === "allow_sender" ? "allow" : "block"}`);
       }
     }
-    if (action.kind === "come_back" && Date.parse(action.at) <= ctx.now()) {
-      throw new ServiceError("invalid", "A come-back time must be in the future");
-    }
-    const records: ActionRow[] = [];
+    const batch = ids.length > 1 ? ctx.id("bat") : undefined;
+    const done = await performAll(ctx, { action, actor: caller.actor, reason: data.reason, batch }, targets);
     let teach: TeachPrompt | undefined;
-    for (const { thread: loaded, inbox } of targets) {
-      const thread = (await getThread(ctx, loaded.id)) ?? loaded;
-      const record = await perform(ctx, { inbox, thread, action, actor: caller.actor, reason: data.reason });
-      if (!record) continue;
-      if (!records.some((row) => row.id === record.id)) records.push(record);
-      // A person changing a thread's category may want that every time.
-      if (!teach && isPerson(caller) && action.kind === "categorize" && thread.category !== action.category && record.state === "applied") {
-        teach = await offerTeach(ctx, inbox, thread, action.category, record.id);
+    // A person changing a thread's category may want that every time.
+    if (isPerson(caller) && action.kind === "categorize") {
+      for (const [i, { inbox, thread }] of targets.entries()) {
+        const record = done[i];
+        if (record?.state === "applied" && thread.category !== action.category) teach ??= await offerTeach(ctx, inbox, thread, action.category, record.id);
       }
     }
-    return result(ctx, records, ids, teach);
+    return result(ctx, done.filter((record) => record !== null), ids, teach);
   });
 }
 
@@ -67,18 +66,29 @@ export async function act(ctx: Ctx, caller: Caller, input: ActInput): Promise<Ac
  */
 export async function allowSender(ctx: Ctx, caller: Caller, input: AllowSenderInput): Promise<ActResult> {
   requirePerson(caller, "let a sender in by address");
-  const data = check(AllowSenderSchema, input, "Sender");
+  return decideSender(ctx, caller, input, "allow_sender");
+}
+
+/** Person only: blocks a sender by address, the same way. */
+export async function blockSender(ctx: Ctx, caller: Caller, input: SenderRef): Promise<ActResult> {
+  requirePerson(caller, "block a sender by address");
+  return decideSender(ctx, caller, input, "block_sender");
+}
+
+async function decideSender(ctx: Ctx, caller: Caller, input: SenderRef, kind: "allow_sender" | "block_sender"): Promise<ActResult> {
+  const data = check(SenderRefSchema, input, "Sender");
   const address = senderAddress(data.address);
+  const status = kind === "allow_sender" ? "known" : "blocked";
   return ctx.lock.run(async () => {
     const inbox = await requireInbox(ctx, caller, data.inboxId);
     const thread = await ctx.db.select().from(threads)
       .where(and(eq(threads.inboxId, inbox.id), eq(threads.sender, address), eq(threads.removed, false), eq(threads.trashed, false)))
       .orderBy(desc(threads.lastMessageAt), desc(threads.id)).limit(1).get();
     if (!thread) {
-      if (await senderStatus(ctx, inbox.id, address) !== "known") await setSender(ctx, inbox.id, address, "known");
+      if (await senderStatus(ctx, inbox.id, address) !== status) await setSender(ctx, inbox.id, address, status);
       return result(ctx, [], []);
     }
-    const record = await perform(ctx, { inbox, thread, action: { kind: "allow_sender" }, actor: caller.actor });
+    const record = await perform(ctx, { inbox, thread, action: { kind }, actor: caller.actor });
     return result(ctx, record ? [record] : [], record ? record.before.threads.map((entry) => entry.id) : []);
   });
 }
@@ -88,7 +98,7 @@ export async function undo(ctx: Ctx, caller: Caller, actionId: Id): Promise<ActR
     const { record, inbox } = await visibleRecord(ctx, caller, actionId);
     assertMayUndo(caller, record, inbox);
     const categoryBefore = (await getThread(ctx, record.threadId))?.category;
-    const { record: undone } = await undoRecord(ctx, caller, record);
+    const undone = await undoRecord(ctx, caller, record);
     let teach: TeachPrompt | undefined;
     // A person correcting a rule, an agent or the server's AI may want that every time. Nobody chooses `unknown`, so
     // a category that goes back to it offers nothing.
@@ -99,6 +109,35 @@ export async function undo(ctx: Ctx, caller: Caller, actionId: Id): Promise<ActR
     }
     return result(ctx, [undone], [record.threadId], teach);
   });
+}
+
+/**
+ * Takes back what one call did to several threads: each of its actions that can still be undone, the newest first. An
+ * action that never applied, failed or was undone already has nothing to take back.
+ */
+export async function undoBatch(ctx: Ctx, caller: Caller, input: Id): Promise<UndoBatchResult> {
+  const batch = check(IdSchema, input, "batch");
+  const all = await ctx.lock.run(async () => {
+    const records = await ctx.db.select({ id: actions.id, inboxId: actions.inboxId, kind: actions.kind }).from(actions)
+      .where(eq(actions.batch, batch)).orderBy(desc(actions.id));
+    // Every record is checked before any is undone, so a refusal changes nothing.
+    const theirs = new Map<string, InboxRow | undefined>();
+    for (const { inboxId } of records) if (!theirs.has(inboxId)) theirs.set(inboxId, await getInbox(ctx, inboxId));
+    if (!records.length || [...theirs.values()].some((inbox) => !inbox || !mayRead(caller, inbox))) throw new ServiceError("not_found", "No such batch");
+    for (const record of records) assertMayUndo(caller, record, theirs.get(record.inboxId)!);
+    return records.map(({ id }) => id);
+  });
+  const result: UndoBatchResult = { undone: 0, left: [] };
+  const work = inTurns(ctx, all, async (ids) => {
+    const records = (await getRecords(ctx, ids)).filter((record) => record.state === "applied");
+    const rows = await getThreads(ctx, records.map((record) => record.threadId));
+    const can = (record: ActionRow) => record.undoable && (isSenderAction(record.kind) || rows.get(record.threadId)?.removed === false);
+    result.undone += (await undoRecords(ctx, caller, records.filter(can))).length;
+    result.left.push(...records.filter((record) => !can(record)).map((record) => record.threadId));
+  });
+  ctx.background(work);
+  await work;
+  return result;
 }
 
 /** Person only. Applies every named proposal or none. */
@@ -141,12 +180,8 @@ export async function decide(ctx: Ctx, caller: Caller, decisions: TriageDecision
   const list = check(DecisionsSchema, decisions, "Decisions");
   if (unique(list.map((d) => d.threadId)).length !== list.length) throw new ServiceError("invalid", "One decision per thread");
   return ctx.lock.run(async () => {
-    const targets = [];
-    for (const decision of list) {
-      const target = await requireThread(ctx, caller, decision.threadId);
-      assertActionable(target.thread, "categorize");
-      targets.push({ decision, ...target });
-    }
+    const targets = (await requireThreads(ctx, caller, list.map((decision) => decision.threadId))).map((target, i) => ({ decision: list[i]!, ...target }));
+    for (const { thread } of targets) assertActionable(thread, "categorize");
     const records: ActionRow[] = [];
     for (const { decision, inbox, thread: loaded } of targets) {
       const start = (await getThread(ctx, loaded.id)) ?? loaded;

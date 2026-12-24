@@ -7,7 +7,8 @@ import { serverTimeZone, zonedDate } from "../ai/payment-dates.ts";
 import { inboxes, messages, threads, type MessageRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
-import { inInboxCategory, waiting } from "../service/state.ts";
+import { inInboxCategory, waiting, type Asked } from "../service/state.ts";
+import { runBatch } from "../service/store.ts";
 import { inboxMail, movedHere, movesAlone } from "./folders.ts";
 
 export interface PlannedOp {
@@ -101,11 +102,38 @@ function placedRight(current: ProviderPlacement, want: Belongs, provider: Provid
   return current.stack === undefined || (current.stack ?? null) === (want.stack ?? null);
 }
 
+/** What planning reads: never a message's text or HTML, since a whole inbox is compared at once. */
+const OF_THREAD = {
+  id: threads.id,
+  removed: threads.removed,
+  gatePending: threads.gatePending,
+  trashed: threads.trashed,
+  category: threads.category,
+  screened: threads.screened,
+  done: threads.done,
+  stack: threads.stack,
+  comeBackAt: threads.comeBackAt,
+  keptOut: threads.keptOut,
+  task: threads.task,
+  taskAi: threads.taskAi,
+  taskChoice: threads.taskChoice,
+};
+const OF_MESSAGE = {
+  id: messages.id,
+  ref: messages.ref,
+  placement: messages.placement,
+  folder: messages.folder,
+  leftInTrash: messages.leftInTrash,
+  returns: messages.returns,
+  seen: messages.seen,
+  unread: messages.unread,
+};
+
 export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<PlannedOp[]> {
   const now = ctx.now();
   const timeZone = serverTimeZone(ctx.host.timeZone);
   if ("threadIds" in scope && scope.threadIds.length === 0) return [];
-  const rows = await ctx.db.select({ thread: threads, message: messages, provider: inboxes.provider }).from(messages)
+  const rows = await ctx.db.select({ thread: OF_THREAD, message: OF_MESSAGE, provider: inboxes.provider }).from(messages)
     .innerJoin(threads, eq(threads.id, messages.threadId))
     .innerJoin(inboxes, eq(inboxes.id, messages.inboxId))
     .where(and(
@@ -151,60 +179,72 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
   return [...seenOps, ...otherOps];
 }
 
+/** What the provider refused to change of a thread, each with its first refusal's words. */
+export type Refused = Partial<Record<Asked, string>>;
+
 export interface Recorded {
-  /** The first refusal, or null. */
-  refusal: string | null;
+  /** The threads the provider refused a change to. */
+  refused: Map<string, Refused>;
   /** Notes the provider gave on changes that worked, with the thread each concerns. */
   notes: Array<{ threadId: string; note: string }>;
 }
 
-/** Stores what went through, including new refs. */
-export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: ProviderOpResult[]): Promise<Recorded> {
-  let refusal: string | null = null;
-  const notes: Recorded["notes"] = [];
+/** Stores what went through, including new refs, all together. */
+export async function recordResults(ctx: Ctx, planned: readonly PlannedOp[], results: readonly ProviderOpResult[]): Promise<Recorded> {
+  const refused = new Map<string, Refused>();
+  const notes = new Map<string, { threadId: string; note: string }>();
+  const patches = new Map<string, Partial<MessageRow>>();
+  const rows = new Map((await ctx.db.select({ id: messages.id, placement: messages.placement, returns: messages.returns, provider: inboxes.provider })
+    .from(messages).innerJoin(inboxes, eq(inboxes.id, messages.inboxId))
+    .where(inList(messages.id, planned.map(({ messageId }) => messageId)))).map((row) => [row.id, row]));
   for (const [index, { op, messageId, threadId }] of planned.entries()) {
     const result = results[index] ?? { ok: false, error: "The provider gave no answer for this change" };
     if (!result.ok) {
-      refusal ??= result.error || "The provider refused the change";
+      const asked = op.op === "seen" ? "seen" : "place";
+      refused.set(threadId, { [asked]: result.error || "The provider refused the change", ...refused.get(threadId) });
       continue;
     }
-    if (result.note && !notes.some((n) => n.threadId === threadId && n.note === result.note)) notes.push({ threadId, note: result.note });
-    const row = await ctx.db.select({ placement: messages.placement, returns: messages.returns, provider: inboxes.provider }).from(messages)
-      .innerJoin(inboxes, eq(inboxes.id, messages.inboxId)).where(eq(messages.id, messageId)).get();
-    if (!row) continue;
-    const patch: Partial<MessageRow> = movesAlone(row.provider) ? movedHere(row, op, result.from) : {};
-    switch (op.op) {
-      case "seen":
-        patch.seen = op.seen;
-        break;
-      case "place":
-      case "untrash": {
-        const placement: ProviderPlacement = {
-          inInbox: op.inInbox,
-          category: op.category,
-          screened: op.screened,
-          trashed: op.op === "place" ? row.placement.trashed : false,
-          spam: row.placement.spam,
-        };
-        // Stored as the provider will report it: a mailbox that reported no stack keeps reporting none. A provider
-        // that keeps no category while screened (IMAP) reports none then; comparing skips it. The Snoozed label only
-        // while it is there.
-        if (row.placement.stack !== undefined) placement.stack = op.stack ?? null;
-        // A Snoozed label the mailbox couldn't keep isn't there: its absence is no change.
-        if (op.snoozed && !result.withoutSnoozed) placement.snoozed = true;
-        // The Tasks label likewise: one the mailbox couldn't keep isn't there. Gmail's always says (`withTaskKnown`).
-        if (labelsOnly(row.provider)) placement.task = Boolean(op.task && !result.withoutTask);
-        patch.placement = placement;
-        break;
-      }
-      case "trash":
-        patch.placement = { ...row.placement, trashed: true };
-        break;
-    }
-    if (result.ref && result.ref !== op.ref) patch.ref = result.ref;
-    await ctx.db.update(messages).set(patch).where(eq(messages.id, messageId));
+    if (result.note) notes.set(`${threadId} ${result.note}`, { threadId, note: result.note });
+    const row = rows.get(messageId);
+    if (row) patches.set(messageId, { ...patches.get(messageId), ...wentThrough(row, op, result) });
   }
-  return { refusal, notes };
+  await runBatch(ctx, [...patches].map(([id, patch]) => ctx.db.update(messages).set(patch).where(eq(messages.id, id))));
+  return { refused, notes: [...notes.values()] };
+}
+
+/** What a change that went through leaves on its message. */
+function wentThrough(row: Pick<MessageRow, "placement" | "returns"> & { provider: ProviderKind }, op: ProviderOp, result: ProviderOpResult): Partial<MessageRow> {
+  const patch: Partial<MessageRow> = movesAlone(row.provider) ? movedHere(row, op, result.from) : {};
+  switch (op.op) {
+    case "seen":
+      patch.seen = op.seen;
+      break;
+    case "place":
+    case "untrash": {
+      const placement: ProviderPlacement = {
+        inInbox: op.inInbox,
+        category: op.category,
+        screened: op.screened,
+        trashed: op.op === "place" ? row.placement.trashed : false,
+        spam: row.placement.spam,
+      };
+      // Stored as the provider will report it: a mailbox that reported no stack keeps reporting none. A provider
+      // that keeps no category while screened (IMAP) reports none then; comparing skips it. The Snoozed label only
+      // while it is there.
+      if (row.placement.stack !== undefined) placement.stack = op.stack ?? null;
+      // A Snoozed label the mailbox couldn't keep isn't there: its absence is no change.
+      if (op.snoozed && !result.withoutSnoozed) placement.snoozed = true;
+      // The Tasks label likewise: one the mailbox couldn't keep isn't there. Gmail's always says (`withTaskKnown`).
+      if (labelsOnly(row.provider)) placement.task = Boolean(op.task && !result.withoutTask);
+      patch.placement = placement;
+      break;
+    }
+    case "trash":
+      patch.placement = { ...row.placement, trashed: true };
+      break;
+  }
+  if (result.ref && result.ref !== op.ref) patch.ref = result.ref;
+  return patch;
 }
 
 /**

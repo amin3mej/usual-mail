@@ -65,7 +65,7 @@ private struct NotificationList: View {
             // the copy (as Home's); one stack of titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
                 // Each title and row comes into focus one place further into the list than the last, as Home's do.
-                TitledRowsContent(rows: items) { row in rowView(row) }
+                TitledRowsContent(rows: items, archives: \.threadIDs) { row in rowView(row) }
                 if sections.isEmpty && store.hasLoadedFromDisk {
                     Text(verbatim: CategoryList.emptyWords(for: .notifications))
                         .font(Theme.sans(12))
@@ -87,6 +87,7 @@ private struct NotificationList: View {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(Theme.page)
             .animation(Motion.move, value: sections.parts.map { $0.rows.map(\.threadIDs) })
         }

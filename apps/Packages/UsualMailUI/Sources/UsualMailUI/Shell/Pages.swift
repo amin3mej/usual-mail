@@ -2,9 +2,9 @@ import SwiftUI
 import UsualMailKit
 
 /// The card's content for where the window is (`Navigation.place`), on the Mac and the iPhone alike: the page of the
-/// stack showing, search over it, or the mail open in either. Outside the mail stack no profile is active
-/// (`Navigation.activeProfile`): To reply, Pinned, Snoozed, Drafts, the Inbox page and search over them take every
-/// inbox.
+/// stack showing, search or a sender's page over it, or the mail open in any of them. Outside the mail stack no profile
+/// is active (`Navigation.activeProfile`): To reply, Pinned, Snoozed, Drafts, the Inbox page and search over them take
+/// every inbox.
 /// Over a list that shows mail of an inbox that stopped syncing, the notice that says so (`SyncNotice`), which stays
 /// put while the list scrolls.
 struct Pages: View {
@@ -32,9 +32,11 @@ struct Pages: View {
     let fixSync: @MainActor (SyncNotice.Action) -> Void
     /// Settings' Accounts tab took the sign-in it was opened for (`Navigation.accountsSignInStarted`).
     let accountsSignInStarted: @MainActor () -> Void
-    /// Closes the open mail without animating (`Navigation.back`), for the iPhone's swipe back (`ReadingStack`).
+    /// Closes the open mail, or a sender's page, without animating (`Navigation.back`), for the iPhone's swipe back
+    /// (`ReadingStack`, `SwipesBack`).
     var swipeBack: @MainActor () -> Void = {}
     @Environment(MailStore.self) private var store
+    @State private var senderPage = KeptSenderPage()
 
     var body: some View {
         let notice = SyncNotice.notice(for: SyncWarning.shown(nav: nav, inboxes: store.lists.inboxes))
@@ -50,6 +52,11 @@ struct Pages: View {
                 .frame(maxHeight: .infinity, alignment: .top)
         }
         .animation(Motion.move, value: notice)
+        // Left, a sender's page starts afresh next time.
+        .onChange(of: nav.sender?.key) { left, sender in
+            senderPage.forget(except: sender)
+            if let left, left != sender { kept.places.forget(.init(place: .sender(left), inbox: nil)) }
+        }
     }
 
     /// What the sync notice's button does: the dashboard in the browser, Try again a request, the rest move the
@@ -169,6 +176,17 @@ struct Pages: View {
                     model: search, inboxId: inboxId, focusRequest: searchFocus, open: read, leave: leaveSearch,
                     openAISettings: openAISettings
                 )
+            }
+        case .sender(let key):
+            let page = senderPage.page(for: key, in: store)
+            stacked {
+                SenderPageView(page: page, name: nav.sender?.name ?? key.address, open: read)
+                    .environment(\.keptScroll, kept)
+                    .checksForMail(key.inboxId) { Task { await page.load() } }
+                    #if os(iOS)
+                        .modifier(SwipesBack(back: swipeBack))
+                    #endif
+                    .id(key)
             }
         }
     }

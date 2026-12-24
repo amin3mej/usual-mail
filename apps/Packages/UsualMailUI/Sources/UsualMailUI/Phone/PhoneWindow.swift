@@ -25,6 +25,8 @@
         @State private var expandedGroups = ExpandedGroups()
         /// Where each stack's list was scrolled to, so coming back to it or from a mail finds it there.
         @State private var scrolls = ScrollPlaces()
+        /// The rows picked in the list on show, to do one thing to all of them.
+        @State private var picks = ListPicks()
         /// The search page's query and answers, kept while the window is open.
         @State private var search = LaunchOptions.current.searchModel()
         /// Rises with each press of search, to give its field the focus again.
@@ -101,12 +103,13 @@
         }
 
         private var corner: Corner? {
-            guard store.canWrite else { return nil }
+            // The row under it is the picked mails'.
+            guard store.canWrite, !picks.isPicking else { return nil }
             if let mail = store.openMail(nav.reading) {
                 let answers = store.answers(to: mail)
                 return answers.isEmpty ? nil : .reply(mail, answers)
             }
-            return nav.reading == nil && nav.place != .search && nav.place != .settings ? .write : nil
+            return nav.reading == nil && !nav.isCovered && nav.place != .settings ? .write : nil
         }
 
         /// The top row, the card and the row at its foot.
@@ -178,6 +181,8 @@
                 .environment(\.railWindow, screen)
             }
             .modifier(AlertsInWindow(nav: $nav))
+            .modifier(PicksInWindow(picks: picks, nav: nav))
+            .modifier(SendersInWindow(nav: $nav))
             // Another tab or profile in the mail stack starts its list at the top; the other lists stay where they
             // were left (`ScrollPlaces`).
             // Which threads are in a Tasks row, for every task control in the window.

@@ -63,6 +63,7 @@ struct ToReplyView: View {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(Theme.page)
             .animation(Motion.move, value: rows.ids)
         }

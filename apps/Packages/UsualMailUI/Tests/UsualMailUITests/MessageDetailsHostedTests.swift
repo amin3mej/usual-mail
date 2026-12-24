@@ -15,6 +15,23 @@ struct MessageDetailsHostedTests {
         var more: CGRect?
     }
 
+    /// The way to all of the sender's mail takes its own line and no room from the others, as on the iPhone.
+    @Test func theSendersLinkLeavesTheOtherLinesTheirWidth() async throws {
+        #expect(Theme.registerFonts().isEmpty)
+        let data = SampleData.bundled
+        let store = try await MailStore.sample(data)
+        let message = try #require(data.messages.last { $0.threadId == "thr_1" && !$0.outgoing })
+        func height(_ open: OpenSenderAction?) -> CGFloat {
+            let details = MessageDetails(message: message, inbox: data.inboxes.first { $0.id == message.inboxId })
+                .environment(store)
+                .environment(\.openSender, open)
+                .frame(width: 370)
+            return NSHostingView(rootView: details).fittingSize.height
+        }
+        let link = height(OpenSenderAction { _ in }) - height(nil)
+        #expect(link > 15 && link < 26, "\(link)")
+    }
+
     @Test func aClickOnAndNMoreLandsBesideSelectableWords() async throws {
         #expect(Theme.registerFonts().isEmpty)
         let data = SampleData.tour.manyRecipients

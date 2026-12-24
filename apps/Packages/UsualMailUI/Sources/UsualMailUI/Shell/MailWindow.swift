@@ -34,6 +34,8 @@
         @State private var scrolls = ScrollPlaces()
         /// The row the keys are on (`KeysInWindow`).
         @State private var cursor = ListCursor()
+        /// The rows picked in the list on show, to do one thing to all of them.
+        @State private var picks = ListPicks()
         /// A mail row being dragged, for the rail's drop targets (`RailDrop`).
         @State private var drag = MailDragState()
         /// The search page's query and answers, kept while the window is open, so coming back from a mail finds them.
@@ -138,9 +140,11 @@
             .modifier(AlertsInWindow(nav: $nav))
             .modifier(
                 KeysInWindow(
-                    nav: $nav, cursor: cursor, act: { action, threadID in act(action, on: threadID) },
+                    nav: $nav, cursor: cursor, picks: picks, act: { action, threadID in act(action, on: threadID) },
                     openSearch: openSearch)
             )
+            .modifier(PicksInWindow(picks: picks, nav: nav))
+            .modifier(SendersInWindow(nav: $nav))
             .environment(\.compose, compose)
             .environment(\.answerAll, answerAll)
             .environment(\.railWindow, windowSize)

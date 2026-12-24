@@ -66,8 +66,9 @@ lists, with Gmail labels "Usual Mail/Updates" (notifications' label renamed) and
 of what people changed of the AI's decisions ([the server's AI](contract-ai.md#corrections)). **On 2026-12-23 the owner
 asked for twelve features** ("do all 12 in order"), in 0.4.0; those that changed the contract have pages of their own:
 [writing and sending](contract-sending.md), [alerts](contract-alerts.md), [answers owed](contract-answers.md)
-(`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`) and [drafted answers](contract-drafting.md)
-(`askDraft`, the AI's third job), beside Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
+(`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`), [drafted answers](contract-drafting.md)
+(`askDraft`, the AI's third job) and [one sender's mail](contract-senders.md) (with `ActionRecord.batch`, what one call
+did to many threads undone at once), beside Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
 [agents/01-overview.md](agents/01-overview.md); open questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
@@ -83,6 +84,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-alerts.md`](contract-alerts.md) | Alerts for mail that matters: what raises one and when, each inbox's choice (people, codes, new senders, hours, chosen senders), what an alert says, how it reaches a Mac, and an iPhone through a relay that can't read it |
 | [`docs/contract-answers.md`](contract-answers.md) | Answers owed: which mail waits for an answer from the person or from the people they wrote to, when it is time, whether it asked something, the two lists, "No reply needed" |
 | [`docs/contract-drafting.md`](contract-drafting.md) | Drafted answers: an answer the server's AI writes when a person asks, what it is given, how it learns the way they write in that inbox, what the server checks, what an app does with it |
+| [`docs/contract-senders.md`](contract-senders.md) | One sender's mail: which threads are a sender's, how much it is, and one action for all of it |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -555,8 +557,10 @@ token is answered `needs_person`.
 
 ## Actions and undo
 
-- `act` takes several threads and one action. It returns every named thread as it is now, and one record per
-  thread it changed or proposed to change. A thread the action wouldn't change gets no record.
+- `act` takes several threads (200 at most) and one action. It returns every named thread as it is now, and one record
+  per thread it changed or proposed to change. A thread the action wouldn't change gets no record. Among several, one
+  that went to the trash or left the mailbox meanwhile is left as it is, without a record (since 0.4.0; the whole call
+  was refused before); with none left to act on, the call answers `conflict`.
 - `approve`, `reject`, `decide` and `undo` answer in the same shape.
 - **What each action does:**
   - `categorize` sets the category, `categorizedBy` and `categorizedByActor` (who did it). It lets no sender in, and a
@@ -575,7 +579,7 @@ token is answered `needs_person`.
     screened, and later mail from them isn't screened.
   - `block_sender` marks that sender's threads done, and later mail from them arrives done, or, in someone else's
     thread, changes nothing a person sees (see [Sync](contract-sync.md#sync)).
-  - `trash` sets `trashed`. Until the trash is undone, any other action on the thread answers `conflict`.
+  - `trash` sets `trashed`. Until the trash is undone, any other action on the thread alone answers `conflict`.
     `thread(id)` still returns it.
   - `task` (since 2026-12-05) makes the thread a task whatever the AI reads, with any details given (`kind`, `action` as
     one line of at most 60 characters, `due` with a real date, HH:MM times and an end after its start; their own words,
@@ -588,6 +592,14 @@ token is answered `needs_person`.
 - **Undo** puts the thread back exactly as the action found it: category, screened, done, stack, come-back time,
   unread and trashed. It sets the record to `undone`; it doesn't add a second record. A record stays undoable until a
   later action changes the same part of the thread, or the provider can no longer reverse it.
+- **What one call did to several threads is undone together** (since 0.4.0). Each thread has its own record, and the
+  records of a call that named more than one thread, or acted on all of a sender's mail
+  ([one sender's mail](contract-senders.md)), share a `batch`. `undoBatch` (`POST /v1/actions/undo` with `{ "batch" }`)
+  undoes each of them that can still be undone, by the rules of undoing one, and answers `undone`, how many, and `left`,
+  the threads left as they are because something later changed the same part of them or because they are gone from the
+  mailbox. An action the mailbox had refused was put back already and is in neither. The threads and records come as
+  events. Nothing is undone when the caller can't see every record of the batch (`not_found`, as for a batch nobody
+  made) or may not undo one of them (`needs_person`). Each record can still be undone alone.
 - **Undoing a `categorize`** puts the category back and sets `categorizedBy` and `categorizedByActor` to whoever undid
   it (the person or an agent), so the server's AI doesn't decide it again. A thread whose category goes back to `unknown` this way stays
   in Home and out of the triage queue.
@@ -840,6 +852,7 @@ version rises.**
 | Route | Body | Response |
 |---|---|---|
 | `POST /v1/actions/approve`, `/reject` | `{ "actionIds": [..] }` | `ActResult` |
+| `POST /v1/actions/undo` | `{ "batch": ".." }` | `UndoBatchResult` (`{ undone, left }`): what one call did to several threads, taken back ([actions and undo](#actions-and-undo)) |
 | `POST /v1/teach/:id` | `{ "accept": true }` | `Rule` or `null` |
 | `POST /v1/triage/decisions` | `{ "decisions": [..] }` | `ActResult` |
 | `POST /v1/inboxes/:id/rules` | `RuleDraft` without `inboxId` | `Rule` |
@@ -864,6 +877,10 @@ version rises.**
 | `POST /v1/search/ask` | `SearchAskInput` (`{ "question", "inboxIds"?, "tz"? }`) | `SearchAskResult`: `understood` and `text` to search with, `found`, the AI's state; no mail ([asking in a sentence](contract-search.md#asking-in-a-sentence)) |
 | `GET /v1/senders` | none (`state=blocked`, `inboxId`, `limit`, `cursor`) | `Page<BlockedSender>`: the blocked senders, newest block first ([blocked senders](#blocked-senders)) |
 | `POST /v1/senders/allow` | `{ inboxId, address }` | `ActResult`: the `allow_sender` record, if one was made, and the threads it changed |
+| `GET /v1/senders/mail` | none (`inboxId`, `address`, both needed) | `SenderMail`: how much one sender has sent the inbox ([one sender's mail](contract-senders.md)) |
+| `GET /v1/senders/threads` | none (`inboxId`, `address`, both needed; `cursor`, `limit`) | `Page<Thread>`: the threads they began, newest first |
+| `POST /v1/senders/actions` | `SenderActInput` (`{ inboxId, address, action }`, the action `done`, `read` or `trash`) | `SenderActResult` (`{ batch?, changed, sender }`) |
+| `POST /v1/senders/block` | `{ inboxId, address }` | `ActResult`: the `block_sender` record, if one was made, and the threads it changed |
 | `POST /v1/threads/:id/unsubscribe` | none | `Unsubscribe`, `working`: asking the thread's sender to stop, in the background ([unsubscribing](#unsubscribing)) |
 | `GET /v1/tasks` | none (`inboxId`, `cursor`, `limit`) | `Page<Thread>`: the Tasks list ([tasks](#tasks)) |
 | `GET /v1/answers` | none (`owedBy=you` or `owedBy=them`, needed; `inboxId`, `cursor`, `limit`) | `Page<Thread>`: one list of answers owed ([answers owed](contract-answers.md)) |

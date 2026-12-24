@@ -29,9 +29,20 @@ extension MailStore {
     /// without marking it read: its messages, and their sender pictures, come only with the detail. Nothing happens
     /// once the thread is closed; failing quietly, as `detail(threadID:)` does, leaves the copy shown.
     func reloadOpenThread(_ threadID: String) async {
-        guard openThreadID == threadID, await detail(threadID: threadID) != nil, openThreadID == threadID,
-            let stored = try? await local.detail(threadId: threadID)
-        else { return }
+        guard openThreadID == threadID, await detail(threadID: threadID) != nil, openThreadID == threadID else {
+            return
+        }
+        try? await showOpenThread()
+    }
+
+    /// Shows the open thread as the copy has it now; one it doesn't have stays as it shows.
+    func showOpenThread() async throws {
+        guard let id = openThreadID else { return }
+        let reading = openReadings.begin()
+        let stored = try await local.detail(threadId: id)
+        await hasRead(.openThread)
+        // Overtaken, or the thread was left meanwhile.
+        guard openReadings.shows(reading), openThreadID == id, let stored else { return }
         openThread = stored
     }
 }

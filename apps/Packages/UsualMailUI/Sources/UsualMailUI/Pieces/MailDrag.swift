@@ -11,8 +11,8 @@ extension UTType {
 
 /// What a mail row carries while it is dragged (owner's words of 2026-11-20: "drag and drop any email in the home
 /// list, and drop it to any icon of reply, snooze and pin icons on the sidebar"): the threads it stands for, its own,
-/// or every thread of a notification group. Only in the app's own type: another app takes none of it, and nothing
-/// from another app decodes as it.
+/// or every thread of a notification group; a picked row, every picked mail. Only in the app's own type: another app
+/// takes none of it, and nothing from another app decodes as it.
 struct MailDrag: Codable, Hashable, Sendable, Transferable {
     let threadIDs: [String]
 
@@ -40,24 +40,44 @@ private struct MailDraggable: ViewModifier {
     let name: String
     let subject: String
     @Environment(MailDragState.self) private var drag: MailDragState?
+    @Environment(\.listPicks) private var picks
+    @Environment(\.pickedRow) private var row
 
     func body(content: Content) -> some View {
         let drag = self.drag
-        let threadIDs = self.threadIDs
+        let carried = Carried(own: threadIDs, picks: picks, row: row)
         content
             // The item is made as the drag starts, which opens the rail at once (`MailDragState.itemMade`).
-            .draggable(MailDragState.item(threadIDs, telling: drag)) {
-                MailDragPreview(name: name, subject: subject)
+            .draggable(MailDragState.item(carried, telling: drag)) {
+                let count = carried.ids.count
+                if count > threadIDs.count {
+                    MailDragPreview(name: "", subject: "\(count) mails")
+                } else {
+                    MailDragPreview(name: name, subject: subject)
+                }
             }
             // One of the drag's starts and ends, if the row reports them: it may not, and it may leave its list
             // before its drag ends, so the drag state has its own ways to tell (`MailDragState`).
             .onDragSessionUpdated { session in
                 switch session.phase {
-                case .active: drag?.began(threadIDs)
+                case .active: drag?.began(carried.ids)
                 case .ended, .dataTransferCompleted: drag?.ended()
                 default: break
                 }
             }
+    }
+}
+
+/// The threads a row carries, asked for as its drag starts: its own; on a picked row, all that are picked.
+struct Carried: Sendable {
+    let own: [String]
+    let picks: ListPicks?
+    let row: ListRowID?
+
+    @MainActor
+    var ids: [String] {
+        guard let picks, let row, picks.holds(row) else { return own }
+        return picks.ids
     }
 }
 

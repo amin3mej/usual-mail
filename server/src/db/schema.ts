@@ -585,9 +585,12 @@ export const actions = sqliteTable("actions", {
   note: text("note"),
   /** What the threads (and the sender) looked like before: what undo restores and approve compares. */
   before: json<Before>("before").notNull(),
+  /** Shared by the records of one call on several threads, so they are undone together (core's `ActionRecord.batch`). */
+  batch: text("batch"),
   /** Goes up by one with every change to the record. */
   version: integer("version").notNull().default(1),
 }, (t) => [
+  index("actions_batch").on(t.batch).where(sql`batch IS NOT NULL`),
   index("actions_thread").on(t.threadId, t.at),
   index("actions_inbox").on(t.inboxId, t.at),
   // The records whose picture names a sender (`senderPicture`, sync/forget.ts; migration 0029, the narrow review of 7b8d1a6).

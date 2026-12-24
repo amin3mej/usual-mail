@@ -49,19 +49,23 @@ struct ReplySessionTests {
 
     private func thread(_ session: ReplySession, _ id: String) -> MailThread? { session.store.lists.thread(id: id) }
 
+    /// The mails the AI was asked about, once per ask. Two asked at once arrive in either order.
+    private func asked(_ server: SampleServer) -> [String] { server.asks.map(\.threadId).sorted() }
+
     @Test func eachMailHasItsAnswerAndTheNextOnesIsWrittenAhead() async throws {
         let server = SampleServer(data)
         let session = try await started(server)
         try await ready(session, "thr_7")
         #expect(session.place == 0 && !session.hasPrevious && session.leftCount == 4)
         try await waitUntil("the next one's is written too") { server.asks.count == 2 }
-        #expect(server.asks.map(\.threadId) == ["thr_7", "thr_1"])  // one ahead, no more
+        #expect(asked(server) == ["thr_1", "thr_7"])  // one ahead, no more
         await session.next()
         #expect(session.item?.threadId == "thr_1" && session.hasPrevious)
         try await ready(session, "thr_1")
-        #expect(session.composer?.body == "Answer 2" && session.composer?.original?.id == "msg_1b")
+        #expect(session.composer?.body == server.drafted("thr_1") && session.composer?.original?.id == "msg_1b")
+        #expect(server.drafted("thr_1") != server.drafted("thr_7"))
         try await waitUntil("the one after") { server.asks.count == 3 }
-        #expect(server.asks.map(\.threadId) == ["thr_7", "thr_1", "thr_2"])
+        #expect(asked(server) == ["thr_1", "thr_2", "thr_7"])
         // Nobody has seen these words yet, so none of them is kept.
         #expect(!server.draftRequests.contains("POST /v1/drafts"))
         #expect(session.composer?.hasContent == false && !session.store.hasUnsavedMail)
@@ -76,7 +80,7 @@ struct ReplySessionTests {
         await session.send()
         #expect(session.sentCount == 1 && session.item?.threadId == "thr_1")
         let sent = try #require(server.data.drafts.last { $0.threadId == "thr_7" })
-        #expect(sent.body == "Answer 1" && sent.state == .queued)
+        #expect(sent.body == server.drafted("thr_7") && sent.state == .queued)
         #expect(session.store.shownOutgoing?.id == sent.id)
         // It still stands on its list while the server holds the answer, and isn't offered again.
         #expect(thread(session, "thr_7")?.stack == .replyLater && !session.hasPrevious && session.leftCount == 3)
@@ -116,7 +120,7 @@ struct ReplySessionTests {
         await session.next()
         await session.previous()
         try await waitUntil("the ones ahead are written") { server.asks.count == 3 }
-        #expect(first.body.isEmpty && server.asks.map(\.threadId) == ["thr_7", "thr_1", "thr_2"])
+        #expect(first.body.isEmpty && asked(server) == ["thr_1", "thr_2", "thr_7"])
         // Back from the first there is nothing.
         await session.previous()
         #expect(session.item?.threadId == "thr_7")
@@ -171,7 +175,8 @@ struct ReplySessionTests {
         let draft = try #require(await session.store.takeBack(draftID: id))
         #expect(await session.take(session.store.composeTarget(for: draft)))
         try await ready(session, "thr_7", answered: false)
-        #expect(session.composer?.draftId == id && session.composer?.body == "Answer 1" && session.sentCount == 0)
+        #expect(session.composer?.draftId == id && session.composer?.body == server.drafted("thr_7"))
+        #expect(session.sentCount == 0)
         // What was being written meanwhile is a draft, and the next one again.
         #expect(server.data.drafts.contains { $0.threadId == "thr_1" && $0.body == "Thanks, Dana" })
         await session.send()
@@ -252,7 +257,7 @@ struct ReplySessionTests {
             #expect(await !session.take(other))
         }
         #expect(session.item?.threadId == "thr_1")
-        await session.close()
+        _ = await session.close()
         #expect(await !session.take(.reply(threadId: "thr_7")))
     }
 

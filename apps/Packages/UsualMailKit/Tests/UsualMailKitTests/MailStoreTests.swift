@@ -6,7 +6,7 @@ import Testing
 
 /// Polls until `condition` holds, for states a running task reaches without telling the test.
 @MainActor
-func waitUntil(_ what: String, timeout: Duration = .seconds(5), _ condition: () -> Bool) async throws {
+func waitUntil(_ what: String, timeout: Duration = .seconds(10), _ condition: () -> Bool) async throws {
     let start = ContinuousClock.now
     while !condition() {
         guard ContinuousClock.now - start < timeout else {

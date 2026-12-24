@@ -9,8 +9,8 @@ import { createImapProvider } from "../../src/index.ts";
 import { applyTracked, syncAll } from "../../src/testing/index.ts";
 import { plainMessage } from "../../src/testing/messages.ts";
 import { decodeCursor, decodeRef } from "../../src/imap/cursor.ts";
-import { NO_KEYWORDS_NOTE } from "../../src/imap/apply.ts";
-import { externalChangeScenarios, find, withOtherApp } from "./scenarios.ts";
+import { NO_KEYWORDS_NOTE } from "../../src/imap/move.ts";
+import { externalChangeScenarios, find, manyChangesScenarios, withOtherApp } from "./scenarios.ts";
 import { BARE, MODERN, NO_KEYWORDS, PASSWORD, USER, hoodiecrowHarness, startHoodiecrow, startSmtpSink } from "./servers.ts";
 
 function message(subject: string) {
@@ -82,6 +82,7 @@ describe("IMAP cursor", () => {
 
 for (const profile of [MODERN, BARE]) {
   externalChangeScenarios(`IMAP on hoodiecrow (${profile.name})`, (options) => hoodiecrowHarness(profile, options));
+  manyChangesScenarios(`IMAP on hoodiecrow (${profile.name})`, () => hoodiecrowHarness(profile));
 }
 
 for (const profile of [MODERN, BARE]) {

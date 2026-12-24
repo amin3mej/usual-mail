@@ -60,6 +60,7 @@ struct ScreeningView: View {
                 }
             }
             .scrollTargetLayout()
+            .picksByDragging()
             .padding(Theme.page)
             .animation(Motion.move, value: list.groups.map(\.id))
         }
@@ -83,11 +84,14 @@ private struct ScreeningRow: View {
     var toggle: () -> Void = {}
     var letIn: (() -> Void)? = nil
     var block: (() -> Void)? = nil
+    private let press = PressesRow()
 
     var body: some View {
         let sender = HomeWords.sender(of: thread, inbox: inbox)
         HStack(alignment: .center, spacing: 10) {
-            Button(action: read) {
+            Button {
+                press(read)
+            } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Avatar(name: sender?.displayName ?? thread.subject, key: Avatar.key(for: sender, in: thread))
@@ -112,6 +116,8 @@ private struct ScreeningRow: View {
             }
             .buttonStyle(PlainControlStyle())
             .help("Read it")
+            .pickAction()
+            .pickMark()
             if let more {
                 iconButton(.expand, more ? "Show less from this sender" : "Show more from this sender", action: toggle)
                     .rotationEffect(.degrees(more ? 180 : 0))

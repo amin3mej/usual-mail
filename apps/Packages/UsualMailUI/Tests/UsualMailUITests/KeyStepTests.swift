@@ -65,6 +65,9 @@ struct KeyStepTests {
         #expect(KeyStep(.open, at: list(nil) { $0.hasRow = false }) == nil)
         #expect(KeyStep(.back, at: open) == .back)
         #expect(KeyStep(.back, at: row) == nil)
+        // A sender's page goes back to what it is over; its own Esc does too, as an open mail's.
+        #expect(KeyStep(.back, at: KeyPlace(covering: true)) == .back)
+        #expect(KeyStep(.escape, at: KeyPlace(covering: true)) == nil)
         // On an open mail Esc is its back button's.
         #expect(KeyStep(.escape, at: open) == nil)
         #expect(KeyStep(.escape, at: row) == .hide)
@@ -103,11 +106,77 @@ struct KeyStepTests {
     }
 
     @Test func readAndUnreadOnlyWhereTheyChangeSomething() {
-        let (unread, read) = (list(mail()), list(mail()) { $0.unread = false })
+        let (unread, read) = (list(mail()), list(mail()) { ($0.unread, $0.read) = (false, true) })
         #expect(KeyStep(.read, at: unread) == .act(.read))
         #expect(KeyStep(.read, at: read) == nil)
         #expect(KeyStep(.unread, at: read) == .act(.unread))
         #expect(KeyStep(.unread, at: unread) == nil)
+    }
+
+    // MARK: Picking
+
+    /// The same list with these mails picked, none of its rows chosen.
+    private func picked(_ mails: MailThread..., change: (inout KeyPlace) -> Void = { _ in }) -> KeyPlace {
+        list(nil) {
+            $0.hasRow = false
+            $0.canPick = true
+            $0.picked = PickedMails(mails)
+            change(&$0)
+        }
+    }
+
+    @Test func xPicksTheChosenRowAndCommandAEveryOne() {
+        let row = list(mail()) { $0.canPick = true }
+        #expect(KeyStep(.pick, at: row) == .pick)
+        #expect(KeyStep(.pick, at: list(mail())) == nil, "its rows can't be picked")
+        #expect(KeyStep(.pick, at: list(nil) { $0.canPick = true }) == nil, "a draft's row, or none")
+        #expect(KeyStep(.pickAll, at: list(nil) { ($0.canPick, $0.hasRow) = (true, false) }) == .pickAll)
+        #expect(KeyStep(.stretch(1), at: row) == .stretch(1) && KeyStep(.stretch(-1), at: row) == .stretch(-1))
+        // In an open mail they are the text's.
+        for key in [MailKey.pick, .pickAll, .stretch(1)] { #expect(KeyStep(key, at: reading(mail())) == nil) }
+    }
+
+    @Test func escLetsThePicksGoBeforeTheChosenRow() {
+        #expect(KeyStep(.escape, at: picked(mail())) == .unpick)
+        #expect(KeyStep(.escape, at: picked(mail()) { $0.hasRow = true }) == .unpick)
+    }
+
+    @Test func theLettersThatSortAreAboutThePicks() {
+        let (pinned, plain) = (mail { $0.stack = .setAside }, mail())
+        let here = picked(pinned, plain) { ($0.unread, $0.read, $0.task) = (true, true, nil) }
+        #expect(KeyStep(.archive, at: here) == .act(.done))
+        #expect(KeyStep(.trash, at: here) == .act(.trash))
+        #expect(KeyStep(.snooze, at: here) == .snooze)
+        #expect(KeyStep(.read, at: here) == .act(.read) && KeyStep(.unread, at: here) == .act(.unread))
+        #expect(KeyStep(.task, at: here) == nil)
+        // The way back only when every one of them is there.
+        #expect(KeyStep(.pin, at: here) == .act(.stack(.setAside)))
+        #expect(KeyStep(.pin, at: picked(pinned, pinned)) == .act(.unstack))
+        // The chosen row isn't what they are about.
+        let chosen = picked(plain, plain) { ($0.hasRow, $0.mail) = (true, pinned) }
+        #expect(KeyStep(.pin, at: chosen) == .act(.stack(.setAside)))
+        // It still opens.
+        #expect(KeyStep(.open, at: chosen) == .open)
+    }
+
+    @Test func eOnPicksArchivesUnlessAllOfThemAre() {
+        let (done, plain) = (mail { $0.done = true }, mail())
+        #expect(KeyStep(.archive, at: picked(done, plain)) == .act(.done))
+        #expect(KeyStep(.archive, at: picked(done, done)) == nil)
+        let waiting = mail { ($0.done, $0.answerOwedBy) = (true, .them) }
+        #expect(KeyStep(.archive, at: picked(waiting, waiting)) == .act(.noAnswer))
+        #expect(KeyStep(.archive, at: picked(waiting, done)) == nil)
+        #expect(KeyStep(.archive, at: picked(plain, plain) { $0.owedBy = .them }) == .act(.noAnswer))
+    }
+
+    @Test func inScreeningThePicksAreLetInOrBlocked() {
+        let screened = mail { $0.screened = true }
+        let here = picked(screened, screened)
+        #expect(KeyStep(.letIn, at: here) == .act(.allowSender) && KeyStep(.block, at: here) == .act(.blockSender))
+        for key in [MailKey.archive, .snooze, .trash, .read, .pin] { #expect(KeyStep(key, at: here) == nil) }
+        // Search finds both kinds.
+        let mixed = picked(screened, mail())
+        for key in [MailKey.letIn, .block, .archive, .trash] { #expect(KeyStep(key, at: mixed) == nil) }
     }
 
     @Test func aTaskIsAddedOrTakenOffAsTheMenuOffers() {

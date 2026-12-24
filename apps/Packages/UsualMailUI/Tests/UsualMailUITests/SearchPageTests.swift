@@ -243,7 +243,7 @@ struct SearchPageTests {
         #expect(nav.place == .search && !nav.showsTabs && nav.wide && nav.destination == .mail)
         // The tabs blur out as the person left them; the bar is the one capsule, "← Receipts".
         #expect(nav.mailPlace == .tab(.receipts) && TopBar.items(place: .search, reading: false) == [.back, .gap])
-        #expect(nav.searchReturnTitle == "Receipts")
+        #expect(nav.returnTitle == "Receipts")
         // A mail from the results: "← Search" and its actions; back to the results.
         nav.open("thr_1")
         #expect(nav.wide && TopBar.items(place: .search, reading: true).first == .back)
@@ -257,7 +257,7 @@ struct SearchPageTests {
     @Test func commandKGoesToSearchOrBackToItsResults() {
         var nav = Navigation(place: .tab(.home))
         nav.openSearch()
-        #expect(nav.place == .search && nav.searchReturnTitle == "Home")
+        #expect(nav.place == .search && nav.returnTitle == "Home")
         nav.open("thr_1")
         nav.openSearch()
         #expect(nav.place == .search && nav.reading == nil)
@@ -265,7 +265,7 @@ struct SearchPageTests {
         nav.press(.pinned)
         #expect(nav.place == .pinned)
         nav.openSearch()
-        #expect(nav.place == .search && nav.searchReturnTitle == "Pinned")
+        #expect(nav.place == .search && nav.returnTitle == "Pinned")
     }
 
     @Test func aDoneMailOffersMoveToInbox() {

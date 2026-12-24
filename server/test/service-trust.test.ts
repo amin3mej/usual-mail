@@ -289,9 +289,10 @@ describe("what each action does", () => {
     assert.deepEqual(handled.map((item) => [item.thread.id, item.thread.trashed]), [[thread.id, true]]);
     assert.equal((await t.server.thread(t.person, thread.id)).thread.trashed, true);
     await rejects(t.server.act(t.person, { threadIds: [thread.id], action: { kind: "done" } }), "conflict");
-    // Every named thread is checked first, so the other thread isn't changed either.
-    await rejects(t.server.act(t.person, { threadIds: [other.id, thread.id], action: { kind: "done" } }), "conflict");
-    assert.equal((await t.server.thread(t.person, other.id)).thread.done, false);
+    // Named with others, it is left as it is, and the others go on.
+    const both = await t.server.act(t.person, { threadIds: [other.id, thread.id], action: { kind: "done" } });
+    assert.deepEqual(both.records.map((record) => record.threadId), [other.id]);
+    assert.deepEqual(both.threads.map((x) => [x.id, x.done, x.trashed]), [[other.id, true, false], [thread.id, false, true]]);
     // Trashing it again changes nothing, so there is no record.
     assert.deepEqual((await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "trash" } })).records, []);
     const back = await t.server.undo(t.person, trashed.records[0]!.id);

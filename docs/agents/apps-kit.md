@@ -297,7 +297,11 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     a rule made by an event during a refresh, and a rule removed by an event during one.
   - **Actions** (`perform`, `undo`, `undoLastAction`, `approve`, `reject`) show at once. The answer's
     `ActResult.threads` and `records` replace what was shown, unless an event brought a higher version meanwhile. A
-    refusal takes the change back. `PendingChanges` keeps unconfirmed changes on top of the server's newest copy.
+    refusal takes the change back. `PendingChanges` keeps unconfirmed changes on top of the server's newest copy, also
+    of one that comes while the action is being made (`overtaken`).
+  - **Readings of the copy overlap** (`reloadLists`, `showOpenThread`, `SenderPage.follow`): each has a number
+    (`Readings`), and one that ends after a later one shows nothing, since every change to the copy is followed by a
+    reading of its own. Tests hold a reading back with `store.haveRead` and `page.haveRead` (`ListReadingsTests`).
   - **Unsubscribing** (`Store/MailStore+Unsubscribe.swift`, 2026-11-27): `unsubscribe(threadID:)` does the person's
     `block_sender` as `perform` does (the sender's threads archived at once, the strip "Blocked. Asking them to stop."
     with Undo, which unblocks; `act` now returns whether the server took it and takes the strip's words), then, only
@@ -312,11 +316,28 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     refusal in `refusal`, without the key, taken out of `problem`. Tested against the stand-in server
     (`UnsubscribeStoreTests`), not against a real one: no server has answered these routes with the apps yet.
   - **Taking back further than the last** (`Store/MailStore+Undo.swift`, 2026-12-24): the strip's Undo is
-    `undoLastAction()`; the Mac's Z is `undoNewest()`, which takes back the newest thing done here that still stands, then,
-    asked again, the one before it, up to twenty. Mail just sent takes its turn among the actions while the server holds it.
-    An action still on its way is waited for, and pressing twice takes back two, in order. `undoneStep` says how it went:
-    undone, too late (the server's `undoable: false`: something changed the same part of the mail since), or failed, which
-    stays to be tried again. One undone elsewhere is passed over. Unblocking a sender is an action of its own here.
+    `undoLastAction()`; the Mac's Z is `undoNewest()`, which takes back the newest thing done here that still stands,
+    then, asked again, the one before it, up to twenty. Mail just sent takes its turn among the actions while the server
+    holds it. An action still on its way is waited for, and pressing twice takes back two, in order. `undoneStep` says
+    how it went: undone (with how many, and how many had changed since), too late (the server's `undoable: false`:
+    something changed the same part of the mail since), or failed, which stays to be tried again. The strip's Undo says
+    it only when it didn't simply work. One undone elsewhere is passed over. Unblocking a sender is an action of its own
+    here.
+  - **Many mails at once** (`MailStore+Actions.swift`, `MailStore+SenderMail.swift`, `Store/SenderPage.swift`,
+    2026-12-24; [apps-bulk.md](apps-bulk.md)):
+    - `perform` takes any number of threads and sends them 200 at a time (`actAtOnce`). The parts the server took stand
+      when a later one fails, and are one step of undo. Undoing asks once for each `batch`
+      (`POST /v1/actions/undo`), and one by one for records without one.
+    - **What didn't happen is said:** `refusedAsk` holds the action, how many mails, and why (offline, the server's
+      words, the mailbox's, or changed meanwhile). A refusal by the mailbox that comes later takes that mail out of the
+      strip's action (`forgetFromLastAction`), so its Undo is about the rest.
+    - **`SenderPage`** (`senderPage(_:)`) is one sender's mail: its counts, its threads fifty at a time, and what is
+      done to all of it. It follows the copy, and counts again 300 ms after their mail last changed. `act(_:onAllFrom:)`
+      shows at once on what the device has; the server does the rest and its events bring it.
+    - **Events that pile up are applied together** (`GatheredUpdates`, `receive([events])`). One by one, each read the
+      lists again: 40 took 2.3 s in a debug build with 3,000 extra mails.
+    - `hasSenderMail` is false on a server before 0.4.0. In the sample a sender's action is an ordinary one on their
+      mail.
   - **Opening a thread marks it read** (`open(threadID:)`), as the person's own `read` action, without an Undo strip.
     `markingRead: false` only looks (the previews use it). A mail left again before its messages came (J held down) is
     neither shown nor marked.

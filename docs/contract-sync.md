@@ -227,6 +227,28 @@ new mail are on the contract's main page.
 - A failed sync may set the inbox to `needs_attention`, with words in `statusDetail` and why in `statusReason`
   (below).
 
+### Write-back
+
+What the server changes goes to the inbox's provider in the background, in the inbox's own turn between its syncs.
+Since 0.4.0 that is made for thousands of mails at once (`server/src/sync/writebacks.ts`):
+
+- **One run carries out everything that waits.** As it begins it compares where the mail of every thread the waiting
+  actions name belongs with what the provider last said of it, and sends only what differs. An action undone while it
+  still waited was never asked of the provider, and nor was its undo.
+- **At most 1,000 changes go to a provider together.** What went through is stored after each part, so a stop part way
+  loses nothing, and a pause or a removal of the inbox waits for one part. What a pause leaves unsent goes out after the
+  resumed inbox's first good sync.
+- **What the provider refuses is put back, thread by thread,** and told on the record of each action that asked for it:
+  the read flag, or where the mail is kept (labels, folder, trash). The newest such action first, so each finds its
+  thread as it left it. Every other thread stands. What did go through of a refused thread's mail is put back in the
+  mailbox by a run of its own, whose refusals are only logged.
+- **A provider's note** goes on the newest record that moved or labelled the mail.
+- **A provider takes changes that are alike together,** where that costs it less: Gmail up to 1,000 messages in one
+  request (`messages.batchModify`, 50 of the 6,000 quota units a mailbox has a minute, against 5 for each message and 20
+  for each one trashed, so from the eleventh, or the third trashed, on), IMAP a hundred messages a command, Outlook
+  twenty requests a batch. When a request for many is refused for something that may be about one of them, each is asked
+  for alone, so only that one is refused.
+
 ### When an inbox needs attention
 
 (The owner's decision of 2026-11-25, for 0.1.2; `core/src/inbox-health.ts`.) `needs_attention` comes with
@@ -447,11 +469,13 @@ filed category does, out of the inbox in its folder, so making it done changes n
   says who decided it. Upgraded threads have no `categorizedByActor`. A `move` in a record or a
   rule becomes a `categorize` to the matching category; a move into `screening` has none, so such a record is dropped
   and such an action leaves its rule, and a rule left with no action is switched off.
-- **Gmail** writes labels with one modify per message (5 of a mailbox's 6,000 quota units a minute), so categorizing
-  costs about as much as the piles' moves did. Its labels are per message; the server places every message of a
-  thread alike.
+- **Gmail** writes labels message by message, or many messages whose labels change alike in one request
+  ([Write-back](#write-back)). Its labels are per message; the server places every message of a thread alike.
 - **What a provider must do:**
   - Say what of its credentials isn't secret (`connection()`), without the network.
+  - Answer every op of an `apply` call in its place, however many there are and in whatever order or company they go:
+    one that fails stops no other. A message may be named twice (its flag, then its place): those go one after the
+    other, and the second still names the ref from before the call.
   - Call a message `outgoing` only on its own evidence that the mailbox sent it: Gmail's SENT label, IMAP's Sent
     folder. Never because From names the mailbox: anyone can write that (the decision of 2026-11-18). The server adds
     one more piece of evidence of its own: a copy of exactly what it sent from that inbox (its Message-ID with the

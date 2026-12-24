@@ -110,7 +110,7 @@ export function registerActionTools(server: McpServer, { service, caller }: Tool
       return toolResult({
         lead: actLead("Acted on", result),
         data: [data],
-        next: `${PROPOSED_NOTE} An applied record with undoable true can be reversed with undo_action.`,
+        next: `${PROPOSED_NOTE} An applied record with undoable true can be reversed with undo_action, by its actionId, or all of them at once by their batch.`,
         structured: { kind: "act", ...data },
       });
     }),
@@ -121,14 +121,29 @@ export function registerActionTools(server: McpServer, { service, caller }: Tool
     {
       title: "Undo an action",
       description:
-        "Puts a thread back exactly as an action found it, by the action's id (from Handled or an act result). " +
-        "An agent may undo only what it could have done itself: not in a \"suggest\" inbox, and never trash or " +
-        "block_sender. Those answer needs_person.",
-      inputSchema: z.object({ actionId: id("The action's id: actionId in a record.") }),
+        "Puts threads back exactly as an action found them. Give `actionId` for one record (from Handled or an act " +
+        "result), or `batch` for everything that was done with it in one go: records made together carry the same " +
+        "batch. A batch takes back what still can be, and names the threads left as they are, because something " +
+        "changed them since or they are gone from the mailbox. An agent may undo only what it could have done itself: " +
+        "not in a \"suggest\" inbox, and never trash or block_sender. Those answer needs_person, and then nothing of a " +
+        "batch is undone.",
+      inputSchema: z.object({
+        actionId: id("One action's id: actionId in a record.").optional(),
+        batch: id("Everything done in one go: batch in its records. Not with actionId.").optional(),
+      }),
       annotations: WRITES,
     },
-    guard(async ({ actionId }) => {
-      const result = await service.undo(caller, actionId);
+    guard(async ({ actionId, batch }) => {
+      if ((actionId === undefined) === (batch === undefined)) return invalid("undo_action needs `actionId` or `batch`, one of the two.");
+      if (batch !== undefined) {
+        const { undone, left } = await service.undoBatch(caller, batch);
+        const stay = left.length ? ` ${left.length} thread${left.length === 1 ? " stays as it is" : "s stay as they are"}.` : "";
+        return toolResult({
+          lead: `Undone: ${undone} action${undone === 1 ? "" : "s"} taken back.${stay}`,
+          data: [{ batch, undone, left }],
+        });
+      }
+      const result = await service.undo(caller, actionId!);
       const data = actData(result);
       return toolResult({
         lead: `Undone. ${result.threads.length} thread${result.threads.length === 1 ? " is" : "s are"} back as before.`,

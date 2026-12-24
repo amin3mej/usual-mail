@@ -98,7 +98,7 @@ struct PaperButtonLabel: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            icon?.view()
+            icon?.view(tint: icon?.isGrey == true ? Theme.icon : nil)
             Text(verbatim: title)
                 .font(Theme.sans(Self.text))
                 .foregroundStyle(ink)

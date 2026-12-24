@@ -19,7 +19,7 @@ struct KeyDeskTests {
     }
 
     private func snoozing(_ id: String = "thr_1") -> KeyDesk.Snoozing {
-        .init(mail(id), on: .open(id), now: Self.sample.now, calendar: Self.calendar)
+        .init(PickedMails([mail(id)]), on: .open(id), now: Self.sample.now, calendar: Self.calendar)
     }
 
     private func press(_ key: PressedKey.Key, repeats: Bool = false) -> PressedKey {

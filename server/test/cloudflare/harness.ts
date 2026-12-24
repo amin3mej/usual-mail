@@ -128,7 +128,7 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
       if (options.google) {
         requestLog.push({ account: fake, at: Date.now(), path: `${url.pathname}${url.search}` });
         const answer = await options.google.fetch(url.href, { method: request.method, headers: Object.fromEntries(request.headers), ...(body !== undefined && { body }) });
-        return new MiniflareResponse(await answer.arrayBuffer(), { status: answer.status, headers: Object.fromEntries(answer.headers) });
+        return passedOn(answer);
       }
       // A mail uploaded whole goes on as its bytes; every other body is text.
       const passed = url.pathname.startsWith("/upload/") ? sent : body;
@@ -138,7 +138,7 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
       if (counted) peak = Math.max(peak, ++inFlight);
       try {
         const answer = await account.fetch(url.href, { method: request.method, headers: Object.fromEntries(request.headers), ...(passed !== undefined && { body: passed }) });
-        return new MiniflareResponse(await answer.arrayBuffer(), { status: answer.status, headers: Object.fromEntries(answer.headers) });
+        return passedOn(answer);
       } finally {
         if (counted) inFlight--;
       }
@@ -191,6 +191,11 @@ export async function startServer(options: StartOptions = {}): Promise<TestServe
     },
   };
   return server;
+}
+
+/** A fake's answer as Miniflare takes it. One that has no body (204, as Gmail answers a batch) may not be given one, even empty. */
+async function passedOn(answer: Response): Promise<MiniflareResponse> {
+  return new MiniflareResponse(answer.body ? await answer.arrayBuffer() : null, { status: answer.status, headers: Object.fromEntries(answer.headers) });
 }
 
 /** Waits until `test` gives a truthy value, polling every 100 ms. */

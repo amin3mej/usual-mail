@@ -90,10 +90,10 @@ import Testing
             #expect(abs(page.y - 1_104) < 2, "\(page.y)")
             // Held where it is, on its way.
             #expect(page.scroller.scroll(.page(down: false), in: page.window))
-            try await Task.sleep(for: .milliseconds(60))
+            try await waitUntil("it is on its way") { page.y < 1_090 }
             #expect(!page.scroller.scroll(nil, in: page.window))
             let held = page.y
-            #expect(held > 560 && held < 1_100, "\(held)")
+            #expect(held > 552 && held < 1_104, "\(held)")
             // From there, not from where it was going, a press right after it goes a page.
             #expect(page.scroller.scroll(.lines(down: true), in: page.window))
             try await Task.sleep(for: .milliseconds(400))

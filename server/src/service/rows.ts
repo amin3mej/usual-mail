@@ -175,6 +175,7 @@ export function toRecord(row: ActionRow): ActionRecord {
     version: row.version,
   };
   if (row.reason) record.reason = row.reason;
+  if (row.batch) record.batch = row.batch;
   if (row.undoneAt !== null) record.undoneAt = iso(row.undoneAt);
   if (row.error) record.error = row.error;
   if (row.note) record.note = row.note;

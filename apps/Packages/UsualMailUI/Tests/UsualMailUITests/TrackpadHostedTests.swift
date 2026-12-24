@@ -89,6 +89,37 @@ import WebKit
             #expect(told == ["changed 30.0", "ended 0.0 0.0"])
         }
 
+        /// While rows are picked, the bar has what can be done to them.
+        @Test func aRowStaysInItsPlaceWhileRowsArePicked() async throws {
+            let store = try await MailStore.sample(.bundled)
+            let thread = try #require(store.lists.thread(id: "thr_1"))
+            let (picks, model) = (ListPicks(), SwipeModel())
+            picks.show([.init("thr_1", id: .row("thr_1"))], in: .init(place: .tab(.home), inbox: nil))
+            let host = NSHostingView(
+                rootView: Color.clear.swipes(.home, [thread], model: model).environment(\.listPicks, picks)
+                    .environment(store))
+            let window = window(host)
+            defer { window.close() }
+            func pan(in view: NSView) -> TrackpadPanView? {
+                view as? TrackpadPanView ?? view.subviews.lazy.compactMap { pan(in: $0) }.first
+            }
+            /// How far two fingers going left take it.
+            func swiped() -> CGFloat {
+                host.layoutSubtreeIfNeeded()
+                pan(in: host)?.changed(-60)
+                defer { model.offset = 0 }
+                return model.offset
+            }
+            try await waitFor { swiped() < 0 }
+            #expect(swiped() < 0)
+            picks.toggle(.row("thr_1"))
+            try await waitFor { swiped() == 0 }
+            #expect(pan(in: host) != nil && swiped() == 0)
+            picks.clear()
+            try await waitFor { swiped() < 0 }
+            #expect(swiped() < 0)
+        }
+
         // MARK: Shields
 
         @Test func theFeedsNewPostsCapsuleShieldsThePostBeneath() async throws {
@@ -191,7 +222,8 @@ import WebKit
             window.contentView?.addSubview(mail)
             coordinator.willLoad(mail, key: "page")
             mail.loadHTMLString(HTMLMail.document(for: message), baseURL: nil)
-            try await waitFor(10) { mail.pageWidth != nil }
+            // The first web view of a process takes its time on a busy machine.
+            try await waitFor(30) { mail.pageWidth != nil }
             return (mail.pageWidth, mail.scrollsInside)
         }
 

@@ -5,6 +5,22 @@ import Foundation
 /// updates, falling behind, reconnecting the stream, and trying a failed refresh again while behind (the reviews of
 /// 0.1.9 and 0.1.10).
 extension MailStore {
+    /// The event stream's updates, in order; false when the stream is over for good.
+    func follow(_ updates: [EventStream.Update]) async -> Bool {
+        var events: [MailEvent] = []
+        for update in updates {
+            if case .event(let event) = update {
+                events.append(event)
+                continue
+            }
+            await receive(events)
+            events = []
+            guard await follow(update) else { return false }
+        }
+        await receive(events)
+        return true
+    }
+
     /// One update of the event stream; false when the stream is over for good (the token refused).
     func follow(_ update: EventStream.Update) async -> Bool {
         switch update {

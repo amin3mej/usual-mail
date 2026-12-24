@@ -47,27 +47,57 @@ struct KeptPlaceTests {
         #expect(ids.count >= 40, "\(list): \(ids.count) rows")
         guard ids.count >= 40 else { return }
         for kept in [5, ids.count / 10, ids.count - 25] {
-            let top = try await shownTop(list, keeping: kept, of: ids, store: store)
+            let top = try await shownTop(LongListTests.view(list), keeping: kept, of: ids, store: store)
             #expect(top == kept, "\(list): row \(top ?? -1) at the top, \(kept) of \(ids.count) kept")
         }
         // In the Mac's window, where the keys choose rows (`ListRows`), none chosen yet.
         let kept = ids.count / 2
-        let top = try await shownTop(list, keeping: kept, of: ids, store: store, cursor: ListCursor())
+        let top = try await shownTop(
+            LongListTests.view(list), keeping: kept, of: ids, store: store, cursor: ListCursor())
         #expect(top == kept, "\(list): row \(top ?? -1) at the top, \(kept) of \(ids.count) kept, with the keys")
+    }
+
+    /// A sender's page too, kept while a mail is read from it, though all above its rows is of another kind.
+    @Test func aSendersPageComesBackWithTheRowThatWasAtItsTop() async throws {
+        var data = SampleData.bundled
+        let own = try #require(data.threads.first { $0.id == "thr_4" })
+        data.threads += (1...60).map { index in
+            var thread = own
+            thread.id = "issue_\(index)"
+            thread.lastMessageAt = own.lastMessageAt.addingTimeInterval(-Double(index) * 86_400)
+            thread.done = index > 2
+            return thread
+        }
+        let store = try await MailStore.sample(data)
+        let page = store.senderPage(try #require(own.senderKey))
+        await page.load()
+        let ids = page.threads.map(\.rowID)
+        try #require(ids.count > 60)
+        for kept in [3, 6, ids.count / 2, ids.count - 25] {
+            for cursor in [nil, ListCursor()] {
+                let top = try await shownTop(
+                    SenderPageView(page: page, name: "The Weekly Build", open: { _ in }), keeping: kept, of: ids,
+                    store: store, cursor: cursor, picks: cursor == nil ? nil : ListPicks())
+                #expect(top == kept, "row \(top ?? -1) at the top, \(kept) of \(ids.count) kept")
+            }
+        }
     }
 
     /// The first row showing at the top of `list`, laid out fresh with row `index` of `ids` kept, as the scroll view
     /// says (`onScrollTargetVisibilityChange`).
     private func shownTop(
-        _ list: LongListTests.List, keeping index: Int, of ids: [ListRowID], store: MailStore, cursor: ListCursor? = nil
+        _ list: some View, keeping index: Int, of ids: [ListRowID], store: MailStore, cursor: ListCursor? = nil,
+        picks: ListPicks? = nil
     ) async throws -> Int? {
         let places = ScrollPlaces()
         let key = ScrollPlaces.Key(place: .tab(.home), inbox: nil)
         places.top(key, in: ids).wrappedValue = ids[index]
         let showing = Showing()
-        let view = LongListTests.view(list)
+        let view =
+            list
             .environment(\.keptScroll, places.kept(key))
             .environment(\.listCursor, cursor)
+            .environment(\.listPicks, picks)
             .environment(store)
             .onScrollTargetVisibilityChange(idType: ListRowID.self, threshold: 0.01) { showing.ids = $0 }
         let frame = CGRect(x: 0, y: 0, width: 402, height: 800)

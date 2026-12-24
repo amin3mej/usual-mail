@@ -18,17 +18,17 @@ enum SyncWarning {
     }
 
     /// The inboxes stopped syncing whose mail the card shows at `nav`: on the mail stack, its profile's inbox or every
-    /// inbox; on To reply, Pinned, Snoozed, Drafts and the Inbox page, every inbox. None on Settings, whose Accounts
-    /// tab says it already, on search, or with a mail open.
+    /// inbox; on To reply, Pinned, Snoozed, Drafts and the Inbox page, every inbox; on a sender's page, the inbox they
+    /// write to. None on Settings, whose Accounts tab says it already, on search, or with a mail open.
     static func shown(nav: Navigation, inboxes: [Inbox]) -> [Inbox] {
         guard nav.reading == nil else { return [] }
+        let shown: String?
         switch nav.place {
         case .settings, .search: return []
-        default: break
+        case .sender(let key): shown = key.inboxId
+        default: shown = nav.activeProfile
         }
-        let stopped = inboxes.filter(stopped)
-        guard let profile = nav.activeProfile else { return stopped }
-        return stopped.filter { $0.id == profile }
+        return inboxes.filter { stopped($0) && (shown == nil || $0.id == shown) }
     }
 }
 
