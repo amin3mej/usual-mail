@@ -9,6 +9,8 @@ enum Motion {
     static let reveal = Animation.smooth(duration: 0.4)
     /// Something leaving, quicker than it came.
     static let leave = Animation.easeOut(duration: 0.18)
+    /// A key moving down a list, held down too: there before the next press.
+    static let step = Animation.easeOut(duration: 0.14)
     /// How far apart a list's items start appearing, and the longest any item waits.
     static let stagger = 0.035
     static let longestWait = 0.3

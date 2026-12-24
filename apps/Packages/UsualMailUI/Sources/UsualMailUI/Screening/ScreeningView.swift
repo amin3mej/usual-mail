@@ -33,7 +33,9 @@ struct ScreeningView: View {
                             more: group.older.isEmpty ? nil : unfolded.contains(group.id),
                             toggle: { withAnimation(Motion.move) { unfolded.formSymmetricDifference([group.id]) } },
                             letIn: { act(.allowSender, group.latest.id) },
-                            block: { act(.blockSender, group.latest.id) })
+                            block: { act(.blockSender, group.latest.id) }
+                        )
+                        .chosenGround(group.rowID)
                         if unfolded.contains(group.id) {
                             ForEach(group.older) { thread in
                                 ScreeningRow(
@@ -65,6 +67,7 @@ struct ScreeningView: View {
         .revealsFirstScreen(hasRows: !list.groups.isEmpty)
         // Back at the row that was at the top, coming back to the mail stack or from a mail (`ScrollPlaces`).
         .keepsTopRow(list.groups.map(\.rowID))
+        .listRows { list.groups.map { .init($0.latest.id, group: $0.threads.map(\.id), id: $0.rowID) } }
     }
 }
 

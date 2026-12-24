@@ -162,6 +162,9 @@ launch options.
     (`NODE_EXTRA_CA_CERTS`) trusted, and a stand-in for Apple that handed each push to the simulator, opened as the
     extension leaves it, since a simulated push never runs the extension.
 
+- **The Mac's keys against the demo server (2026-12-24):** a preview copy opened with `-UsualMailKeys`, which presses keys in
+  its own window, and captured by window. What was seen is under "Checked" in [apps-keys.md](apps-keys.md).
+
 ## Not verified
 
 - **Signing in with Google:** the owner's own sign-ins on their server (from 2026-11-17, above) are the only runs

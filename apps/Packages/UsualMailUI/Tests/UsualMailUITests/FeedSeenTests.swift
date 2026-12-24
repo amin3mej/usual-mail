@@ -177,6 +177,45 @@ struct FeedSeenTests {
         #expect(marks.calls.flatMap { $0 } == ["thr_8"])
     }
 
+    /// J and K, on the Mac (`ListCursor`): the way to the next post counts, and nothing after it.
+    @Test func aKeysWayToAnotherPostIsThePersonsScrollWhileItLasts() async throws {
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.place("thr_8", frame(0, 300))
+        seen.place("thr_4", frame(400, 1_700))
+        clock.advance(1)
+        seen.scrolledByKey()
+        seen.place("thr_8", frame(-400, -100))
+        seen.place("thr_4", frame(0, 1_300))
+        try await waitFor { !marks.calls.isEmpty }
+        #expect(marks.calls == [["thr_8"]])
+        // Over: the feed moving by itself takes the next one off the top.
+        try await Task.sleep(for: .seconds(FeedSeen.keyScroll + 0.2))
+        clock.advance(1)
+        seen.place("thr_4", frame(-1_400, -100))
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls == [["thr_8"]])
+    }
+
+    @Test func aKeyIsOnTheFirstPostThatIsntOverYet() {
+        let seen = FeedSeen()
+        #expect(seen.atTop(of: ["a", "b"]) == "a", "before any is laid out")
+        #expect(seen.atTop(of: []) == nil && seen.restingPoint == 0)
+        seen.visible(0...800)
+        seen.header(height: 40)
+        seen.place("a", frame(-500, 40))
+        seen.place("b", frame(80, 900))
+        #expect(seen.atTop(of: ["a", "b"]) == "b", "what is left of the first is under its own header")
+        seen.place("a", frame(-500, 41))
+        #expect(seen.atTop(of: ["a", "b"]) == "a")
+        // Brought up, a header stands eight points under the top: `scrollTo` lines up that fraction of the header with
+        // that fraction of the feed.
+        #expect(abs((800 - 40) * seen.restingPoint - FeedSeen.rest) < 0.001)
+    }
+
     @Test func postsTheNewOnesScrolledPastAreMarkedTogether() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()

@@ -3,6 +3,17 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **The Mac's keys** (2026-12-24; [apps-keys.md](apps-keys.md)):
+  - Kit: `UndoNewestTests` (one thing after another, mail sent in its turn, what is still on its way, too late, failed,
+    undone elsewhere), `BlockedSendersTests` (unblocking taken back) and `MailStoreOpeningTests` (a mail left at once).
+  - UI, plain values: `MailKeyTests` (which key asks for what), `KeyStepTests` (what it does at each place),
+    `KeyDeskTests` (the panels, G's wait), `KeyHandTests` (each key at work on the sample), `ListCursorTests` (which row
+    the keys are on as rows come, go and move), `KeyWatchTests` (events as the Mac sends them, other keyboards, when it
+    listens) and `KeysPanelTests` (both panels fit the smallest window, the strip's words); `FeedSeenTests` (posts a key
+    went past).
+  - UI, in windows far off screen: `ChosenGroundTests` (the mark, by its pixels), `KeyScrollerTests` (pages, ends, a
+    second press on the way, a hand taking over, SwiftUI's own scroll) and `KeyedWindowTests` (the real pages driven by
+    key events). The last two take 80 seconds.
 - **Drafted answers** (2026-12-24; [apps-drafting.md](apps-drafting.md)): `DraftingTests` (what is asked, typing wins,
   Undo, Stop, gaps, why there is none) and `ReplySessionTests` (one ahead, sending goes on, skipping, taking back, what
   is kept, its window gone) in the Kit; `DraftedNoteTests` and `ReplySessionViewTests` in the UI.

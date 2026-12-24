@@ -37,6 +37,7 @@ struct RailListView: View {
                             for: thread, inbox: inbox, today: today, twelveHour: twelveHour, timeZone: timeZone),
                         when: list.when(for: thread, now: now, timeZone: timeZone, twelveHour: twelveHour)
                     ) { open(thread.id) }
+                    .chosenGround(thread.rowID)
                     .revealOnAppear(delay: Motion.delay(at: index))
                     .transition(.blurReveal)
                 }
@@ -68,5 +69,6 @@ struct RailListView: View {
         .revealsFirstScreen(hasRows: !list.threads.isEmpty)
         // Back at the row that was at the top, coming back to this stack or from a mail (`ScrollPlaces`).
         .keepsTopRow(list.threads.map(\.rowID))
+        .listRows { list.threads.map { .init($0.id, id: $0.rowID) } }
     }
 }

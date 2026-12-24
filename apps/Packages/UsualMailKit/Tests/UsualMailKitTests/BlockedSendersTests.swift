@@ -238,6 +238,16 @@ struct BlockedSenderStoreTests {
         #expect(store.lastAction == nil)
     }
 
+    @Test func unblockingIsAStepToGoBack() async throws {
+        let (store, transport) = try await store(allow: { .json(ActResult(records: [Self.unblockRecord])) })
+        await store.loadBlockedSenders()
+        await store.unblock(sample.blockedSenders[0])
+        #expect(await store.undoNewest() == .action)
+        #expect(transport.requests.last?.pathAndQuery == "/v1/actions/act_allow_1/undo")
+        #expect(store.blockedSenders?.items == sample.blockedSenders && store.lastAction == nil)
+        #expect(await store.undoNewest() == .nothing)
+    }
+
     @Test func anUnblockWithoutARecordHasNoUndo() async throws {
         let (store, transport) = try await store()
         await store.loadBlockedSenders()

@@ -24,6 +24,9 @@ struct SearchView: View {
     /// Settings, on its AI tab: the offer when asking needs the AI set up.
     let openAISettings: () -> Void
     @Environment(MailStore.self) private var store
+    /// Told the mails found, so the keys go from one read here to the next (`ListCursor`). The page's own keys choose
+    /// among the results.
+    @Environment(\.listCursor) private var cursor
     @FocusState private var fieldFocused: Bool
     @State private var keys = SearchKeys()
 
@@ -51,6 +54,9 @@ struct SearchView: View {
         .onChange(of: store.lists.inboxes) { _, inboxes in model.inboxes = inboxes }
         .onChange(of: focusRequest) { fieldFocused = true }
         .onChange(of: rows) { _, rows in keys.keep(in: rows) }
+        .onChange(of: model.hits.map(\.id), initial: true) { _, ids in
+            cursor?.show(ids.map { .init($0, id: .row($0)) }, in: ScrollPlaces.Key(place: .search, inbox: nil))
+        }
     }
 
     private var askFailedWithSearch: Bool {

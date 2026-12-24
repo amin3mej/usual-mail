@@ -59,7 +59,7 @@ struct TitledRowsContent<Row: Identifiable, RowView: View>: View where Row.ID ==
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, first ? 0 : 8)
                 case .row(let shown, _):
-                    row(shown)
+                    row(shown).chosenGround(item.id)
                 }
             }
             .revealOnAppear(delay: Motion.delay(at: index))

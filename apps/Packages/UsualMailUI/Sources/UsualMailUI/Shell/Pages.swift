@@ -135,6 +135,7 @@ struct Pages: View {
         case .inbox:
             stacked {
                 InboxView(inboxId: inboxId, top: kept.places.top(kept.key), open: read)
+                    .environment(\.keptScroll, kept)
                     .checksForMail(inboxId)
             }
         case .toReply where store.hasAnswers:

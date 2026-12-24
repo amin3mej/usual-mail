@@ -34,7 +34,7 @@ extension MailStore {
             case .draft, .unknown: nil
             }
         guard let state else { return }
-        let mail = OutgoingMail(draft, state: state)
+        let mail = OutgoingMail(draft, state: state, order: nextAsk())
         if let index = outgoing.firstIndex(where: { $0.id == draft.id }) {
             switch outgoing[index].state {
             // An event came before the answer, and says more.
@@ -53,7 +53,7 @@ extension MailStore {
         guard let index = outgoing.firstIndex(where: { $0.id == draft.id }) else {
             // Planned here or on another device, and now it didn't go.
             if draft.state == .failed, let before, before.state == .queued || before.state == .sending {
-                outgoing.append(OutgoingMail(draft, state: .failed(draft.error ?? "")))
+                outgoing.append(OutgoingMail(draft, state: .failed(draft.error ?? ""), order: nextAsk()))
             }
             return
         }

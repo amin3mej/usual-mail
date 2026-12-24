@@ -183,6 +183,23 @@ struct LaunchOptionsTests {
         #expect(!options(["UsualMailSample YES": ""]).sample)
     }
 
+    #if os(macOS)
+        @Test func keysAreNamedOrThemselves() {
+            typealias Press = LaunchKeys.Press
+            #expect(options([:]).keys == nil)
+            #expect(options(["UsualMailKeys": "jj"]).keys == "jj")
+            #expect(
+                LaunchKeys.presses("jj return I") == ["j", "j", "\r"].map { Press(characters: $0) } + [
+                    Press(characters: "I", shift: true)
+                ])
+            #expect(LaunchKeys.presses("space esc # ?").map(\.characters) == [" ", "\u{1b}", "#", "?"])
+            #expect(LaunchKeys.presses("down end").map(\.characters) == ["\u{F701}", "\u{F72B}"])
+            // A pause is no key.
+            #expect(LaunchKeys.presses("g wait h").map(\.characters) == ["g", "", "h"])
+            #expect(LaunchKeys.presses("").isEmpty)
+        }
+    #endif
+
     @Test func pairingNeedsBothServerAndCode() {
         #expect(options(["UsualMailPairServer": "http://127.0.0.1:8484"]).pairing == nil)
         #expect(options(["UsualMailPairCode": "ABCD-1234"]).pairing == nil)

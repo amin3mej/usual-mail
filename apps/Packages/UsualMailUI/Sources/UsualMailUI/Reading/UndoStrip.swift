@@ -2,10 +2,12 @@ import SwiftUI
 import UsualMailKit
 
 /// After the person moves a mail away: what happened, and Undo, for a few seconds at the foot of the card. When the
-/// server asks the teach question ("Always treat mail from … as a newsletter?"), it asks it here instead.
+/// server asks the teach question ("Always treat mail from … as a newsletter?"), it asks it here instead. Then what an
+/// undo took back, where the lists alone don't say: the Mac's Z, or one that didn't work.
 struct UndoStrip: View {
     @Environment(MailStore.self) private var store
     @State private var shownAction: RecentAction?
+    @State private var shownStep: UndoneStep?
 
     var body: some View {
         Group {
@@ -27,17 +29,37 @@ struct UndoStrip: View {
                         shownAction = nil
                         Task { await store.undoLastAction() }
                     }
+                    .keyTooltip("Undo", "Z", edge: .top)
                 }
+                .transition(.blurReveal)
+            } else if let step = shownStep {
+                strip {
+                    Text(verbatim: UndoneWords.line(step))
+                        .font(Theme.sans(12))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.trailing, 10)
+                }
+                .id(step.id)
                 .transition(.blurReveal)
             }
         }
         .animation(Motion.move, value: shownAction)
+        .animation(Motion.move, value: shownStep)
         .animation(Motion.move, value: store.teachPrompt?.id)
-        .onChange(of: store.lastAction) { _, action in shownAction = action }
+        .onChange(of: store.lastAction) { _, action in
+            shownAction = action
+            if action != nil { shownStep = nil }
+        }
+        .onChange(of: store.undoneStep) { _, step in shownStep = step }
         .task(id: shownAction) {
             guard shownAction != nil else { return }
             try? await Task.sleep(for: .seconds(6))
             shownAction = nil
+        }
+        .task(id: shownStep) {
+            guard shownStep != nil else { return }
+            guard (try? await Task.sleep(for: .seconds(4))) != nil else { return }
+            shownStep = nil
         }
     }
 
@@ -54,6 +76,29 @@ struct UndoStrip: View {
             StripButtonLabel(title: title)
         }
         .buttonStyle(PlainControlStyle())
+    }
+}
+
+/// What came of taking an action back.
+enum UndoneWords {
+    /// As much of a subject as fits in the strip on the narrowest card.
+    static let longest = 48
+
+    static func line(_ step: UndoneStep) -> String {
+        let what =
+            step.subject.map(cut)
+            ?? (step.threadIDs.count == 1 ? "one mail" : "\(step.threadIDs.count) mails")
+        return switch step.outcome {
+        case .undone: "Undone: \(what)"
+        case .tooLate: "Too late to undo: \(what)"
+        case .failed: "Couldn't undo: \(what)"
+        }
+    }
+
+    private static func cut(_ subject: String) -> String {
+        let line = subject.split(whereSeparator: \.isNewline).joined(separator: " ")
+        if line.isEmpty { return "(no subject)" }
+        return line.count > longest ? line.prefix(longest - 1) + "…" : line
     }
 }
 

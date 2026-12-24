@@ -111,6 +111,11 @@ enum ListRowID: Hashable, Sendable {
     case row(String, section: String? = nil)
     case title(String)
     case words(String)
+
+    /// The id of what the row is about; empty for a title or words.
+    var thread: String {
+        if case .row(let id, _) = self { id } else { "" }
+    }
 }
 
 extension Identifiable where ID == String {

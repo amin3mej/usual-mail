@@ -65,5 +65,6 @@ struct CategoryListView: View {
         .revealsFirstScreen(hasRows: !rows.items.isEmpty)
         // Back at the row that was at the top, coming back to the mail stack or from a mail (`ScrollPlaces`).
         .keepsTopRow(rows.ids)
+        .listRows { rows.cursorRows { .init($0.id, id: $1) } }
     }
 }

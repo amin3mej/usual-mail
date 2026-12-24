@@ -70,6 +70,7 @@ struct ToReplyView: View {
         .revealsFirstScreen(hasRows: !rows.items.isEmpty)
         // Back at the row that was at the top, coming back to this stack or from a mail (`ScrollPlaces`).
         .keepsTopRow(rows.ids)
+        .listRows { rows.cursorRows { .init($0.id, id: $1) } }
     }
 
     private func rowView(_ row: ToReplyList.Row, now: Date, timeZone: TimeZone) -> some View {

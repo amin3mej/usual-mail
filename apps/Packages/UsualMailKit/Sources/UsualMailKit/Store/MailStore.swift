@@ -23,6 +23,8 @@ public final class MailStore {
     /// A question to turn the person's correction into a rule.
     public internal(set) var teachPrompt: TeachPrompt?
     public internal(set) var lastAction: RecentAction?
+    /// What came of the last undo that has to be said (`MailStore+Undo`).
+    public internal(set) var undoneStep: UndoneStep?
     /// The mails sent from this device that the person hasn't seen off yet, oldest first: held so they can be taken
     /// back, on their way, just sent, or not sent (`MailStore+Outgoing`).
     public internal(set) var outgoing: [OutgoingMail] = []
@@ -103,6 +105,14 @@ public final class MailStore {
     @ObservationIgnored var pendingRecords = PendingChanges<ActionRecord>()
     /// Where each of the person's own actions found its thread, so undo can show it back at once.
     @ObservationIgnored var undoSnapshots: [String: ThreadPlacement] = [:]
+    /// The person's own actions that can still be taken back, oldest first, `lastAction` among them; how many things
+    /// they asked for so far, how many of those actions the server hasn't answered yet, and who waits for that; and the
+    /// undo under way (`MailStore+Undo`).
+    @ObservationIgnored var ownActions: [OwnAction] = []
+    @ObservationIgnored var asksMade = 0
+    @ObservationIgnored var asksOnTheirWay = 0
+    @ObservationIgnored var askWaiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored var goingBack: Task<UndoneNewest, Never>?
     /// Threads `markRead(opening:)` is marking read, which opening one of them doesn't mark again.
     @ObservationIgnored var readsOnTheirWay: Set<String> = []
     /// The rows unblocking took away, by the record that unblocked them, so undoing it shows the row again at once.
@@ -346,7 +356,10 @@ public final class MailStore {
             return
         }
         if openThread?.thread.id != threadID {
-            openThread = try? await local.detail(threadId: threadID)
+            let copy = try? await local.detail(threadId: threadID)
+            // Left again meanwhile, or gone on to another.
+            guard openThreadID == threadID else { return }
+            openThread = copy
         }
         var marked = false
         if markingRead, let shown = openThread?.thread, shown.id == threadID, Self.opensUnread(shown) {

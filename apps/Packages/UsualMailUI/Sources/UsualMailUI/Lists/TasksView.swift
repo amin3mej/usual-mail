@@ -90,6 +90,7 @@ private struct TaskList: View {
         .revealsFirstScreen(hasRows: !items.items.isEmpty)
         // Back at the row that was at the top, coming back to the mail stack or from a mail (`ScrollPlaces`).
         .keepsTopRow(items.ids)
+        .listRows { items.cursorRows { .init($0.shown.id, group: $0.threadIDs, id: $1) } }
     }
 
     /// A row: its lead mail (`shown`) with its carrier's task words, what to do and when (`TaskRow.carrier`).

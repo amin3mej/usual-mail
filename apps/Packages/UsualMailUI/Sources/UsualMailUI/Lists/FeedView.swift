@@ -28,6 +28,9 @@ struct FeedView: View {
     @Environment(MailStore.self) private var store
     /// Where the feed was, kept by the window (`ScrollPlaces`).
     @Environment(\.keptScroll) private var kept
+    /// The person's keys (`ListCursor`): the post at the top is the one they are on, so none is drawn chosen.
+    @Environment(\.listCursor) private var cursor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What the top of the list says (a pull, its check, the server out of reach): the new posts give way to it.
     @Environment(\.topWord) private var topWord
     @Environment(\.scenePhase) private var scenePhase
@@ -92,10 +95,18 @@ struct FeedView: View {
             } action: { _, visible in
                 seen.visible(visible)
             }
-            // Only the person's own scroll marks posts (a finger, a trackpad or a wheel, and the glide after it).
+            // Only the person's own scroll marks posts: a finger, a trackpad or a wheel, and the glide after it; a key
+            // that turns the page (`KeyScroller`), or goes to another post (`FeedSeen.scrolledByKey`).
             .onScrollPhaseChange { _, phase in
-                seen.scrolling(Self.isPersonsScroll(phase))
+                let byHand = Self.isPersonsScroll(phase)
+                seen.scrolling(byHand)
+                if byHand { cursor?.scrolledByHand() }
             }
+            .onChange(of: shown.map(\.id), initial: true) { _, ids in register(ids) }
+            .onChange(of: cursor?.reveal) { _, reveal in
+                if let reveal { go(to: reveal, proxy, first: shown.first?.id) }
+            }
+            .task { cursor?.showAgain() }
             // Shown afresh: from the top, so no new post is left above the screen; one shown afresh while the feed
             // wasn't here (a mail or search open over it) applied as it comes back.
             .onChange(of: seen.toTop) { goToTop(proxy, animated: true) }
@@ -127,6 +138,27 @@ struct FeedView: View {
         .onChange(of: store.mayBeBehind, initial: true) { _, behind in seen.hold(behind) }
     }
 
+    /// Tells the keys which posts there are.
+    private func register(_ ids: [String]) {
+        guard let cursor, let kept else { return }
+        cursor.show(ids.map { .init($0, id: .row($0)) }, in: kept.key) { [seen] in
+            seen.atTop(of: ids).map { .row($0) }
+        }
+    }
+
+    /// A key's way to another post: its header to the top, the first post's with the feed's own margin above it.
+    private func go(to reveal: ListCursor.Reveal, _ proxy: ScrollViewProxy, first: String?) {
+        seen.scrolledByKey()
+        let id = reveal.id.thread
+        withAnimation(reduceMotion ? nil : Motion.move) {
+            if id == first {
+                proxy.scrollTo(Self.topID, anchor: .top)
+            } else {
+                proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: seen.restingPoint))
+            }
+        }
+    }
+
     /// The kept place the scroll view starts at and records, unless the feed was shown afresh while it wasn't on screen
     /// (`FeedSeen.appliedTop` behind `toTop`): then none, so it starts at its top.
     private var keptPlace: Binding<String?> {
@@ -136,6 +168,7 @@ struct FeedView: View {
 
     /// To the feed's very top, its kept place forgotten, noting the showing gone to.
     private func goToTop(_ proxy: ScrollViewProxy, animated: Bool) {
+        cursor?.forget()
         if let kept { kept.places.forget(kept.key) }
         if seen.appliedTop != seen.toTop { seen.appliedTop = seen.toTop }
         Task { @MainActor in

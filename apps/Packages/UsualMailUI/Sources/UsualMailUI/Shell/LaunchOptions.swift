@@ -30,6 +30,9 @@ import UsualMailKit
 /// - `-UsualMailCompose new|reply|replyAll|forward|draft:<id>|all`: the composer opens once the lists are here: a new
 ///   mail from `-UsualMailInbox` (asked for without), an answer to `-UsualMailThread`'s mail, or a draft. `all` answers
 ///   the mails that wait on To reply one by one (`ReplySession`).
+/// - `-UsualMailKeys "jj return"`: on the Mac, presses those keys in the window once the lists are here
+///   (`KeysAtLaunch`): letters and signs, a capital with Shift; and by name between spaces `up`, `down`, `return`, `esc`,
+///   `space`, `home`, `end`, `pageup` and `pagedown`, with `wait` for a pause.
 /// - `-UsualMailRailOpen YES`: the rail stays open (wide, each button named) for the session, as if the pointer rested
 ///   on it, so its open state can be captured.
 /// - `-UsualMailWindowSize <width>x<height>`: the window opens at that content size.
@@ -139,6 +142,8 @@ public struct LaunchOptions: Sendable {
     var settingsTab: SettingsTab? { value("UsualMailSettingsTab").flatMap(SettingsTab.init(rawValue:)) }
 
     var searchText: String? { value("UsualMailSearch") }
+
+    var keys: String? { value("UsualMailKeys") }
 
     var railStaysOpen: Bool { flag("UsualMailRailOpen") }
 

@@ -22,12 +22,15 @@ public struct OutgoingMail: Hashable, Sendable, Identifiable {
     /// Whom it goes to, in a few words.
     public let people: String
     public internal(set) var state: State
+    /// Its turn among everything the person asked for (`MailStore.nextAsk`).
+    let order: Int
 
-    init(_ draft: Draft, state: State) {
+    init(_ draft: Draft, state: State, order: Int = 0) {
         id = draft.id
         inboxId = draft.inboxId
         people = (draft.to + draft.cc + draft.bcc).inWords
         self.state = state
+        self.order = order
     }
 
     /// Whether it can still be taken back.
@@ -36,5 +39,11 @@ public struct OutgoingMail: Hashable, Sendable, Identifiable {
         case .held, .planned: true
         case .going, .sent, .failed: false
         }
+    }
+
+    /// Whether it can be taken back at `now`, by this device's clock: one held only until its time is over, though the
+    /// server hasn't said yet that it goes out.
+    func isHeld(at now: Date) -> Bool {
+        if case .held(let until) = state { now < until } else { canBeTakenBack }
     }
 }

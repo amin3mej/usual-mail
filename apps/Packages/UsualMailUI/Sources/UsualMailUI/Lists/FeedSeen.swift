@@ -59,6 +59,9 @@ final class FeedSeen {
     var appliedTop = 0
     /// How many times the person's own scroll has started, so coming back can tell whether they scrolled meanwhile.
     @ObservationIgnored private var personsScrolls = 0
+    /// A key is taking the feed to another post, until this is done; and whether the person's hand moves it.
+    @ObservationIgnored private var keyed: Task<Void, Never>?
+    @ObservationIgnored private var byHand = false
     /// Whether the store's copy may be behind the server (`MailStore.mayBeBehind`): marks wait until it isn't.
     @ObservationIgnored private var holding = false
     /// Posts that counted, waiting to be marked read together.
@@ -153,6 +156,44 @@ final class FeedSeen {
     /// The person's own scroll started or ended (`ScrollPhase` interacting or decelerating, never a scroll the app
     /// makes).
     func scrolling(_ on: Bool) {
+        byHand = on
+        scrollingChanged()
+    }
+
+    /// A key takes the feed to another post (`ListCursor`): as much the person's own scroll as their hand's.
+    func scrolledByKey() {
+        keyed?.cancel()
+        keyed = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.keyScroll))
+            guard !Task.isCancelled, let self else { return }
+            keyed = nil
+            scrollingChanged()
+        }
+        scrollingChanged()
+    }
+
+    /// How long a key's scroll takes at most, the layout after it included.
+    static let keyScroll = 0.5
+
+    /// The post at the top of the feed among `ids`, in order: the first that isn't over yet under the header stuck
+    /// there. The first of all before any is laid out.
+    func atTop(of ids: [String]) -> String? {
+        guard let shown else { return ids.first }
+        return ids.first { id in frames[id].map { $0.end > shown.lowerBound } ?? false } ?? ids.first
+    }
+
+    /// How far under the top a key brings a post's header, so that nothing is under it and it stands as in the feed.
+    static let rest: Double = 8
+
+    /// That, as the fraction down a header and down the feed that `ScrollViewProxy.scrollTo` lines up.
+    var restingPoint: Double {
+        guard let visible else { return 0 }
+        let room = visible.upperBound - visible.lowerBound - headerHeight
+        return room > Self.rest ? Self.rest / room : 0
+    }
+
+    private func scrollingChanged() {
+        let on = byHand || keyed != nil
         guard on != watch.userScrolling else { return }
         if on { personsScrolls += 1 }
         counted(watch.scrolling(on, at: clock()))

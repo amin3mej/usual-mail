@@ -32,6 +32,8 @@
         @State private var expandedGroups = ExpandedGroups()
         /// Where each stack's list was scrolled to, so coming back to it or from a mail finds it there.
         @State private var scrolls = ScrollPlaces()
+        /// The row the keys are on (`KeysInWindow`).
+        @State private var cursor = ListCursor()
         /// A mail row being dragged, for the rail's drop targets (`RailDrop`).
         @State private var drag = MailDragState()
         /// The search page's query and answers, kept while the window is open, so coming back from a mail finds them.
@@ -134,10 +136,14 @@
             }
             .ignoresSafeArea()
             .modifier(AlertsInWindow(nav: $nav))
+            .modifier(
+                KeysInWindow(
+                    nav: $nav, cursor: cursor, act: { action, threadID in act(action, on: threadID) },
+                    openSearch: openSearch)
+            )
             .environment(\.compose, compose)
             .environment(\.answerAll, answerAll)
             .environment(\.railWindow, windowSize)
-            .focusedSceneValue(\.mailCommands, commands)
             .onGeometryChange(for: CGSize.self) {
                 $0.size
             } action: {
@@ -216,16 +222,6 @@
                 ComposeDesk.shared.answer(items)
                 open(id: AnswersWindow.id)
             }
-        }
-
-        /// What the menus do here: write from the profile showing, and answer the open mail.
-        private var commands: MailCommands {
-            guard let compose else { return MailCommands() }
-            let mail = store.openMail(nav.reading)
-            return MailCommands(
-                write: { [profile = nav.activeProfile] in compose(.new(inboxId: profile)) },
-                answers: store.answers(to: mail),
-                answer: { answer in if let mail { compose(answer.target(threadID: mail.id)) } })
         }
 
         /// The row above the card (`WindowBar`).

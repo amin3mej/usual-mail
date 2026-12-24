@@ -111,3 +111,19 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **"No reply needed" stands beside Send there.** Half of a list of answers owed is settled by deciding that.
 - **The button is the same in every company's inbox,** and the AI's own limits per company come with the agent's
   ("read" or "read and draft") when that is built.
+
+## The Mac's keys (2026-12-24)
+
+- **Gmail's letters, not our own.** The people who asked named Gmail's, and their hands know them. T for To reply, and Y and
+  N in Screening, are the app's, where Gmail has nothing like it. Left out: X, `[`, `]`, V, L and `!`, which ask for things
+  the app does another way or not at all.
+- **On from the start, with a switch.** Someone who never presses a letter sees nothing of it. The switch is for people who
+  dictate, or press letters by accident ([WCAG 2.1.4](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts)).
+- **The mark appears with the first key,** so nobody who uses the mouse sees a row marked that they didn't mark.
+- **A letter never acts on a guess.** A row out of sight, or one that took the place of a row that went by itself, isn't
+  acted on: the Mac beeps, and the next J says where the person is. A mail archived by mistake costs more than one press.
+- **A beep, not silence,** where a letter has nothing to do, as everywhere on the Mac.
+- **Z goes back further than one step,** since a key pressed once too often is how sorting by key goes wrong. It takes back
+  only what was done on this Mac since the app was opened.
+- **In the Feed there is no mark.** The post at the top is the one being read.
+- **Not on the iPhone.** Its rows are swiped, and few people carry a keyboard for it.

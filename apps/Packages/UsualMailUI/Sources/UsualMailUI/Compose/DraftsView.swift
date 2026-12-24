@@ -39,6 +39,7 @@ struct DraftsView: View {
         .scrollIndicators(.never)
         .revealsFirstScreen(hasRows: !drafts.isEmpty)
         .keepsTopRow(rows.ids)
+        .listRows { rows.cursorRows { .init(id: $1, opens: .draft($0.id), threads: []) } }
     }
 
     private func quiet(_ words: String) -> some View {

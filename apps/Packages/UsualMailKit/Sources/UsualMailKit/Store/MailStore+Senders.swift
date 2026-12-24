@@ -43,6 +43,8 @@ extension MailStore {
     @discardableResult
     public func unblock(_ sender: BlockedSender) async -> String? {
         blockedSenders?.remove(sender.id)
+        let order = askBegan()
+        defer { askEnded() }
         do {
             let result = try await client.allowSender(inboxId: sender.inboxId, address: sender.address)
             let records = result.records.map { pendingRecords.serverSent($0, for: $0.id) }
@@ -50,8 +52,9 @@ extension MailStore {
             await save(threads: threads, actions: records)
             let undoable = records.filter { $0.state == .applied && $0.undoable }
             for record in undoable { unblockedRows[record.id] = sender }
-            lastAction =
-                undoable.isEmpty ? nil : RecentAction(action: .allowSender, records: undoable, words: "Unblocked.")
+            remember(
+                undoable.isEmpty ? nil : RecentAction(action: .allowSender, records: undoable, words: "Unblocked."),
+                order: order)
             await reloadLists()
             return nil
         } catch {

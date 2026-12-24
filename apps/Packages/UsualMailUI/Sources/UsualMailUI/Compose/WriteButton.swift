@@ -25,7 +25,7 @@ struct WriteButton: View {
                 #endif
             }
             .buttonStyle(PlainControlStyle())
-            .tooltip("New mail (⌘N)")
+            .keyTooltip("New mail", "C", menu: "⌘N")
             .accessibilityLabel("New mail")
         }
     }

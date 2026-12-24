@@ -149,7 +149,7 @@ struct FeedViewSeenTests {
     }
 
     /// The sample's feed as ten long new posts (about 1,600 points each) and nothing else, newest first `long_0`.
-    private func longFeed() -> SampleData {
+    static func longFeed() -> SampleData {
         var data = SampleData.bundled
         let newsletters = Set(data.threads.filter { $0.category == .newsletter }.map(\.id))
         data.threads.removeAll { newsletters.contains($0.id) }
@@ -178,7 +178,7 @@ struct FeedViewSeenTests {
     /// 240 to 900, as a frame's hitch in a moderate scroll makes them (the narrow review of that day).
     @Test(arguments: [60, 90, 240, 330, 600, 900])
     func aFastScrollPastLongPostsMarksEachOne(step: Int32) async throws {
-        let store = try await MailStore.sample(longFeed())
+        let store = try await MailStore.sample(Self.longFeed())
         let seen = FeedSeen()
         let marks = Marks()
         seen.mark = { ids in marks.calls.append(ids) }
@@ -213,7 +213,7 @@ struct FeedViewSeenTests {
     /// the feeds, the header won't stick when we scroll"): scrolled into the first long post, its header stands at the
     /// top of the feed; not stuck, it would have scrolled away with the post's start.
     @Test func aPostsHeaderStandsAtTheTopWhileItsPostScrollsUnderIt() async throws {
-        let store = try await MailStore.sample(longFeed())
+        let store = try await MailStore.sample(Self.longFeed())
         let seen = FeedSeen()
         let stuck = Stuck()
         let view = FeedView(inboxId: nil, posts: FeedPosts(), seen: seen, open: { _ in })

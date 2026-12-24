@@ -311,8 +311,15 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     (key:)` (trimmed; nothing for an empty key) and `remove()` through `updateAiSettings`, `step` while it runs, and a
     refusal in `refusal`, without the key, taken out of `problem`. Tested against the stand-in server
     (`UnsubscribeStoreTests`), not against a real one: no server has answered these routes with the apps yet.
+  - **Taking back further than the last** (`Store/MailStore+Undo.swift`, 2026-12-24): the strip's Undo is
+    `undoLastAction()`; the Mac's Z is `undoNewest()`, which takes back the newest thing done here that still stands, then,
+    asked again, the one before it, up to twenty. Mail just sent takes its turn among the actions while the server holds it.
+    An action still on its way is waited for, and pressing twice takes back two, in order. `undoneStep` says how it went:
+    undone, too late (the server's `undoable: false`: something changed the same part of the mail since), or failed, which
+    stays to be tried again. One undone elsewhere is passed over. Unblocking a sender is an action of its own here.
   - **Opening a thread marks it read** (`open(threadID:)`), as the person's own `read` action, without an Undo strip.
-    `markingRead: false` only looks (the previews use it).
+    `markingRead: false` only looks (the previews use it). A mail left again before its messages came (J held down) is
+    neither shown nor marked.
   - **Silent records:** the copy holds them; Handled leaves them out until `showSilent(true)`.
   - **Inboxes and rules:** `updateInbox(_:_:)`, `setRule(_:enabled:)` and `deleteRule(_:)` wait for the server and
     keep its answer. `dashboardURL(inboxId:)` is the dashboard's inbox page, the contract's `DASHBOARD_PATHS.inbox`:

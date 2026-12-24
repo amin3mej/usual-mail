@@ -72,6 +72,19 @@ struct MailStoreOpeningTests {
         #expect(store.openThread?.messages.map(\.id) == ["msg_1a", "msg_1b"])
     }
 
+    /// With J held down, a mail is left before its copy has been read.
+    @Test func aMailLeftAtOnceIsNeitherShownNorMarked() async throws {
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        let first = Task { await store.open(threadID: "thr_1") }
+        while store.openThreadID != "thr_1" { await Task.yield() }
+        await store.open(threadID: nil)
+        await first.value
+        #expect(store.openThread == nil)
+        #expect(server.requests.isEmpty)
+    }
+
     @Test func onlyLookingMarksNothing() async throws {
         let server = SampleServer()
         let store = try await makeStore(server)

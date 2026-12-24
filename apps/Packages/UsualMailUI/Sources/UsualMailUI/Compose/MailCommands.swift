@@ -1,14 +1,16 @@
 import SwiftUI
 import UsualMailKit
 
-/// What the menus can do in the window in front: the mail window gives them for the mail it has open, a composer's only
-/// writes another.
+/// What the menus can do in the window in front: the mail window gives them for the mail it has open, or the row its keys
+/// are on, a composer's only writes another.
 struct MailCommands {
     /// ⌘N. Nil where nothing can be written.
     var write: (@MainActor () -> Void)? = nil
-    /// The answers the open mail offers.
+    /// The answers that mail offers.
     var answers: [Answer] = []
     var answer: @MainActor (Answer) -> Void = { _ in }
+    /// Help's Keyboard Shortcuts. Nil where no keys are heard.
+    var showKeys: (@MainActor () -> Void)? = nil
 }
 
 extension FocusedValues {
@@ -16,7 +18,8 @@ extension FocusedValues {
 }
 
 #if os(macOS)
-    /// The Mac's menus for mail: File's New Mail, and Message with the answers to the open mail.
+    /// The Mac's menus for mail: File's New Mail, Message with the answers to the mail in hand, and Help's list of the
+    /// keys.
     public struct MailMenus: Commands {
         @FocusedValue(\.mailCommands) private var commands
 
@@ -32,6 +35,10 @@ extension FocusedValues {
                 item(.reply, "Reply", "r")
                 item(.replyAll, "Reply All", "r", [.command, .shift])
                 item(.forward, "Forward", "f", [.command, .shift])
+            }
+            CommandGroup(replacing: .help) {
+                Button("Keyboard Shortcuts") { commands?.showKeys?() }
+                    .disabled(commands?.showKeys == nil)
             }
         }
 

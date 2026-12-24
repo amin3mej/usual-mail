@@ -326,7 +326,7 @@ struct TopBar: View {
                 capsule(item, icon: action.icon, title: nil, tinted: true)
             }
             .buttonStyle(PlainControlStyle())
-            .tooltip("Reply (⌘R)")
+            .keyTooltip(action.title, action.letter(chosen: false), menu: "⌘R")
             .accessibilityLabel(action.title)
         } else if let input = button.input {
             Button {
@@ -335,7 +335,7 @@ struct TopBar: View {
                 capsule(item, icon: action.icon, title: nil, tinted: !button.chosen, lit: button.chosen)
             }
             .buttonStyle(PlainControlStyle())
-            .tooltip(button.title)
+            .keyTooltip(button.title, action.letter(chosen: button.chosen))
             .accessibilityLabel(button.title)
             .accessibilityAddTraits(button.chosen ? .isSelected : [])
         } else {
@@ -360,7 +360,7 @@ struct TopBar: View {
                     capsule(item, icon: action.icon, title: nil, tinted: true)
                 }
                 .buttonStyle(PlainControlStyle())
-                .tooltip(menu == action ? nil : action.title)
+                .keyTooltip(menu == action ? nil : action.title, action.letter(chosen: false))
                 .accessibilityLabel(action.title)
                 // Under the row, the app's own popover.
                 .popover(

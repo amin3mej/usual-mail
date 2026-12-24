@@ -55,6 +55,7 @@ private struct InboxList: View, Equatable {
                         thread: thread, inbox: inboxes.first { $0.id == thread.inboxId }, dates: dates, open: open
                     )
                     .equatable()
+                    .chosenGround(thread.rowID, reaches: 0)
                 }
             }
             .scrollTargetLayout()
@@ -69,6 +70,7 @@ private struct InboxList: View, Equatable {
             }
         }
         .scrollPosition(id: $top, anchor: .top)
+        .listRows({ list.threads.map { .init($0.id, id: $0.rowID) } }, id: \.thread, row: { .row($0) })
         .scrollIndicators(.never)
         .revealOnAppear()
     }

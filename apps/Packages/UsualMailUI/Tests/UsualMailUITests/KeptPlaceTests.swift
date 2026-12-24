@@ -50,12 +50,16 @@ struct KeptPlaceTests {
             let top = try await shownTop(list, keeping: kept, of: ids, store: store)
             #expect(top == kept, "\(list): row \(top ?? -1) at the top, \(kept) of \(ids.count) kept")
         }
+        // In the Mac's window, where the keys choose rows (`ListRows`), none chosen yet.
+        let kept = ids.count / 2
+        let top = try await shownTop(list, keeping: kept, of: ids, store: store, cursor: ListCursor())
+        #expect(top == kept, "\(list): row \(top ?? -1) at the top, \(kept) of \(ids.count) kept, with the keys")
     }
 
     /// The first row showing at the top of `list`, laid out fresh with row `index` of `ids` kept, as the scroll view
     /// says (`onScrollTargetVisibilityChange`).
     private func shownTop(
-        _ list: LongListTests.List, keeping index: Int, of ids: [ListRowID], store: MailStore
+        _ list: LongListTests.List, keeping index: Int, of ids: [ListRowID], store: MailStore, cursor: ListCursor? = nil
     ) async throws -> Int? {
         let places = ScrollPlaces()
         let key = ScrollPlaces.Key(place: .tab(.home), inbox: nil)
@@ -63,6 +67,7 @@ struct KeptPlaceTests {
         let showing = Showing()
         let view = LongListTests.view(list)
             .environment(\.keptScroll, places.kept(key))
+            .environment(\.listCursor, cursor)
             .environment(store)
             .onScrollTargetVisibilityChange(idType: ListRowID.self, threshold: 0.01) { showing.ids = $0 }
         let frame = CGRect(x: 0, y: 0, width: 402, height: 800)

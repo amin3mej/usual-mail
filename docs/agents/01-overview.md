@@ -74,6 +74,10 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **The Mac's keys** (2026-12-24, for 0.4.0; [apps-keys.md](apps-keys.md)): going through mail with Gmail's letters, in every
+  list, on an open mail and in the Feed: J and K, E, B, S, T, #, R, A, F, C, Z, Y and N in Screening, G and a letter to a
+  page, ? for the list of them. Z takes back one thing after another, up to twenty. Nothing is marked until a key is used, and
+  no letter lands on a mail the person didn't choose. Settings can switch the letters off. Nothing changed on the server.
 - **Drafted answers** (2026-12-24, for 0.4.0; [the contract](../contract-drafting.md),
   [server-drafting.md](server-drafting.md), [apps-drafting.md](apps-drafting.md)): "Draft" in a reply has the server's AI write
   the answer, from the conversation, what the person typed and how they write in that inbox; what it doesn't know is a gap,
@@ -430,9 +434,8 @@ write-backs, the owner's code and the pairing limit all passed; its findings wer
   uploaded to TestFlight on 2026-11-20 and not yet seen on an iPhone ([apps-phone.md](apps-phone.md)).
 - **Not built:** in the apps, proposals to approve, Handled, rules, and inbox settings beyond sending and new
   credentials; `UsualMailKit` already has all of these (approving, Handled's list, rules, credentials). Also not
-  built: changing the AI key or models after the first run, offline and problem messages, keyboard shortcuts beyond
-  ⌘K, Esc, Return on a step's or sheet's main button, search's keys (with ⌘↩ for Ask) and the first run's ←/→ through
-  its slides, dark mode; on the iPhone also swipe actions, drag and drop and the corner note; and everything under
+  built: changing the AI key or models after the first run, offline and problem messages, a hardware keyboard's keys on
+  the iPhone, dark mode; on the iPhone also swipe actions, drag and drop and the corner note; and everything under
   "Not started".
 
 ## Next

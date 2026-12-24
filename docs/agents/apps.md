@@ -24,6 +24,7 @@ Models, the API client, the on-device copy (SQLite through GRDB), the live event
 the screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md). A mail's files: [apps-files.md](apps-files.md).
 Alerts, with the iPhone's notification extension: [apps-alerts.md](apps-alerts.md). To reply's lists of answers owed:
 [apps-answers.md](apps-answers.md). Answers the AI writes, and answering one by one: [apps-drafting.md](apps-drafting.md).
+Going through mail by key, on the Mac: [apps-keys.md](apps-keys.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 
@@ -108,8 +109,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   white at 80% under clear glass with dark ink (`GlassControl`'s `lit`, `RailLook.lit`; the owner kept it on the main
   tabs: "Keep it lit"), pinned by pixel tests. The switcher marks a profile only in the mail stack; a profile clicked
   elsewhere goes to the mail stack at its last tab. Outside the mail stack the lists take every inbox and the rail's
-  counts are overall (always). Esc closes an open mail, else nothing. Search (magnifier or ⌘K) opens over any stack with
-  "← {page}", leaving it untouched: [apps-search.md](apps-search.md).
+  counts are overall (always). Esc closes an open mail; in a list it puts the keys' mark away. Search (magnifier or ⌘K)
+  opens over any stack with "← {page}", leaving it untouched: [apps-search.md](apps-search.md).
+- **Keys** (`Keys/`, 0.4.0): Gmail's letters, in every list and on an open mail: [apps-keys.md](apps-keys.md).
 - **Motion** (`Theme/Motion.swift`, owner's direction of 2026-11-17: Apple's animations, everything appearing in a
   blur reveal): one spring (`Motion.move`, 0.42 s, little bounce) for switching tabs and places, the profile switch and
   opening or closing a mail; a reveal (`BlurReveal`: 10 points of blur and no opacity to sharp and whole, 0.4 s) for

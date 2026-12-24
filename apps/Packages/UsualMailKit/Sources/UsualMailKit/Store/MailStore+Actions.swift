@@ -55,6 +55,8 @@ extension MailStore {
         refusedWords: String? = nil
     ) async -> Bool {
         guard !threadIDs.isEmpty else { return false }
+        let order = asked ? askBegan() : 0
+        defer { if asked { askEnded() } }
         let token = UUID()
         var before: [String: ThreadPlacement] = [:]
         var shown: [MailThread] = []
@@ -83,7 +85,9 @@ extension MailStore {
             await save(threads: threads, actions: records)
             if asked {
                 let undoable = records.filter { $0.state == .applied && $0.undoable }
-                lastAction = undoable.isEmpty ? nil : RecentAction(action: action, records: undoable, words: words)
+                remember(
+                    undoable.isEmpty ? nil : RecentAction(action: action, records: undoable, words: words),
+                    order: order)
                 show(result.teach)
             }
         } catch {
@@ -106,8 +110,9 @@ extension MailStore {
     }
 
     /// Undoes an applied action. The record shows as undone at once; for the person's own actions the thread
-    /// goes back at once too. Undoing a rule's or an agent's action may bring a teach prompt.
-    public func undo(_ record: ActionRecord) async {
+    /// goes back at once too. Undoing a rule's or an agent's action may bring a teach prompt. Returns how it went.
+    @discardableResult
+    public func undo(_ record: ActionRecord) async -> UndoneStep.Outcome {
         let token = UUID()
         let now = clock()
         let shownRecord = pendingRecords.add(
@@ -151,21 +156,11 @@ extension MailStore {
             let restoredThread = pendingThreads.refused(token, for: record.threadId)
             await save(threads: [restoredThread].compactMap { $0 }, actions: [restoredRecord].compactMap { $0 })
             report(error)
+            await reloadLists()
+            return (error as? APIError)?.code == .conflict ? .tooLate : .failed
         }
         await reloadLists()
-    }
-
-    /// Undoes the person's last action, on every thread it touched. A record that is no longer applied (failed since,
-    /// its write to the mailbox refused and the change taken back by the server; or undone on another device) is left
-    /// out quietly: there is nothing to undo, and the server's conflict for it isn't the person's problem; the others
-    /// are undone as usual (the narrow review and last check of 2026-12-05).
-    public func undoLastAction() async {
-        guard let recent = lastAction else { return }
-        lastAction = nil
-        for record in recent.records {
-            if let now = (try? await local.action(id: record.id)) ?? nil, now.state != .applied { continue }
-            await undo(record)
-        }
+        return .undone
     }
 
     /// Says yes to proposals: each shows as applied, and its thread as changed, at once.
@@ -293,11 +288,5 @@ extension MailStore {
 
     private static func senderKey(inboxId: String, sender: String) -> String {
         "\(inboxId)\u{0}\(sender.lowercased())"
-    }
-
-    private func forgetFromLastAction(_ recordID: String) {
-        guard var recent = lastAction else { return }
-        recent.records.removeAll { $0.id == recordID }
-        lastAction = recent.records.isEmpty ? nil : recent
     }
 }

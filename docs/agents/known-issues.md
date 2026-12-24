@@ -207,14 +207,14 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   unknown; the set behind is therefore not drawn at rest. A swipe that starts on the mail page's back button goes back,
   as a button takes a drag that ends near it as its tap (as before the sets). Since the review of 0.1.9, VoiceOver's
   action says the new set and moves the focus to its first tab; neither was tried with VoiceOver.
-- **Scrolling the Feed by keyboard or VoiceOver may mark nothing** (apps, 2026-11-29, unverified). The Feed marks a
-  post seen only during the person's own scroll, which it reads from SwiftUI's scroll phase (`interacting` or
-  `decelerating`; `FeedView.isPersonsScroll`), so a scroll the app or layout makes never counts. A test sees a Mac's
-  mouse wheel (phase-less events), a trackpad and the Page Down key's action (`pageDown(_:)` on the scroll view)
-  report `interacting` (`FeedViewSeenTests.aMouseWheelAndPageDownAreThePersonsScroll`). The space bar and the arrow
-  keys couldn't be sent to an offscreen window, and VoiceOver's scrolling (three fingers on the iPhone, VO-Shift-arrows
-  on the Mac) couldn't be driven in a test or tried. If any of them reports no phase, someone scrolling that way gets
-  no posts marked by scrolling; opening a post still marks it. There is no clean way to tell such a scroll from one
+- **Scrolling the Feed with VoiceOver, or with a keyboard on the iPhone, may mark nothing** (apps, 2026-11-29,
+  unverified). The Feed marks a post seen only during the person's own scroll, which it reads from SwiftUI's scroll phase
+  (`interacting` or `decelerating`; `FeedView.isPersonsScroll`), so a scroll the app or layout makes never counts. A test
+  sees a Mac's mouse wheel (phase-less events) and a trackpad report `interacting`
+  (`FeedViewSeenTests.aMouseWheelAndPageDownAreThePersonsScroll`), and since 2026-12-24 the Mac's keys do too, which the app
+  moves itself (`KeyScroller`, [apps-keys.md](apps-keys.md)). VoiceOver's scrolling (three fingers on the iPhone,
+  VO-Shift-arrows on the Mac) couldn't be driven in a test or tried. If it reports no phase, someone scrolling that way
+  gets no posts marked by scrolling; opening a post still marks it. There is no clean way to tell such a scroll from one
   the app makes, so nothing counts it instead. Try each on a device; if one reports nothing, mark posts as VoiceOver
   moves its focus onto them.
 - **The Feed can leave a post unmarked that scrolling could have marked** (apps, 2026-11-29, by design). The Feed

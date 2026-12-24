@@ -3,7 +3,8 @@
 Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what each list in the card shows and how, in
 `UsualMailUI` (`Home/` and `Lists/`), on the Mac and, through the same views, the iPhone
 ([apps-phone.md](apps-phone.md)). The rail, the window, navigation, Settings and the rest of the screens are in
-[apps.md](apps.md); the data they read is in [apps-kit.md](apps-kit.md).
+[apps.md](apps.md); the data they read is in [apps-kit.md](apps-kit.md). On the Mac each list also tells the keys which rows
+it has (`listRows`) and draws the one they are on ([apps-keys.md](apps-keys.md)): a new list needs both.
 
 - **Home** (`Home/`): `HomeList` takes `MailLists.home` (conversation and uncategorized mail, core's
   `HOME_CATEGORIES`, that is let in, not done,
