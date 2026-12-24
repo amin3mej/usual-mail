@@ -146,6 +146,19 @@ test("a Gmail inbox keeps its stored client id, or takes a new one, with the two
   assertNowhere("new-client-secret", kept.stdout + kept.stderr);
 });
 
+test("Outlook is connected and signed in again in the app: both commands say so and ask the server for nothing", async () => {
+  server.addInbox({ name: "Contoso", address: "ana@contoso.example", provider: "outlook" });
+  const again = await run(["inbox", "reconnect", "Contoso"], options);
+  assert.equal(again.code, 2);
+  assert.match(again.stderr, /Outlook signs in with Microsoft in the Usual Mail app on your Mac or iPhone: open Settings, Accounts there\./);
+  const added = await run(["inbox", "add", "--provider", "outlook"], options);
+  assert.equal(added.code, 2);
+  assert.match(added.stderr, /Outlook signs in with Microsoft in the Usual Mail app on your Mac or iPhone: add it there\./);
+  assert.equal(server.calls("updateInbox").length + server.calls("connectInbox").length, 0);
+  const list = await run(["inbox", "list"], options);
+  assert.match(list.stdout, /ana@contoso\.example.*Outlook.*Microsoft sign-in/);
+});
+
 test("in a terminal it shows the stored details and asks only for the password, unseen", async () => {
   const ran = await run(["inbox", "reconnect", "Acme"], { ...options, interactive: true, answers: ["", PASSWORD, "y"] });
   assert.equal(ran.code, 0, ran.stderr);

@@ -30,12 +30,13 @@ function fakeInterface(name: string, seen: InterfaceDeps[]): MountedInterface["c
 }
 
 describe("parts.ts", () => {
-  test("joins the IMAP and Gmail providers, the connector at /mcp and the dashboard at the root, a valid set of parts", () => {
+  test("joins the IMAP, Gmail and Outlook providers, the connector at /mcp and the dashboard at the root, a valid set of parts", () => {
     assert.deepEqual(parts.interfaces.map((part) => part.basePath), ["/mcp", ""]);
     checkInterfaces(parts.interfaces);
-    assert.deepEqual(providerRegistry(parts).kinds(), ["imap", "gmail"]);
+    assert.deepEqual(providerRegistry(parts).kinds(), ["imap", "gmail", "outlook"]);
     assert.equal(providerRegistry(parts).get("imap")!({ imap: { host: "127.0.0.1", port: 1, secure: false, user: "me@acme.example", password: "x" }, smtp: { host: "127.0.0.1", port: 1, secure: false, user: "me@acme.example", password: "x" } }).kind, "imap");
     assert.equal(providerRegistry(parts).get("gmail")!({ clientId: "id", clientSecret: "secret", refreshToken: "token" }).kind, "gmail");
+    assert.equal(providerRegistry(parts).get("outlook")!({ clientId: "id", refreshToken: "token" }).kind, "outlook");
     assert.throws(() => providerRegistry(parts).get("imap")!({}), /IMAP credentials need imap.host/);
   });
 

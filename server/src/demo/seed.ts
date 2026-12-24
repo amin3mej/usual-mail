@@ -2,7 +2,7 @@
 // holds the sample's messages, and the server's AI on fake models that report the sample's own model ids. Times move
 // by `shiftMs` so the sample's "now" is the moment the demo starts.
 
-import type { ActionKind, Actor, Address, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderPlacement, SampleData, Task, Thread } from "@usualmail/core";
+import type { ActionKind, Actor, Address, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderKind, ProviderPlacement, SampleData, Task, Thread } from "@usualmail/core";
 import { FakeModels } from "../ai/fake.ts";
 import { actions, alertSenders, attachments, avatarSites, briefs, draftFileParts, draftFiles, drafts, inboxes, messages, rules, senders, serverState, threads, type AiTask, type TaskChoice } from "../db/index.ts";
 import { asciiHost } from "../avatars/host.ts";
@@ -382,7 +382,7 @@ function connection(status: InboxStatus): "connecting" | "ok" | "needs_attention
  * done, with its labels; in IMAP a conversation or undecided thread in the inbox exactly when it shows in Home, under
  * its category's and Screening's folders (IMAP's Screening folder keeps no category).
  */
-function placementFor(thread: Thread, now: number, kind: "imap" | "gmail"): Partial<ProviderPlacement> {
+function placementFor(thread: Thread, now: number, kind: ProviderKind): Partial<ProviderPlacement> {
   const belongs = belongsAt({
     category: thread.category,
     screened: thread.screened,

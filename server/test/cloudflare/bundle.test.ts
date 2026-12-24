@@ -1,4 +1,4 @@
-// The deployable bundle, built from wrangler.jsonc as `npx wrangler deploy` builds it: Gmail only (no ImapFlow, no SMTP
+// The deployable bundle, built from wrangler.jsonc as `npx wrangler deploy` builds it (no ImapFlow, no SMTP
 // client), none of the test entry's hooks, no demo, development or Node-only code (its source map names every file it
 // holds), and nothing imported that workerd doesn't provide.
 

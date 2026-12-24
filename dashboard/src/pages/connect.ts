@@ -1,14 +1,19 @@
 // Connecting an inbox: IMAP with SMTP, or Gmail with the person's own Google client. One form per provider, so
 // it works without scripts. Passwords and secrets are never written back into the page. The connection fields
-// are shared with the form that changes a connected inbox's credentials (pages/inboxes.ts).
-import type { ProviderKind, TrustLevel } from "@usualmail/core";
+// are shared with the form that changes a connected inbox's credentials (pages/inboxes.ts). Outlook is connected in
+// the apps, which Microsoft's sign-in comes back to (docs/contract-sync.md), so this page only says so.
+import type { TrustLevel } from "@usualmail/core";
 import { html, type Html } from "../html.ts";
 import { alert, href, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { checkbox, colourPicker, hidden, textField, trustChoices } from "../view/parts.ts";
 import { googleConnectCard } from "./google.ts";
 import { googleSetupCard, type GoogleSetupCardOptions } from "./google-setup.ts";
 
-export type ConnectProvider = ProviderKind;
+/** The kinds of mailbox this page has a form for. */
+export type ConnectProvider = "imap" | "gmail";
+
+/** Where Outlook is connected and signed in again. */
+export const OUTLOOK_IN_THE_APP = "The Usual Mail app on your Mac or iPhone connects it: you sign in with Microsoft there.";
 
 /** The connection details the person typed, minus every password and secret. */
 export interface CredentialValues {
@@ -112,8 +117,10 @@ export function connectPage(
     errors?: FieldErrors;
     /** Gmail on a server with Google sign-in: the choice to sign in, with what was typed into it. */
     google?: { name?: string; color?: string; error?: string };
-    /** The kinds of mailbox the server connects (`ServerInfo.providers`). Default: both. */
+    /** The kinds of mailbox the server connects that have a form here (`ServerInfo.providers`). Default: both. */
     kinds?: readonly ConnectProvider[];
+    /** Whether the server connects Outlook too, in the apps. */
+    outlook?: boolean;
     /** Gmail on a server without its Google client: the guided set-up (`GET /v1/google/setup`). */
     setup?: GoogleSetupCardOptions;
     /** A notice's key, after a change (the client file given). */
@@ -153,6 +160,7 @@ ${trustChoices(view, "trust", v.trust)}
       lede: "Usual Mail works with the mailbox you already have. The server checks the connection before it keeps anything.",
     })}
 ${providerTabs(view, provider, o.kinds ?? ["imap", "gmail"])}
+${o.outlook ? html`<p class="note">Outlook or Microsoft 365? ${OUTLOOK_IN_THE_APP}</p>` : ""}
 ${notice(view, o.done)}
 ${o.attention ? alert(view, "attention", o.attention) : ""}
 ${o.error ? alert(view, "error", o.error) : ""}

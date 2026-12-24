@@ -14,7 +14,7 @@ AI key. **Connect your server** in the corner leaves it. [Get the app](#get-the-
 | You want mail on | Start it | Then open |
 |---|---|---|
 | This computer only | [Docker quick start](deploy.md#on-this-computer): two commands | `http://127.0.0.1:8484` |
-| Your phone too, nothing to run | [Cloudflare](self-hosting.md#on-cloudflare): `sh deploy/cloudflare/setup.sh` from a checkout (Workers Paid; Gmail only) | the set-up link it prints |
+| Your phone too, nothing to run | [Cloudflare](self-hosting.md#on-cloudflare): `sh deploy/cloudflare/setup.sh` from a checkout (Workers Paid; Gmail and Outlook) | the set-up link it prints |
 | Your phone too, on a computer at home | The Docker quick start, then [Tailscale](deploy.md#with-tailscale) for an https address on your tailnet | `https://<computer>.<tailnet>.ts.net` |
 | Your phone too, on another host | [A VPS, Coolify, Render, Railway, Azure or AWS](deploy.md) (files for each; not yet tried on those hosts) | your https address |
 | A server you already run | Nothing to start | its address |
@@ -41,9 +41,13 @@ The dashboard's **Check the server**, on Home, says what is set up and what is l
   for each mailbox. The apps' Gmail step shows the same. A new client starts in Testing, where Google asks each inbox
   to sign in again every seven days; [Leaving Testing](google-setup.md#leaving-testing) ends that.
   [Google set-up](google-setup.md) · [With your browser agent](google-setup-agent.md)
+- **Outlook or Microsoft 365** (since 0.4.0, not tried with a real account yet)**.** In the Mac or iPhone app, **Add a
+  mailbox… → Outlook or Microsoft 365**: the first time it walks you through registering your server's app at
+  Microsoft, free and without a secret; then **Sign in with Microsoft** for each mailbox.
+  [Microsoft set-up](microsoft-setup.md)
 - **Any other mailbox** (Fastmail, iCloud, your own mail server): **IMAP and SMTP**, with the server names and an app
-  password from your provider. On Docker and Node servers; Cloudflare connects Gmail only. If the server can't find
-  your Sent folder, the inbox says so; give its name in the Sent folder field.
+  password from your provider. On Docker and Node servers; Cloudflare connects Gmail and Outlook only. If the server
+  can't find your Sent folder, the inbox says so; give its name in the Sent folder field.
 
 ## 5. Add your AI key
 

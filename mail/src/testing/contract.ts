@@ -89,10 +89,11 @@ function keepsCategoryWhileScreened(h: ContractHarness): boolean {
 
 /**
  * Whether the provider keeps labels beside its inbox, so a message can be in the inbox and under a category, Screening
- * or the Snoozed label at once (Gmail; docs/contract-sync.md, "Providers"), or has one folder per message (IMAP).
+ * or the Snoozed label at once (Gmail's labels, Outlook's categories; docs/contract-sync.md, "Providers"), or has one
+ * folder per message (IMAP).
  */
 function labelsBesideInbox(h: ContractHarness): boolean {
-  return h.provider.kind === "gmail";
+  return h.provider.kind !== "imap";
 }
 
 /** The placement a provider reports for a message placed at `wanted`, apart from its stack. */
@@ -195,8 +196,9 @@ export function providerContract(name: string, makeHarness: () => Promise<Contra
         assert.deepEqual(Object.keys(connection).sort(), ["imap", "kind", "saveSent", "smtp"]);
         assert.equal(typeof connection.saveSent, "boolean");
       } else {
-        assert.deepEqual(Object.keys(connection).sort(), ["clientId", "kind"]);
+        assert.deepEqual(Object.keys(connection).sort(), connection.kind === "outlook" ? ["clientId", "kind", "tenant"] : ["clientId", "kind"]);
         assert.ok(connection.clientId);
+        if (connection.kind === "outlook") assert.ok(connection.tenant);
       }
       const shown = JSON.stringify(connection);
       for (const secret of h.secrets ?? []) assert.ok(!shown.includes(secret), "no secret in the connection");
@@ -414,7 +416,7 @@ export function providerContract(name: string, makeHarness: () => Promise<Contra
       const state = await syncAll(h.provider, null);
       const ref = byMessageId(state, id)!.ref;
       if (labelsBesideInbox(h)) {
-        // Gmail: the server's sorting only labels (the owner's decision of 2026-12-01).
+        // Gmail and Outlook: the server's sorting only labels (the owner's decision of 2026-12-01).
         const results = await applyTracked(h.provider, state, [
           { op: "place", ref, inInbox: true, category: "newsletter", screened: true, snoozed: true },
         ]);

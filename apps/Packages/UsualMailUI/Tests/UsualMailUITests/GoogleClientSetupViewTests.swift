@@ -35,6 +35,11 @@ struct GoogleClientSetupViewTests {
         }
         #expect(Words.agentPath == "Let my agent do it" && Words.byHandPath == "Do it myself")
         #expect(Words.fileTitle == "Give the file to your server" && Words.chooseFile == "Choose file…")
+        // A step's Open says whose page opens, Microsoft's for Outlook's registration.
+        #expect(Words.openLabel("Create a project") == "Open Create a project at Google Cloud")
+        #expect(
+            Words.openLabel(MicrosoftRegistrationForm.register, at: MicrosoftRegistrationForm.console)
+                == "Open Register an app at Microsoft Entra")
         #expect(Words.lead.hasPrefix("Your server can't sign in to Google yet."))
     }
 

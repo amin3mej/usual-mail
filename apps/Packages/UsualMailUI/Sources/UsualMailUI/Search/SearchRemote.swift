@@ -1,11 +1,11 @@
 import SwiftUI
 import UsualMailKit
 
-/// Older mail in Gmail, after the local results (docs/contract-search.md, "Older mail in the mailbox"): first a button,
-/// "Search older mail in Gmail", never searched as the person types; then what each inbox answered (paused; needs to
-/// sign in again, with the shared Sign in with Google step; Gmail's own words with Try again; an inbox that can't be
-/// searched says nothing and isn't offered again), the older mail found, and more on a button. While the server asks to
-/// wait (too many searches of the mailbox), how long. A click on an older mail brings it in and opens it.
+/// Older mail in Gmail and Outlook, after the local results (docs/contract-search.md, "Older mail in the mailbox"):
+/// first a button, "Search older mail in Gmail", never searched as the person types; then what each inbox answered
+/// (paused; needs to sign in again, with the shared step; the provider's own words with Try again; an inbox that can't
+/// be searched says nothing and isn't offered again), the older mail found, and more on a button. While the server asks
+/// to wait (too many searches of the mailbox), how long. A click on an older mail brings it in and opens it.
 struct RemoteSearchSection: View {
     let model: SearchModel
     let dates: MailDate
@@ -18,9 +18,10 @@ struct RemoteSearchSection: View {
 
     var body: some View {
         let remote = model.remote
+        let providers = model.remoteProviders
         VStack(alignment: .leading, spacing: 8) {
             if remote.status != .offered {
-                Text("Older mail in Gmail")
+                Text(verbatim: SearchWords.remoteTitle(providers))
                     .font(Theme.sans(12, weight: .semibold))
                     .foregroundStyle(Theme.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
@@ -32,7 +33,7 @@ struct RemoteSearchSection: View {
             case .searching:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    quiet("Searching Gmail…")
+                    quiet(SearchWords.searchingRemote(providers))
                 }
             case .answered:
                 answers(remote)
@@ -44,7 +45,7 @@ struct RemoteSearchSection: View {
         .padding(.top, 8)
         .animation(Motion.reveal, value: remote)
         .sheet(item: $signingIn, onDismiss: { model.searchRemote() }) { signIn in
-            SignInAgainSheet(inboxId: signIn.id) { signingIn = nil }
+            SignInAgainSheet(inboxId: signIn.id, provider: signIn.provider) { signingIn = nil }
                 .environment(store)
                 .environment(\.windowSize, window)
         }
@@ -62,7 +63,7 @@ struct RemoteSearchSection: View {
             } label: {
                 HStack(spacing: 8) {
                     Icon.search.view(size: 13, tint: Theme.secondary)
-                    Text(SearchWords.remoteButton)
+                    Text(verbatim: SearchWords.remoteButton(model.remoteProviders))
                         .font(Theme.sans(12))
                         .foregroundStyle(Theme.ink)
                     Spacer(minLength: 0)
@@ -76,25 +77,29 @@ struct RemoteSearchSection: View {
 
     @ViewBuilder private func answers(_ remote: RemoteSection) -> some View {
         let lines = remote.inboxes.compactMap { state in
-            SearchWords.remote(state, inbox: model.inboxes.first { $0.id == state.inboxId }).map { (state, $0) }
+            SearchWords.remote(state, inbox: inbox(state.inboxId)).map { (state, $0) }
         }
         ForEach(lines, id: \.0.inboxId) { state, line in
             VStack(alignment: .leading, spacing: 2) {
                 quiet(line.words)
                 switch line.offer {
-                case .signIn: QuietButton("Sign in with Google") { signingIn = SignInAgain(id: state.inboxId) }
+                case .signIn:
+                    let provider = inbox(state.inboxId)?.provider ?? .gmail
+                    QuietButton("Sign in with \(SignInAgainStep.company(provider))") {
+                        signingIn = SignInAgain(id: state.inboxId, provider: provider)
+                    }
                 case .retry: QuietButton("Try again") { model.searchRemote() }
                 case .nothing: EmptyView()
                 }
             }
         }
         if remote.hits.isEmpty && lines.isEmpty {
-            quiet(SearchWords.nothingOlder)
+            quiet(SearchWords.nothingOlder(model.remoteProviders))
         }
         ForEach(remote.hits) { hit in
             RemoteHitRow(
-                hit: hit, dates: dates, selected: selected == .remote(hit.id), opening: remote.opening == hit.id,
-                problem: remote.problems[hit.id]
+                hit: hit, provider: inbox(hit.inboxId)?.provider, dates: dates, selected: selected == .remote(hit.id),
+                opening: remote.opening == hit.id, problem: remote.problems[hit.id]
             ) {
                 Task { if let id = await model.open(hit) { open(id) } }
             }
@@ -114,6 +119,8 @@ struct RemoteSearchSection: View {
         }
     }
 
+    private func inbox(_ id: String) -> Inbox? { model.inboxes.first { $0.id == id } }
+
     private func quiet(_ words: String) -> some View {
         Text(verbatim: words)
             .font(Theme.sans(10))
@@ -125,23 +132,23 @@ struct RemoteSearchSection: View {
 /// The inbox whose mailbox refused the sign-in, for the sheet.
 struct SignInAgain: Identifiable {
     let id: String
+    let provider: ProviderKind
 }
 
-/// Signing an inbox in with Google again, from older mail's answer: the shared step (`GoogleSignInStep`, as the rail's
-/// plus and Settings use it), which opens Google's page at once, in a sheet so it keeps following the sign-in while
-/// the browser is in front (`AddMailboxButton`). Done closes it, and older mail is asked for again.
+/// Signing an inbox in again, from older mail's answer: the shared step (`SignInAgainStep`, as Settings uses it), which
+/// opens Google's or Microsoft's page at once, in a sheet so it keeps following the sign-in while the browser is in
+/// front (`AddMailboxButton`). Done closes it, and older mail is asked for again.
 struct SignInAgainSheet: View {
     let inboxId: String
+    let provider: ProviderKind
     let done: () -> Void
     /// The window the sheet is on, so it never grows taller than it (the presenter passes it on).
     @Environment(\.windowSize) private var window
 
-    static let title = "Sign in with Google again"
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            StepTitle(Self.title)
-            GoogleSignInStep(inboxId: inboxId, title: Self.title, startsAtOnce: true)
+            StepTitle(SignInAgainStep.title(provider))
+            SignInAgainStep(inboxId: inboxId, provider: provider)
             HStack {
                 Spacer(minLength: 0)
                 Button(action: done) {

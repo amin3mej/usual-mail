@@ -84,11 +84,23 @@ struct SampleDecodingTests {
         #expect(
             try decoder.decode(InboxConnection.self, from: Data(#"{"kind":"gmail","clientId":""}"#.utf8))
                 == .gmail(clientId: ""))
+        // Outlook, signed in with Microsoft or with a token given by hand: as the server sends it.
+        let outlook = #"{"kind":"outlook","clientId":"c1","tenant":"common","signIn":"microsoft"}"#
+        #expect(
+            try decoder.decode(InboxConnection.self, from: Data(outlook.utf8))
+                == .outlook(clientId: "c1", tenant: "common", signIn: "microsoft"))
+        #expect(
+            try encodedJSON(InboxConnection.outlook(clientId: "c1", tenant: "common", signIn: "microsoft"))
+                == json(outlook))
+        #expect(
+            try decoder.decode(
+                InboxConnection.self, from: Data(#"{"kind":"outlook","clientId":"c1","tenant":"t1"}"#.utf8))
+                == .outlook(clientId: "c1", tenant: "t1"))
         // A kind a newer server sends is unknown, kept whole.
-        let outlook = try decoder.decode(
-            InboxConnection.self, from: Data(#"{"kind":"outlook","tenant":"t1","user":"a@b.example"}"#.utf8))
-        #expect(outlook.kind == "outlook")
-        #expect(try encodedJSON(outlook) == json(#"{"kind":"outlook","tenant":"t1","user":"a@b.example"}"#))
+        let exchange = try decoder.decode(
+            InboxConnection.self, from: Data(#"{"kind":"exchange","server":"s1","user":"a@b.example"}"#.utf8))
+        #expect(exchange.kind == "exchange")
+        #expect(try encodedJSON(exchange) == json(#"{"kind":"exchange","server":"s1","user":"a@b.example"}"#))
         // Rules from before rules recorded their maker say "system".
         let rule = try decoder.decode(
             Rule.self,
@@ -118,9 +130,10 @@ struct SampleDecodingTests {
                 #"{"id":"att","filename":"logo.png","mimeType":"image/png","size":10,"inline":true,"contentId":"logo@x"}"#
                     .utf8))
         #expect(attachment.contentId == "logo@x")
-        // Outlook left the contract: a server that still sends it gets an unknown kind, kept as sent.
-        #expect(ProviderKind(rawValue: "outlook") == .unknown("outlook"))
-        #expect(ProviderKind.known == [.imap, .gmail])
+        // Outlook came back to the contract; a kind a later server adds is unknown, kept as sent.
+        #expect(ProviderKind(rawValue: "outlook") == .outlook)
+        #expect(ProviderKind(rawValue: "exchange") == .unknown("exchange"))
+        #expect(ProviderKind.known == [.imap, .gmail, .outlook])
         // Why an inbox needs attention (0.1.2), and a reason a later server may add.
         #expect(
             InboxStatusReason.known.map(\.rawValue) == ["needs_sign_in", "host_setup", "provider_error", "not_syncing"])

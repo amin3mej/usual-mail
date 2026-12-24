@@ -92,6 +92,26 @@ private struct SetupStepRow: View {
     let number: Int
     let step: GoogleSetupStep
 
+    var body: some View {
+        NumberedStep(number: number, title: step.title, page: StepsPath.page(step.url)) {
+            ForEach(step.lines, id: \.self) { StepText($0) }
+            ForEach(Array((step.copy ?? []).enumerated()), id: \.offset) { _, value in
+                CopyValueRow(label: value.label, value: value.value)
+            }
+        }
+    }
+}
+
+/// One step of a set-up done by hand elsewhere: its number, its title with a link to the page it happens on, and what
+/// to do there.
+struct NumberedStep<Content: View>: View {
+    let number: Int
+    let title: String
+    var page: URL?
+    /// Whose page it is, for VoiceOver.
+    var place = Words.console
+    @ViewBuilder var content: Content
+
     typealias Words = Onboarding.GoogleClient
 
     var body: some View {
@@ -104,12 +124,12 @@ private struct SetupStepRow: View {
                 .overlay { Circle().strokeBorder(Theme.hairline) }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: step.title)
+                    Text(verbatim: title)
                         .font(Theme.sans(12, weight: .semibold))
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
-                    if let page = StepsPath.page(step.url) {
+                    if let page {
                         Button {
                             Links.open(page)
                         } label: {
@@ -117,36 +137,34 @@ private struct SetupStepRow: View {
                         }
                         .linkStyle()
                         .pointer()
-                        .accessibilityLabel(Words.openLabel(step.title))
+                        .accessibilityLabel(Words.openLabel(title, at: place))
                     }
                 }
-                ForEach(step.lines, id: \.self) { StepText($0) }
-                ForEach(Array((step.copy ?? []).enumerated()), id: \.offset) { _, value in
-                    CopyValueRow(value: value)
-                }
+                content
             }
         }
     }
 }
 
 /// A value to copy into the console: what it is, the value itself, and a small copy button.
-private struct CopyValueRow: View {
-    let value: GoogleSetupValue
+struct CopyValueRow: View {
+    let label: String
+    let value: String
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: value.label)
+                Text(verbatim: label)
                     .font(Theme.sans(10))
                     .foregroundStyle(Theme.secondary)
-                Text(verbatim: value.value)
+                Text(verbatim: value)
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(Theme.ink)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            CopyButton(text: value.value, look: .icon(value.label))
+            CopyButton(text: value, look: .icon(label))
         }
         .padding(.leading, 10)
         .padding(.trailing, 4)

@@ -38,6 +38,8 @@ the software. Private planning stays in the parent workspace.
   templates. The README leads with the setup agent and links to the manual host guides.
 - [docs/google-setup.md](docs/google-setup.md): the host's guide to setting up Sign in with Google for Gmail (the
   Google Cloud client, its redirect address, the scope, test users, Google's rules).
+- [docs/microsoft-setup.md](docs/microsoft-setup.md): the host's guide to the app registration Outlook and Microsoft 365
+  need (Microsoft Entra, the address the app is reached at, an administrator's part, what Microsoft refuses).
 - [docs/google-setup-agent.md](docs/google-setup-agent.md): the same client set up by the host's own browser agent (a
   prompt to fill in and copy, what stays with the host, checking the agent's work); not yet run as written.
 - [docs/agents/01-overview.md](docs/agents/01-overview.md): what exists today, the history, the folder layout and how to
@@ -64,13 +66,15 @@ the software. Private planning stays in the parent workspace.
   skips Screening and senders let in without the AI, `server-tasks.md`, Tasks (the task on a thread, the AI's reading
   and its checks, the corrections log, the Updates and Tasks labels, the offline evaluation), `server-unsubscribe.md`, unsubscribing from a sender (one click,
   email, or a page, by Browser Use when a key is set), `server-sending.md`, writing and sending (held sends, the mail's
-  words, files, addresses), `server-alerts.md`, alerts (deciding, waiting for the AI, sealing and sending them), and `server-cloudflare.md`, the
+  words, files, addresses), `server-alerts.md`, alerts (deciding, waiting for the AI, sealing and sending them), `server-microsoft.md`, signing in
+  with Microsoft for Outlook, and `server-cloudflare.md`, the
   Cloudflare side: all seven build steps built and tested in local workerd, deployed once to a real account (the Worker, its Durable Object, the root
   `wrangler.jsonc` and `package.json`, the workerd tests; `server-cloudflare-limits.md`: the host's limits, start-up,
   pictures and site icons; `server-cloudflare-access.md`: the front Worker, the address, the Google client, the owner's
   code, the per-address pairing count, the variables, the time zone); its public docs are `docs/self-hosting.md`'s
   "On Cloudflare" and the README's Deploy button, not tried yet), `mail.md` (with `mail-checks.md`, its check runs, `mail-imap.md`, the IMAP
-  provider's folders, cursor, sync, sending, watching and connections, and `mail-gmail-large.md`, Gmail's
+  provider's folders, cursor, sync, sending, watching and connections, `mail-outlook.md`, the Outlook provider over
+  Microsoft Graph, and `mail-gmail-large.md`, Gmail's
   large messages and bounded memory: the size check, the full form, attachments, the shared gate), `design.md`,
   `apps.md` (with `apps-kit.md`, the data layer, `apps-alerts.md`, alerts and the iPhone's notification extension, `apps-compose.md`, writing and sending mail, `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`, the iPhone app, `apps-runs.md`, what was seen when the Mac app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
   `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run one is in

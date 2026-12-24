@@ -30,6 +30,7 @@ export function inboxFacts(view: View, inbox: Inbox): Html {
 export function attentionHint(inbox: Inbox): string {
   switch (inbox.statusReason) {
     case "needs_sign_in":
+      if (inbox.provider === "outlook") return `${OUTLOOK_AGAIN} The inbox keeps its rules and history.`;
       return inbox.provider === "gmail"
         ? "Sign in with Google again, or give new details, under Connection below; the inbox keeps its rules and history."
         : "Give the new password or other details under Connection below; the inbox keeps its rules and history.";
@@ -45,6 +46,9 @@ export function attentionHint(inbox: Inbox): string {
       return "Sync now tries again. If the password or other details changed, give the new ones under Connection below; the inbox keeps its rules and history.";
   }
 }
+
+/** Where an Outlook inbox is signed in again: Microsoft's sign-in comes back to an app, not to a page. */
+const OUTLOOK_AGAIN = "Sign in with Microsoft again in the Usual Mail app, under Settings, Accounts.";
 
 /** Whether new details may fix it: a refused sign-in, or no reason from a server before 0.1.2. */
 export function needsNewDetails(inbox: Inbox): boolean {
@@ -79,7 +83,7 @@ ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
 ${inboxes.length
   ? html`<ul class="grid-cards">${items}</ul>`
-  : html`<div class="empty-card">${icon(view, "inboxes", "md")}<div><p class="empty">No inboxes yet.</p><p class="meta">Connect one to start: IMAP with SMTP, or Gmail.</p></div></div>`}`,
+  : html`<div class="empty-card">${icon(view, "inboxes", "md")}<div><p class="empty">No inboxes yet.</p><p class="meta">Connect one to start: Gmail, or any mailbox with IMAP and SMTP.</p></div></div>`}`,
   });
 }
 
@@ -98,6 +102,7 @@ export interface InboxPageOptions {
  */
 export function connectionValues(inbox: Inbox): CredentialValues {
   const c = inbox.connection;
+  if (c.kind === "outlook") return DEFAULT_CREDENTIAL_VALUES;
   if (c.kind === "gmail") return { ...DEFAULT_CREDENTIAL_VALUES, clientId: c.clientId };
   return {
     ...DEFAULT_CREDENTIAL_VALUES,
@@ -119,6 +124,9 @@ export function connectionValues(inbox: Inbox): CredentialValues {
 /** What the server stored of the connection, as facts. Never a secret: the server never has one to show. */
 function connectionFacts(inbox: Inbox): Html {
   const c = inbox.connection;
+  if (c.kind === "outlook") {
+    return html`<dl class="facts"><div><dt>Outlook</dt><dd>Signed in with Microsoft, through the app registration ${c.clientId}</dd></div></dl>`;
+  }
   if (c.kind === "gmail" && c.signIn === "google") {
     return html`<dl class="facts"><div><dt>Gmail</dt><dd>Signed in with Google, through the client ${c.clientId}</dd></div></dl>`;
   }
@@ -140,6 +148,13 @@ function connectionFacts(inbox: Inbox): Html {
  * works without scripts; it is open when the inbox needs attention or the form came back with a problem.
  */
 function connectionSection(view: View, inbox: Inbox, o: InboxPageOptions["reconnect"], google: boolean): Html {
+  if (inbox.provider === "outlook") {
+    return html`<section class="card" aria-labelledby="connection-title">
+<h2 id="connection-title">Connection</h2>
+${connectionFacts(inbox)}
+<p class="note">The server keeps the access Microsoft gave it sealed and never shows it. ${OUTLOOK_AGAIN}</p>
+</section>`;
+  }
   const values: CredentialValues = o?.values ?? connectionValues(inbox);
   const errors = o?.errors ?? {};
   // Open too when the server found no Sent folder, where it is named.

@@ -7,6 +7,7 @@ import { FILED_CATEGORIES } from "@usualmail/core";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { inboxes, messages, threads, type InboxRow, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
+import { leaveOthersOut, movesAlone } from "./folders.ts";
 import { labelsOnly } from "./writeback.ts";
 import { retireUndo } from "../service/records.ts";
 import { applyRule, firstIncoming, firstMatch } from "../service/rules.ts";
@@ -207,6 +208,8 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
   if (row.done && (date > lastBefore || staysInInbox)) next = { ...next, done: false, keptOut: !message.placement.inInbox };
   // Mail that joins a thread kept out of the inbox and arrives in it brings the thread there: Gmail shows it there.
   else if (state.keptOut && message.placement.inInbox) next = { ...next, keptOut: false };
+  // In Outlook the new mail alone is where it landed: the thread's older mail stays in the folder it is in.
+  if (inbox && movesAlone(inbox.provider) && (state.done || state.keptOut) && !next.done) await leaveOthersOut(ctx, row.id);
   if (rejudge) next = { ...next, screened: true, screenedByMailbox: false, skippedScreening: null };
   const changed = (["done", "comeBack", "screened", "trashed"] as Group[]).filter((group) => !sameIn([group], state, next));
   if (changed.length || next.keptOut !== state.keptOut) {

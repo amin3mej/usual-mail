@@ -45,7 +45,7 @@ public final class SendingForm {
         inboxId = inbox.id
         name = sending.name ?? ""
         signature = sending.signature
-        addsAliases = inbox.provider != .gmail
+        addsAliases = inbox.provider == .imap
         aliases = sending.addresses.filter { $0.source == .person }.map { Alias(name: $0.name, email: $0.email) }
         mailboxAddresses = sending.addresses.filter { $0.source == .mailbox }
         mailboxName = sending.name == nil ? sending.addresses.first?.name : nil

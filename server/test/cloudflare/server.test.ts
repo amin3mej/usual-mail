@@ -44,7 +44,7 @@ test("starts, applies every migration and keeps the owner's code in its table, n
   assert.equal(rows.length, 1);
   code = rows[0]!.code;
   assert.ok(code.length >= 8 && Date.parse(rows[0]!.expires_at) > Date.now());
-  assert.equal(server.logged(/started in its Durable Object .*Gmail only; AI through AI SDK/).length, 1);
+  assert.equal(server.logged(/started in its Durable Object .*no IMAP; AI through AI SDK/).length, 1);
   assert.equal(server.logged(/An owner's pairing code is waiting, until/).length, 1);
   assert.equal(server.logged(/Data Studio, the object named "server", the table owner_pairing_code/).length, 1);
   assert.ok(!server.logs.some((line) => line.includes(code)), "the code isn't logged");

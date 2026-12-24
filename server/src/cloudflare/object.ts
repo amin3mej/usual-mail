@@ -144,7 +144,7 @@ export class UsualMailServer extends DurableObject<Env> {
     });
     await server.start();
     const app = createApp(server, { scheduler: plainTimers, log: consoleLog, interfaces: parts.interfaces });
-    consoleLog.info(`Usual Mail server ${SERVER_VERSION} started in its Durable Object in ${Date.now() - began} ms (Gmail only; AI through ${models.label})`);
+    consoleLog.info(`Usual Mail server ${SERVER_VERSION} started in its Durable Object in ${Date.now() - began} ms (no IMAP; AI through ${models.label})`);
     consoleLog.info(firstSyncWords(firstSync));
     consoleLog.info(zone.startWords());
     consoleLog.info(googleStartWords(google, publicUrl.origin, (await google.client()) !== null));

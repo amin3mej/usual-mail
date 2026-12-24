@@ -5,7 +5,7 @@ Where your server runs decides which devices reach it. In the order these paths 
 | Where you want to use it | How to start |
 |---|---|
 | On this computer | [The Docker quick start](#on-this-computer): two commands. The dashboard stays on this computer. |
-| On your phone too, with nothing to run | [Cloudflare](self-hosting.md#on-cloudflare) (Workers Paid; Gmail only): `sh deploy/cloudflare/setup.sh` from a checkout. |
+| On your phone too, with nothing to run | [Cloudflare](self-hosting.md#on-cloudflare) (Workers Paid; Gmail and Outlook): `sh deploy/cloudflare/setup.sh` from a checkout. |
 | On your phone too, from a computer at home | [The Docker quick start with Tailscale](#with-tailscale): an https address on your own tailnet. Tried on a Mac. |
 | On a server with your own domain | [Docker with Caddy](#docker-on-a-server-of-your-own); Caddy gets and renews the certificate. Not tried on a real VPS yet. |
 | On a new cloud VM | [Azure or AWS](deploy-cloud-vms.md), each setting up Docker and Caddy. Not tried yet. |

@@ -411,7 +411,7 @@ filed category does, out of the inbox in its folder, so making it done changes n
   allows goes, and corrections whose thread is gone lose their words; a start with nothing marked reads one row; the repair after each inbox's first sync then writes
   every thread with task data whose placement says nothing of the label, so a done thread loses it. The steps for
   release notes are in [known issues](agents/known-issues.md).
-- **`Usual Mail/Tasks`** (Gmail only, since 2026-12-05): on a thread's messages while it has an open task: a task served,
+- **`Usual Mail/Tasks`** (Gmail, since 2026-12-05, and Outlook as a category; IMAP has none): on a thread's messages while it has an open task: a task served,
   not done, not screened, and not an appointment whose day has passed where the server runs (dropped after each sync).
   It sits beside the category's label, so a notification that is a task keeps `Usual Mail/Updates` too. Checking a task
   (done, archived) or "Not a task" takes it off; never a move, never a trash. So does a task that stops being served
@@ -539,6 +539,84 @@ filed category does, out of the inbox in its folder, so making it done changes n
 - Stacks, come-back times and categories move messages at the provider often, so a provider should avoid fetching a
   message again after a move it made itself, where it can.
 - Batches may arrive in any order. The server orders mail by its date.
+
+### Outlook
+
+(0.4.0, 2026-12-24. Built from Microsoft's documentation, without an account to try it on. What that leaves unproved is
+listed in [its note](agents/mail-outlook.md#not-proved). How it is connected is
+[below](#connecting-outlook-by-signing-in-with-microsoft).)
+
+Microsoft 365 and Outlook.com mailboxes over Microsoft Graph, `kind: "outlook"`. **It follows Gmail's rules above, not
+IMAP's:** labels beside the inbox, refs that never change (Graph's immutable ids), `keepInbox`, `snoozed` and `task`.
+Where the points above name Gmail for these, Outlook does the same. Outlook's **categories** are the labels, under the
+names Gmail's have; in or out of the inbox is the folder a message is in. **One rule is its own:** a message is in one
+folder, which may be the person's own filing, so a thread's messages move one by one, never together
+([below](#a-threads-mail-in-outlooks-folders)).
+
+| In Usual Mail | In Outlook |
+|---|---|
+| Not done | What is in the Inbox stays there; the rest of the thread stays where it is |
+| Done | What is in the Inbox moves to the Archive folder |
+| Not done again, by the person | What done here took out goes back to the Inbox; when that is nothing, the thread's newest mail |
+| A filed category, Screening, a stack, `Snoozed`, `Tasks` | A category of that name (`Usual Mail/Receipts`), beside the person's own |
+| Read or unread | Read or unread |
+| Trashed | All of the thread's mail moves to Deleted Items |
+| Taken out of the trash | Each message goes back to the folder it was taken from |
+
+- **What is written:** whether a message is read, its categories, and moves into the Inbox, the Archive and Deleted
+  Items, or back to the folder it was taken from. Nothing else of a message changes; categories it has and a folder it is in already aren't written again. Mail
+  is sent as a draft that is made, filled and then sent, so it is in Drafts for a moment; Outlook keeps the copy in Sent
+  Items itself.
+- **The person's categories stay,** in their order. Names are compared whatever their case. Graph takes a message's
+  categories only as a whole list, so one the person adds in the very moment another is written can be lost. Ours
+  aren't added to the mailbox's own list of categories, which gives them their colours: that needs a permission the
+  sign-in doesn't ask for.
+- **Only the Inbox itself is the inbox;** a folder inside it isn't. Mail the mailbox sent stays in Sent Items and is
+  never written to, and what the person deleted stays deleted until an untrash.
+- **The archive** is the folder Outlook archives to, whatever it is called; without one, a folder at the top named
+  "Archive"; without that, one is made, the first time something goes there.
+- **Junk Email is `spam`,** and a folder inside Junk Email or Deleted Items is what those are. A place op without
+  `keepInbox` takes a message out of Junk Email, into the Inbox or the Archive.
+- **Not synced:** Drafts, the Outbox, Sync Issues and Conversation History with all inside them, hidden folders and
+  search folders. A message moved to one of them is reported as removed. An organisation's online archive, shared
+  mailboxes and mailboxes on an organisation's own server aren't read at all.
+- **Notifications are always under `Usual Mail/Updates`:** no older build ever wrote to an Outlook mailbox, so nothing is
+  renamed (`onNotificationLabel` is never called).
+- **Outgoing is what is in Sent Items,** by that folder alone. `SyncBatch.sentFolder` and `sourceHash` are left out, as
+  for Gmail.
+- **No checker is trusted yet:** `fromCheck`, `fromChecks`, `signedRecipients` and `signedUnsubscribe` are left out, as
+  for IMAP, so what needs a proved sender (sender pictures, for one) isn't there for an Outlook inbox. Trusting what
+  Exchange writes into `Authentication-Results` needs a security review of its own.
+- **New mail is polled for:** Graph's notifications need a public address, so there is no `watch`.
+- **Searching the mailbox and opening a conversation from it** work as Gmail's do, in Outlook's own search language.
+- **Only the account's own address** is offered to send from. Graph names a work account's other addresses, but not
+  whether it may send from them, so they are left out and a person adds the ones they use.
+- **Credentials** are `OutlookCredentials`: the app registration's id, its secret when it has one, a refresh token, and
+  the tenant (`common` when left out). The sign-in asks for `offline_access User.Read Mail.ReadWrite Mail.Send`.
+  **Microsoft gives a new refresh token with every refresh and the old one ages out (90 days),** so the server must keep
+  each one it is told (`ProviderOptions.onRefreshToken`, which the provider awaits before it goes on, during `verify`
+  too), and an inbox nobody syncs for 90 days needs a new sign-in. `connection()` says the registration's id and the
+  tenant. A refused refresh is `SignInRefused`, in words that say whether the person, the host or an administrator of the
+  mailbox's organisation has to act.
+
+#### A thread's mail in Outlook's folders
+
+Gmail's inbox is a label a whole conversation can carry; Outlook's is a folder. People file mail in folders, by hand and
+by rules, so the server never takes a message out of a folder because of what happened to another message of its thread.
+
+- **Connecting, sorting and new mail move nothing.** A category, Screening, a stack, a snooze and reading are written
+  where the message is. New mail in a done thread brings the thread back here, and only that mail is in the Inbox there.
+- **Done moves what is in the Inbox.** The server remembers on each message that it took it out (`messages.returns`), so
+  undoing done, or `not_done`, a stack or a snooze on the done thread, brings back exactly those. When there are none
+  (the thread was archived or filed in Outlook), the newest of its mail that isn't in the trash or spam comes in.
+- **A message goes back to where it was taken from.** `ProviderOpResult.from` names the folder when the server takes a
+  message out of one of the person's (into the Inbox or the trash); the server keeps it (`messages.folder`) and gives it
+  back as `folder` when the message leaves the Inbox or the trash again. A folder that was deleted or thrown away since
+  is the Archive instead.
+- **What the person moves in Outlook moves alone.** A thread stays not done while any of its mail is in the Inbox; once
+  the last has left (archived, filed, deleted, or gone for good) it is done. A message moved into the Inbox brings its
+  thread back, and only itself. A message taken out of Deleted Items comes back alone. Any such move ends what the
+  server remembered of that message: where the person put it is where it belongs.
 
 ### The Sent folder
 
@@ -688,3 +766,76 @@ worked); the tests use a fake of Google's endpoints built from that documentatio
   signs in again weekly; published and unverified, an app takes at most 100 users ever and keeps the warning; a server
   hosted for other people needs Google's verification and, for a restricted scope, a security assessment by an assessor
   Google names, repeated every year.
+
+## Connecting Outlook by signing in with Microsoft
+
+Shapes are in `core/src/microsoft.ts`. Since 0.4.0, for Microsoft 365 (work and school) and Outlook.com (personal)
+mailboxes. Built from Microsoft's documentation (the authorization code flow with PKCE, redirect addresses, refresh
+tokens, consent, the error codes; read on 2026-12-24). **It has not run against Microsoft yet**: the tests use a
+stand-in for its endpoints made from that documentation.
+
+- **The app catches Microsoft's answer, so the server needs no address.** Google sends a person back to the server;
+  Microsoft lets an app on the person's own device be where they come back to, at
+  `msal<the registration's application ID>://auth` (`microsoftRedirectUri`). The app opens the sign-in in the system's
+  sign-in window, which hands it the address the browser ends at, and passes that on whole. So it works with a server
+  at home, over plain HTTP or behind a tunnel alike. There is no secret either: the registration is what Microsoft calls
+  a public client, and PKCE proves that whoever finishes a sign-in started it. The state and the verifier stay on the
+  server; the app never holds a token.
+- **The app registration.** Microsoft gives mail only to apps registered with it (Microsoft Entra ID); making one is
+  free, and [microsoft-setup.md](microsoft-setup.md) says how. A sign-in may bring one (`client`: its application ID,
+  a UUID, and optionally `tenant`, whose accounts sign in: `common`, the default, for work, school and personal ones,
+  `organizations`, `consumers`, or one organisation's id or domain). The server keeps the one a mailbox was last
+  connected with, so only the first sign-in needs to bring it: `ServerInfo.microsoftSignIn.available` says whether there
+  is one (never which: anyone can read `GET /v1/info`). One that Microsoft refused is never kept. Each inbox stays with
+  the registration it was connected with, which its `connection` shows (`clientId`, `tenant`), so bringing another
+  one changes nothing for the inboxes there. A server without the Outlook provider leaves `microsoftSignIn` out.
+- **Starting** (`POST /v1/microsoft/sign-ins`, person only) connects a new inbox, with an optional name (default the
+  mailbox's address), colour (default the slate hat) and icon, or, with `inboxId`, reconnects that Outlook inbox in place
+  (another provider's is `invalid`), with the registration the inbox has unless `client` names another. `conflict`
+  while there is no registration at all. It answers with Microsoft's address to open, the address to wait for
+  (`redirectUri`), and when it expires, ten minutes on. It asks for `offline_access`, `User.Read`, `Mail.ReadWrite` and
+  `Mail.Send` (`MICROSOFT_SCOPES`), with PKCE (`S256`) and a random `state` of 256 bits. A reconnect names the inbox's
+  address (`login_hint`); a new inbox asks Microsoft to show the account chooser (`prompt=select_account`).
+- **Finishing** (`POST /v1/microsoft/sign-ins/:id/finish` with `{ callback }`, the whole address as it came) is for the
+  device that started it; for any other it is `not_found`, for an agent `needs_person`. An address that isn't this
+  sign-in's (another scheme or host, another `state`) is `invalid`, and the sign-in still waits. Otherwise it is used up,
+  whatever comes of it; asked again, it gives the same answer for an hour. The server trades the code for a refresh
+  token, asks Microsoft whose mailbox it is, and then does as after Google: reconnects the inbox named, refusing
+  another account's mailbox (`wrong_account`), or the Outlook inbox that has the address already, or else connects a
+  new one. It answers at once with how it ended, so there is nothing to ask again and no page: `connected` (with
+  `inboxId` and `reconnected`) or `failed` (with `failure`), and `message` in words a person can act on.
+- **Failures** connect and change nothing: `declined` (Microsoft's `access_denied`), `needs_admin` (below),
+  `client_refused` (Microsoft doesn't know the registration, it is turned off, it doesn't take this kind of account, or
+  the redirect address isn't registered under "Mobile and desktop applications"; the words say which),
+  `no_refresh_token`, `expired`, `wrong_account`, `cancelled` (the inbox being reconnected was removed meanwhile),
+  `microsoft_error` (refused for another reason, or not reached), `mailbox_error`. OAuth's own word for a refusal
+  decides; Microsoft's number (`AADSTS…`), which it may change, only picks between causes mended in different places,
+  and the words name it so it can be looked up. Nothing else Microsoft wrote is repeated. Some mistakes in a
+  registration Microsoft shows on its own page instead of sending the person back; the person closes the window, and the
+  sign-in runs out by itself.
+- **An administrator's part.** Many organisations let people use such an app only once an administrator has allowed it.
+  Microsoft then shows the person its own page about that, and sends them back with `access_denied` or its own number for
+  it. So `needs_admin`, and `declined` too, come with `adminUrl`: Microsoft's page where an administrator allows this
+  registration, with these four permissions, for everyone in the organisation (none for a registration of personal
+  accounts). It holds no secret, so it can be sent on. When they have accepted, their browser may say that it can't open
+  a page: that is the address only the app catches, and the approval holds.
+- **Tokens.** An inbox connected this way keeps, sealed like other mailbox credentials, the registration's application
+  ID, the tenant and the refresh token. Microsoft gives a new refresh token with every use of the one before, which then
+  runs out (90 days); the provider hands each over, and it is stored before the access that came with it is used
+  (`ProviderOptions.onRefreshToken`), unless the inbox has other credentials by then. Its `connection` says
+  `signIn: "microsoft"`. When Microsoft refuses the token (taken back, a password changed, no use for 90 days, a new rule
+  of the organisation) or the registration, the inbox needs attention (`needs_sign_in`), and signing in again, with
+  another registration if need be, mends it.
+- **Removing an inbox** forgets its token. Microsoft has no way for an app to end one, so the grant itself stays with the
+  account until the person removes it there (myapps.microsoft.com for work, account.live.com/consent/Manage for
+  personal accounts).
+- **Safety.** The `state` can't be guessed (256 random bits), used twice, used after it expires, or used by another
+  device; the code is worth nothing without the verifier, which never leaves the server. An agent can neither start nor
+  finish a sign-in. Another app on the device that claims the same address could at most catch a code it can't use: the
+  system's sign-in window gives the address to the app that opened it. The refresh and access tokens, the code and the
+  verifier appear in no response, event or log. Sign-ins live in the server's memory: a restart ends those under way.
+- **Credentials given by hand** (`OutlookCredentials`: `clientId`, `refreshToken`, optionally `clientSecret` and
+  `tenant`) connect an Outlook inbox too, for a host who has its own token; they may not carry `signIn` (`invalid`), and
+  their refresh token is kept new the same way.
+- **The dashboard and the command** can't catch such an address, so they don't sign in with Microsoft: they show these
+  inboxes like any other and say to connect them, or sign in again, in the app.

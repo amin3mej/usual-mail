@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import MailComposer from "nodemailer/lib/mail-composer";
-import type { Address, OutgoingMessage, SendResult } from "@usualmail/core";
+import type { Address, OutgoingFile, OutgoingMessage, SendResult } from "@usualmail/core";
 import { cleanFilename, parseMessage } from "./parse.ts";
 
 export interface ComposedMessage {
@@ -73,12 +73,17 @@ export async function composeMessage(message: OutgoingMessage, options: { date?:
     content: {
       ...(read.text !== undefined && { text: read.text }),
       ...(read.html !== undefined && { html: read.html }),
-      attachments: files.map((file) => ({
-        filename: cleanFilename(file.filename) ?? file.filename,
-        mimeType: file.mimeType.split(";")[0]!.trim().toLowerCase(),
-        size: file.content.byteLength,
-      })),
+      attachments: files.map(describeFile),
     },
+  };
+}
+
+/** A file as a sync names it once the mail comes back. */
+export function describeFile(file: OutgoingFile): { filename: string; mimeType: string; size: number } {
+  return {
+    filename: cleanFilename(file.filename) ?? file.filename,
+    mimeType: file.mimeType.split(";")[0]!.trim().toLowerCase(),
+    size: file.content.byteLength,
   };
 }
 

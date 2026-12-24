@@ -8,6 +8,8 @@ import type { GoogleOptions } from "../google/config.ts";
 import { SignIns } from "../google/store.ts";
 import type { Database } from "../db/index.ts";
 import { NODE_LIMITS, type Host, type HostLimits } from "../host.ts";
+import type { MicrosoftOptions } from "../microsoft/oauth.ts";
+import type { MicrosoftEntry } from "../microsoft/sign-in.ts";
 import { PicturePlans, servedPlans } from "../pictures/present.ts";
 import type { ProviderRegistry } from "../providers.ts";
 import { Mutex, orderedId } from "../util.ts";
@@ -185,6 +187,10 @@ export class Ctx {
   google: GoogleOptions | null = null;
   /** Google sign-ins started and not yet forgotten. */
   readonly signIns = new SignIns();
+  /** How Microsoft's sign-in is reached: the real one unless tests or a development switch give theirs. */
+  microsoft: MicrosoftOptions = {};
+  /** Sign-ins with Microsoft started and not yet forgotten, by id. */
+  readonly microsoftSignIns = new Map<string, MicrosoftEntry>();
   /** Runs work in the background that `whenIdle` waits for (set by the server to the engine's tracking). */
   background: (work: Promise<unknown>) => void = (work) => void work.catch(() => undefined);
   #idTime = 0;

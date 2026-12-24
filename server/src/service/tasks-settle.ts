@@ -10,6 +10,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { loadState, saveState } from "../ai/state.ts";
 import { aiCorrections, inboxes, messages, threads } from "../db/index.ts";
 import { forgetThread, NOT_FORGOTTEN_SQL } from "../sync/forget.ts";
+import { labelsOnly } from "../sync/writeback.ts";
 import { settleBriefs } from "./briefs.ts";
 import { clearCorrectionWords } from "./corrections.ts";
 import type { Ctx } from "./context.ts";
@@ -43,7 +44,7 @@ export async function settleTasksAtStart(ctx: Ctx): Promise<number> {
     if (aiTaskFits(thread.category, thread.taskAi)) continue;
     const task = servedTask(null, thread.taskChoice);
     await ctx.db.update(threads).set({ taskAi: null, task, version: sql`${threads.version} + 1` }).where(eq(threads.id, thread.id));
-    if (provider === "gmail" && thread.task !== null && task === null) {
+    if (labelsOnly(provider) && thread.task !== null && task === null) {
       await ctx.db.update(messages).set({ placement: sql`json_set(${messages.placement}, '$.task', json('true'))` }).where(and(
         eq(messages.threadId, thread.id),
         eq(messages.outgoing, false),

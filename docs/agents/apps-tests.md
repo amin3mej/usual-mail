@@ -3,6 +3,12 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **Signing in with Microsoft** (2026-12-24; [apps-onboarding.md](apps-onboarding.md#outlook-or-microsoft-365-2026-12-24)):
+  - Kit: `MicrosoftSignInTests` (with and without a registration, the ID and the directory as typed, the redirect address
+    shown, what is sent, a window closed, a refusal with the administrator's link, another registration, signing in
+    again) and `OnboardingTests` (which inboxes count as connected). `SampleServer` answers the routes.
+  - UI: `ConnectStepTests` lays the Outlook step out at both window sizes; `RailPlusTests` (what is offered, and when),
+    `SearchPageTests` (which mailboxes the older mail's words name).
 - **Alerts** (2026-12-24; [apps-alerts.md](apps-alerts.md)):
   - Kit: `AlertModelTests` (an alert sealed by the server's own code opened with its key and with another, what a push says
     once opened, the buttons of each kind), `AlertStoreTests` (chosen senders set, refused and changed elsewhere, alerts

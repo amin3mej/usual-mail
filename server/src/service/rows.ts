@@ -85,7 +85,9 @@ export function toInbox(row: InboxRow): Inbox {
  */
 function unknownConnection(kind: InboxRow["provider"]): InboxConnection {
   const blank = { host: "", port: kind === "imap" ? 993 : 0, secure: true, user: "" };
-  return kind === "gmail" ? { kind, clientId: "" } : { kind: "imap", imap: blank, smtp: { ...blank, port: 465 }, saveSent: true };
+  if (kind === "gmail") return { kind, clientId: "" };
+  if (kind === "outlook") return { kind, clientId: "", tenant: "" };
+  return { kind: "imap", imap: blank, smtp: { ...blank, port: 465 }, saveSent: true };
 }
 
 export function toThread(row: ThreadRow): Thread {

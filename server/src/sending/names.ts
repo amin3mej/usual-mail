@@ -19,8 +19,9 @@ export function sendingOf(row: SendingRow): InboxSending {
     addresses.push({ email, name: address.name?.trim() || ownName, source });
   };
   for (const address of known) add(address, "mailbox");
-  // Gmail puts the account's own address on mail from any address it hasn't confirmed, so only its own list counts there.
-  if (row.provider !== "gmail") for (const address of row.sendAliases) add(address, "person");
+  // Gmail puts the account's own address on mail from any address it hasn't confirmed, and Microsoft may do so with an
+  // organisation's, so only what those mailboxes list themselves counts there.
+  if (row.provider === "imap") for (const address of row.sendAliases) add(address, "person");
   return { addresses, name: row.senderName, signature: row.signature };
 }
 

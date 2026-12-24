@@ -57,3 +57,24 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **"Copy Code" opens the iPhone app**, since iOS lets an app write to the pasteboard only in front.
 - **No count on the icon.** Home's unread count is already there when the app opens, and a red number is what several people
   asked to be rid of.
+
+## Outlook and Microsoft 365 (2026-12-24)
+
+- **Microsoft Graph, not IMAP.** Outlook.com takes no password from another mail app any more, and many organisations turn
+  IMAP off. Graph also has labels (categories) beside the inbox and ids that don't change, so an Outlook inbox behaves as
+  a Gmail one does.
+- **The app catches Microsoft's answer, not the server.** Microsoft lets an app on the person's own device be where a
+  sign-in ends. So a server at home needs no address, no HTTPS and no secret for it, where Gmail needs all three.
+- **Still the person's own registration, for now.** Microsoft gives mail only to apps registered with it, and only the
+  project can register one for everybody. The app walks through making one, once for each server. Shipping one shared ID,
+  as other open mail apps do, would take that step away; it waits for the maintainer
+  ([improvement-ideas.md](improvement-ideas.md)). Nothing in the code expects it.
+- **The server remembers the registration a mailbox was connected with,** and never one Microsoft refused, so a mistyped
+  ID isn't offered again.
+- **The dashboard and the command don't sign in with Microsoft.** A browser page can't catch the app's address. A second
+  way with a redirect to the server would bring back the address, HTTPS and secret this one avoids.
+- **Sorting only labels, as in Gmail.** A mail leaves the Outlook Inbox when it is done, and goes to the Archive.
+- **Mail in Outlook moves one by one, and goes back where it came from.** Gmail's inbox is a label, so putting it on every
+  mail of a conversation costs nothing. In Outlook that would empty the person's folders into the Inbox at the first sync
+  and at each new reply. So the server moves only what is in the Inbox, brings back only what it took out itself, and
+  remembers the folder it took a mail from ([the contract](../contract-sync.md#a-threads-mail-in-outlooks-folders)).

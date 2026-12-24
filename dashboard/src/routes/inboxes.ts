@@ -85,10 +85,11 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
     return render(c, inboxPage(viewOf(c), inbox, { agents, total: inboxes.length, google }, o), status);
   }
 
-  /** The kinds of mailbox the server connects: both, unless it says otherwise (on Cloudflare, Gmail only). */
+  /** The kinds of mailbox the server connects that have a form: both, unless it says otherwise (no IMAP on Cloudflare). */
   const kindsOf = async (): Promise<ConnectProvider[]> => {
     const listed = (await service.info()).providers;
-    return Array.isArray(listed) && listed.length ? listed : ["imap", "gmail"];
+    const kinds = Array.isArray(listed) ? listed.filter((kind) => kind !== "outlook") : [];
+    return kinds.length ? kinds : ["imap", "gmail"];
   };
 
   /**
@@ -102,7 +103,8 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
     status: Parameters<typeof render>[2] = 200,
     setup: { error?: string; replace?: string } = {},
   ) {
-    const [ready, kinds] = await Promise.all([googleReady(), kindsOf()]);
+    const [ready, kinds, info] = await Promise.all([googleReady(), kindsOf(), service.info()]);
+    const outlook = info.microsoftSignIn !== undefined;
     const google = provider === "gmail" && ready;
     const { google: typed, ...rest } = o ?? {};
     let guide: GoogleSetupCardOptions | undefined;
@@ -110,7 +112,7 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
       const outcome = await attempt(() => service.googleSetup(callerOf(c)));
       guide = outcome.ok ? { setup: outcome.value, ...setup } : { setup: null, problem: messageOf(outcome.error) };
     }
-    return render(c, connectPage(viewOf(c), provider, { ...rest, kinds, ...(google ? { google: typed ?? {} } : {}), ...(guide && { setup: guide }) }), status);
+    return render(c, connectPage(viewOf(c), provider, { ...rest, kinds, outlook, ...(google ? { google: typed ?? {} } : {}), ...(guide && { setup: guide }) }), status);
   }
 
   googleRoutes(app, deps, {

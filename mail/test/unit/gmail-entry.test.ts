@@ -1,8 +1,8 @@
 /**
- * `@usualmail/mail/gmail` pulls in no IMAP or SMTP code: the static import graph from `src/gmail/index.ts`, followed
- * through this package's sources and, by Node's own resolution, into every dependency's files (`import`, `export …
- * from`, `import()` and `require()` with a literal name), reaches no file of `src/imap/`, no ImapFlow, no SMTP client
- * or server. Sending composes with Nodemailer's MailComposer only.
+ * `@usualmail/mail/gmail` and `@usualmail/mail/outlook` pull in no IMAP or SMTP code: the static import graph from each
+ * entry, followed through this package's sources and, by Node's own resolution, into every dependency's files
+ * (`import`, `export … from`, `import()` and `require()` with a literal name), reaches no file of `src/imap/`, no
+ * ImapFlow, no SMTP client or server, and nothing of the other one. Sending composes with Nodemailer's MailComposer only.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -49,19 +49,21 @@ function importGraph(entry: string): { files: Set<string>; packages: Set<string>
   return { files, packages };
 }
 
-it("the Gmail entry reaches no IMAP or SMTP code", () => {
-  const src = fileURLToPath(new URL("../../src/", import.meta.url));
-  const { files, packages } = importGraph(resolve(src, "gmail/index.ts"));
-  const own = [...files].filter((file) => file.startsWith(src)).map((file) => file.slice(src.length));
-  assert.ok(own.includes("gmail/provider.ts") && own.includes("message/parse.ts"), "the walk followed the sources");
-  assert.deepEqual(own.filter((file) => file.startsWith(`imap${sep}`) || file === "index.ts"), [], "no IMAP source, not the package's main entry");
-  for (const name of ["imapflow", "smtp-server", "hoodiecrow-imap"]) assert.ok(!packages.has(name), `${name} isn't imported`);
-  const reached = [...files].map((file) => file.split(sep).join("/"));
-  assert.deepEqual(reached.filter((file) => /\/node_modules\/(imapflow|smtp-server|hoodiecrow-imap)\//.test(file)), []);
-  const nodemailer = reached.filter((file) => file.includes("/node_modules/nodemailer/"));
-  assert.deepEqual(nodemailer.filter((file) => /\/(smtp-|sendmail|ses-|stream-transport|json-transport|mailer\/)/.test(file)), [], "no Nodemailer transport");
-  assert.ok(nodemailer.some((file) => file.endsWith("/mail-composer/index.js")), "MailComposer is what sending uses");
-});
+for (const [name, kind, other] of [["Gmail", "gmail", "outlook"], ["Outlook", "outlook", "gmail"]] as const) {
+  it(`the ${name} entry reaches no IMAP or SMTP code`, () => {
+    const src = fileURLToPath(new URL("../../src/", import.meta.url));
+    const { files, packages } = importGraph(resolve(src, `${kind}/index.ts`));
+    const own = [...files].filter((file) => file.startsWith(src)).map((file) => file.slice(src.length).split(sep).join("/"));
+    assert.ok(own.includes(`${kind}/provider.ts`) && own.includes("message/parse.ts"), "the walk followed the sources");
+    assert.deepEqual(own.filter((file) => /^(?:imap|testing)\//.test(file) || file.startsWith(`${other}/`) || file === "index.ts"), [], "no IMAP source, not the package's main entry");
+    for (const unwanted of ["imapflow", "smtp-server", "hoodiecrow-imap"]) assert.ok(!packages.has(unwanted), `${unwanted} isn't imported`);
+    const reached = [...files].map((file) => file.split(sep).join("/"));
+    assert.deepEqual(reached.filter((file) => /\/node_modules\/(imapflow|smtp-server|hoodiecrow-imap)\//.test(file)), []);
+    const nodemailer = reached.filter((file) => file.includes("/node_modules/nodemailer/"));
+    assert.deepEqual(nodemailer.filter((file) => /\/(smtp-|sendmail|ses-|stream-transport|json-transport|mailer\/)/.test(file)), [], "no Nodemailer transport");
+    assert.ok(nodemailer.some((file) => file.endsWith("/mail-composer/index.js")), "MailComposer is what sending uses");
+  });
+}
 
 it("the package's main entry does reach ImapFlow, so the walk can see it", () => {
   const src = fileURLToPath(new URL("../../src/", import.meta.url));

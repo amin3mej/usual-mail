@@ -8,6 +8,7 @@ import { applyGmail } from "./apply.ts";
 import { GmailClient, type FetchLike } from "./client.ts";
 import { LabelBook } from "./labels.ts";
 import { COST, Gate, QuotaBucket, realClock, type Clock } from "./limits.ts";
+import { checkPositive, gateOf, type MessageGate } from "../web-api.ts";
 import { gmailAttachment } from "./attachments.ts";
 import { fetchFromChecks, type MessageLimits } from "./messages.ts";
 import { GMAIL_CHECKER, type AuthenticationOptions } from "../message/auth-results.ts";
@@ -16,6 +17,8 @@ import { DEFAULT_GMAIL_LIMIT, syncGmail } from "./sync.ts";
 import { resolveNames } from "../names.ts";
 import { fetchGmailThread, searchGmail } from "./search.ts";
 import { checkLimit, checkSince } from "../options.ts";
+
+export { createGate, type MessageGate } from "../web-api.ts";
 
 export interface GmailProviderOptions extends ProviderOptions {
   /** Defaults to the global fetch. Tests pass a fake of Gmail's API. */
@@ -55,17 +58,6 @@ export interface GmailProviderOptions extends ProviderOptions {
    * them together, not per inbox. Without it, each provider has its own `messageConcurrency` slots.
    */
   gate?: MessageGate;
-}
-
-/** Turns for messages and attachments, to share between providers: see `GmailProviderOptions.gate`. */
-export interface MessageGate {
-  readonly slots: number;
-}
-
-/** A gate of `slots` turns for every Gmail provider given it. */
-export function createGate(slots: number): MessageGate {
-  const gate = new Gate(checkPositive(slots, "slots", true));
-  return Object.assign(gate, { slots: gate.size });
 }
 
 /**
@@ -182,18 +174,6 @@ export function createGmailProvider(credentials: unknown, options: GmailProvider
       // Nothing is held open between calls.
     },
   };
-}
-
-function gateOf(gate: MessageGate): Gate {
-  if (!(gate instanceof Gate)) throw new Error("gate must come from createGate.");
-  return gate;
-}
-
-function checkPositive(value: number, name: string, integer = false): number {
-  if (typeof value !== "number" || Number.isNaN(value) || value <= 0 || (integer && !Number.isInteger(value))) {
-    throw new Error(`${name} must be a positive ${integer ? "whole number" : "number"}.`);
-  }
-  return value;
 }
 
 function checkGmailCredentials(value: unknown): GmailCredentials {

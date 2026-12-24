@@ -53,7 +53,11 @@ struct ConnectStepTests {
         // In the plain voice of the rest: no dashes, nothing that says "error".
         let words = [
             ImapForm.lead, ImapForm.passwordNote, ImapForm.imapTLS, ImapForm.smtpTLS, ImapForm.more,
-            ImapForm.sentFolderNote, ImapForm.connected, AiKeyStep.words, AiKeyStep.noService,
+            ImapForm.sentFolderNote, ImapForm.connected, MicrosoftSignInStep.words, MicrosoftSignInStep.waiting,
+            MicrosoftSignInStep.administratorNote, MicrosoftRegistrationForm.lead,
+            MicrosoftRegistrationForm.registerWords, MicrosoftRegistrationForm.idWords,
+            MicrosoftRegistrationForm.redirectWords, MicrosoftRegistrationForm.redirectWaits,
+            MicrosoftRegistrationForm.organisationWords, AiKeyStep.words, AiKeyStep.noService,
             InboxWords.nameSentFolder, ServerStep.setupCodeHelp, MailboxChoice.title(.imap), HistoryStep.words,
         ]
         for line in words {
@@ -116,6 +120,33 @@ struct ConnectStepTests {
         }
     }
 
+    @Test(arguments: [ConnectStepTests.large, ConnectStepTests.small])
+    func theOutlookStepKeepsItsMarginWhileARegistrationIsMade(window: CGSize) async throws {
+        // A server that has none yet: the three steps to make one show, with the sign-in's button under them.
+        let store = MailStore(
+            client: APIClient(
+                server: try ServerAddress(parsing: "http://127.0.0.1:8484"), token: "tok", transport: OutlookServer()),
+            local: try LocalStore())
+        let card = VStack(alignment: .leading, spacing: 16) {
+            StepTitle(GmailStep.mailTitle)
+            MailboxKindChoice(kinds: [.gmail, .outlook, .imap], chosen: .outlook) { _ in }
+            StepText(MicrosoftSignInStep.words)
+            MicrosoftSignInStep()
+            // The step's foot.
+            Color.gray.frame(height: 36)
+        }
+        .onboardingCard()
+        .environment(store)
+        let seen = try await show(card, in: window, waitFor: .connectButton)
+        try seen.expectMargins(in: window)
+        let connect = try #require(seen.marks[.connectButton])
+        let viewport = try #require(seen.marks[.viewport])
+        #expect(seen.card.insetBy(dx: -0.5, dy: -0.5).contains(connect), "\(connect) in \(seen.card)")
+        #expect(connect.minY >= viewport.maxY - 0.5, "\(connect) under \(viewport)")
+        #expect(viewport.height >= 120 - 0.5, "the steps keep a useful height: \(viewport)")
+        if window == Self.large { #expect(seen.fits == [true], "\(seen.marks)") }
+    }
+
     /// Hosts `view` in the first run's frame in an offscreen window of `size` and waits until `mark` is laid out.
     private func show(_ view: some View, in size: CGSize, waitFor mark: LayoutMark) async throws -> Seen {
         #expect(Theme.registerFonts().isEmpty)
@@ -173,6 +204,24 @@ private final class Seen {
         let margin: CGFloat = 24 - 0.5
         #expect(card.minX >= margin && card.minY >= margin, "\(card) in \(size)")
         #expect(card.maxX <= size.width - margin && card.maxY <= size.height - margin, "\(card) in \(size)")
+    }
+}
+
+/// A server that connects Outlook and has no app registration yet; nothing else.
+private struct OutlookServer: HTTPTransport {
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let found = request.url?.path == "/v1/info"
+        let body =
+            found
+            ? #"{"name":"usual-mail","version":"0.4.0","apiVersion":1,"microsoftSignIn":{"available":false}}"#
+            : #"{"error":{"code":"not_found","message":"No such route"}}"#
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: found ? 200 : 404, httpVersion: nil, headerFields: nil)!
+        return (Data(body.utf8), response)
+    }
+
+    func stream(for request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<Data, any Error>) {
+        throw URLError(.unsupportedURL)
     }
 }
 

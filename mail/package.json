@@ -3,11 +3,12 @@
   "version": "0.3.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Usual Mail's mail providers: IMAP with SMTP, and Gmail, behind core's MailProvider interface.",
+  "description": "Usual Mail's mail providers: IMAP with SMTP, Gmail, and Outlook, behind core's MailProvider interface.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./gmail": "./src/gmail/index.ts",
+    "./outlook": "./src/outlook/index.ts",
     "./pictures": "./src/message/pictures.ts",
     "./testing": "./src/testing/index.ts"
   },
@@ -20,6 +21,7 @@
     "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "test:unit": "node --test \"test/unit/*.test.ts\"",
     "test:gmail": "node --test \"test/gmail/*.test.ts\"",
+    "test:outlook": "node --test \"test/outlook/*.test.ts\"",
     "test:imap": "node --test --test-concurrency=1 \"test/imap/*.test.ts\"",
     "check": "npm run typecheck && npm test"
   },

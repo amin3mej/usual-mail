@@ -37,6 +37,14 @@ extension SearchModel {
         }
     }
 
+    /// The kinds of mailbox `remoteScope` asks, each once, for the words ("Search older mail in Gmail and Outlook").
+    public var remoteProviders: [ProviderKind] {
+        let scope = remoteScope
+        return inboxes.filter { scope.contains($0.id) }.map(\.provider).reduce(into: []) { kinds, kind in
+            if !kinds.contains(kind) { kinds.append(kind) }
+        }
+    }
+
     /// Whether the button shows: there is a query and an inbox whose mailbox can be searched.
     public var offersRemote: Bool {
         requested != nil && !remoteScope.isEmpty

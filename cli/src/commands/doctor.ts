@@ -10,6 +10,7 @@ import { flag, type Command } from "../command.ts";
 import { configDir, configFile, readConfig, shown, type Config } from "../config.ts";
 import { printJson, say, type Context } from "../context.ts";
 import { ApiError, Failure } from "../errors.ts";
+import { OUTLOOK_IN_THE_APP } from "./credentials.ts";
 import { firstSyncLine, isLoopback, STATUS_WORDS } from "../format.ts";
 import { launcherFor } from "../launch/index.ts";
 import { clientFileHint, GOOGLE_CLIENT_FILE } from "./google.ts";
@@ -306,6 +307,7 @@ export function attentionFix(inbox: Inbox, runsHere = true): string {
   const quoted = JSON.stringify(inbox.name);
   switch (inbox.statusReason) {
     case "needs_sign_in":
+      if (inbox.provider === "outlook") return `${OUTLOOK_IN_THE_APP}: open Settings, Accounts there and sign it in again.`;
       return inbox.provider === "gmail"
         ? `\`usual-mail inbox reconnect ${quoted}\` signs it in with Google again in your browser (or takes new details for one connected by hand); the Mac and iPhone apps and the dashboard can too.`
         : `Give the new password: \`usual-mail inbox reconnect ${quoted}\`.`;

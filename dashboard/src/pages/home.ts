@@ -72,8 +72,9 @@ function setupStep(view: View, n: number, done: boolean, title: string, words: C
 
 /** What the server can connect, as the first step names it. */
 function inboxKindWords(kinds: readonly ProviderKind[] = ["imap", "gmail"]): string {
-  if (kinds.includes("gmail") && kinds.includes("imap")) return "Gmail, or any mailbox with IMAP and SMTP.";
-  return kinds.includes("gmail") ? "Gmail." : "Any mailbox with IMAP and SMTP.";
+  const named = [...(kinds.includes("gmail") ? ["Gmail"] : []), ...(kinds.includes("outlook") ? ["Outlook"] : [])];
+  if (!kinds.includes("imap")) return `${named.join(" or ")}.`;
+  return named.length ? `${named.join(", ")}, or any mailbox with IMAP and SMTP.` : "Any mailbox with IMAP and SMTP.";
 }
 
 /** The three steps from a new server to the mail on a phone, until all are done. */

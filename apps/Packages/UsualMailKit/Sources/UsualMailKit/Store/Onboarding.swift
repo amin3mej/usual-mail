@@ -232,10 +232,10 @@ public enum Onboarding {
     /// its menu, as its tour's clip shows (the clip review of 2026-11-25). Where the inboxes are switched: the rail on
     /// the Mac, the switcher's menu at the top of the iPhone's screen (its tour shows the iPhone, 2026-11-25).
     #if os(iOS)
-        static let inboxPageLine = "Everything as Gmail has it, newest first, two taps away."
+        static let inboxPageLine = "Everything as your mailbox has it, newest first, two taps away."
         static let inboxesLine = "Switch between them from the menu at the top, or see them all at once."
     #else
-        static let inboxPageLine = "Everything as Gmail has it, newest first, one press away."
+        static let inboxPageLine = "Everything as your mailbox has it, newest first, one press away."
         static let inboxesLine = "Switch between them on the left, or see them all at once."
     #endif
 
@@ -270,10 +270,9 @@ public enum Onboarding {
         inboxes.filter { $0.provider == .gmail }
     }
 
-    /// The inboxes the connect step lists: those it connects, so the Gmail ones and, where the server takes IMAP and the
-    /// step offers it (`imap`), the IMAP ones too.
-    public static func connectedInboxes(_ inboxes: [Inbox], imap: Bool) -> [Inbox] {
-        inboxes.filter { $0.provider == .gmail || (imap && $0.provider == .imap) }
+    /// The inboxes the connect step lists: those of the kinds it offers.
+    public static func connectedInboxes(_ inboxes: [Inbox], offering kinds: [ProviderKind]) -> [Inbox] {
+        inboxes.filter { kinds.contains($0.provider) }
     }
 
     /// A connected inbox's row: "{address} · Connected, fetching mail" while its first sync runs, with how far it has
@@ -309,6 +308,8 @@ public enum Onboarding {
         case selfHosting = "self-hosting.md"
         /// The host's guide to giving the server its Google client.
         case googleSetup = "google-setup.md"
+        /// Making the app registration Outlook needs.
+        case microsoftSetup = "microsoft-setup.md"
     }
 
     /// "Don't have a server yet? Set one up".
@@ -316,6 +317,9 @@ public enum Onboarding {
 
     /// The Google client's guide, under the words for a server without one.
     public static var googleSetupGuide: URL? { guide(.googleSetup, in: publishedDocs) }
+
+    /// The Microsoft app registration's guide, under its steps.
+    public static var microsoftSetupGuide: URL? { guide(.microsoftSetup, in: publishedDocs) }
 
     /// The `docs` folder of the repository at `sourceCode`, or nil without one.
     static func docs(in sourceCode: URL?) -> URL? {

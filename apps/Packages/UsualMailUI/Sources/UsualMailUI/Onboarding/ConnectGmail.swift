@@ -3,9 +3,9 @@ import UsualMailDesign
 import UsualMailKit
 
 /// The first step after pairing that connects mail. "Connect your Gmail" on a server that connects only Gmail: sign in
-/// with Google, as often as there are Gmail inboxes to connect. Where the server takes IMAP too (`MailboxChoice`),
-/// "Connect your mail", with Gmail and "Another mailbox (IMAP)" as choice rows, the second the IMAP form (`ImapForm`).
-/// Each inbox the step connects is listed, and Continue waits for the first.
+/// with Google, as often as there are Gmail inboxes to connect. Where the server takes others too (`MailboxChoice`),
+/// "Connect your mail", with each kind as a choice row: Gmail, Outlook (`MicrosoftSignInStep`) and "Another mailbox
+/// (IMAP)", the IMAP form (`ImapForm`). Each inbox the step connects is listed, and Continue waits for the first.
 struct GmailStep: View {
     let session: AppSession
     let next: () -> Void
@@ -25,6 +25,15 @@ struct GmailStep: View {
     ]
     static let testUser = "Another address must first be listed as a test user in your Google client."
 
+    /// What connecting this kind of mailbox means, above its step.
+    static func words(for kind: MailboxKind) -> String {
+        switch kind {
+        case .gmail: words
+        case .outlook: MicrosoftSignInStep.words
+        case .imap: ImapForm.lead
+        }
+    }
+
     /// While the step has nothing to sign in with yet (asking the server, or its Google client's set-up), the notes on
     /// signing in wait; hidden from the start, so they don't flash before the set-up shows.
     @State private var holdsNotes = true
@@ -33,18 +42,15 @@ struct GmailStep: View {
 
     var body: some View {
         let kinds = MailboxChoice.offered(store.serverInfo)
-        let offersImap = kinds.contains(.imap)
-        let shown = offersImap ? kind : .gmail
-        // The inboxes this step connects (`Onboarding.connectedInboxes`): the Gmail ones, and the IMAP ones where it
-        // offers IMAP.
-        let inboxes = Onboarding.connectedInboxes(store.lists.inboxes, imap: offersImap)
+        let shown = kinds.contains(kind) ? kind : .gmail
+        let inboxes = Onboarding.connectedInboxes(store.lists.inboxes, offering: kinds.map(\.provider))
         let gmail = Onboarding.gmailInboxes(store.lists.inboxes)
         VStack(alignment: .leading, spacing: 16) {
-            StepTitle(offersImap ? Self.mailTitle : Self.title)
-            if offersImap {
+            StepTitle(kinds.count > 1 ? Self.mailTitle : Self.title)
+            if kinds.count > 1 {
                 MailboxKindChoice(kinds: kinds, chosen: shown) { kind = $0 }
             }
-            StepText(shown == .imap ? ImapForm.lead : Self.words)
+            StepText(Self.words(for: shown))
             if !inboxes.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(inboxes) { inbox in
@@ -75,6 +81,15 @@ struct GmailStep: View {
                         }
                     }
                 }
+            case .outlook:
+                // As Gmail's: a new step for each Outlook inbox connected.
+                let count = inboxes.count { $0.provider == .outlook }
+                MicrosoftSignInStep(
+                    title: count == 0 ? MicrosoftSignInStep.signIn : "Add another Outlook",
+                    prominent: store.lists.inboxes.isEmpty
+                )
+                .id(count)
+                .transition(.blurReveal)
             case .imap:
                 if let imap {
                     ImapForm(model: imap, prominent: store.lists.inboxes.isEmpty)

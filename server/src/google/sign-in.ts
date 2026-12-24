@@ -168,7 +168,7 @@ async function finish(ctx: Ctx, entry: Entry, query: URLSearchParams): Promise<O
   const credentials = { clientId: client.clientId, clientSecret: client.clientSecret, refreshToken: exchanged.refreshToken };
   let verified;
   try {
-    verified = await verifyWith(factory(credentials, { since: new Date(ctx.now()).toISOString() }));
+    verified = await verifyWith(factory, credentials, new Date(ctx.now()).toISOString());
   } catch (error) {
     if (error instanceof Error && error.name === "GoogleTokenError" && (error as Error & { kind?: string }).kind === "client_refused") {
       return fail("google_error", words.clientRefused);

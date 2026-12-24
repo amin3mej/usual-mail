@@ -175,7 +175,9 @@ export class StandIn {
       position: count,
       provider,
       // What the server stored of how it is connected, without secrets.
-      connection: provider === "gmail"
+      connection: provider === "outlook"
+        ? { kind: "outlook", clientId: "00000000-aaaa-bbbb-cccc-111111111111", tenant: "common", signIn: "microsoft" }
+        : provider === "gmail"
         ? { kind: "gmail", clientId: "stored.apps.example" }
         : { kind: "imap", imap: login(`imap.${domain}`, 993), smtp: login(`smtp.${domain}`, 465), saveSent: true },
       trust: "suggest",

@@ -151,8 +151,8 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// Whether the owner has a password and whether the server can be claimed. A server that leaves it out has no
     /// password (`OwnerInfo.none`).
     public var owner: OwnerInfo?
-    /// The kinds of mailbox this server connects (since 0.2.0): IMAP and Gmail on Node, Gmail alone on Cloudflare. Nil
-    /// from an older server, which takes both (`connects`).
+    /// The kinds of mailbox this server connects (since 0.2.0): every kind on Node, no IMAP on Cloudflare. Nil from an
+    /// older server, which takes IMAP and Gmail (`connects`).
     public var providers: [ProviderKind]?
     /// True: this server has Tasks (`MailThread.task`, the Tasks list, the `task` and `not_task` actions). Nil from an
     /// older server, which has none: the apps show Updates alone there.
@@ -162,10 +162,13 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     public var sending: SendingInfo?
     /// True: this server raises alerts for mail that matters. Nil from one before 0.4.0: the apps show nothing of them.
     public var alerts: Bool?
+    /// Whether Outlook can be connected by signing in with Microsoft here. Nil from a server that can't.
+    public var microsoftSignIn: MicrosoftSignInInfo?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
-        providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil
+        providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
+        microsoftSignIn: MicrosoftSignInInfo? = nil
     ) {
         self.name = name
         self.version = version
@@ -176,6 +179,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.tasks = tasks
         self.sending = sending
         self.alerts = alerts
+        self.microsoftSignIn = microsoftSignIn
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

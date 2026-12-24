@@ -10,13 +10,14 @@ import {
   type InboxIcon,
   type InboxPatch,
   type InboxSendingPatch,
-  type MailProvider,
+  type ProviderFactory,
   type ProviderKind,
   type TrustLevel,
 } from "@usualmail/core";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { claimsSignIn, providerCredentials, signedInToken } from "../google/credentials.ts";
 import { revokeToken } from "../google/oauth.ts";
+import { words as microsoftWords } from "../microsoft/words.ts";
 import {
   actions,
   alerts,
@@ -91,11 +92,12 @@ export function syncSince(ctx: Ctx, createdAt: number): string {
   return new Date(createdAt - ctx.firstSync.days * 24 * 60 * 60_000).toISOString();
 }
 
-/** Credentials given by hand may not say they come from a Google sign-in: only the server's own sign-in does. */
+/** Credentials given by hand may not say they come from a sign-in with Google or Microsoft: only the server's own does. */
 function refuseClaimedSignIn(provider: ProviderKind, credentials: unknown): void {
-  if (provider === "gmail" && claimsSignIn(credentials)) {
-    throw new ServiceError("invalid", "Credentials given by hand can't say they come from a Google sign-in. Sign in with Google instead (POST /v1/google/sign-ins)");
-  }
+  if (provider === "imap" || !claimsSignIn(credentials)) return;
+  throw new ServiceError("invalid", provider === "gmail"
+    ? "Credentials given by hand can't say they come from a Google sign-in. Sign in with Google instead (POST /v1/google/sign-ins)"
+    : microsoftWords.claimed);
 }
 
 /** Checks the credentials with the provider before anything is stored. Runs outside the lock. */
@@ -106,10 +108,9 @@ export async function connectInbox(ctx: Ctx, caller: Caller, input: ConnectInbox
   const factory = ctx.providers.get(data.provider);
   if (!factory) throw new ServiceError("invalid", `This server has no ${data.provider} provider installed`);
   const createdAt = ctx.now();
-  let address: string;
-  let connection: InboxConnection;
+  let verified: Verified;
   try {
-    ({ address, connection } = await verifyWith(factory(data.credentials, { since: syncSince(ctx, createdAt) })));
+    verified = await verifyWith(factory, data.credentials, syncSince(ctx, createdAt));
   } catch (error) {
     throw new ServiceError("provider_error", `The mailbox didn't accept the connection: ${errorMessage(error)}`);
   }
@@ -117,9 +118,7 @@ export async function connectInbox(ctx: Ctx, caller: Caller, input: ConnectInbox
     name: data.name,
     color: data.color,
     provider: data.provider,
-    address,
-    connection,
-    credentials: data.credentials ?? null,
+    ...verified,
     ...(data.icon !== undefined && { icon: data.icon }),
     ...(data.trust !== undefined && { trust: data.trust }),
   }, createdAt);
@@ -311,7 +310,7 @@ async function changeInbox(
 /**
  * What a change of how an inbox sends stores (docs/contract-sending.md, "Who a mail is from"). Added addresses are kept
  * once each, without the inbox's own; a Gmail inbox takes none, since Gmail puts the account's own address on mail from
- * one it hasn't confirmed.
+ * one it hasn't confirmed, nor does an Outlook inbox, where an organisation's Exchange may do the same.
  */
 function sendingFields(row: InboxRow, patch: InboxSendingPatch): Partial<InboxRow> {
   const fields: Partial<InboxRow> = {};
@@ -320,6 +319,9 @@ function sendingFields(row: InboxRow, patch: InboxSendingPatch): Partial<InboxRo
   if (patch.aliases !== undefined) {
     if (row.provider === "gmail") {
       throw new ServiceError("invalid", "Gmail inboxes take their other addresses from Gmail: add them in Gmail's settings, under Accounts, \"Send mail as\"");
+    }
+    if (row.provider === "outlook") {
+      throw new ServiceError("invalid", "Outlook inboxes send from their own address only: Microsoft doesn't say which others an account may use, and may put its own on such mail");
     }
     const seen = new Set([row.address.toLowerCase()]);
     fields.sendAliases = patch.aliases.flatMap(({ email, name }) => {
@@ -333,11 +335,25 @@ function sendingFields(row: InboxRow, patch: InboxSendingPatch): Partial<InboxRo
   return fields;
 }
 
-/** Checks credentials with the provider: the address it names, and what of them isn't secret. Then closes it. */
-export async function verifyWith(provider: MailProvider): Promise<{ address: string; connection: InboxConnection }> {
+/** What the provider said of credentials it accepted. */
+export interface Verified {
+  address: string;
+  /** What of them isn't secret. */
+  connection: InboxConnection;
+  /** What to keep: the credentials, with the newest refresh token when the provider was given one meanwhile (Outlook). */
+  credentials: unknown;
+}
+
+/** Checks credentials with their provider, opened for this alone. */
+export async function verifyWith(factory: ProviderFactory, credentials: unknown, since: string): Promise<Verified> {
+  let kept = credentials ?? null;
+  const provider = factory(credentials, {
+    since,
+    onRefreshToken: (refreshToken) => { kept = { ...(kept as object), refreshToken }; },
+  });
   try {
     const { address } = await provider.verify();
-    return { address, connection: provider.connection() };
+    return { address, connection: provider.connection(), credentials: kept };
   } finally {
     await provider.close().catch(() => undefined);
   }
@@ -354,17 +370,15 @@ async function verifiedCredentials(
 ): Promise<{ sealed: string; connection: InboxConnection }> {
   const factory = ctx.providers.get(inbox.provider);
   if (!factory) throw new ServiceError("invalid", `This server has no ${inbox.provider} provider installed`);
-  let address: string;
-  let connection: InboxConnection;
+  let verified: Verified;
   try {
-    ({ address, connection } = await verifyWith(factory(credentials, { since: syncSince(ctx, inbox.createdAt) })));
+    verified = await verifyWith(factory, credentials, syncSince(ctx, inbox.createdAt));
   } catch (error) {
     throw new ServiceError("provider_error", `The mailbox didn't accept the new credentials: ${errorMessage(error)}`);
   }
-  if (address.toLowerCase() !== inbox.address) {
-    throw new ServiceError("invalid", `These credentials are for ${address.toLowerCase()}, not ${inbox.address}`);
-  }
-  return { sealed: await ctx.host.secrets.seal(JSON.stringify(credentials ?? null), inbox.id), connection };
+  const address = verified.address.toLowerCase();
+  if (address !== inbox.address) throw new ServiceError("invalid", `These credentials are for ${address}, not ${inbox.address}`);
+  return { sealed: await ctx.host.secrets.seal(JSON.stringify(verified.credentials), inbox.id), connection: verified.connection };
 }
 
 /**

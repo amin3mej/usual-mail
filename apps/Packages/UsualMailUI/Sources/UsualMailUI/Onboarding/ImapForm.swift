@@ -76,42 +76,21 @@ struct ImapForm: View {
             server(
                 "SMTP server", prompt: "smtp.example.com", host: $model.smtpHost, port: $model.smtpPort,
                 secure: $model.smtpSecure, tls: Self.smtpTLS)
-            Button {
-                withAnimation(Motion.move) { showsMore.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.secondary)
-                        .rotationEffect(.degrees(showsMore ? 90 : 0))
-                    Text(verbatim: Self.more)
-                        .font(Theme.sans(12, weight: .medium))
-                        .foregroundStyle(Theme.ink)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .rowHover()
-            }
-            .buttonStyle(PlainControlStyle())
-            .accessibilityValue(showsMore ? "Shown" : "Hidden")
-            if showsMore {
-                VStack(alignment: .leading, spacing: 10) {
-                    StepField(label: "IMAP user name", prompt: "Same as the email address", text: $model.imapUser)
-                        .onSubmit(connect)
-                    StepField(label: "SMTP user name", prompt: "Same as the IMAP user name", text: $model.smtpUser)
-                        .onSubmit(connect)
-                    StepField(
-                        label: "SMTP password", prompt: "Same as the IMAP password", text: $model.smtpPassword,
-                        secure: true
-                    )
+            DisclosureRow(title: Self.more, isOpen: $showsMore) {
+                StepField(label: "IMAP user name", prompt: "Same as the email address", text: $model.imapUser)
                     .onSubmit(connect)
-                    VStack(alignment: .leading, spacing: 4) {
-                        StepField(label: "Sent folder", prompt: "Found by your server", text: $model.sentFolder)
-                            .onSubmit(connect)
-                        StepText(Self.sentFolderNote, size: 10, color: Theme.time)
-                    }
+                StepField(label: "SMTP user name", prompt: "Same as the IMAP user name", text: $model.smtpUser)
+                    .onSubmit(connect)
+                StepField(
+                    label: "SMTP password", prompt: "Same as the IMAP password", text: $model.smtpPassword,
+                    secure: true
+                )
+                .onSubmit(connect)
+                VStack(alignment: .leading, spacing: 4) {
+                    StepField(label: "Sent folder", prompt: "Found by your server", text: $model.sentFolder)
+                        .onSubmit(connect)
+                    StepText(Self.sentFolderNote, size: 10, color: Theme.time)
                 }
-                .transition(.blurReveal)
             }
         }
     }

@@ -45,8 +45,8 @@ no writing.
 
 - `Inbox.sending.addresses` are the addresses an inbox may send from: its own first (`source: "inbox"`), then the ones
   the mailbox knows (`mailbox`: Gmail's "Send mail as", only those confirmed there) or, on IMAP, those the person added
-  (`person`; at most 20). A draft's `from` is one of them, `invalid` otherwise. An address taken away while a draft names
-  it: sending that draft is `invalid` until it is given another.
+  (`person`; at most 20). An Outlook inbox sends from its own address alone. A draft's `from` is one of them, `invalid`
+  otherwise. An address taken away while a draft names it: sending that draft is `invalid` until it is given another.
 - **A new draft without `from`:** a reply goes out from the address the answered mail came to (the first of its To, then
   its Cc, that is one of the inbox's addresses), so an answer never comes from another company or alias; anything else
   from the inbox's own address.

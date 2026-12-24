@@ -3,6 +3,19 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## Outlook (0.4.0, server-microsoft.md, mail-outlook.md)
+
+- **One app registration for everybody** (the maintainer's to make): a public client's ID is no secret, so the project
+  could register one with Microsoft and the server use it when a person brings none. Then nobody has to make their own.
+  It should be made in a work directory and its publisher verified, or many organisations refuse it. Small in code:
+  `microsoftSignInInfo` answers `available` with it, `startMicrosoftSignIn` falls back to it.
+- **The mailbox's own list of categories,** which gives ours their colours in Outlook: needs one more permission
+  (`MailboxSettings.ReadWrite`).
+- **A work account's other addresses** to send from, and shared mailboxes.
+- **Trusting Exchange's check of who sent a mail,** for sender pictures and mail that skips Screening: needs a security
+  review of its own.
+- **Noticing mail at once** on a server with a public address (Graph's notifications) instead of asking each minute.
+
 ## Writing mail (0.4.0, apps-compose.md, server-sending.md)
 
 - **Words kept on the device while the server can't be reached.** A composer closed then opens again; quitting the app
@@ -146,10 +159,6 @@ and the notes:
   arguments exactly, not a text in its command line; saying the port is the server's own when a record marked
   `stopping` names a server that still listens.
 
-- **Tell the apps which providers a server has** (2026-11-21, from the Cloudflare design,
-  [server-cloudflare.md](server-cloudflare.md)): the planned Cloudflare server has Gmail only, but the apps would still
-  offer IMAP and fail with the server's words. `ServerInfo` could list the provider kinds the server registered, so
-  the apps hide what it can't connect. A core and contract change; accepted as it is for the first Cloudflare build.
 - **The server's own Google words still name the command on Cloudflare** (2026-11-21, step 6 of the Cloudflare host,
   [server-cloudflare-access.md](server-cloudflare-access.md)): `src/google/words.ts`'s `notAvailable` (a sign-in
   started without a client), `clientRefused` and the inbox attention words (`clientRefused`, `clientMissing`) say

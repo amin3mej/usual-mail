@@ -1,12 +1,15 @@
 # Mail providers (`mail/`)
 
-`mail/` is the package `@usualmail/mail`. It implements core's `MailProvider` for IMAP with SMTP and for
-Gmail's REST API. A provider is a plain adapter: it holds a connection and nothing else. The server owns the
-store, the cursor and every decision. Read [the contract](../contract.md) first, especially its page on
-[sync and providers](../contract-sync.md).
+`mail/` is the package `@usualmail/mail`. It implements core's `MailProvider` for IMAP with SMTP, for Gmail's REST
+API and, since 2026-12-24, for Outlook over Microsoft Graph. A provider is a plain adapter: it holds a connection and
+nothing else. The server owns the store, the cursor and every decision. Read [the contract](../contract.md) first,
+especially its page on [sync and providers](../contract-sync.md).
 
-State on 2026-11-17: both providers match the contract's fifth revision as amended the same day (categories and the
-Screening gate in place of piles): everything below is built and covered by tests that pass, except where a section
+This note is about IMAP, Gmail and what the providers share. The Outlook provider has its own:
+[mail-outlook.md](mail-outlook.md).
+
+State on 2026-11-17: IMAP's and Gmail's match the contract's fifth revision as amended the same day (categories and
+the Screening gate in place of piles): everything below is built and covered by tests that pass, except where a section
 says otherwise, and both are joined into the server (`server/src/node/parts.ts`). Nothing has touched a real
 mailbox. The Docker-backed tests first ran on 2026-11-25 (Docker answered): GreenMail's passed, Dovecot's failed, its
 logins refused; since 2026-12-03 both pass, the harness signing in to Dovecot over implicit TLS
@@ -21,16 +24,19 @@ against `FakeGmail` only.
 
 | Path | What it holds |
 |---|---|
-| `src/index.ts` | `createImapProvider`, `createGmailProvider`, `GMAIL_SMALL_MEMORY`, `providers` (both, checked against `ProviderFactory`), `sanitizeHtml`, `htmlToText`, `parseMessage`, `attachmentContent`, and the picture pass (`remotePictures`, `rewritePictures`, `canonicalPictureUrl` and their types) |
+| `src/index.ts` | `createImapProvider`, `createGmailProvider`, `createOutlookProvider`, `GMAIL_SMALL_MEMORY`, `OUTLOOK_SMALL_MEMORY`, `providers` (all three, checked against `ProviderFactory`), `sanitizeHtml`, `htmlToText`, `parseMessage`, `attachmentContent`, and the picture pass (`remotePictures`, `rewritePictures`, `canonicalPictureUrl` and their types) |
 | `src/gmail/index.ts` | `@usualmail/mail/gmail`: `createGmailProvider`, `GmailProviderOptions`, `GMAIL_SMALL_MEMORY`, `createGate`, `MessageGate`, `GmailApiError`, `GoogleTokenError`, `FetchLike`, and nothing that reaches ImapFlow, an SMTP client or `src/imap/` (for the Cloudflare host; `test/unit/gmail-entry.test.ts` walks the import graph) |
 | `src/message/pictures.ts` | `@usualmail/mail/pictures`: the picture pass alone, without the providers, for host-neutral code (the server imports it from there) |
 | `src/message/` | MIME parsing, `automated`, thread keys, HTML sanitizer, CSS filter and the CSS reader it uses (`css-tokens.ts`), the picture pass (`pictures.ts`, `picture-refs.ts`), HTML to text, composing outgoing mail |
 | `src/imap/` | Folder discovery, cursor and refs, scanning, sync, write-back, the moves it made itself (`own-moves.ts`), SMTP sending, IDLE watching, the connection |
 | `src/gmail/` | REST client with token refresh, quota and backoff, labels, cursor, sync, write-back and sending; reading messages (`messages.ts`), the full form for large messages (`full.ts`, rebuilt as MIME in `payload.ts`), attachments (`attachments.ts`, streamed by `download.ts`) |
-| `src/testing/` | `@usualmail/mail/testing`: the contract suite, `syncAll` and `applyTracked`, a fake of Gmail's API (its full form in `fake-gmail/payload.ts`), a fake of Google's sign-in (`FakeGoogle`), test message builders |
+| `src/outlook/` | `@usualmail/mail/outlook`: Microsoft 365 and Outlook.com over Microsoft Graph ([mail-outlook.md](mail-outlook.md), with its files) |
+| `src/web-api.ts` | What Gmail and Outlook share: the `fetch` and clock they are given, the gate, the backoff, a send nobody can tell went out |
+| `src/testing/` | `@usualmail/mail/testing`: the contract suite, `syncAll` and `applyTracked`, a fake of Gmail's API (its full form in `fake-gmail/payload.ts`), a fake of Google's sign-in (`FakeGoogle`), fakes of Microsoft Graph and of Microsoft's sign-in (`FakeGraph` in `fake-graph/`, `FakeMicrosoft`), test message builders |
 | `test/unit/` | MIME fixtures, sanitizer against hostile HTML (the inputs and the check shared in `hostile-html.ts`), the picture pass, headers and thread keys, cursors, label state, limits, composer; the HTML's bound (`html-depth.test.ts`) and speed tests that run each reader in a worker stopped at its limit (`linear.ts`, `linear.test.ts`) |
 | `test/imap/` | Contract, IMAP cases, sync order and connection tests against hoodiecrow in process; contract and scenarios against GreenMail and Dovecot in Docker |
 | `test/gmail/` | Contract and Gmail cases against the fake API; `fake-google.test.ts` holds the sign-in fake to Google's documentation; `large.test.ts` and `large-faults.test.ts` (helpers and the 30 MB message in `large-message.ts`) the large-message path ([mail-gmail-large.md](mail-gmail-large.md)) |
+| `test/outlook/` | Contract and Outlook cases against the fake of Microsoft Graph, with random changes from both sides ([mail-outlook.md](mail-outlook.md)) |
 
 ## Run and check
 
@@ -41,6 +47,7 @@ npm run check          # tsc, then every test (node --test)
 npm run test:unit      # no servers
 npm run test:imap      # hoodiecrow in process, plus Docker when it answers
 npm run test:gmail     # fake Gmail API
+npm run test:outlook   # fake Microsoft Graph
 ```
 
 - What each pass ran and saw, newest first: [mail-checks.md](mail-checks.md).
@@ -137,7 +144,7 @@ batch's `progress`.
   polling fallback, special-use folders with a name fallback, namespaces.
 - **Nodemailer 10.6.0** for SMTP and for composing outgoing mail (`MailComposer`), so SMTP, the Sent folder and
   Gmail get the same bytes. The `./gmail` entry reaches `MailComposer` and its helpers only, no transport.
-- **postal-mime 4.2.1** for MIME, for both providers. No dependencies, decodes charsets with `TextDecoder`, and
+- **postal-mime 4.2.1** for MIME, for all three providers. No dependencies, decodes charsets with `TextDecoder`, and
   has limits against hostile messages.
 - **sanitize-html 2.18.2** (htmlparser2 and postcss underneath) for HTML: an allow-list, no DOM needed.
   DOMPurify was not chosen: in Node it needs jsdom.

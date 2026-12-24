@@ -59,7 +59,7 @@ export function firstSyncLine(inbox: Inbox): string | undefined {
   return `${FIRST_SYNC_FETCHING.toLowerCase()} · ${firstSyncCount(inbox.firstSync)}`;
 }
 
-export const PROVIDER_WORDS: Record<ProviderKind, string> = { imap: "IMAP", gmail: "Gmail" };
+export const PROVIDER_WORDS: Record<ProviderKind, string> = { imap: "IMAP", gmail: "Gmail", outlook: "Outlook" };
 
 /** True for addresses only this machine can reach. */
 export function isLoopback(server: string): boolean {

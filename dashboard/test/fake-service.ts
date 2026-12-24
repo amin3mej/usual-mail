@@ -39,6 +39,7 @@ import {
   type GoogleSignInInfo,
   type GoogleSignInInput,
   type GoogleSignInStart,
+  type MicrosoftSignInInfo,
   type HandledItem,
   type HandledQuery,
   type Id,
@@ -557,6 +558,8 @@ export class FakeService implements MailService {
   googleInfo: GoogleSignInInfo = { available: true, redirectUri: "http://127.0.0.1:8484/v1/google/callback" };
   /** The kinds of mailbox the fake server connects (`ServerInfo.providers`); a test sets Gmail only, as on Cloudflare. */
   providerKinds: ProviderKind[] = ["imap", "gmail"];
+  /** Whether the fake server connects Outlook in the apps (`ServerInfo.microsoftSignIn`); undefined: it can't. */
+  microsoftInfo: MicrosoftSignInInfo | undefined;
   /** The Google client file a person's device gave the fake server, as it was sent, or null. */
   googleClientFile: string | null = null;
   /** Whether a device may give the fake server a client (false: as when the host's environment gives it). */
@@ -566,7 +569,7 @@ export class FakeService implements MailService {
 
   async info(): Promise<ServerInfo> {
     this.#call("info", []);
-    return { name: "usual-mail", version: "0.0.0", apiVersion: 1, googleSignIn: structuredClone(this.googleInfo), owner: this.ownerFake.info(), providers: [...this.providerKinds] };
+    return { name: "usual-mail", version: "0.0.0", apiVersion: 1, googleSignIn: structuredClone(this.googleInfo), owner: this.ownerFake.info(), providers: [...this.providerKinds], ...(this.microsoftInfo && { microsoftSignIn: this.microsoftInfo }) };
   }
 
   /** As the server does: core's set-up for the fake's sign-in info and client. */
@@ -617,6 +620,9 @@ export class FakeService implements MailService {
   }
 
   googleSignIn = notUsed("googleSignIn");
+  // Microsoft's sign-in comes back to an app, so the dashboard never starts one.
+  startMicrosoftSignIn = notUsed("startMicrosoftSignIn");
+  finishMicrosoftSignIn = notUsed("finishMicrosoftSignIn");
   home = notUsed("home");
   category = notUsed("category");
   waiting = notUsed("waiting");

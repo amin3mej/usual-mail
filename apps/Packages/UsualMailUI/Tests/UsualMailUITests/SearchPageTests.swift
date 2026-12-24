@@ -158,10 +158,26 @@ struct SearchPageTests {
         let hit = RemoteHit(
             id: "gm:1", inboxId: inbox.id, subject: "s", from: Address(email: "a@b.example"), lastMessageAt: now,
             archived: true)
-        #expect(SearchWords.remotePlace(hit) == "Archived in Gmail")
+        #expect(SearchWords.remotePlace(hit, in: .gmail) == "Archived in Gmail")
+        #expect(SearchWords.remotePlace(hit, in: .outlook) == "Archived in Outlook")
         var inInbox = hit
         inInbox.archived = false
-        #expect(SearchWords.remotePlace(inInbox) == "In Gmail")
+        #expect(SearchWords.remotePlace(inInbox, in: .gmail) == "In Gmail")
+    }
+
+    @Test func olderMailNamesTheMailboxesItIsAskedForIn() {
+        #expect(SearchWords.remoteButton([.gmail]) == "Search older mail in Gmail")
+        #expect(SearchWords.remoteButton([.outlook]) == "Search older mail in Outlook")
+        #expect(SearchWords.remoteButton([.outlook, .gmail]) == "Search older mail in Gmail and Outlook")
+        #expect(SearchWords.remoteTitle([.gmail, .outlook]) == "Older mail in Gmail and Outlook")
+        #expect(SearchWords.nothingOlder([.outlook]) == "Nothing older found in Outlook.")
+        var outlook = SampleData.bundled.inboxes[0]
+        outlook.provider = .outlook
+        func words(_ state: RemoteInboxStatus) -> String? {
+            SearchWords.remote(RemoteInboxState(inboxId: outlook.id, state: state), inbox: outlook)?.words
+        }
+        #expect(words(.needsSignIn) == "Northwind Studio needs you to sign in with Microsoft again.")
+        #expect(words(.providerError) == "Outlook didn't answer for Northwind Studio.")
     }
 
     // MARK: Keys

@@ -1,5 +1,7 @@
 /**
- * What the server needs from a mail provider. `mail/` implements it for Gmail and for IMAP with SMTP.
+ * What the server needs from a mail provider. `mail/` implements it for Gmail, for Outlook (Microsoft Graph) and for
+ * IMAP with SMTP. Where a comment names Gmail for labels beside the inbox or for refs that never change, Outlook does
+ * the same with its categories and immutable ids, unless it says otherwise (docs/contract-sync.md, "Outlook").
  * A provider is a plain adapter: it holds no state of its own beyond a connection. The server owns the
  * store, the sync loop and every decision. Sync and write-back rules are in docs/contract-sync.md.
  */
@@ -29,6 +31,20 @@ export interface GmailCredentials {
   clientId: string;
   clientSecret: string;
   refreshToken: string;
+}
+
+/**
+ * Microsoft 365 and Outlook.com. Microsoft gives a new refresh token with every refresh and the one before ages out, so
+ * the server keeps the newest (`ProviderOptions.onRefreshToken`).
+ */
+export interface OutlookCredentials {
+  /** The app registration's application (client) id. */
+  clientId: string;
+  /** Its secret; left out for a registration that is a public client. */
+  clientSecret?: string;
+  refreshToken: string;
+  /** Where its accounts sign in: `common` (the default), `organizations`, `consumers`, or one tenant's id or domain. */
+  tenant?: string;
 }
 
 /**
@@ -123,8 +139,8 @@ export interface ProviderMessage {
   sourceHash?: string;
   seen: boolean;
   /**
-   * True when the provider itself says the mailbox sent it: Gmail's SENT label, IMAP's Sent folder. Never because
-   * From names the mailbox: anyone can write that, so it grants nothing (the decision of 2026-11-18).
+   * True when the provider itself says the mailbox sent it: Gmail's SENT label, the Sent folder of IMAP and Outlook.
+   * Never because From names the mailbox: anyone can write that, so it grants nothing (the decision of 2026-11-18).
    */
   outgoing: boolean;
   placement: ProviderPlacement;
@@ -263,9 +279,15 @@ export type ProviderOp =
     task?: boolean;
     /**
      * Leave the inbox as it is and change only the labels: the server isn't moving the message, and the person may
-     * have moved it in Gmail since the last sync (the next sync reads that). Gmail only; a mailbox of folders ignores it.
+     * have moved it there since the last sync (the next sync reads that). Gmail and Outlook only; a mailbox of folders
+     * ignores it.
      */
     keepInbox?: true;
+    /**
+     * Where it goes when it leaves the inbox: the folder it was taken from before (`ProviderOpResult.from`). The archive
+     * when left out, or when that folder is gone. Outlook only.
+     */
+    folder?: string;
   }
   | { op: "trash"; ref: ProviderRef }
   /** Take a message out of the trash and put it where Usual Mail has it, as `place` would, with the same limits. */
@@ -278,12 +300,20 @@ export type ProviderOp =
     stack?: Stack;
     snoozed?: boolean;
     task?: boolean;
+    /** As in `place`: where it goes when not into the inbox. */
+    folder?: string;
   };
 
 export interface ProviderOpResult {
   ok: boolean;
   /** The message's ref after the change. IMAP moves give a message a new one. */
   ref?: ProviderRef;
+  /**
+   * The folder the message was taken from, when that was neither the inbox nor the trash nor spam: the provider's own
+   * name for it. The server keeps it and gives it back (`folder`), so mail returns to where the person had filed it. Only
+   * from a mailbox that keeps each message in one folder with labels beside it (Outlook).
+   */
+  from?: string;
   /** Why it failed. Only when `ok` is false. */
   error?: string;
   /**
@@ -404,8 +434,8 @@ export interface MailProvider {
   readonly kind: ProviderKind;
   /**
    * The parts of its credentials that aren't secret, as `Inbox.connection` shows them: servers, ports, TLS and
-   * logins for IMAP, the client id for Gmail. Never a password, secret or token. Answers at once, without the
-   * network. The server stores it when it stores the credentials.
+   * logins for IMAP, the client id for Gmail, that and the tenant for Outlook. Never a password, secret or token.
+   * Answers at once, without the network. The server stores it when it stores the credentials.
    */
   connection(): InboxConnection;
   /**
@@ -451,7 +481,7 @@ export interface MailProvider {
   fromChecks?(refs: readonly ProviderRef[]): Promise<Map<ProviderRef, FromCheck>>;
   /**
    * Optional: searches the mailbox itself, newest first, a page at a time (docs/contract-search.md), leaving out
-   * spam and trash. Read-only: it changes nothing at the provider. Gmail has it (its own search operators); IMAP
+   * spam and trash. Read-only: it changes nothing at the provider. Gmail and Outlook have it (their own search); IMAP
    * doesn't yet, and an inbox without it answers `unsupported`. Throws with a readable message when the provider
    * refuses.
    */
@@ -500,6 +530,13 @@ export interface ProviderOptions {
    * before the label is used, so a stop right after can't leave a renamed label the server doesn't know is its own.
    */
   onNotificationLabel?: (found: NotificationLabelFound) => void | Promise<void>;
+  /**
+   * Told each new refresh token the provider was given in place of the one in its credentials (Outlook: with every
+   * refresh), for the server to store instead. Awaited before the new access token is used, and it can come during
+   * `verify` too, so the server stores the newest token it was told, not the one it connected with. When it throws, the
+   * call that needed the token fails, and the provider hands the same token over again before the next one.
+   */
+  onRefreshToken?: (refreshToken: string) => void | Promise<void>;
   /**
    * When given, a provider whose own checker the server trusts says what it proved about each message's From domain
    * (`ProviderMessage.fromCheck`, `fromChecks`). The server gives it when it shows sender pictures.

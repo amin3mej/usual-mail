@@ -3,7 +3,7 @@
 `server/` is the package `@usualmail/server`. It implements core's `MailService` over a SQLite store and serves
 it as the REST routes in `core/src/api.ts`, beside the interfaces and with the mail providers listed in
 `src/node/parts.ts`. It runs on Node 22 with a SQLite file. The code that differs on Cloudflare sits behind small
-interfaces; the Cloudflare host is in `src/cloudflare/` (a Worker and one Durable Object, Gmail only; all seven build
+interfaces; the Cloudflare host is in `src/cloudflare/` (a Worker and one Durable Object, no IMAP; all seven build
 steps built and tested in local workerd, deployed once to a real account on 2026-11-23 with `npx wrangler deploy`,
 where no sign-in, sync or AI has run yet and the Deploy button is untried:
 [server-cloudflare.md](server-cloudflare.md)). It follows the contract's fifth revision of 2026-11-17, as amended the
@@ -196,7 +196,8 @@ src/sync/            the sync engine, batches (ingest, identity, rows, placement
                      progress.ts: how far a first sync has got (Inbox.firstSync); health.ts, watch.ts, status.ts:
                      when an inbox needs attention and why (Inbox.statusReason); let-in.ts: a person's own senders
                      let in without the AI (server-screening.md); batch-size.ts: a first sync's smaller first
-                     batches; sent-folder.ts: the Sent folder an IMAP sync read, kept as connection.sentFound
+                     batches; sent-folder.ts: the Sent folder an IMAP sync read, kept as connection.sentFound;
+                     folders.ts: which of a thread's messages move in Outlook, and where back to
 src/search/          search (docs/contract-search.md): terms.ts (the typed text and operators read into filters),
                      fts.ts (the FTS5 query, columns and weights), doc.ts (a thread's index entry), indexer.ts
                      (SearchIndex: kept right by version, built at a first start), local.ts (the query, ranking, cursors),
@@ -213,6 +214,7 @@ src/google/          Sign in with Google for Gmail
                      PUT /v1/google/client (checked by core; what counts as a client to replace; saved through
                      GoogleOptions.saveClient; person only; never on MailService)
   words.ts, page.ts  the person's words (the client route's refusals in clientWords); the callback's page and its headers
+src/microsoft/       Sign in with Microsoft for Outlook, whose answer the app catches (server-microsoft.md)
 src/secrets.ts       AES-GCM sealing with Web Crypto
 src/demo/seed.ts     demo mode: sample.json into the store, memory mailboxes, fake models with the sample's ids
 src/demo/pdf.ts      the sample's attachments as one-page PDFs of the sizes the sample gives
@@ -268,7 +270,7 @@ Workers' and Node's types (from the root's `npm run check:cloudflare`).
 
 ## Joining parts: `src/node/parts.ts`
 
-`src/node/parts.ts` registers mail's IMAP and Gmail providers (`@usualmail/mail`), mounts the connector
+`src/node/parts.ts` registers mail's IMAP, Gmail and Outlook providers (`@usualmail/mail`), mounts the connector
 (`@usualmail/mcp`) at `/mcp` and the dashboard (`@usualmail/dashboard`) at the root. All three are `file:`
 dependencies. `nodeParts(where)` gives the dashboard `serverWhere(config, env)` (`src/node/where.ts`, 2026-12-01): the
 public URL and who else reaches the server, for the address it offers to type into the apps; `parts` is the same with
@@ -502,6 +504,7 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   category lets nobody in.
 - **Writing and sending** (0.4.0): [server-sending.md](server-sending.md).
 - **Alerts** (0.4.0): [server-alerts.md](server-alerts.md), with what demo mode does so that one can be tried.
+- **Signing in with Microsoft** (0.4.0): [server-microsoft.md](server-microsoft.md).
 - **Which stored message new mail is** (`src/sync/identity.ts`, 2026-11-18, after the pictures' third review; on IMAP
   by its bytes too since 0.2.0): `sameMessage` finds it by ref; on IMAP also by the same bytes (`messages.source_hash`,
   the provider's `sourceHash`, partial index) or the same Message-ID and `contentFingerprint` (From, To, Cc, subject,
@@ -535,7 +538,8 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   not let in (screened, `gate_pending` while the AI may answer at once, so a one-time code is never placed under
   Screening), otherwise the AI. Then the AI summarizes unless `otp`.
 - **Gmail is label only; IMAP's inbox follows Home** (`belongsAt` in `sync/writeback.ts`, by the inbox's provider,
-  `labelsOnly`; the owner's decision of 2026-12-01). In Gmail write-back keeps each incoming message in the inbox unless
+  `labelsOnly`; the owner's decision of 2026-12-01). Outlook is as Gmail, with categories for labels, except that its
+  messages move one by one ([server-microsoft.md](server-microsoft.md)). In Gmail write-back keeps each incoming message in the inbox unless
   its thread is done or kept out (`threads.kept_out`), and only adds and takes away labels: its filed category's,
   Screening's, its stack's and `Usual Mail/Snoozed` while it waits to come back. The reverse sync goes by moves only
   (`followLabels` in `sync/placement.ts`): out of the inbox is done, unless a label came at the same moment ("Move to":

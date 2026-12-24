@@ -8,6 +8,7 @@ import type { Avatar } from "./avatars.ts";
 import type { FirstSyncProgress } from "./first-sync.ts";
 import type { InboxStatusReason } from "./inbox-health.ts";
 import type { GoogleSignInInfo } from "./google.ts";
+import type { MicrosoftSignInInfo } from "./microsoft.ts";
 import type { OwnerInfo } from "./owner.ts";
 import type { RemotePictures } from "./pictures.ts";
 import type { ScreeningPass } from "./screening.ts";
@@ -21,8 +22,11 @@ export type Id = string;
 /** ISO 8601 timestamp in UTC, for example "2026-11-16T09:30:00Z". */
 export type IsoTime = string;
 
-/** Gmail is the provider the product is built and proven for. Outlook comes when it is built. */
-export type ProviderKind = "imap" | "gmail";
+/**
+ * Gmail is the provider the product is built and proven for. `outlook` is Microsoft 365 and Outlook.com over Microsoft
+ * Graph, built against Microsoft's documentation and not tried on a real mailbox yet (docs/agents/mail-outlook.md).
+ */
+export type ProviderKind = "imap" | "gmail" | "outlook";
 
 /**
  * How much outside agents, and rules an agent made, may do alone in an inbox. Rules a person taught and the server's
@@ -173,7 +177,7 @@ export interface ServerLogin {
  * How an inbox is connected, without anything secret, so a form can show it again. Never a password, a client
  * secret or a token. New credentials replace the stored ones whole, so a client sends the secrets again with
  * whatever it shows from here. An inbox whose stored credentials no provider could describe has an empty host and
- * user (IMAP) or client id (Gmail).
+ * user (IMAP) or client id (Gmail, Outlook).
  */
 export type InboxConnection =
   | {
@@ -204,6 +208,15 @@ export type InboxConnection =
      * refresh token were given by hand.
      */
     signIn?: "google";
+  }
+  | {
+    kind: "outlook";
+    /** The Microsoft app registration (its application id) the refresh token belongs to. */
+    clientId: string;
+    /** Whose accounts sign in there: `common`, `organizations`, `consumers`, or one organisation's id or domain. */
+    tenant: string;
+    /** `microsoft` when a person connected it by signing in with Microsoft; absent when the token was given by hand. */
+    signIn?: "microsoft";
   };
 
 /**
@@ -709,9 +722,9 @@ export interface ServerInfo {
   /** Whether the owner has a password and whether the server can be claimed (docs/contract.md, "The owner's password"). */
   owner: OwnerInfo;
   /**
-   * The kinds of mailbox this server can connect. A server on Cloudflare takes Gmail only, so an interface offers
-   * IMAP only where it is listed. Since 0.2.0, and always sent since: a server that leaves it out is older, and takes
-   * both.
+   * The kinds of mailbox this server can connect. A server on Cloudflare takes no IMAP, so an interface offers it only
+   * where it is listed. Since 0.2.0, and always sent since: a server that leaves it out is older, and takes IMAP and
+   * Gmail.
    */
   providers?: ProviderKind[];
   /**
@@ -729,6 +742,11 @@ export interface ServerInfo {
    * out is older, and an app then shows no setting for them.
    */
   alerts?: boolean;
+  /**
+   * Whether Outlook can be connected by signing in with Microsoft here. Since 0.4.0; a server that leaves it out can't,
+   * and an app then doesn't offer it.
+   */
+  microsoftSignIn?: MicrosoftSignInInfo;
 }
 
 export interface Page<T> {

@@ -89,6 +89,7 @@ export function loginWords(login: ServerLogin): string {
 
 /** How a connected inbox is connected, in full. Never a secret: the server has none to show. */
 export function connectionWords(connection: InboxConnection): string {
+  if (connection.kind === "outlook") return `signed in with Microsoft (app registration ${connection.clientId})`;
   if (connection.kind === "gmail") {
     return connection.signIn === "google" ? `signed in with Google (client ${connection.clientId})` : `Google client ${connection.clientId || "not known"}`;
   }
@@ -97,14 +98,18 @@ export function connectionWords(connection: InboxConnection): string {
   return `IMAP ${loginWords(connection.imap)}, SMTP ${loginWords(connection.smtp)}${connection.saveSent ? "" : ", sent mail not saved"}${sent}${missing}`;
 }
 
+/** Where Outlook is connected and signed in again: Microsoft's sign-in comes back to an app, not to a terminal. */
+export const OUTLOOK_IN_THE_APP = "Outlook signs in with Microsoft in the Usual Mail app on your Mac or iPhone";
+
 /** What to tell a person about an IMAP inbox whose Sent folder the server can't find, or nothing. */
 export function noSentFolderWords(connection: InboxConnection | undefined, inboxName: string): string | undefined {
   if (connection?.kind !== "imap" || connection.sentFound !== null) return undefined;
   return `${inboxName}: ${NO_SENT_FOLDER_WORDS} With this command: usual-mail inbox reconnect "${inboxName}" --sent-folder NAME`;
 }
 
-/** The same in a table's few words: the IMAP server and login, or the Google client. */
+/** The same in a table's few words: the IMAP server and login, the Google client, or Microsoft's sign-in. */
 export function connectionShort(connection: InboxConnection): string {
+  if (connection.kind === "outlook") return "Microsoft sign-in";
   if (connection.kind === "gmail") return connection.signIn === "google" ? "Google sign-in" : `client ${connection.clientId || "not known"}`;
   return connection.imap.host ? `${connection.imap.host}:${connection.imap.port} as ${connection.imap.user}` : "not known";
 }

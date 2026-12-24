@@ -4,6 +4,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **Outlook has never met Microsoft** (mail, server and apps, 2026-12-24): the sign-in, the sync, writing back, sending and
+  search are built from Microsoft's documentation and tested against stand-ins made from the same pages. What is only
+  assumed is listed in [mail-outlook.md](mail-outlook.md#not-proved). Of the refusals' numbers in
+  `server/src/microsoft/words.ts`, 9002326, 9002327, 9002331 and 9002346 aren't on Microsoft's page of error codes; a
+  wrong one only changes which words a person reads. To close: an app registration, a work and a personal account, and
+  one run through signing in, a first sync, done, a category, an answer with a file, search, and signing in again.
 - **The iPhone's notification extension has never run** (apps, 2026-12-24): only a push through Apple starts one, never a
   simulated push, and the relay isn't deployed. What it does is tested in the Kit. To close: deploy the relay with the
   maintainer's APNs key, install a build that names it, and press "Send a test alert"; the banner should say "Alerts are

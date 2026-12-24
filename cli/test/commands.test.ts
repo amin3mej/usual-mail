@@ -214,11 +214,11 @@ describe("inbox", () => {
 
   test("add refuses a provider other than IMAP or Gmail, an unknown colour and an unknown trust level", async () => {
     const base = ["inbox", "add", "--name", "X", "--secrets-stdin"];
-    const outlook = await run([...base, "--provider", "outlook", "--color", "red"], { ...options, stdin: "pw" });
-    assert.equal(outlook.code, 2);
-    assert.match(outlook.stderr, /--provider takes imap or gmail, not "outlook"\./);
+    const exchange = await run([...base, "--provider", "exchange", "--color", "red"], { ...options, stdin: "pw" });
+    assert.equal(exchange.code, 2);
+    assert.match(exchange.stderr, /--provider takes imap or gmail, not "exchange"\./);
     const help = await run(["inbox", "add", "--help"], options);
-    assert.doesNotMatch(help.stdout, /outlook/i, "Outlook isn't mentioned any more");
+    assert.match(help.stdout, /Outlook or Microsoft 365: connect it in the Usual Mail app/);
     const colour = await run([...base, "--provider", "gmail", "--client-id", "x", "--color", "chartreuse"], { ...options, stdin: "a\nb" });
     assert.equal(colour.code, 2);
     assert.match(colour.stderr, /--color takes one of red, orange/);

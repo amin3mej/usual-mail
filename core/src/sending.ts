@@ -160,7 +160,8 @@ export interface InboxSendingPatch {
   signature?: string;
   /**
    * IMAP only: the other addresses this mailbox may send from, replacing those added before. A Gmail inbox takes its
-   * from Gmail's own "Send mail as" (`invalid` here), since Gmail puts the account's address on mail from any other.
+   * from Gmail's own "Send mail as", and an Outlook inbox sends from its own address alone (`invalid` for both), since
+   * those services put the account's address on mail from any other.
    */
   aliases?: Address[];
 }

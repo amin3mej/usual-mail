@@ -14,6 +14,7 @@ import { settleThreadAvatars } from "../avatars/settle.ts";
 import { takeProviderState, withTaskKnown } from "./placement.ts";
 import { labelsOnly } from "./writeback.ts";
 import { fitMessage } from "./fit.ts";
+import { doneWhenOut, movesAlone } from "./folders.ts";
 import { becameOwn, changeHeldCopy, contentFingerprint, dropHeldCopy, holdCopy, sameMessage, sentKey, takeHeldCopy } from "./identity.ts";
 import { createThread, dateOf, deleteMessage, findByRef, insertMessage, refreshThread, reviveThread } from "./rows.ts";
 import { sentFolderFound } from "./sent-folder.ts";
@@ -91,7 +92,8 @@ export async function ingest(
     // Then made to fit what the host stores (`HostLimits.storedMessageBytes`; Node: as it came), so no row is too large.
     const reported = fitMessage(original, ctx.limits.storedMessageBytes);
     const incoming = sentHere ? { ...reported, outgoing: true } : reported;
-    // What it says, as stored (IMAP; Gmail matches by ref alone): compared with stored mail of its Message-ID, and kept.
+    // What it says, as stored (IMAP and Outlook; Gmail matches by ref alone): compared with stored mail of its
+    // Message-ID, and kept.
     const fingerprint = inbox.provider === "gmail" ? null : await contentFingerprint({ ...incoming, date: dateOf(incoming, ctx.now()) });
     const known = await sameMessage(ctx, inbox, incoming, fingerprint);
     if (known?.by === "held") {
@@ -196,7 +198,10 @@ export async function ingest(
     // A copy held for it is the other half of a move whose new copy came in this batch or an earlier one: it lives
     // there now, with that copy's bytes.
     if (held) await takeProviderState(ctx, row, held, listed, { ref: held.ref, sourceHash: held.sourceHash });
-    else await deleteMessage(ctx, row);
+    else {
+      await deleteMessage(ctx, row);
+      if (movesAlone(inbox.provider) && row.placement.inInbox) await doneWhenOut(ctx, row.threadId);
+    }
     refresh.add(row.threadId);
   }
 
@@ -204,13 +209,14 @@ export async function ingest(
   if (listed !== null && !imported && !batch.more) {
     // The reset listing is complete: what it didn't include is gone from the mailbox. Not what a person opened from a
     // search of the mailbox: a listing covers the first sync's window, which never held it.
-    const gone = await ctx.db.select({ id: messages.id, threadId: messages.threadId }).from(messages).where(and(
+    const gone = await ctx.db.select({ id: messages.id, threadId: messages.threadId, placement: messages.placement }).from(messages).where(and(
       eq(messages.inboxId, inbox.id),
       or(isNull(messages.listed), and(ne(messages.listed, listed), ne(messages.listed, IMPORTED))),
     ));
     for (const row of gone) {
       await touch(row.threadId);
       await deleteMessage(ctx, row);
+      if (movesAlone(inbox.provider) && row.placement.inInbox) await doneWhenOut(ctx, row.threadId);
       refresh.add(row.threadId);
     }
     listingDone = true;

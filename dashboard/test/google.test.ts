@@ -87,6 +87,35 @@ describe("Sign in with Google", () => {
   });
 });
 
+describe("Outlook, which signs in with Microsoft in the apps", () => {
+  test("the connect page has no form for it and says where it is connected, only where the server can", async () => {
+    const app = setup();
+    assert.doesNotMatch(textOf((await app.page("/inboxes/new")).body), /Outlook/);
+    app.fake.providerKinds = ["imap", "gmail", "outlook"];
+    app.fake.microsoftInfo = { available: false };
+    const { body } = await app.page("/inboxes/new");
+    assert.match(textOf(body), /Outlook or Microsoft 365\? The Usual Mail app on your Mac or iPhone connects it: you sign in with Microsoft there\./);
+    assert.equal(body.match(/class="chip-all"/g)?.length, 2, "a tab for each kind with a form");
+    // Asked for by hand, the first kind with a form takes its place.
+    assert.equal((await app.page("/inboxes/new?provider=outlook")).status, 200);
+  });
+
+  test("an Outlook inbox's page says how it is connected and where to sign in again, without a form for it", async () => {
+    const app = setup();
+    const inbox = app.fake.inboxes[0]!;
+    inbox.provider = "outlook";
+    inbox.connection = { kind: "outlook", clientId: "00000000-aaaa-bbbb-cccc-111111111111", tenant: "common", signIn: "microsoft" };
+    inbox.status = "needs_attention";
+    inbox.statusReason = "needs_sign_in";
+    const { body } = await app.page("/inboxes/inb_northwind");
+    const text = textOf(body);
+    assert.match(text, /Signed in with Microsoft, through the app registration 00000000-aaaa-bbbb-cccc-111111111111/);
+    assert.match(text, /Sign in with Microsoft again in the Usual Mail app, under Settings, Accounts\. The inbox keeps its rules and history\./);
+    assert.doesNotMatch(body, /\/inboxes\/inb_northwind\/(reconnect|google)"/);
+    assert.match(textOf((await app.page("/inboxes")).body), /· Outlook/);
+  });
+});
+
 describe("The Google client's guided set-up", () => {
   const CLIENT = JSON.stringify({
     web: {

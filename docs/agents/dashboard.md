@@ -261,7 +261,10 @@ shows each address in a monospace box (its scheme quieter) with a Copy button:
 - Steps that can't be undone say what happens first: removing an inbox has its own page; deleting a rule,
   dismissing a suggestion and removing a device open a short explanation (a `details` element) first.
 - Times are shown in UTC, and every page says so in its footer.
-- Outlook isn't a provider kind; only IMAP and Gmail are named or offered.
+- **Outlook** (0.4.0) is connected and signed in again in the apps only: Microsoft sends a sign-in back to an address a
+  browser page can't catch. Where the server offers it (`microsoftSignIn` in `/v1/info`), connecting an inbox says so
+  (`OUTLOOK_IN_THE_APP`); an Outlook inbox has its facts and every other setting, and no form for new details
+  (`OUTLOOK_AGAIN` says to use the app).
 
 ### Safety
 

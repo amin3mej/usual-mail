@@ -74,6 +74,13 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Outlook and Microsoft 365** (2026-12-24, for 0.4.0; [the contract](../contract-sync.md#outlook),
+  [mail-outlook.md](mail-outlook.md), [server-microsoft.md](server-microsoft.md),
+  [apps-onboarding.md](apps-onboarding.md#outlook-or-microsoft-365-2026-12-24)): a third kind of mailbox over Microsoft
+  Graph, sorted as Gmail is, with categories as its labels, on Node and Cloudflare. A person signs in with Microsoft in the
+  Mac or iPhone app, which needs no address and no secret; each server needs its own free app registration
+  ([microsoft-setup.md](../microsoft-setup.md); migration 0032). **Built from Microsoft's documentation and never run
+  against Microsoft.**
 - **Alerts for mail that matters** (2026-12-24, for 0.4.0; [the contract](../contract-alerts.md),
   [server-alerts.md](server-alerts.md), [relay.md](relay.md), [apps-alerts.md](apps-alerts.md)): people and codes by
   default, new senders, chosen senders and quiet hours per inbox, decided by the server once per message (migration 0031).
@@ -212,7 +219,7 @@ the guided Google set-up of 2026-11-21):**
   phone widths.
 - **The server on Cloudflare** (2026-11-21, [server-cloudflare.md](server-cloudflare.md)): `server/src/cloudflare/`, a
   front Worker and one SQLite-backed Durable Object holding the whole `MailServer`, deployed from the repository's
-  root (`package.json`, `wrangler.jsonc`; `npm ci`, `npx wrangler deploy`). Gmail only; the same migrations; timers in
+  root (`package.json`, `wrangler.jsonc`; `npm ci`, `npx wrangler deploy`). Gmail and Outlook; the same migrations; timers in
   memory with the alarm as backstop; smaller memory limits, a stored message at most 1.9 MB, search's catch-up in the
   background ([server-cloudflare-limits.md](server-cloudflare-limits.md)); pictures and site icons over
   DNS-over-HTTPS; the owner's code read in Data Studio, the address from each request's own host, the Google client
@@ -437,10 +444,10 @@ write-backs, the owner's code and the pairing limit all passed; its findings wer
 
 ## Not started
 
-On Cloudflare: any mailbox but Gmail, a backup or export, a warning before the object's 10 GB fill, and moving a
+On Cloudflare: IMAP mailboxes, a backup or export, a warning before the object's 10 GB fill, and moving a
 server between hosts (the host itself is built: "Implemented today"). Also a hosted service (Google's verification and security assessment first), binding a
-Google sign-in to the browser (question 66), waking agents when mail arrives, sign-in for chat apps (OAuth), Outlook, push
-notifications, Gmail's push (Pub/Sub), signing in with an AI provider instead of a key, the AI jobs planned after
+Google sign-in to the browser (question 66), waking agents when mail arrives, sign-in for chat apps (OAuth),
+Gmail's push (Pub/Sub), signing in with an AI provider instead of a key, the AI jobs planned after
 categorize and summarize (extracting fields, drafting replies), an iPad layout.
 
 ## History
@@ -592,8 +599,9 @@ render.yaml             a Render Blueprint (Dockerfile build, starter plan, 5 GB
 package.json, wrangler.jsonc   deploy the server to Cloudflare (`npm ci`, `npx wrangler deploy`) and test it in workerd
 LICENSE      the GNU AGPL-3.0 (every package.json says AGPL-3.0-only); THIRD_PARTY_NOTICES.md: what comes from others
 CONTRIBUTING.md, CLA.md   how to contribute, and the contributor agreement (a draft without a legal review)
-docs/        contract.md (the entry point), contract-ai.md, contract-sync.md, self-hosting.md, deploy.md (a VPS,
-             Coolify, Render, Railway), deploy-cloud-vms.md (Azure and AWS), google-setup.md and google-setup-agent.md (for people running a server), and
+docs/        contract.md (the entry point) and its pages (contract-*.md), self-hosting.md, deploy.md (a VPS, Coolify,
+             Render, Railway), deploy-cloud-vms.md (Azure and AWS), google-setup.md, google-setup-agent.md and
+             microsoft-setup.md (for people running a server), and
              agents/ (this knowledge base; the deploy files' reasons in decisions-deploy.md)
 ```
 

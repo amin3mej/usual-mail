@@ -8,9 +8,9 @@ the `usual-mail` command from a copy of the repository, sections 4–8 hold for 
 **Usual Mail is early.** Everything below is built; what has run outside this project's own tests: the Docker image
 on Macs; the Cloudflare server, in daily use with several Gmail inboxes on the maintainer's own account since
 2026-11-25, with Google sign-in and the AI through Vercel's AI Gateway. Not yet with a real key: OpenRouter, OpenAI and
-Anthropic. Not yet with a real mail provider: IMAP (it passes the tests against Dovecot and GreenMail in Docker; what held it
-back from real mail was fixed in 0.2.0). Expect
-rough edges, and keep your mailbox's own app at hand.
+Anthropic. Not yet with a real mail provider: IMAP (it passes the tests against Dovecot and GreenMail in Docker; what
+held it back from real mail was fixed in 0.2.0), and Outlook, new in 0.4.0 (it passes the tests against a stand-in made
+from Microsoft's documentation). Expect rough edges, and keep your mailbox's own app at hand.
 
 ## 1. What you need first
 
@@ -154,8 +154,8 @@ inbox → Gmail**, which since 0.2.0 shows the same set-up and takes the file), 
 mailbox. `usual-mail google` reports whether sign-in is available. A client in Testing asks each inbox to sign in
 again every seven days; [Leaving Testing](google-setup.md#leaving-testing) ends that.
 
-You can skip this and connect Gmail with a client id, secret and refresh token you made yourself, or connect any
-other mailbox over IMAP.
+You can skip this and connect Gmail with a client id, secret and refresh token you made yourself, connect
+[Outlook](#outlook-and-microsoft-365), or any other mailbox over IMAP.
 
 ## 5. Pair the Mac app
 
@@ -211,8 +211,8 @@ or that it listens on this computer only (the default; see [Who can reach it](#3
 Right after pairing, the app asks **How much old mail?**: the last 7 days (recommended) or the last 30 days of the
 mail already there, brought in when an inbox is connected, and every bit of it sorted and summed up with your AI key.
 Then it shows **Connect your mail**: **Gmail**, where you press **Sign in with Google** (and **Add another Gmail** for
-more, then **Continue**), or, where the server takes it, **Another mailbox (IMAP)** with the details your provider
-gives other mail apps. Or run:
+more, then **Continue**), [**Outlook or Microsoft 365**](#outlook-and-microsoft-365), or, where the server takes it,
+**Another mailbox (IMAP)** with the details your provider gives other mail apps. Or run:
 
 ```
 usual-mail inbox add --provider gmail
@@ -244,6 +244,14 @@ reached at 127.0.0.1, is reached without STARTTLS: use its TLS port (usually 993
 far run against test servers only, not a real provider's.
 `usual-mail inbox list` shows each inbox and how its first sync goes: it says "connecting" until the first sync is
 done, which can take a few minutes for a busy mailbox.
+
+### Outlook and Microsoft 365
+
+Since 0.4.0, in the Mac or iPhone app: **Outlook or Microsoft 365** when you add a mailbox, then **Sign in with
+Microsoft**. Your server needs an app registration at Microsoft for it, which you make once: free, without a secret, and
+no address on the internet needed. [Microsoft set-up](microsoft-setup.md) has the steps, and what to do when an
+organisation's administrator has to allow it. The command and the dashboard show these inboxes but can't sign in with
+Microsoft. It hasn't been tried with a real Microsoft account yet.
 
 ## 7. Your AI key
 
@@ -298,7 +306,7 @@ anywhere, over HTTPS, at its Cloudflare address.
 **In daily use.** The maintainer's own server has run on Cloudflare since 2026-11-25 with several Gmail inboxes,
 signing in with Google at a custom domain, with the AI through Vercel's AI Gateway, and updated in place with each
 release. The set-up script below is how a new one starts; the Deploy button hasn't been tried
-([what hasn't been tried](#what-hasnt-been-tried-on-cloudflare)). It connects **Gmail only**.
+([what hasn't been tried](#what-hasnt-been-tried-on-cloudflare)). It connects **Gmail and Outlook**, no IMAP mailbox.
 
 ### What you need for Cloudflare
 
@@ -443,7 +451,7 @@ redirect address is public.
 
 ### How it differs on Cloudflare
 
-- **Gmail only.** The command and the dashboard still offer IMAP inboxes; the server refuses them.
+- **Gmail and Outlook, no IMAP.** The command still offers IMAP inboxes; the server refuses them.
 - **Large messages.** The server keeps each message's text, formatted (HTML) version and headers within 1.9 MB
   together (a row of its storage holds at most 8 MB). Over that, overlong headers are cut first, then the formatted
   version is left out and the text kept, ending "[This message is too large to keep here in full, so its formatted
@@ -523,5 +531,5 @@ Cloudflare yet:
 
 An installer, starting the server when the computer starts (Node), public iPhone distribution (the project provides
 internal TestFlight builds; the Mac app is a notarized download since 0.2.0), Gmail's push notifications (the server
-checks every minute instead), and Outlook. On Cloudflare: any mailbox but Gmail, a backup or export, a warning before
-the storage fills, and moving a server between hosts.
+checks every minute instead). On Cloudflare: IMAP mailboxes, a backup or export, a warning before the storage fills, and
+moving a server between hosts.

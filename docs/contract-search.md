@@ -135,8 +135,8 @@ a `Page<Thread>` too.
 ## Older mail in the mailbox
 
 The server holds what the first sync's window took and everything since; older mail exists only in the mailbox. A
-person may ask for it explicitly ("Search older mail in Gmail"); a client shows it as its own section after the local
-results and never searches it as a person types.
+person may ask for it explicitly ("Search older mail in Gmail", "in Outlook"); a client shows it as its own section
+after the local results and never searches it as a person types. Gmail and, since 0.4.0, Outlook can be searched.
 
 - **`GET /v1/search/remote`** (person only) sends the same query to each inbox's mailbox (one or several with
   `inboxIds`, else every inbox), translated into the provider's own query language, and answers `RemoteSearchResult`:
@@ -156,11 +156,16 @@ results and never searches it as a person types.
   kind filter naming `conversation` or `unknown` sends no category (they have no label); never drafts or chats. Gmail
   matches whole words, so a word's start typed locally ("rech") finds less there.
 
+- **Outlook's translation** (Microsoft Graph's `$search`; [mail-outlook.md](agents/mail-outlook.md)): words, phrases,
+  sender, recipients, subject, files and days go to Microsoft; the exact time, unread, the categories, Screening and
+  archived are judged from each message it returns, so a page may take several requests. Microsoft gives at most 1,000
+  results for one search.
+
 **Opening one:** `POST /v1/search/remote/:id/open` (person only) brings that conversation into the store from the
 mailbox, every message of it, and answers its `ThreadDetail`, so the normal mail page shows it. **It is idempotent:**
 a conversation already held is answered as it is, a second call answers the same thread. An unknown id, or one the
 mailbox no longer has, is `not_found`; a paused inbox `conflict`; a mailbox that refuses `provider_error` with its
-words (Sign in with Google again, for a refused sign-in).
+words (Sign in with Google or Microsoft again, for a refused sign-in).
 
 - **Placed as the mailbox has it**, as the first sync places mail: archived there (under no filed label, no stack, not
   Screening) is **done** here, so by the existing rule the AI doesn't process it and it shows only in search; under a
@@ -190,8 +195,8 @@ a remote search page is one `threads.list` (10 units) and one `threads.get` in t
 units for 10, at most 630 when three provider pages are read; opening is one `threads.get` in the minimal form (20) and
 each message whole (60), 140 units for a conversation of two.
 
-**Privacy:** the search text and filters are sent to the person's own mailbox provider (their Google account), only
-when the person asks for older mail; never to the AI service, and nothing of a local search leaves the server.
+**Privacy:** the search text and filters are sent to the person's own mailbox provider (their Google or Microsoft
+account), only when the person asks for older mail; never to the AI service, and nothing of a local search leaves the server.
 
 **Not built:** IMAP's search (an IMAP inbox answers `unsupported`); searching inside attachments; searching by meaning.
 

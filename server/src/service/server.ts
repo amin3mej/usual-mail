@@ -54,6 +54,10 @@ import {
   type MailAlert,
   type MailEvent,
   type MailService,
+  type MicrosoftSignIn,
+  type MicrosoftSignInFinish,
+  type MicrosoftSignInInput,
+  type MicrosoftSignInStart,
   type Owner,
   type OwnerClaimInput,
   type OwnerClaimStart,
@@ -111,6 +115,8 @@ import { clientKey, type ClientKey } from "../client-address.ts";
 import type { CallbackPage } from "../google/store.ts";
 import { upgradeStore } from "../db/upgrade.ts";
 import type { Host, ServedPicture, WebPicture } from "../host.ts";
+import type { MicrosoftOptions } from "../microsoft/oauth.ts";
+import * as microsoft from "../microsoft/sign-in.ts";
 import type { ProviderRegistry } from "../providers.ts";
 import { SyncEngine } from "../sync/engine.ts";
 import { askSearch } from "../search/ask.ts";
@@ -146,6 +152,8 @@ export interface MailServerOptions extends ServiceOptions {
   models: AiModelAccess;
   /** Google sign-in for Gmail: the host's Google client and the server's own address. Absent: not available. */
   google?: GoogleOptions;
+  /** How Microsoft's sign-in for Outlook is reached, for tests and development; Microsoft itself otherwise. */
+  microsoft?: MicrosoftOptions;
   /** Which of the AI's own filings are asked again, once per store (`ASK_AGAIN` unless set; tests name others). */
   askAgain?: AskAgain;
   /** Sender pictures: the Public Suffix List (the shipped one unless set) and, for tests, the queue's limits. */
@@ -199,6 +207,7 @@ export class MailServer implements MailService {
   static async create(host: Host, options: MailServerOptions): Promise<MailServer> {
     const ctx = new Ctx(host, options.providers, options.models, options);
     ctx.google = options.google ?? null;
+    ctx.microsoft = options.microsoft ?? {};
     ctx.browserAgentAccess = options.browserAgent ?? {};
     ctx.relayFetch = options.relayFetch ?? null;
     const engine = new SyncEngine(ctx);
@@ -331,6 +340,7 @@ export class MailServer implements MailService {
 
   async info(): Promise<ServerInfo> {
     const ctx = this.#ctx;
+    const microsoftSignIn = await microsoft.microsoftSignInInfo(ctx);
     return {
       name: "usual-mail",
       version: ctx.options.version,
@@ -341,6 +351,7 @@ export class MailServer implements MailService {
       tasks: true,
       sending: { maxFilesBytes: ctx.limits.draftFileBytes },
       alerts: true,
+      ...(microsoftSignIn && { microsoftSignIn }),
     };
   }
 
@@ -389,6 +400,16 @@ export class MailServer implements MailService {
   /** Person only: gives the server its Google client (`PUT /v1/google/client`). Served here, not a `MailService` method. */
   setGoogleClient(caller: Caller, input: GoogleClientInput): Promise<GoogleClientSaved> {
     return googleClient.setGoogleClient(this.#ctx, caller, input);
+  }
+
+  // --- Sign-in with Microsoft ----------------------------------------------------------------------------
+
+  startMicrosoftSignIn(caller: Caller, input: MicrosoftSignInInput): Promise<MicrosoftSignInStart> {
+    return microsoft.startMicrosoftSignIn(this.#ctx, caller, input);
+  }
+
+  finishMicrosoftSignIn(caller: Caller, id: Id, input: MicrosoftSignInFinish): Promise<MicrosoftSignIn> {
+    return microsoft.finishMicrosoftSignIn(this.#ctx, caller, id, input);
   }
 
   // --- Views ---------------------------------------------------------------------------------------------

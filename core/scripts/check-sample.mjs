@@ -16,7 +16,7 @@ const CATEGORIES = ["conversation", "newsletter", "invoice", "receipt", "notific
 // 2026-11-19, replacing that of 2026-11-18).
 const HOME_CATEGORIES = ["conversation", "unknown"];
 const SOURCES = ["ai", "rule", "agent", "person", "mailbox"];
-const PROVIDERS = ["imap", "gmail"];
+const PROVIDERS = ["imap", "gmail", "outlook"];
 const STACKS = ["reply_later", "set_aside"];
 const TRUST = ["suggest", "act_with_undo", "act_silently"];
 const ICONS = ["person", "building", "briefcase", "house", "shop", "globe"];
@@ -117,6 +117,10 @@ const checkConnection = (connection, provider, where) => {
     sameKeys(connection, "signIn" in connection ? ["kind", "clientId", "signIn"] : ["kind", "clientId"], where);
     need(typeof connection.clientId === "string" && connection.clientId.length > 0, `${where}.clientId`);
     if ("signIn" in connection) oneOf(connection.signIn, ["google"], `${where}.signIn`);
+  } else if (connection?.kind === "outlook") {
+    sameKeys(connection, "signIn" in connection ? ["kind", "clientId", "tenant", "signIn"] : ["kind", "clientId", "tenant"], where);
+    for (const key of ["clientId", "tenant"]) need(typeof connection[key] === "string" && connection[key].length > 0, `${where}.${key}`);
+    if ("signIn" in connection) oneOf(connection.signIn, ["microsoft"], `${where}.signIn`);
   }
 };
 

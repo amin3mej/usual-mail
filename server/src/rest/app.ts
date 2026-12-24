@@ -19,6 +19,8 @@ import {
   type DraftInput,
   type ErrorCode,
   type GoogleSignInInput,
+  type MicrosoftSignInFinish,
+  type MicrosoftSignInInput,
   type BriefInput,
   type HandledQuery,
   type InboxPatch,
@@ -153,6 +155,9 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     googleSetup: async ({ c, caller }) => c.json(await server.googleSetup(caller)),
     // The body is the client file as Google downloads it, kept as it is: read as text, never logged or answered.
     setGoogleClient: async ({ c, caller }) => c.json(await server.setGoogleClient(caller, { file: await c.req.text(), ...replaceQuery(c) })),
+    startMicrosoftSignIn: async ({ c, caller }) => c.json(await server.startMicrosoftSignIn(caller, await body<MicrosoftSignInInput>(c))),
+    finishMicrosoftSignIn: async ({ c, caller }) =>
+      c.json(await server.finishMicrosoftSignIn(caller, c.req.param("id")!, await body<MicrosoftSignInFinish>(c))),
 
     home: async ({ c, caller }) => c.json(await server.home(caller, listQuery(c))),
     category: async ({ c, caller }) => c.json(await server.category(caller, categories(c.req.param("category")!), listQuery(c))),

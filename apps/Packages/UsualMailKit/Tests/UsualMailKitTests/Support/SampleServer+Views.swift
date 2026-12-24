@@ -192,6 +192,7 @@ extension SampleServer {
             return .imap(
                 imap: imap, smtp: smtp, saveSent: saveSent, sentFolder: credentials["sentFolder"]?.stringValue)
         case .gmail: return credentials["clientId"]?.stringValue.map { .gmail(clientId: $0) }
+        case .outlook: return nil  // Connected by signing in with Microsoft alone.
         case .unknown: return nil
         }
     }

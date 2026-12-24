@@ -83,7 +83,7 @@ applies only to inboxes connected after it is set.
    Not changeable: the rows can't be picked, with "Your server is set to bring in the last {n} days, and that can't be
    changed from here." Not read: "Your server didn't say how much old mail it brings in. Continue to use its own
    setting." and Continue moves on without saving. The AI's own `historyDays` is gone from the contract.
-5. **Connect your Gmail** (`GmailStep`), on a server that connects only Gmail; where it takes IMAP too, **Connect your
+5. **Connect your Gmail** (`GmailStep`), on a server that connects only Gmail; where it takes others too, **Connect your
    mail**, with "Gmail" and "Another mailbox (IMAP)" as choice rows (below). On the Gmail row: the body,
    `GoogleSignInStep`, the two notes on Google's warning and the weekly sign-in. Once
    an inbox exists: a row per inbox the step connects (`Onboarding.connectedInboxes`: the Gmail ones, and the IMAP
@@ -289,6 +289,47 @@ The coordinator's second apps order for the onboarding release (0.2.0), on the s
 - **Seen on screen: nothing.** Laid out offscreen in the app's fonts (`ConnectStepTests`): the key step with three
   services and the server's words is 460 × 615 and whole at 1512 × 950, 512 high with its middle scrolling in 311 at
   820 × 560; the IMAP form's card 440 × 606 and whole, then 512 with the fields scrolling in 215 and Connect in view.
+
+## Outlook or Microsoft 365 (2026-12-24)
+
+The third kind of mailbox (0.4.0), on [the contract's sign-in with Microsoft](../contract-sync.md#connecting-outlook-by-signing-in-with-microsoft);
+the server's side is [server-microsoft.md](server-microsoft.md).
+
+- **Where it is offered:** wherever a mailbox is connected (`MailboxChoice`: Gmail, Outlook or Microsoft 365, Another
+  mailbox), when `/v1/info` has `microsoftSignIn`. The carousel's connected inboxes and the add sheet take any kind.
+- **`MicrosoftSignInStep`** (`Onboarding/ConnectOutlook.swift`; the model is `MicrosoftSignInFlow` in the Kit) opens
+  Microsoft's page in the system's sign-in window (`WebAuthenticationSession`, which gives the address it ends at to this
+  app alone), hands that address to the server and shows how it ended. No token, code or password passes through the
+  app's own code but that one address. Closing the window goes back without a word; the same step signs an inbox in
+  again (`inboxId`).
+- **The first time, the server has no app registration** (`available: false`): `MicrosoftRegistrationForm` shows three
+  numbered steps, with the field for the ID in the second and the redirect address to copy in the third, once the ID is
+  typed. "Only for one organisation?" opens a field for its directory. The server keeps the registration once a mailbox
+  is connected with it, so the next one shows the button at once; "Use another app registration…" brings the form back.
+  Once the ID is complete the form scrolls to the third step, and on the iPhone the keyboard goes: it covered the step
+  that had just got its address, beside a button already dark, and signing in without that address registered ends at an
+  error on Microsoft's page.
+- **A refusal** shows the server's words in red with "Try again", which opens Microsoft's page again with the same
+  registration; "Change the app registration…" leads back to the form when the person had just typed one. With an
+  administrator's link also "Copy the link for an administrator" and what will happen in their browser.
+- **`SignInAgainStep`** is Google's step or Microsoft's by the inbox's provider, used by the sync warning, Settings ›
+  Accounts and search. An IMAP inbox still goes to the dashboard.
+- **Shared pieces** made for it: `NumberedStep`, `CopyValueRow` (`GoogleClientPaths.swift`) and `DisclosureRow`
+  (`OnboardingPieces.swift`), which the Google steps and the IMAP form use too. A step's "Open" tells VoiceOver whose
+  page it is (`NumberedStep.place`).
+- **The sheet on the iPhone** is as tall as the screen wherever there is a kind to choose (`AddMailboxSheet.detents`):
+  at half of it, the title, Done and most of a form were cut off. Its page is the grouped grey and its content starts at
+  the top, so the title stays where it is as the kind changes.
+- **The fields** (`StepInput`) have the choice rows' thin line, since they are white on a sheet that is white, and say
+  their label to VoiceOver: on the iPhone a field with a prompt of its own said only the prompt.
+- **Tried on 2026-12-24** with a demo server and a stand-in for Microsoft (its fake from `@usualmail/mail/testing` behind
+  a small web page), in the iPhone Simulator: closing the system's question, "Cancel" and an administrator's refusal on
+  the page, "Try again", connecting, the mail and its PDF in Home, Reply later (the category in the mailbox), Archive (the
+  message in Outlook's Archive) and Undo (back in the Inbox), a reply (in Sent Items and in its conversation), older mail
+  found through the server's API, signing in again as the wrong account and as the right one, and a second mailbox with
+  one button. On the Mac the sheet was looked at in a large and a small window; the sign-in got as far as macOS's own
+  question ("Wants to Use … to Sign In"), which only a person can answer. Nothing was tried against Microsoft.
+- **Words** (for the owner's review; none approved) are the static strings of `ConnectOutlook.swift` and `Onboarding`.
 
 ## The Google client's guided set-up (2026-11-21)
 

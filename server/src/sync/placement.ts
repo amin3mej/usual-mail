@@ -5,15 +5,16 @@
 // flag is read and unread. Runs under `ctx.lock`.
 
 import { FILED_CATEGORIES, type FiledCategory, type ProviderKind, type ProviderPlacement, type SyncBatch } from "@usualmail/core";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { inboxes, messages, threads, type MessageRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { serverTimeZone } from "../ai/payment-dates.ts";
 import { categoryCorrection, recordCorrections, taskCorrection } from "../service/corrections.ts";
 import { servedTask } from "../service/tasks.ts";
 import { retireUndo } from "../service/records.ts";
-import { BY_MAILBOX, inInboxCategory, NO_COME_BACK, sameIn, waiting, type Group, type ThreadState } from "../service/state.ts";
+import { BY_MAILBOX, doneState, inInboxCategory, NO_COME_BACK, sameIn, waiting, type Group, type ThreadState } from "../service/state.ts";
 import { getThread, saveThreadState, threadState } from "../service/store.ts";
+import { anyInInbox, leaveOthersOut, movesAlone, relocated } from "./folders.ts";
 import { belongsAt, labelsOnly } from "./writeback.ts";
 import { forgetFoundCode } from "../codes/recent.ts";
 
@@ -84,6 +85,8 @@ export async function takeProviderState(
   // Moved out of the trash or spam at the provider: nothing is left in the trash any more. Only a move: one the server
   // is still to trash (a trash held while the inbox was paused) keeps its mark.
   if (existing.leftInTrash && out(existing.placement) && !reported.placement.trashed) patch.leftInTrash = false;
+  // Moved by the person since the server moved it: where it is now is their filing (sync/folders.ts).
+  if ((existing.returns || existing.folder !== null) && relocated(existing.placement, reported.placement)) Object.assign(patch, { returns: false, folder: null });
   // Kept as the provider last reported it, so the next report compares with that.
   if (JSON.stringify(existing.placement) !== JSON.stringify(reported.placement)) patch.placement = reported.placement;
   if (Object.keys(patch).length === 0) return false;
@@ -121,6 +124,9 @@ async function movedAtProvider(
   const now = ctx.now();
   const inbox = await ctx.db.select({ provider: inboxes.provider }).from(inboxes).where(eq(inboxes.id, row.inboxId)).get();
   const provider: ProviderKind = inbox?.provider ?? "imap";
+  // Where messages move one by one (Outlook), a thread leaves the inbox with the last of its mail there.
+  const alone = movesAlone(provider);
+  const othersThere = alone && await anyInInbox(ctx, threadId);
   let next: ThreadState = { ...state };
   if (out(after)) {
     // Trashed there: trashed here once every incoming message is.
@@ -135,6 +141,7 @@ async function movedAtProvider(
       // d6ba865: write-back untrashed it).
       await ctx.db.update(messages).set({ leftInTrash: true }).where(eq(messages.id, messageId));
     }
+    if (alone && !next.trashed && !out(before) && before.inInbox && !othersThere) next = doneState(next);
   } else if (out(before) && !state.trashed && labelsOnly(provider)) {
     // Out of the trash (or spam) in Gmail while its thread isn't trashed: the thread is already where it shows, so
     // only landing in the inbox moves it, back from done and into the inbox (the review of d6ba865: restoring an old
@@ -150,11 +157,14 @@ async function movedAtProvider(
     let was: Placed = before;
     if (out(before)) {
       next.trashed = false;
+      // Only this one was taken out there; the thread's other mail stays in the trash.
+      if (alone) await leaveInTrash(ctx, threadId, messageId);
       const belongs = belongsAt({ ...state, task: servedTask(state.taskAi ?? null, state.taskChoice ?? null) }, now, provider, serverTimeZone(ctx.host.timeZone));
       was = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: belongs.stack ?? null, snoozed: belongs.snoozed, ...(labelsOnly(provider) && { task: Boolean(belongs.task) }) };
     }
-    next = followProvider(next, state, was, after, now, provider);
+    next = followProvider(next, state, was, after, now, provider, othersThere);
   }
+  if (alone && (state.done || state.keptOut) && !next.done && !next.keptOut) await leaveOthersOut(ctx, threadId);
   const changed = (["category", "screened", "done", "stack", "comeBack", "trashed", "task"] as Group[]).filter((group) => !sameIn([group], state, next));
   if (changed.length === 0 && Boolean(next.keptOut) === Boolean(state.keptOut)) return;
   // A label changed in the mailbox that overrides the AI's category or task: the corrections log, by the mailbox.
@@ -167,16 +177,24 @@ async function movedAtProvider(
   if (changed.length) await retireUndo(ctx, [threadId], changed);
 }
 
+/** Leaves a thread's other mail that is in the trash there. */
+async function leaveInTrash(ctx: Ctx, threadId: string, messageId: string): Promise<void> {
+  await ctx.db.update(messages).set({ leftInTrash: true }).where(and(
+    eq(messages.threadId, threadId), eq(messages.outgoing, false), ne(messages.id, messageId), sql`json_extract(${messages.placement}, '$.trashed') = 1`,
+  ));
+}
+
 type Placed = Pick<ProviderPlacement, "inInbox" | "category" | "screened" | "stack" | "snoozed" | "task">;
 
 /**
  * Where a thread is once the provider's own app moved one of its messages from `was` to `after` (not trashed).
  * `current` is the thread as the server had it. A category the mailbox changes is decided by the mailbox; deciding
  * it lets nobody in, and changing the Screening label lets nobody in or out either. In Gmail only a move out of the
- * inbox or into it changes done (`followLabels`); IMAP's folders say more.
+ * inbox or into it changes done (`followLabels`); IMAP's folders say more. `othersThere`: more of the thread's mail is
+ * still in the inbox, and messages move one by one (Outlook), so the thread stays when this one leaves.
  */
 export function followProvider(
-  next: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement, now: number, provider: ProviderKind,
+  next: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement, now: number, provider: ProviderKind, othersThere = false,
 ): ThreadState {
   // A mailbox that can't keep stacks says nothing about them; the server keeps the stack itself.
   const reportedWas = stackOf(was);
@@ -186,7 +204,7 @@ export function followProvider(
   const stackRemoved = stackNow === null && stackWas !== null;
   const decided = (result: ThreadState, category: ThreadState["category"]): ThreadState =>
     ({ ...result, category, ...BY_MAILBOX, ...(category === "otp" && { summary: null }) });
-  if (labelsOnly(provider)) return followLabels(next, current, was, after, now, { stackAdded, stackRemoved, stackNow, decided });
+  if (labelsOnly(provider)) return followLabels(next, current, was, after, now, { stackAdded, stackRemoved, stackNow, decided }, othersThere);
 
   if (after.inInbox && !was.inInbox) {
     // Moved into the inbox there: in Home, so a conversation, not screened, not done, off its stack and no longer
@@ -233,6 +251,7 @@ export function followProvider(
 function followLabels(
   next: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement, now: number,
   stack: { stackAdded: boolean; stackRemoved: boolean; stackNow: ThreadState["stack"] | undefined; decided: (result: ThreadState, category: ThreadState["category"]) => ThreadState },
+  othersThere: boolean,
 ): ThreadState {
   let result = { ...next };
   if (isFiled(after.category) && after.category !== current.category) result = stack.decided(result, after.category);
@@ -250,7 +269,7 @@ function followLabels(
     || (isFiled(after.category) && after.category !== was.category) || (was.task !== undefined && Boolean(after.task) && !was.task);
   if (after.inInbox && !was.inInbox) {
     result = { ...result, done: false, keptOut: false };
-  } else if (was.inInbox && !after.inInbox) {
+  } else if (was.inInbox && !after.inInbox && !othersThere) {
     // Moved to a label there: filed, kept out. Archived there: done here.
     result = filedThere ? { ...result, done: false, keptOut: true } : { ...result, done: true, stack: null, ...NO_COME_BACK, keptOut: false };
   } else if (!after.inInbox && current.done && filedThere) {

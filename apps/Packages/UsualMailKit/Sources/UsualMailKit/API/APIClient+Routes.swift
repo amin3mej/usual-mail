@@ -118,6 +118,20 @@ extension APIClient {
         return try await send(put)
     }
 
+    // MARK: Signing in with Microsoft
+
+    /// `POST /v1/microsoft/sign-ins`: starts connecting an Outlook inbox, or reconnecting one in place. Person only.
+    public func startMicrosoftSignIn(_ input: MicrosoftSignInInput) async throws -> MicrosoftSignInStart {
+        try await send(request(.post, "/v1/microsoft/sign-ins", body: input))
+    }
+
+    /// `POST /v1/microsoft/sign-ins/:id/finish`: hands over the address Microsoft's page ended at, as it came, and says
+    /// how the sign-in went.
+    public func finishMicrosoftSignIn(id: String, callback: String) async throws -> MicrosoftSignIn {
+        try await send(
+            request(.post, "/v1/microsoft/sign-ins/\(Self.segment(id))/finish", body: ["callback": callback]))
+    }
+
     // MARK: Views
 
     /// `GET /v1/home`: conversation and uncategorized threads that are let in, not done, on no stack and not waiting.

@@ -5,8 +5,8 @@ to Home, and gives the rest of your mail a place of its own.
 
 ![Usual Mail's Home, showing conversations and their summaries with sample mail](docs/images/home.jpg)
 
-- **Your inboxes together.** Connect Gmail, or any mailbox with IMAP and SMTP, switch between them or see them all at
-  once. Your server keeps a synced copy of each; the mailbox stays the main copy.
+- **Your inboxes together.** Connect Gmail, Outlook and Microsoft 365, or any mailbox with IMAP and SMTP, switch between
+  them or see them all at once. Your server keeps a synced copy of each; the mailbox stays the main copy.
 - **The important things in view.** Home holds your conversations. Newsletters go to Feed, receipts and invoices
   have their own list, and Updates lists deliveries, bookings and alerts as they arrive. Tasks keeps what your mail
   asks you to do, by when it's due, with a check to mark it done.
@@ -14,9 +14,9 @@ to Home, and gives the rest of your mail a place of its own.
   Anthropic) to sort mail and write a line about each message. One-time codes are never summarized.
 - **Choose who gets through.** First mail from new senders waits in Screening for you to let them in or block them.
 - **Make room for later.** Pin a conversation, set it aside for a reply, or snooze it. Search your synced mail and,
-  when you choose, older mail in Gmail too.
-- **Keep control.** You host the server and bring your own AI key; your own agent can connect too. In Gmail, sorting
-  only adds labels: mail leaves your inbox only when you mark it done.
+  when you choose, older mail in Gmail and Outlook too.
+- **Keep control.** You host the server and bring your own AI key; your own agent can connect too. In Gmail and Outlook,
+  sorting only adds labels: mail leaves your inbox only when you mark it done.
 
 | Home | Feed | Screening |
 |---|---|---|
@@ -45,7 +45,7 @@ docker compose up -d --no-build --wait
 
 **For your phone too**, the server needs an address your phone reaches:
 
-- **On Cloudflare** (Workers Paid; Gmail only): one script from a checkout of this repository deploys it and prints
+- **On Cloudflare** (Workers Paid; Gmail and Outlook): one script from a checkout of this repository deploys it and prints
   your set-up link. [On Cloudflare](docs/self-hosting.md#on-cloudflare)
 - **On a computer at home, with Tailscale**: the Docker server above, reached from your phone over your own tailnet
   with https. [With Tailscale](docs/deploy.md#with-tailscale)

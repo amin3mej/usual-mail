@@ -4,7 +4,7 @@ import UsualMailKit
 
 /// How an inbox sends, opened from its row in Settings' Accounts tab: the name people see, the signature under every
 /// mail from it, and its other addresses, typed for IMAP and only listed for Gmail, which keeps its own ("Send mail
-/// as"). Save keeps what changed and closes; Cancel or Esc leaves everything as it was.
+/// as"); an Outlook inbox sends from its own address alone. Save keeps what changed and closes; Cancel or Esc leaves everything as it was.
 struct SendingSheet: View {
     let inbox: Inbox
     let done: () -> Void
@@ -140,7 +140,10 @@ struct SendingSheet: View {
                     .foregroundStyle(Theme.ink)
                     .textSelection(.enabled)
             }
-            SettingsView.note(SendingWords.gmailAddresses(some: !form.mailboxAddresses.isEmpty))
+            SettingsView.note(
+                inbox.provider == .outlook
+                    ? SendingWords.outlookAddresses
+                    : SendingWords.gmailAddresses(some: !form.mailboxAddresses.isEmpty))
         }
     }
 
@@ -156,6 +159,8 @@ enum SendingWords {
     static let link = "Name, signature and addresses…"
 
     static let imapAddresses = "Only addresses your mail provider lets this mailbox send from."
+
+    static let outlookAddresses = "None. Usual Mail sends from an Outlook mailbox's own address only."
 
     static func gmailAddresses(some: Bool) -> String {
         let source = "Gmail's settings, under Accounts, “Send mail as”."

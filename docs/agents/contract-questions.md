@@ -82,7 +82,8 @@ of 2026-11-17. The main changes were:
   are archived. Moving one back into the inbox there puts it in Now.
 - A sender is screened until let in, and the ways of letting in are listed. Sorting a thread out of Screening lets
   its sender in for later mail.
-- A person may change an inbox's credentials; removing an inbox is described. `ProviderKind` lost `outlook`.
+- A person may change an inbox's credentials; removing an inbox is described. `ProviderKind` lost `outlook` (back since
+  0.4.0).
 - `GET /v1/me`; `Retry-After` on `rate_limited`; the owner's code file, and a new owner code whenever no person's
   device remains; agents' tokens only through pairing; the connector takes agents' tokens only; mounted
   interfaces get the full URL.

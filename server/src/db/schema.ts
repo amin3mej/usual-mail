@@ -24,6 +24,7 @@ import type {
   InboxConnection,
   InboxIcon,
   InboxStatusReason,
+  MicrosoftClient,
   FromCheck,
   InboxAlerts,
   Need,
@@ -397,6 +398,13 @@ export const messages = sqliteTable("messages", {
    * the provider reports it out of the trash.
    */
   leftInTrash: bool("left_in_trash").notNull().default(false),
+  /**
+   * The server took it out of the inbox (done or trashed here), so it goes back there with its thread. Only in a mailbox
+   * whose messages move one by one (Outlook, sync/folders.ts): the rest of a thread's mail stays in the folder it is in.
+   */
+  returns: bool("returns").notNull().default(false),
+  /** The folder outside the inbox the server took it from, by the provider's own name: where it goes when it leaves again. */
+  folder: text("folder"),
   /** The provider's seen flag, as last read or written. */
   seen: bool("seen").notNull(),
   /**
@@ -783,6 +791,8 @@ export const serverState = sqliteTable("server_state", {
    * store. True on a store migrated to 0028, so the first start settles once. Cleared after settling.
    */
   tasksUnsettled: bool("tasks_unsettled").notNull().default(true),
+  /** The Microsoft app registration a mailbox was last connected with, among those given with a sign-in; no secret. */
+  microsoftClient: json<Required<MicrosoftClient>>("microsoft_client"),
 });
 
 /**

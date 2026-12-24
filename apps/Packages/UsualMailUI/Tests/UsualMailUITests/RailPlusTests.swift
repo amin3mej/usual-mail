@@ -41,6 +41,28 @@ struct RailPlusTests {
         #expect(MailboxChoice.title(.gmail) == "Gmail" && MailboxChoice.title(.imap) == "Another mailbox (IMAP)")
     }
 
+    @Test func itOffersOutlookWhereTheServerSignsInWithMicrosoft() {
+        func info(_ providers: [ProviderKind]?, microsoft: Bool?) -> ServerInfo {
+            ServerInfo(
+                name: "usual-mail", version: "0.4.0", apiVersion: 1, providers: providers,
+                microsoftSignIn: microsoft.map(MicrosoftSignInInfo.init(available:)))
+        }
+        // With or without an app registration: the step helps to make one.
+        #expect(MailboxChoice.offered(info([.gmail, .imap, .outlook], microsoft: false)) == [.gmail, .outlook, .imap])
+        #expect(MailboxChoice.offered(info([.gmail, .imap, .outlook], microsoft: true)) == [.gmail, .outlook, .imap])
+        // On Cloudflare, without IMAP: a mailbox to choose all the same.
+        let cloudflare = info([.gmail, .outlook], microsoft: true)
+        #expect(MailboxChoice.offered(cloudflare) == [.gmail, .outlook])
+        #expect(AddMailboxSheet.title(cloudflare) == "Add a mailbox")
+        // Its sheet on the iPhone: all of the screen for a choice and its form, half of it first for Gmail alone.
+        #expect(AddMailboxSheet.detents(cloudflare) == [.large])
+        #expect(AddMailboxSheet.detents(info([.gmail], microsoft: nil)) == [.medium, .large])
+        // A server before 0.4.0 says nothing of Microsoft.
+        #expect(MailboxChoice.offered(info(nil, microsoft: nil)) == [.gmail, .imap])
+        #expect(MailboxChoice.title(.outlook) == "Outlook or Microsoft 365")
+        #expect([MailboxKind.gmail, .outlook, .imap].map(\.provider) == [.gmail, .outlook, .imap])
+    }
+
     @Test func thePickedCircleForEveryInboxHasADot() {
         // Hugeicons' free set: the plain small circle, and its RadioButtonIcon, a circle with a dot.
         #expect(Rail.allInboxesIcon(picked: false) == .allInboxes)
@@ -55,12 +77,12 @@ struct RailPlusTests {
     @Test func itOpensTheSharedStepForANewInboxAtOnceWhereGmailIsAllItOffers() {
         // The same step as Settings' "Add a Gmail account…": no inbox to reconnect, Google's page opened as soon as it
         // can.
-        let step = AddMailboxSheet.step(offersImap: false)
+        let step = AddMailboxSheet.step(alone: true)
         #expect(step.inboxId == nil)
         #expect(step.startsAtOnce)
         #expect(step.title == "Sign in with Google")
         // Where another mailbox is offered too, Google's page waits for its button: the person may have come for IMAP.
-        #expect(!AddMailboxSheet.step(offersImap: true).startsAtOnce)
+        #expect(!AddMailboxSheet.step(alone: false).startsAtOnce)
     }
 
     @Test func aNewInboxShowsTheIconTheServerGaveIt() {

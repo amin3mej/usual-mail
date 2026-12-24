@@ -3,25 +3,24 @@ import UsualMailDesign
 import UsualMailKit
 
 /// Settings' Accounts tab, in three sections: Inboxes, each with its icon (`InboxIconPicker`), name, address and how it
-/// stands, how it sends (`SendingSheet`), for Gmail signing in with Google again, and for IMAP whether the server found
-/// its Sent folder, then "Add a
-/// Gmail account…", or "Add a mailbox…" where the server takes IMAP too (`AddMailboxSheet`; on the iPhone the one way
-/// to add one, as its switcher's menu has none); Server, its address and its password (`ServerPassword`); and
-/// disconnecting from it, in red, alone at the foot. Opened from the notice on an inbox that
-/// stopped syncing (`SyncNotice`), it scrolls to that Gmail inbox and signs it in with Google again at once.
+/// stands, how it sends (`SendingSheet`), for Gmail and Outlook signing in again (`SignInAgainStep`), and for IMAP
+/// whether the server found its Sent folder, then "Add a Gmail account…", or "Add a mailbox…" where the server takes
+/// others too (`AddMailboxSheet`; on the iPhone the one way to add one, as its switcher's menu has none); Server, its
+/// address and its password (`ServerPassword`); and disconnecting from it, in red, alone at the foot. Opened from the
+/// notice on an inbox that stopped syncing (`SyncNotice`), it scrolls to that inbox and signs it in again at once.
 struct AccountsTab: View {
     let session: AppSession
     @Environment(MailStore.self) private var store
     @Environment(\.windowSize) private var window
     @State private var confirming = false
     @State private var addingMailbox = false
-    /// The Gmail inbox being signed in with Google again.
+    /// The inbox being signed in again.
     @State private var signingIn: String?
 
     /// Told once the tab took the sign-in it opened for, so the window drops its request.
     private let started: @MainActor () -> Void
 
-    /// `signingIn`: the Gmail inbox to sign in with Google again as the tab opens (`Navigation.accountsSignIn`);
+    /// `signingIn`: the inbox to sign in again as the tab opens (`Navigation.accountsSignIn`);
     /// `started`, once it is in the tab's own state (`Navigation.accountsSignInStarted`).
     init(session: AppSession, signingIn: String? = nil, started: @escaping @MainActor () -> Void = {}) {
         self.session = session
@@ -82,8 +81,11 @@ struct AccountsTab: View {
             AddMailboxSheet { addingMailbox = false }
                 .environment(store)
                 .environment(\.windowSize, window)
-                // On the iPhone half the screen first, as the switcher's sheet was.
-                .presentationDetents([.medium, .large])
+                .presentationDetents(AddMailboxSheet.detents(store.serverInfo))
+                #if os(iOS)
+                    // The forms' white fields need a page that isn't white.
+                    .presentationBackground(Color(uiColor: .systemGroupedBackground))
+                #endif
         }
         .confirmationDialog("Disconnect from this server?", isPresented: $confirming) {
             Button("Disconnect", role: .destructive) { Task { await session.disconnect() } }
@@ -94,11 +96,10 @@ struct AccountsTab: View {
 }
 
 /// One inbox in Settings: its icon, which changes it (`InboxIconPicker`), name and address, how it stands, why a new
-/// icon wasn't kept, how it sends (its name, signature and addresses, in a sheet), for a Gmail inbox, signing in with
-/// Google again (each week while the server's Google client
-/// is in Testing, and whenever it needs attention), and for an IMAP inbox whose Sent folder the server found none of,
-/// core's words on it and where to name it: the inbox's connection details on the dashboard, as the app doesn't change
-/// an inbox's credentials.
+/// icon wasn't kept, how it sends (its name, signature and addresses, in a sheet), for a Gmail or Outlook inbox, signing
+/// in again (each week while the server's Google client is in Testing, and whenever it needs attention), and for an IMAP
+/// inbox whose Sent folder the server found none of, core's words on it and where to name it: the inbox's connection
+/// details on the dashboard, as the app doesn't change an inbox's credentials.
 private struct InboxRow: View {
     let inbox: Inbox
     @Binding var signingIn: String?
@@ -161,12 +162,13 @@ private struct InboxRow: View {
                             #endif
                     }
             }
-            // Any Gmail inbox: one connected by hand moves to the server's Google client when signed in again.
-            if inbox.provider == .gmail {
+            if SignInAgainStep.signsIn(inbox) {
                 if signingIn == inbox.id {
-                    GoogleSignInStep(inboxId: inbox.id, title: "Sign in with Google again", startsAtOnce: true)
+                    SignInAgainStep(inboxId: inbox.id, provider: inbox.provider)
                 } else {
-                    SettingsView.link("Sign in with Google again…", size: SettingsType.note) { signingIn = inbox.id }
+                    SettingsView.link("\(SignInAgainStep.title(inbox.provider))…", size: SettingsType.note) {
+                        signingIn = inbox.id
+                    }
                 }
             }
         }

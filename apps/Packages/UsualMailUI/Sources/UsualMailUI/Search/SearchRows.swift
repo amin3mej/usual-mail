@@ -98,11 +98,12 @@ struct SearchPersonRow: View {
     }
 }
 
-/// An older mail in the mailbox, on the same line as a thread found: who, how many messages, where it is in Gmail, the
-/// subject and Gmail's own preview, an attachment mark, the date. A click brings it in and opens it; while it comes, a
+/// An older mail in the mailbox, on the same line as a thread found: who, how many messages, where it is ("In Gmail"),
+/// the subject and the mailbox's own preview, an attachment mark, the date. A click brings it in and opens it; while it comes, a
 /// spinner; if it can't, why, under it.
 struct RemoteHitRow: View {
     let hit: RemoteHit
+    let provider: ProviderKind?
     let dates: MailDate
     let selected: Bool
     let opening: Bool
@@ -121,7 +122,7 @@ struct RemoteHitRow: View {
                         name: name.isEmpty ? hit.from.email : name,
                         count: hit.messageCount > 1 ? "\(hit.messageCount)" : nil, strong: false)
                 } label: {
-                    Text(verbatim: SearchWords.remotePlace(hit))
+                    Text(verbatim: SearchWords.remotePlace(hit, in: provider))
                         .font(Theme.sans(10))
                         .foregroundStyle(Theme.time)
                         .fixedSize()
@@ -143,7 +144,7 @@ struct RemoteHitRow: View {
             .buttonStyle(PlainControlStyle())
             .disabled(opening)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(name), \(SearchWords.remotePlace(hit)). \(subject)")
+            .accessibilityLabel("\(name), \(SearchWords.remotePlace(hit, in: provider)). \(subject)")
             .accessibilityAddTraits(selected ? .isSelected : [])
             if let problem {
                 Text(verbatim: problem)

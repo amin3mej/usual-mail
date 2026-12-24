@@ -5,6 +5,11 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
 
 ## What is implemented
 
+- **Signing in with Microsoft** (0.4.0; [apps-onboarding.md](apps-onboarding.md#outlook-or-microsoft-365-2026-12-24)):
+  `Models/MicrosoftSignIn.swift` (core's shapes; a failure this app doesn't know is kept) and
+  `Store/MicrosoftSignInFlow.swift` (what the screen shows: checking, no registration, ready, signing in, finishing,
+  connected, failed; the window that opens Microsoft's page is given to it, so tests use a stand-in).
+  `ProviderKind.outlook`, `Connection.outlook`.
 - **Alerts** (0.4.0; [apps-alerts.md](apps-alerts.md)): the module `UsualMailAlerts` (what an alert says, opening a sealed
   one, the iPhone's key and ticket), `Models/Alerts.swift`, `Alerts/PhonePush.swift`, `Store/MailStore+Alerts.swift` (the
   chosen senders, alerts missed while cut off, which shown ones have nothing left to tell) and `Store/AlertsForm.swift`.

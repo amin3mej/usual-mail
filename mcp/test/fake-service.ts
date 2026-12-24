@@ -61,6 +61,10 @@ import {
   type GoogleSignIn,
   type GoogleSignInInput,
   type GoogleSignInStart,
+  type MicrosoftSignIn,
+  type MicrosoftSignInFinish,
+  type MicrosoftSignInInput,
+  type MicrosoftSignInStart,
 } from "@usualmail/core";
 import { NOW, newestFirst, page, sample, type Call } from "./fake-data.ts";
 
@@ -173,6 +177,19 @@ export class FakeMailService implements MailService {
     this.enter("googleSignIn", caller, []);
     this.personOnly(caller, "ask about a Google sign-in");
     throw new Error("The connector never asks about a Google sign-in");
+  }
+
+  // Nor a sign-in with Microsoft.
+  async startMicrosoftSignIn(caller: Caller, _input: MicrosoftSignInInput): Promise<MicrosoftSignInStart> {
+    this.enter("startMicrosoftSignIn", caller, []);
+    this.personOnly(caller, "sign in with Microsoft");
+    throw new Error("The connector never starts a Microsoft sign-in");
+  }
+
+  async finishMicrosoftSignIn(caller: Caller, _id: Id, _input: MicrosoftSignInFinish): Promise<MicrosoftSignIn> {
+    this.enter("finishMicrosoftSignIn", caller, []);
+    this.personOnly(caller, "finish a Microsoft sign-in");
+    throw new Error("The connector never finishes a Microsoft sign-in");
   }
 
   async googleSetup(caller: Caller): Promise<GoogleSetup> {

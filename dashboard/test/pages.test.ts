@@ -431,9 +431,13 @@ describe("an inbox's connection and trust (contract revisions 3 and 4)", () => {
     assert.match(textOf((await app.page("/")).body), /Connect an inbox Gmail\./);
     app.fake.providerKinds = ["imap", "gmail"];
     assert.match(textOf((await app.page("/")).body), /Connect an inbox Gmail, or any mailbox with IMAP and SMTP\./);
+    app.fake.providerKinds = ["imap", "gmail", "outlook"];
+    assert.match(textOf((await app.page("/")).body), /Connect an inbox Gmail, Outlook, or any mailbox with IMAP and SMTP\./);
+    app.fake.providerKinds = ["gmail", "outlook"];
+    assert.match(textOf((await app.page("/")).body), /Connect an inbox Gmail or Outlook\./);
   });
 
-  test("Outlook is not a provider: only IMAP and Gmail are offered", async () => {
+  test("a server that connects no Outlook names only IMAP and Gmail", async () => {
     const app = setup();
     assert.match(textOf((await app.page("/inboxes/new")).body), /IMAP and SMTP Gmail/);
     assert.equal((await app.page("/inboxes/new?provider=outlook")).body.includes('name="imapHost"'), true, "anything else is IMAP");

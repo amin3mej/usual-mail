@@ -118,11 +118,49 @@ struct StepInput: View {
             }
         }
         .labelsHidden()
+        // On the iPhone a field with a prompt of its own says only that prompt otherwise.
+        .accessibilityLabel(label)
         .textFieldStyle(.plain)
         .font(Theme.sans(12))
         .padding(.horizontal, 12)
         .frame(height: 32)
         .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        // On a sheet, which is white, the line is all that shows where to type.
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline) }
+    }
+}
+
+/// What few people need, behind its title: a press shows it below, another hides it.
+struct DisclosureRow<Content: View>: View {
+    let title: String
+    @Binding var isOpen: Bool
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(Motion.move) { isOpen.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Theme.secondary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    Text(verbatim: title)
+                        .font(Theme.sans(12, weight: .medium))
+                        .foregroundStyle(Theme.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .rowHover()
+            }
+            .buttonStyle(PlainControlStyle())
+            .accessibilityValue(isOpen ? "Shown" : "Hidden")
+            if isOpen {
+                VStack(alignment: .leading, spacing: 10) { content }
+                    .transition(.blurReveal)
+            }
+        }
     }
 }
 

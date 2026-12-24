@@ -5,13 +5,14 @@
  */
 import type { GmailCredentials } from "@usualmail/core";
 import { backoffMs, type Clock, type Gate, type QuotaBucket } from "./limits.ts";
+import { neverConnected, SendUnsure, type FetchLike } from "../web-api.ts";
+
+export { SendUnsure, type FetchLike } from "../web-api.ts";
 
 export const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
 /** Where bytes are uploaded (a mail with files): the same paths under it. */
 export const GMAIL_UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
 export const TOKEN_URL = "https://oauth2.googleapis.com/token";
-
-export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 /**
  * Google refused the token itself: the refresh token (revoked, expired, the password changed: `token_refused`) or
@@ -115,22 +116,6 @@ export interface RequestOptions {
   once?: boolean;
   /** Quota units this call costs. */
   cost: number;
-}
-
-/** A send Gmail may have taken although no good answer came: trying again could send the mail twice. */
-export class SendUnsure extends Error {
-  constructor(why: string) {
-    super(`${why}, so this mail may have gone out. Check the Sent folder before sending it again.`);
-    this.name = "SendUnsure";
-  }
-}
-
-/** Errors of a connection that was never made, by the code Node's fetch gives: nothing was sent. */
-const NEVER_CONNECTED = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
-
-function neverConnected(error: unknown): boolean {
-  const cause = (error as { cause?: { code?: unknown } } | null)?.cause?.code ?? (error as { code?: unknown } | null)?.code;
-  return typeof cause === "string" && NEVER_CONNECTED.has(cause);
 }
 
 /** An upload takes as long as the connection needs: five minutes at least. */

@@ -38,10 +38,14 @@ public enum InboxConnection: Codable, Hashable, Sendable {
     /// The Google OAuth client its refresh token belongs to. `signIn` is `google` when a person connected it by
     /// signing in with Google through the server's own client; absent when the client and token were given by hand.
     case gmail(clientId: String, signIn: String? = nil)
+    /// The Microsoft app registration its refresh token belongs to, and whose accounts sign in there (`common`,
+    /// `organizations`, `consumers`, or one organisation's). `signIn` is `microsoft` when a person signed in; absent
+    /// when the token was given by hand.
+    case outlook(clientId: String, tenant: String, signIn: String? = nil)
     case unknown(kind: String, payload: JSONValue)
 
     private enum Key: String, CodingKey {
-        case kind, imap, smtp, saveSent, sentFolder, sentFound, clientId, signIn
+        case kind, imap, smtp, saveSent, sentFolder, sentFound, clientId, tenant, signIn
     }
 
     /// The `kind` in the JSON, which is the inbox's provider.
@@ -49,6 +53,7 @@ public enum InboxConnection: Codable, Hashable, Sendable {
         switch self {
         case .imap: "imap"
         case .gmail: "gmail"
+        case .outlook: "outlook"
         case .unknown(let kind, _): kind
         }
     }
@@ -93,6 +98,11 @@ public enum InboxConnection: Codable, Hashable, Sendable {
             self = .gmail(
                 clientId: try container.decode(String.self, forKey: .clientId),
                 signIn: try container.decodeIfPresent(String.self, forKey: .signIn))
+        case "outlook":
+            self = .outlook(
+                clientId: try container.decode(String.self, forKey: .clientId),
+                tenant: try container.decode(String.self, forKey: .tenant),
+                signIn: try container.decodeIfPresent(String.self, forKey: .signIn))
         default: self = .unknown(kind: kind, payload: try JSONValue(from: decoder))
         }
     }
@@ -117,6 +127,10 @@ public enum InboxConnection: Codable, Hashable, Sendable {
             }
         case .gmail(let clientId, let signIn):
             try container.encode(clientId, forKey: .clientId)
+            try container.encodeIfPresent(signIn, forKey: .signIn)
+        case .outlook(let clientId, let tenant, let signIn):
+            try container.encode(clientId, forKey: .clientId)
+            try container.encode(tenant, forKey: .tenant)
             try container.encodeIfPresent(signIn, forKey: .signIn)
         case .unknown: break
         }

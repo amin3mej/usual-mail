@@ -7,6 +7,7 @@ import {
   FILED_CATEGORIES,
   REMOTE_SEARCH_MAX,
   ServiceError,
+  SIGN_IN_REFUSED,
   type Caller,
   type FiledCategory,
   type Id,
@@ -186,9 +187,9 @@ export function providerQuery(parsed: Parsed): ProviderSearchQuery {
   };
 }
 
-/** How an inbox's refusal reads: the sign-in Google refused, or the provider's words. */
+/** How an inbox's refusal reads: the sign-in Google or Microsoft refused, or the provider's words. */
 function refused(inbox: InboxRow, error: unknown, clientFix?: string): RemoteInboxState {
-  const signIn = error instanceof Error && error.name === "GoogleTokenError";
+  const signIn = error instanceof Error && (error.name === "GoogleTokenError" || error.name === SIGN_IN_REFUSED);
   const message = signIn ? attentionWords(inbox, error, clientFix) : errorMessage(error);
   return { inboxId: inbox.id, state: signIn ? "needs_sign_in" : "provider_error", message };
 }

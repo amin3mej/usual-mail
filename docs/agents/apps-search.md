@@ -40,7 +40,8 @@ The Mac app's search page, over the server's search ([contract-search.md](../con
 - **Chips** (`SearchChips.swift`): a toggle for each category plus Screening and Archived (`done`); the server's
   understood filters show as removable chips.
 - **Older mail** (`SearchRemote.swift`): "Search older mail in Gmail" after the local results, never while typing; IMAP
-  inboxes and any that answer `unsupported` are left out. Each inbox's state shows: paused; sign in again (a sheet with
+  inboxes and any that answer `unsupported` are left out. Since 0.4.0 Outlook too: the button and the words name the
+  mailboxes searched ("in Outlook", "in Gmail and Outlook"; `SearchWords.hosts`), a hit its own. Each inbox's state shows: paused; sign in again (a sheet with
   the shared Google step, `SignInAgainSheet`, as `Shell/AddGmail.swift`; while the server has no Google client it
   shows the guided set-up of [apps-onboarding.md](apps-onboarding.md)); or the provider's error with Try again. Opening a hit brings the
   conversation in and shows the mail page; a done one offers "Move to Inbox".

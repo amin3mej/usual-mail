@@ -1,9 +1,10 @@
 /**
  * @usualmail/mail: the mail providers behind core's MailProvider interface.
  */
-import type { ProviderFactory } from "@usualmail/core";
+import type { ProviderFactory, ProviderKind } from "@usualmail/core";
 import { createGmailProvider } from "./gmail/provider.ts";
 import { createImapProvider } from "./imap/provider.ts";
+import { createOutlookProvider } from "./outlook/provider.ts";
 
 export {
   createGate,
@@ -16,6 +17,13 @@ export {
   type MessageGate,
 } from "./gmail/index.ts";
 export { createImapProvider, type ImapProviderOptions } from "./imap/provider.ts";
+export {
+  createOutlookProvider,
+  MicrosoftTokenError,
+  OUTLOOK_SMALL_MEMORY,
+  type OutlookProviderOptions,
+  type TokenRefusal,
+} from "./outlook/index.ts";
 export { sanitizeHtml } from "./message/sanitize.ts";
 export {
   canonicalPictureUrl,
@@ -38,8 +46,9 @@ export {
 } from "./message/auth-results.ts";
 export { DEFAULT_NAMES, keywordFor } from "./names.ts";
 
-/** Both factories, checked against core's ProviderFactory. */
+/** Every factory, checked against core's ProviderFactory. */
 export const providers = {
   imap: createImapProvider,
   gmail: createGmailProvider,
-} satisfies Record<"imap" | "gmail", ProviderFactory>;
+  outlook: createOutlookProvider,
+} satisfies Record<ProviderKind, ProviderFactory>;

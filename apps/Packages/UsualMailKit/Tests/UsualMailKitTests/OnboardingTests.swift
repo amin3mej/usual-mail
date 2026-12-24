@@ -169,7 +169,7 @@ struct OnboardingStepTests {
         // Updates is named and sorted as mail arrives since 2026-12-05.
         #expect(Onboarding.slides[3].line == "Deliveries, bookings and alerts, newest first, as they arrive.")
         #expect(Onboarding.slides[5].line == "Invoices and what you paid for, out of the way and easy to find.")
-        #expect(Onboarding.slides[8].line == "Everything as Gmail has it, newest first, one press away.")
+        #expect(Onboarding.slides[8].line == "Everything as your mailbox has it, newest first, one press away.")
         // A server without Tasks has no Tasks tab, so no slide about it.
         #expect(Onboarding.slides(tasks: true) == Onboarding.slides)
         #expect(Onboarding.slides(tasks: false) == Onboarding.slides.filter { $0.title != "Tasks." })
@@ -252,11 +252,9 @@ struct OnboardingStepTests {
     @Test func theConnectStepListsTheKindsItConnects() {
         let inboxes = SampleData.bundled.inboxes
         // Gmail alone where it offers only Gmail; the IMAP ones too where it offers IMAP.
-        #expect(Onboarding.connectedInboxes(inboxes, imap: false).map(\.id) == ["inb_northwind"])
-        #expect(
-            Set(Onboarding.connectedInboxes(inboxes, imap: true).map(\.id))
-                == Set(inboxes.filter { $0.provider == .gmail || $0.provider == .imap }.map(\.id)))
-        #expect(Onboarding.connectedInboxes(inboxes, imap: true).count == 3)
+        #expect(Onboarding.connectedInboxes(inboxes, offering: [.gmail]).map(\.id) == ["inb_northwind"])
+        #expect(Onboarding.connectedInboxes(inboxes, offering: [.gmail, .outlook]).map(\.id) == ["inb_northwind"])
+        #expect(Onboarding.connectedInboxes(inboxes, offering: [.gmail, .imap]).count == 3)
     }
 
     @Test func onboardingLinksToThePublicSetupGuides() throws {

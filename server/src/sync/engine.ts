@@ -8,6 +8,7 @@ import { notSyncingAfterMs, type MailProvider, type ProviderOpResult, type SyncP
 import { eq, inArray } from "drizzle-orm";
 import { mayProcess } from "../ai/state.ts";
 import { providerCredentials } from "../google/credentials.ts";
+import { keepRefreshTokens } from "../microsoft/credentials.ts";
 import { actions, inboxes, serverState, type InboxRow } from "../db/index.ts";
 import { failRecords, failUndo } from "../service/actions.ts";
 import { expireSentDrafts, nextSentExpiry } from "../service/drafts.ts";
@@ -180,6 +181,7 @@ export class SyncEngine {
       ...(authentication && { authentication }),
       ...(notificationLabel && { notificationLabel }),
       onNotificationLabel: (found) => notificationLabelFound(this.#ctx, inboxId, found),
+      onRefreshToken: keepRefreshTokens(this.#ctx, inbox),
     });
   }
 

@@ -10,7 +10,7 @@ import { Failure } from "../errors.ts";
 import { PROVIDER_WORDS, statusLine } from "../format.ts";
 import { signInWithGoogle } from "../google.ts";
 import { findInbox } from "../lookup.ts";
-import { CONNECTION_HELP, CONNECTION_OPTIONS, connectionWords, gmailDetails, imapDetails, missingConnectionFlags, needFlags, withoutSecrets } from "./credentials.ts";
+import { CONNECTION_HELP, CONNECTION_OPTIONS, connectionWords, gmailDetails, imapDetails, missingConnectionFlags, needFlags, OUTLOOK_IN_THE_APP, withoutSecrets } from "./credentials.ts";
 import { required } from "./inbox.ts";
 import { confirm } from "../prompt.ts";
 
@@ -30,6 +30,8 @@ Gmail: when the server has Google sign-in (\`usual-mail google\`), it signs the 
 browser, in place (in a terminal it asks first). Another Google account than the inbox's is refused. With
 --client-id or --secrets-stdin it takes your own client id, secret and refresh token instead.
 
+Outlook: sign it in with Microsoft again in the Usual Mail app, under Settings, Accounts.
+
 The server keeps the details that aren't secret (servers, ports, TLS, login, saving sent mail; for Gmail the
 client id), and this command starts from them: it asks only for the password (or the client secret and refresh
 token), unseen. In a terminal it first asks whether to keep the stored details; flags change any of them. The
@@ -48,6 +50,7 @@ Example without a terminal (the stored servers are kept):
   async run(ctx, { values, positionals }) {
     const client = clientFor(ctx);
     const inbox = await findInbox(client, required(positionals, "inbox reconnect"));
+    if (inbox.provider === "outlook") throw new Failure(`${OUTLOOK_IN_THE_APP}: open Settings, Accounts there.`, "usage");
     const manual = Boolean(text(values, "client-id")) || flag(values, "secrets-stdin");
     const google = inbox.provider === "gmail" && !manual && (await client.call<ServerInfo>("info")).googleSignIn?.available === true;
     if (!google) checkFlags(ctx, values, inbox);

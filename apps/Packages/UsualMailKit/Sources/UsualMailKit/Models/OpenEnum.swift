@@ -38,15 +38,16 @@ extension OpenEnum {
 
 /// Only built providers are named; another kind a newer server sends stays `.unknown`.
 public enum ProviderKind: OpenEnum {
-    case imap, gmail
+    case imap, gmail, outlook
     case unknown(String)
 
-    public static let known: [ProviderKind] = [.imap, .gmail]
+    public static let known: [ProviderKind] = [.imap, .gmail, .outlook]
 
     public var rawValue: String {
         switch self {
         case .imap: "imap"
         case .gmail: "gmail"
+        case .outlook: "outlook"
         case .unknown(let raw): raw
         }
     }

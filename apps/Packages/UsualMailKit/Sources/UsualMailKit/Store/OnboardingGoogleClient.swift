@@ -59,7 +59,10 @@ extension Onboarding {
 
         /// The copy buttons' names for VoiceOver.
         public static func copyLabel(_ what: String) -> String { "Copy \(what)" }
-        /// A step's Open link's name for VoiceOver.
-        public static func openLabel(_ title: String) -> String { "Open \(title) at Google Cloud" }
+        /// A step's Open link's name for VoiceOver: what opens, and whose page it is.
+        public static func openLabel(_ title: String, at place: String = console) -> String {
+            "Open \(title) at \(place)"
+        }
+        public static let console = "Google Cloud"
     }
 }

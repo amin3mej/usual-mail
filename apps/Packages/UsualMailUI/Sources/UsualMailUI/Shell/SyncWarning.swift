@@ -42,8 +42,7 @@ struct SyncNotice: Equatable {
     /// What the notice's button does; also the notice view's identity, so one inbox's working button never carries
     /// over to another's notice.
     enum Action: Hashable {
-        /// Settings' Accounts tab, signing this Gmail inbox in with Google again at once, as its "Sign in with Google
-        /// again…" does.
+        /// Settings' Accounts tab, signing this Gmail or Outlook inbox in again at once, as its own link does.
         case signIn(inboxId: String)
         /// The inbox's page in the server's dashboard (`MailStore.dashboardURL(inboxId:)`), in the browser: the apps
         /// take no new IMAP details, and that page does ("Reconnect").
@@ -64,7 +63,7 @@ struct SyncNotice: Equatable {
         }
 
         /// The step for one inbox, by why it needs attention (`Inbox.statusReason`, 0.1.2): signing in again for a
-        /// refused sign-in (Gmail here, IMAP on the dashboard, since the apps take no new IMAP details); Accounts, and
+        /// refused sign-in (Gmail and Outlook here, IMAP on the dashboard, since the apps take no new IMAP details); Accounts, and
         /// no sign-in, for the host's own setup; trying again for a provider that kept failing or a sync that stopped.
         /// A reason this app doesn't know (a later server's) opens Accounts, starting nothing, as core says
         /// (`InboxStatusReason`); no reason, from a server before 0.1.2, acts as a refused sign-in did.
@@ -73,8 +72,8 @@ struct SyncNotice: Equatable {
             case .hostSetup?, .unknown?: .openAccounts
             case .providerError?, .notSyncing?: .tryAgain(inboxId: inbox.id)
             case .needsSignIn?, nil:
-                // Any Gmail inbox signs in with Google again, one connected by hand too (Settings' Accounts tab).
-                inbox.provider == .gmail ? .signIn(inboxId: inbox.id) : .dashboard(inboxId: inbox.id)
+                // One connected by hand too (Settings' Accounts tab).
+                SignInAgainStep.signsIn(inbox) ? .signIn(inboxId: inbox.id) : .dashboard(inboxId: inbox.id)
             }
         }
     }

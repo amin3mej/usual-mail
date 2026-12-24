@@ -149,8 +149,8 @@ export interface RemoteHit {
 
 /**
  * How one inbox answered a remote search. `unsupported`: its provider can't search the mailbox (IMAP for now).
- * `paused`: the person paused it. `needs_sign_in`: the mailbox refused the sign-in (Sign in with Google again).
- * `provider_error`: the mailbox refused or failed, in `message`.
+ * `paused`: the person paused it. `needs_sign_in`: the mailbox refused the sign-in (sign in with Google or
+ * Microsoft again). `provider_error`: the mailbox refused or failed, in `message`.
  */
 export interface RemoteInboxState {
   inboxId: Id;

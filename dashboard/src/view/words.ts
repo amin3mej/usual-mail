@@ -86,7 +86,7 @@ export function statusName(inbox: Inbox): string {
   return STATUS_NAMES[inbox.status] ?? inbox.status;
 }
 
-export const PROVIDER_NAMES: Record<ProviderKind, string> = { imap: "IMAP", gmail: "Gmail" };
+export const PROVIDER_NAMES: Record<ProviderKind, string> = { imap: "IMAP", gmail: "Gmail", outlook: "Outlook" };
 
 /**
  * Who made a rule, from its `createdBy`: the agent by name, or the person. A rule from before rules recorded who

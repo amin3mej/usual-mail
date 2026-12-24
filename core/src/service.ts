@@ -48,6 +48,7 @@ import type { FirstSyncWindow, FirstSyncWindowPatch } from "./first-sync.ts";
 import type { GoogleSignIn, GoogleSignInInput, GoogleSignInStart } from "./google.ts";
 import type { GoogleClientInput, GoogleClientSaved } from "./google-client.ts";
 import type { GoogleSetup } from "./google-setup.ts";
+import type { MicrosoftSignIn, MicrosoftSignInFinish, MicrosoftSignInInput, MicrosoftSignInStart } from "./microsoft.ts";
 import type { RemoteSearchResult, SearchAskInput, SearchAskResult, SearchQuery, SearchResult } from "./search.ts";
 import type { Draft, DraftFile, DraftFileInput, DraftInput, InboxSendingPatch, PeopleQuery, Person, SendInput } from "./sending.ts";
 
@@ -87,7 +88,7 @@ export interface ConnectInboxInput {
   name: string;
   color: string;
   provider: ProviderKind;
-  /** Provider-specific. See `ImapCredentials` and `GmailCredentials` in provider.ts. Stored encrypted. */
+  /** Provider-specific. See `ImapCredentials`, `GmailCredentials` and `OutlookCredentials` in provider.ts. Stored encrypted. */
   credentials: unknown;
   trust?: TrustLevel;
   /** Default: the next of person, building and briefcase in turn, by how many inboxes there are. */
@@ -273,6 +274,20 @@ export interface MailService {
    * method since 0.2.0, so the dashboard can take the file; the route is unchanged.
    */
   setGoogleClient(caller: Caller, input: GoogleClientInput): Promise<GoogleClientSaved>;
+
+  // Connecting Outlook by signing in with Microsoft (docs/contract-sync.md). Person only, since 0.4.0. An app opens
+  // Microsoft's sign-in and catches the answer itself, so the sign-in is finished by the device that started it.
+  /**
+   * Starts a sign-in: to connect a new Outlook inbox, or with `inboxId` to reconnect that one in place. Answers with
+   * Microsoft's address to open. `conflict` while the server has no app registration and the input brings none.
+   */
+  startMicrosoftSignIn(caller: Caller, input: MicrosoftSignInInput): Promise<MicrosoftSignInStart>;
+  /**
+   * Finishes a sign-in the caller's own device started, with the address Microsoft sent it back to, and answers how it
+   * ended. Asked again it answers the same. Another device's sign-in, and one forgotten, is `not_found`; an address
+   * that isn't this sign-in's is `invalid`, and the sign-in still waits.
+   */
+  finishMicrosoftSignIn(caller: Caller, id: Id, input: MicrosoftSignInFinish): Promise<MicrosoftSignIn>;
 
   // Views. The contract's "Lists" table defines each.
   /** Conversation and unknown threads that are let in, not done, on no stack and not waiting. */

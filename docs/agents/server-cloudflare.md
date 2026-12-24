@@ -86,9 +86,10 @@ two local runs (limit 1 s).
   `keep()`. The alarm is read before the server sets any timer, and a set alarm (even one due now) is never
   overwritten: overwriting the alarm being delivered cancels its handler (known-issues.md). The REST event stream's
   keep-alive uses plain timers.
-- **Parts:** Gmail only, from `@usualmail/mail/gmail` with `GMAIL_SMALL_MEMORY`'s 2 MiB size limit and **one gate**
-  (`createGate(2)`) that every Gmail provider in the object shares, made once per object instance (not at module scope,
-  so a reset object never inherits turns its predecessor held): all inboxes sync at once in the one object, so the bound
+- **Parts:** Gmail from `@usualmail/mail/gmail` and, since 0.4.0, Outlook from `@usualmail/mail/outlook`, with a 2 MiB
+  size limit (`GMAIL_SMALL_MEMORY`, `OUTLOOK_SMALL_MEMORY`) and **one gate** (`createGate(2)`) that every provider in
+  the object shares, made once per object instance (not at module scope, so a reset object never inherits turns its
+  predecessor held): all inboxes sync at once in the one object, so the bound
   on messages in memory is the object's. No `fetch` is passed (the global one). No ImapFlow or SMTP client in the
   bundle.
 - **The owner's code:** `owner_pairing_code (id INTEGER PRIMARY KEY CHECK (id = 1), code, expires_at)`, plain text;
@@ -303,9 +304,8 @@ name the exception for hostnames Cloudflare routes to the Worker.
 
 ## Libraries and parts
 
-- **Gmail only (Settled).** The apps still offering IMAP and failing with the server's words is accepted; telling them
-  which providers exist is in [improvement-ideas.md](improvement-ideas.md). IMAP would need ImapFlow on Workers' TCP
-  sockets (port 25 refused; docs) and a spike of its own.
+- **No IMAP (Settled).** The apps offer only what the server connects (`ServerInfo.providers`, since 0.2.0): Gmail and,
+  since 0.4.0, Outlook. IMAP would need ImapFlow on Workers' TCP sockets (port 25 refused; docs) and a spike of its own.
 - **`mail/` changes in scope (Settled), each tested on Node:** a `./gmail` export (the provider and
   `GoogleTokenError`), so `src/cloudflare/parts.ts` never imports `src/index.ts` and ImapFlow; and **oversized
   messages:** `fetchMessages` asks for a whole batch with `format=raw` under one `Promise.all`

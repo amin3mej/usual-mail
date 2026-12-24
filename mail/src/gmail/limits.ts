@@ -1,7 +1,11 @@
 /**
  * Staying inside Gmail's limits: a per-user quota of 6,000 units a minute (Google's quota page, read
- * 2026-11-16), a handful of requests at a time, and backoff when Google says slow down anyway.
+ * 2026-11-16), a handful of requests at a time, and backoff when Google says slow down anyway (the last two, and the
+ * clock, are shared with Outlook: ../web-api.ts).
  */
+import type { Clock } from "../web-api.ts";
+
+export { backoffMs, Gate, realClock, type Clock } from "../web-api.ts";
 
 /**
  * Quota units per call, from Google's quota page (read again 2026-11-16, and on 2026-11-21 for the rows below it):
@@ -34,16 +38,6 @@ export const COST = {
   /** settings.sendAs.list. */
   sendAsList: 1,
 } as const;
-
-export interface Clock {
-  now(): number;
-  sleep(ms: number): Promise<void>;
-}
-
-export const realClock: Clock = {
-  now: () => Date.now(),
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-};
 
 /**
  * A token bucket for quota units. The defaults (80 units a second, bursts of 600) stay under 6,000 units in
@@ -85,43 +79,4 @@ export class QuotaBucket {
     this.#tokens = Math.min(this.burst, this.#tokens + ((now - this.#last) / 1000) * this.perSecond);
     this.#last = now;
   }
-}
-
-/** At most `size` tasks at once. */
-export class Gate {
-  readonly size: number;
-  #active = 0;
-  #waiting: (() => void)[] = [];
-
-  constructor(size: number) {
-    this.size = size;
-  }
-
-  async run<T>(task: () => Promise<T>): Promise<T> {
-    // A finished task hands its slot straight to the next waiter, so no newcomer can slip in between.
-    if (this.#active >= this.size) await new Promise<void>((resolve) => this.#waiting.push(resolve));
-    else this.#active++;
-    try {
-      return await task();
-    } finally {
-      const next = this.#waiting.shift();
-      if (next) next();
-      else this.#active--;
-    }
-  }
-}
-
-/** Exponential backoff from 1 s, doubling to 32 s, with up to a second of jitter; Retry-After wins when longer. */
-export function backoffMs(attempt: number, retryAfter: string | null, now: number, random = Math.random): number {
-  const base = Math.min(32_000, 1000 * 2 ** attempt) + Math.floor(random() * 1000);
-  const hinted = retryAfterMs(retryAfter, now);
-  return hinted !== undefined ? Math.max(base, Math.min(hinted, 5 * 60_000)) : base;
-}
-
-function retryAfterMs(value: string | null, now: number): number | undefined {
-  if (!value) return undefined;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
-  const at = Date.parse(value);
-  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
 }

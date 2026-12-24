@@ -74,7 +74,7 @@ The contract is split by subject. This page is the entry point.
 |---|---|
 | `docs/contract.md` (this page) | The mailbox as the main database, parts, words, who may do what, trust, lists and counts, tasks, actions and undo, rules and learning (how a new thread is sorted), triage by an outside agent, inboxes, briefs, REST, pairing and sign-in, changing the contract |
 | [`docs/contract-ai.md`](contract-ai.md) | The server's AI: jobs and settings, status, what it processes and when, first sync and history, what leaves the server, mail as untrusted input, records and correcting |
-| [`docs/contract-sync.md`](contract-sync.md) | Sync (noticing new mail, Gmail's push, the first sync, spam, changes made at the provider, paused inboxes), providers (what is written to the mailbox, labels, what a provider must do), and connecting Gmail by signing in with Google |
+| [`docs/contract-sync.md`](contract-sync.md) | Sync (noticing new mail, Gmail's push, the first sync, spam, changes made at the provider, paused inboxes), providers (what is written to the mailbox, labels, what a provider must do), and connecting Gmail by signing in with Google and Outlook by signing in with Microsoft |
 | [`docs/contract-sending.md`](contract-sending.md) | Writing and sending: drafts, taking a send back and sending later, who a mail is from (addresses, names, signature), what goes out (replies, forwards, HTML beside text), files, whom to write to |
 | [`docs/contract-alerts.md`](contract-alerts.md) | Alerts for mail that matters: what raises one and when, each inbox's choice (people, codes, new senders, hours, chosen senders), what an alert says, how it reaches a Mac, and an iPhone through a relay that can't read it |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
@@ -101,7 +101,8 @@ The contract is split by subject. This page is the entry point.
   first sync's history, except those filed under Screening, and knows no block), Handled's history, rules, drafts,
   briefs, guides, what raises an alert, devices, and the AI's settings and key. Losing the server loses them.
 - **Gmail is the provider the product is built and proven for first.** IMAP with SMTP stays in the code and in this
-  contract as it is. Outlook comes later.
+  contract as it is. Outlook (Microsoft 365 and Outlook.com over Microsoft Graph, since 0.4.0) is built from Microsoft's
+  documentation and not yet tried with a real mailbox.
 - The server takes in whatever arrives at the mailbox (see [Sync](contract-sync.md#sync)) and keeps the two in step:
   changes made at the provider win.
 
@@ -111,7 +112,7 @@ The contract is split by subject. This page is the entry point.
 |---|---|---|
 | `core/` | Types and interfaces only, plus `fixtures/sample.json` | nothing |
 | `server/` | The store, the service, REST, sign-in, the sync loop, the AI's jobs, rules, triage, undo, events | `core`, and `mail` through the provider interface |
-| `mail/` | Mail providers: Gmail, and IMAP with SMTP | `core` |
+| `mail/` | Mail providers: Gmail, Outlook, and IMAP with SMTP | `core` |
 | `design/` | Design tokens, generated CSS and Swift, fonts, icons | nothing |
 | `apps/` | The Swift packages and the Mac app (the iPhone app comes later) | the REST routes, `design` |
 | `dashboard/` | The web dashboard, mounted by the server at its root (rebuilt later) | `core`, `design` |
@@ -273,8 +274,8 @@ A token belongs to a person's device or to an agent.
 - **A person** may do everything.
 - **An agent** sees an inbox only if the token lists it and the inbox's `agentAccess` is on. Everything else
   answers as if it didn't exist (`not_found`).
-- **Person only:** connecting and removing inboxes (signing in with Google included), giving the server its Google
-  client and reading its set-up, changing any inbox field except `guide` (credentials, `icon`,
+- **Person only:** connecting and removing inboxes (signing in with Google or Microsoft included), giving the server its
+  Google client and reading its set-up, changing any inbox field except `guide` (credentials, `icon`,
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
   answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), renaming
   Gmail's notifications label back or forward ([providers](contract-sync.md#providers)), sending a
@@ -744,6 +745,9 @@ mail is passed to a model, and how its decisions are recorded and corrected are 
 - **Gmail by signing in with Google** (person only, when the host has set it up): the server runs Google's sign-in
   and keeps the token, and connects a new inbox or reconnects one in place
   ([sync and providers](contract-sync.md#connecting-gmail-by-signing-in-with-google)).
+- **Outlook by signing in with Microsoft** (person only, since 0.4.0): the person's app opens Microsoft's sign-in and
+  catches the answer, the server finishes it and keeps the token, and connects a new inbox or reconnects one in place
+  ([sync and providers](contract-sync.md#connecting-outlook-by-signing-in-with-microsoft)).
 - **Changing its credentials** (`credentials` in `InboxPatch`) is for a person only. They take the same shape as
   when connecting and **replace the stored ones whole**, so a client sends the secrets again together with the
   details it shows from `connection` (and whatever the person changed). `connection` doesn't carry IMAP's
@@ -771,7 +775,8 @@ mail is passed to a model, and how its decisions are recorded and corrected are 
 - **Removing an inbox** deletes the server's copy of its mail and summaries, its rules, history, drafts and guide,
   and the pictures from the web it kept for it, and ends agents' access to it. Briefs no longer show its section. It changes nothing at the provider: labels and
   folders made there stay. An inbox connected by signing in with Google has its token revoked at Google (see
-  [sync and providers](contract-sync.md#connecting-gmail-by-signing-in-with-google)). It can't be undone. It answers
+  [sync and providers](contract-sync.md#connecting-gmail-by-signing-in-with-google)); Microsoft has no way to do that.
+  It can't be undone. It answers
   at once, a running sync stopping in the background with nothing more stored, and the same address may be connected
   again straight away, as a new inbox. The server sends `inbox.removed`, and a client drops everything it
   holds for that inbox.

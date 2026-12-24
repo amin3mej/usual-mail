@@ -104,7 +104,8 @@ export type Known = { row: MessageRow; by: "ref" | "content" | "held" };
  * The stored message a reported one is, and how it was known: by its ref; as the Sent copy of an inbox copy or the other
  * way round (`content`); or `held`, a copy of the same kind, which waits in `held_copies` until the stored copy's ref is
  * reported removed (in this batch or later). Undefined for a message new to the server. `fingerprint` is the reported
- * message's (`contentFingerprint`, as it will be stored), or null on Gmail, which matches by ref only.
+ * message's (`contentFingerprint`, as it will be stored), or null on Gmail, which matches by ref only: it keeps one
+ * message whatever its labels, where IMAP and Outlook keep one in each folder.
  */
 export async function sameMessage(ctx: Ctx, inbox: InboxRow, reported: ProviderMessage, fingerprint: string | null): Promise<Known | undefined> {
   const byRef = await findByRef(ctx, inbox.id, reported.ref);

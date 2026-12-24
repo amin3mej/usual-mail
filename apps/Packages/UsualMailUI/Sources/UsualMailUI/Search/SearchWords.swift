@@ -8,7 +8,6 @@ enum SearchWords {
     /// Before anything is typed: the operators, in one quiet line.
     static let hint = "from:  to:  subject:  has:attachment  is:unread  before:2026/11/01  \"a phrase\"  -word"
     static let nothingFound = "Nothing found"
-    static let remoteButton = "Search older mail in Gmail"
 
     // MARK: Where it lives
 
@@ -159,9 +158,24 @@ enum SearchWords {
 
     // MARK: Older mail
 
+    /// Where older mail is asked for, by the name people know it by.
+    static func host(_ provider: ProviderKind?) -> String {
+        provider == .outlook ? "Outlook" : "Gmail"
+    }
+
+    /// The same for several kinds of mailbox, Gmail first: "Gmail", "Outlook", "Gmail and Outlook".
+    static func hosts(_ providers: [ProviderKind]) -> String {
+        guard providers.contains(.outlook) else { return host(.gmail) }
+        return providers.contains(.gmail) ? "\(host(.gmail)) and \(host(.outlook))" : host(.outlook)
+    }
+
+    static func remoteButton(_ providers: [ProviderKind]) -> String { "Search older mail in \(hosts(providers))" }
+    static func remoteTitle(_ providers: [ProviderKind]) -> String { "Older mail in \(hosts(providers))" }
+    static func searchingRemote(_ providers: [ProviderKind]) -> String { "Searching \(hosts(providers))…" }
+
     /// What an inbox's answer to a remote search says, and what it offers: nothing for `ok` and `unsupported` (the
-    /// button leaves that inbox out from then on); for `paused`, that it is paused; for `needs_sign_in`, Sign in with
-    /// Google; for `provider_error`, the provider's words and Try again.
+    /// button leaves that inbox out from then on); for `paused`, that it is paused; for `needs_sign_in`, signing in with
+    /// Google or Microsoft; for `provider_error`, the provider's words and Try again.
     enum RemoteOffer: Equatable {
         case nothing
         case signIn
@@ -174,8 +188,9 @@ enum SearchWords {
         switch state.state {
         case .ok, .unsupported: return nil
         case .paused: return ("\(name) is paused, so its older mail wasn't searched.", .nothing)
-        case .needsSignIn: return ("\(name) needs you to sign in with Google again.", .signIn)
-        case .providerError: return (message ?? "Gmail didn't answer for \(name).", .retry)
+        case .needsSignIn:
+            return ("\(name) needs you to sign in with \(SignInAgainStep.company(inbox?.provider)) again.", .signIn)
+        case .providerError: return (message ?? "\(host(inbox?.provider)) didn't answer for \(name).", .retry)
         case .unknown: return message.map { ($0, .nothing) }
         }
     }
@@ -186,12 +201,12 @@ enum SearchWords {
     }
 
     /// Where an older mail is in the mailbox.
-    static func remotePlace(_ hit: RemoteHit) -> String {
-        hit.archived ? "Archived in Gmail" : "In Gmail"
+    static func remotePlace(_ hit: RemoteHit, in provider: ProviderKind?) -> String {
+        hit.archived ? "Archived in \(host(provider))" : "In \(host(provider))"
     }
 
     /// Nothing older found, after asking.
-    static let nothingOlder = "Nothing older found in Gmail."
+    static func nothingOlder(_ providers: [ProviderKind]) -> String { "Nothing older found in \(hosts(providers))." }
 
     // MARK: Asking in a sentence
 

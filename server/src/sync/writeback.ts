@@ -4,10 +4,11 @@
 import { FILED_CATEGORIES, type Category, type FiledCategory, type ProviderKind, type ProviderOp, type ProviderOpResult, type ProviderPlacement, type Stack, type Task } from "@usualmail/core";
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { serverTimeZone, zonedDate } from "../ai/payment-dates.ts";
-import { inboxes, messages, threads } from "../db/index.ts";
+import { inboxes, messages, threads, type MessageRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
 import { inInboxCategory, waiting } from "../service/state.ts";
+import { inboxMail, movedHere, movesAlone } from "./folders.ts";
 
 export interface PlannedOp {
   op: ProviderOp;
@@ -29,9 +30,9 @@ export interface Belongs {
   category: FiledCategory | null;
   screened: boolean;
   stack?: Stack;
-  /** With the Snoozed label: Gmail's, while the thread waits to come back. Never for IMAP. */
+  /** With the Snoozed label: Gmail's and Outlook's, while the thread waits to come back. Never for IMAP. */
   snoozed?: true;
-  /** With the Tasks label: Gmail's, while the thread has an open task (`labelledTask`). Never for IMAP. */
+  /** With the Tasks label: Gmail's and Outlook's, while the thread has an open task (`labelledTask`). Never for IMAP. */
   task?: true;
 }
 
@@ -50,19 +51,20 @@ export function labelledTask(thread: { task?: Task | null; done: boolean; screen
 
 /**
  * Whether the provider keeps labels beside its inbox, so the server's own sorting only labels there and never moves
- * mail (Gmail; the owner's decision of 2026-12-01), or keeps one folder per message (IMAP), where sorting moves it.
+ * mail (Gmail; the owner's decision of 2026-12-01; Outlook with its categories), or keeps one folder per message and
+ * nothing beside it (IMAP), where sorting moves it.
  */
 export function labelsOnly(provider: ProviderKind): boolean {
-  return provider === "gmail";
+  return provider !== "imap";
 }
 
 /**
- * Where a thread's messages belong at the provider (docs/contract-sync.md, "Providers"). In Gmail, in the inbox unless
- * done or kept out of it (`keptOut`), under its filed category's label, the Screening label while screened, its
- * stack's label and the Snoozed label while it waits to come back: the server's own sorting only labels. In IMAP, a
- * conversation or undecided thread in the inbox exactly when it shows in Home (not screened, not done, on no stack, not
- * waiting), a filed category's thread in its folder (a notification too, though Home shows it), in Screening while
- * screened, and with its stack's keyword.
+ * Where a thread's messages belong at the provider (docs/contract-sync.md, "Providers"). In Gmail and Outlook, in the
+ * inbox unless done or kept out of it (`keptOut`), under its filed category's label, the Screening label while
+ * screened, its stack's label and the Snoozed label while it waits to come back: the server's own sorting only labels.
+ * In IMAP, a conversation or undecided thread in the inbox exactly when it shows in Home (not screened, not done, on no
+ * stack, not waiting), a filed category's thread in its folder (a notification too, though Home shows it), in Screening
+ * while screened, and with its stack's keyword.
  */
 export function belongsAt(
   thread: { category: Category; screened: boolean; done: boolean; stack: Stack | null; comeBackAt: number | null; keptOut?: boolean; task?: Task | null },
@@ -114,6 +116,12 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
     .orderBy(asc(messages.date), asc(messages.id));
   const seenOps: PlannedOp[] = [];
   const otherOps: PlannedOp[] = [];
+  // Where messages move one by one (Outlook), only some of a thread's mail goes into the inbox with it.
+  const byThread = new Map<string, Array<(typeof rows)[number]["message"]>>();
+  for (const { thread, message, provider } of rows) {
+    if (movesAlone(provider)) byThread.set(thread.id, [...byThread.get(thread.id) ?? [], message]);
+  }
+  const goesIn = new Map([...byThread].map(([id, list]) => [id, inboxMail(list)]));
   for (const { thread, message, provider } of rows) {
     // A stranger's thread waiting for the AI's first answer isn't written back yet (docs/contract.md, "Rules and
     // learning"); it is once the answer is in or the AI can't give one.
@@ -121,22 +129,24 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
     const ref = message.ref;
     const current = message.placement;
     const ids = { messageId: message.id, threadId: thread.id };
+    const belongs = belongsAt(thread, now, provider, timeZone);
+    const want = goesIn.get(thread.id)?.has(message.id) === false ? { ...belongs, inInbox: false } : belongs;
+    const folder = !want.inInbox && message.folder !== null && { folder: message.folder };
     if (phase === "trash") {
       // A message left in the trash that isn't there yet (a trash held while the inbox was paused) goes there too.
       if ((thread.trashed || message.leftInTrash) && !current.trashed) otherOps.push({ op: { op: "trash", ref }, ...ids });
       // A message new mail left in the trash when it brought its thread back stays there (`leftInTrash`).
-      if (!thread.trashed && current.trashed && !message.leftInTrash) otherOps.push({ op: { op: "untrash", ref, ...belongsAt(thread, now, provider, timeZone) }, ...ids });
+      if (!thread.trashed && current.trashed && !message.leftInTrash) otherOps.push({ op: { op: "untrash", ref, ...want, ...folder }, ...ids });
       continue;
     }
     if (thread.trashed || current.trashed) continue;
     if (message.seen === message.unread) seenOps.push({ op: { op: "seen", ref, seen: !message.unread }, ...ids });
-    const want = belongsAt(thread, now, provider, timeZone);
     const taskTouched = thread.task !== null || thread.taskAi !== null || thread.taskChoice !== null;
     if (placedRight(current, want, provider, taskTouched)) continue;
     // In Gmail a write that doesn't move the message leaves its inbox alone: the person may have moved it since the
     // last sync, and the next sync reads that (the review of 63d93b7).
     const keepInbox = labelsOnly(provider) && current.inInbox === want.inInbox;
-    otherOps.push({ op: { op: "place", ref, ...want, ...(keepInbox && { keepInbox: true as const }) }, ...ids });
+    otherOps.push({ op: { op: "place", ref, ...want, ...(keepInbox ? { keepInbox: true as const } : folder) }, ...ids });
   }
   return [...seenOps, ...otherOps];
 }
@@ -159,10 +169,10 @@ export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: Pro
       continue;
     }
     if (result.note && !notes.some((n) => n.threadId === threadId && n.note === result.note)) notes.push({ threadId, note: result.note });
-    const row = await ctx.db.select({ placement: messages.placement, provider: inboxes.provider }).from(messages)
+    const row = await ctx.db.select({ placement: messages.placement, returns: messages.returns, provider: inboxes.provider }).from(messages)
       .innerJoin(inboxes, eq(inboxes.id, messages.inboxId)).where(eq(messages.id, messageId)).get();
     if (!row) continue;
-    const patch: { seen?: boolean; placement?: ProviderPlacement; ref?: string } = {};
+    const patch: Partial<MessageRow> = movesAlone(row.provider) ? movedHere(row, op, result.from) : {};
     switch (op.op) {
       case "seen":
         patch.seen = op.seen;

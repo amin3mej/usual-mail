@@ -78,7 +78,7 @@ From the contract's third revision. The contract has the details.
   reset command and a Cloudflare secret first proposed).
 - **Mounted interfaces get the full URL,** so each sees the URL its client used, whatever the web framework.
   REST always keeps `/v1` and `/healthz`, so no interface can shadow the API.
-- **Only built providers are named.** `ProviderKind` is `imap` or `gmail`; Outlook returns when it exists.
+- **Only built providers are named.** `ProviderKind` is `imap`, `gmail` or, since 0.4.0, `outlook`.
 
 ## 2026-11-17, the fourth revision
 
@@ -145,7 +145,8 @@ The owner decided the first five points; the coordinator turned them into decisi
   screening gate) is written back as labels or folders, so a new server on the same mailbox reads it back. Summaries
   can be made again, so they stay on the server. Why: the person owns their mail where it already lives, and the
   provider's own apps keep working.
-- **Gmail first.** Gmail is the provider the product is built and proven for; IMAP stays as it is, Outlook later.
+- **Gmail first.** Gmail is the provider the product is built and proven for; IMAP stays as it is, Outlook came with
+  0.4.0 ([decisions-features.md](decisions-features.md)).
   New mail is noticed on a timer. **Gmail's push is a later step,** through a Pub/Sub pull subscription, so a home
   server needs no public address; Google may delay or drop notifications, so the timer stays anyway.
 - **The server runs its own AI** (reversing the first decision of 2026-11-16), with the person's own AI account:

@@ -135,7 +135,7 @@ const color = v.pipe(v.string(), v.regex(/^#[0-9A-Fa-f]{6}$/, "A colour is #RRGG
 export const ConnectInboxSchema = v.strictObject({
   name: line(100),
   color,
-  provider: v.picklist(["imap", "gmail"]),
+  provider: v.picklist(["imap", "gmail", "outlook"]),
   credentials: v.unknown(),
   trust: v.optional(v.picklist(TRUST_LEVELS)),
   icon: v.optional(v.picklist(INBOX_ICONS)),

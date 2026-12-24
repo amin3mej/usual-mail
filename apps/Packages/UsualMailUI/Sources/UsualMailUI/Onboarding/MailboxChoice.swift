@@ -5,24 +5,36 @@ import UsualMailKit
 enum MailboxKind: Hashable, Sendable {
     /// By signing in with Google (`GoogleSignInStep`).
     case gmail
+    /// By signing in with Microsoft (`MicrosoftSignInStep`).
+    case outlook
     /// By IMAP, with SMTP for sending (`ImapForm`).
     case imap
+
+    /// The kind of inbox it connects.
+    var provider: ProviderKind {
+        switch self {
+        case .gmail: .gmail
+        case .outlook: .outlook
+        case .imap: .imap
+        }
+    }
 }
 
-/// What the connect step and the add sheet offer: Gmail always, as before, and another mailbox by IMAP where the
-/// server takes it (`ServerInfo.connects(.imap)`: listed, or a server before 0.2.0, which sends no list and takes both).
-/// Until the server has said what it is, Gmail alone, so nothing it can't connect is offered (a server on Cloudflare
-/// takes Gmail only).
+/// What the connect step and the add sheet offer: Gmail always, as before; Outlook where the server signs in with
+/// Microsoft (since 0.4.0); and another mailbox by IMAP where it takes it (`ServerInfo.connects(.imap)`: listed, or a
+/// server before 0.2.0, which sends no list and takes both; none on Cloudflare). Until the server has said what it is,
+/// Gmail alone, so nothing it can't connect is offered.
 enum MailboxChoice {
     static func offered(_ info: ServerInfo?) -> [MailboxKind] {
-        guard let info, info.connects(.imap) else { return [.gmail] }
-        return [.gmail, .imap]
+        guard let info else { return [.gmail] }
+        return [.gmail] + (info.microsoftSignIn != nil ? [.outlook] : []) + (info.connects(.imap) ? [.imap] : [])
     }
 
     /// Each kind's row.
     static func title(_ kind: MailboxKind) -> String {
         switch kind {
         case .gmail: "Gmail"
+        case .outlook: "Outlook or Microsoft 365"
         case .imap: "Another mailbox (IMAP)"
         }
     }

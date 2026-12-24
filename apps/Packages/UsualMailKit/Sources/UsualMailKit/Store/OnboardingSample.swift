@@ -20,6 +20,9 @@ extension Onboarding {
         /// Adding a Gmail account, or signing one in with Google again.
         public static let gmail =
             "Gmail connects through your own server, and sample mail has none. Connect your server first."
+        /// Adding an Outlook account, or signing one in with Microsoft again.
+        public static let outlook =
+            "Outlook connects through your own server, and sample mail has none. Connect your server first."
         /// The undo strip after unsubscribing from a Feed post: the block is real in the sample, the request isn't.
         public static let unsubscribed = "Blocked. This is sample mail, so nobody is asked to stop."
         /// The server's row in Settings' Accounts and About tabs.

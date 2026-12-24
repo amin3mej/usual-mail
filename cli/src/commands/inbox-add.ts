@@ -19,6 +19,7 @@ import {
   imapDetails,
   missingConnectionFlags,
   needFlags,
+  OUTLOOK_IN_THE_APP,
   withoutSecrets,
 } from "./credentials.ts";
 
@@ -37,6 +38,8 @@ are sent to the server once, which stores them sealed, and this command never st
 Gmail: when the server has Google sign-in (\`usual-mail google\`), it opens Google's sign-in in your browser and
 waits for you to come back; the server receives the answer and keeps the token. Without --client-id or
 --secrets-stdin that is the way for Gmail. Otherwise give your own client id, secret and refresh token.
+
+Outlook or Microsoft 365: connect it in the Usual Mail app, which signs you in with Microsoft.
 
 --provider imap|gmail   how to reach the mailbox
 --name NAME             what to call the inbox, for example the company's name
@@ -71,6 +74,7 @@ Example without a terminal:
   maxPositionals: 0,
   async run(ctx, { values }) {
     const client = clientFor(ctx);
+    if (text(values, "provider") === "outlook") throw new UsageError(`${OUTLOOK_IN_THE_APP}: add it there.`);
     const existing = await client.call<Inbox[]>("listInboxes");
     const trust = trustFrom(text(values, "trust"));
     const icon = iconFrom(text(values, "icon"));

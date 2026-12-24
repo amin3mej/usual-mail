@@ -63,6 +63,10 @@ export const ROUTES = {
    */
   setGoogleClient: { method: "PUT", path: "/v1/google/client", auth: "person", calls: "setGoogleClient" },
 
+  /** Connecting Outlook. The app catches Microsoft's answer itself and hands it over whole, so there is no callback. */
+  startMicrosoftSignIn: { method: "POST", path: "/v1/microsoft/sign-ins", auth: "person", calls: "startMicrosoftSignIn" },
+  finishMicrosoftSignIn: { method: "POST", path: "/v1/microsoft/sign-ins/:id/finish", auth: "person", calls: "finishMicrosoftSignIn" },
+
   home: { method: "GET", path: "/v1/home", auth: "any", calls: "home" },
   category: { method: "GET", path: "/v1/categories/:category", auth: "any", calls: "category" },
   stack: { method: "GET", path: "/v1/stacks/:stack", auth: "any", calls: "stack" },
