@@ -45,7 +45,7 @@ struct AccountsTab: View {
     }
 
     private var page: some View {
-        SettingsView.page {
+        SettingsView.page(.accounts) {
             SettingsView.group("Inboxes") {
                 ForEach(store.lists.inboxes) { inbox in
                     InboxRow(inbox: inbox, signingIn: $signingIn)

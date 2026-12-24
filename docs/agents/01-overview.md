@@ -74,6 +74,12 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Rules in the apps** (2026-12-24, for 0.4.0; [the contract](../contract-rules.md),
+  [server-rules.md](server-rules.md), [apps-rules.md](apps-rules.md)): "Always do this for this sender…" on any mail, a
+  sheet that says the rule as a sentence and how much of the mail here it fits, and a Rules page in Settings with what
+  each inbox has learned, to change, switch off or remove. The server sorts mail that joins a thread by the thread's
+  rule, and on request the mail already here, taken back in one step (no migration). Tried by hand in the iPhone app and
+  looked at on the Mac, against the demo server; never on a real mailbox. No labels of one's own.
 - **Many mails at once** (2026-12-24, for 0.4.0; [the contract](../contract-senders.md),
   [server-bulk.md](server-bulk.md), [apps-bulk.md](apps-bulk.md)): picking several mails in any list, "Archive all" for
   a section, and a page per sender with one action for everything they sent, each taken back in one step (migration
@@ -437,11 +443,11 @@ write-backs, the owner's code and the pairing limit all passed; its findings wer
   run as built now with a real account (the owner typed the pairing and pressed Sign in with Google on its first
   version, 2026-11-17); the guided Google set-up beyond seeing it at rest. The iPhone app on a device: build 0.1.0 was
   uploaded to TestFlight on 2026-11-20 and not yet seen on an iPhone ([apps-phone.md](apps-phone.md)).
-- **Not built:** in the apps, proposals to approve, Handled, rules, and inbox settings beyond sending and new
-  credentials; `UsualMailKit` already has all of these (approving, Handled's list, rules, credentials). Also not
-  built: changing the AI key or models after the first run, offline and problem messages, a hardware keyboard's keys on
-  the iPhone, dark mode; on the iPhone also swipe actions, drag and drop and the corner note; and everything under
-  "Not started".
+- **Not built:** in the apps, proposals to approve, Handled, and inbox settings beyond sending, alerts and new
+  credentials; `UsualMailKit` already has approving, Handled's list and credentials. Also not built: labels of one's
+  own, changing the AI key or models after the first run, offline and problem messages, a hardware keyboard's keys on
+  the iPhone, dark mode; on the iPhone also swipe actions, drag and drop and the corner note; and everything under "Not
+  started".
 
 ## Next
 

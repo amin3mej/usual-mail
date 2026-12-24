@@ -2,11 +2,13 @@ import SwiftUI
 import UsualMailKit
 
 /// The top of a sender's page: who they are, how much they sent, how they stand, and what can be done to all of it
-/// (`SenderOffer`). Throwing it all away and unsubscribing ask first; the undo strip says what was done, whichever.
+/// (`SenderOffer`), with a rule for what they send next (`RuleSheet`). Throwing it all away and unsubscribing ask
+/// first; the undo strip says what was done, whichever.
 struct SenderHead: View {
     let page: SenderPage
     let name: String
     @Environment(MailStore.self) private var store
+    @Environment(\.openRule) private var openRule
 
     var body: some View {
         let mail = page.mail
@@ -97,6 +99,14 @@ struct SenderHead: View {
                 .buttonStyle(PlainControlStyle())
                 .menuIndicator(.hidden)
             }
+            if mail.standing == .letIn, let openRule {
+                Button {
+                    openRule(.new(SenderLink(key: page.key, name: shownName), mail: nil))
+                } label: {
+                    PaperButtonLabel(title: SenderWords.rule, icon: .rules)
+                }
+                .buttonStyle(PlainControlStyle())
+            }
         }
         .disabled(page.acting != nil)
     }
@@ -132,8 +142,6 @@ private struct OfferButton: View {
             PaperButtonLabel(title: offer.title(for: mail), icon: offer.icon)
         }
         .buttonStyle(PlainControlStyle())
-        .question(
-            question?.title ?? "", isPresented: $isAsking, presenting: question, words: \.words, button: \.button
-        ) { _ in act() }
+        .question(question, isPresented: $isAsking, yes: act)
     }
 }

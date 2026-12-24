@@ -97,8 +97,9 @@ struct TopBar: View {
             names[set] = room.map { fits(items, set: set, room: $0) } ?? true
         }
         let shownNames = names[front] ?? true
+        let spacing = place == .settings ? room.map { BarFit.spacing(of: items, room: $0) } : nil
         GlassEffectContainer(spacing: ControlSize.spacing) {
-            HStack(spacing: ControlSize.spacing) {
+            HStack(spacing: spacing ?? ControlSize.spacing) {
                 ForEach(items) { item in
                     switch item {
                     case .drum: setsDrum(names: names)
@@ -106,7 +107,8 @@ struct TopBar: View {
                     case .page(let page): pageSlot(page, names: shownNames)
                     case .action(let action):
                         if let mail { actionButton(action, item: item, mail: mail) }
-                    case .gap: Spacer(minLength: ControlSize.spacing)
+                    // Settings' seven names take the card's whole width.
+                    case .gap: Spacer(minLength: place == .settings ? 0 : ControlSize.spacing)
                     case .screening: screeningButton(names: shownNames)
                     case .back: backButton
                     case .title: titleCapsule

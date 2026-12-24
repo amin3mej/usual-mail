@@ -93,7 +93,7 @@ extension MailStore {
                 refusedAsk.flatMap { $0.id == own.order ? $0 : nil }
                 ?? RefusedAsk(
                     id: own.order, action: own.recent.action, count: 0, reason: .mailbox(record.error),
-                    sender: own.recent.sender?.name)
+                    sender: own.recent.sender?.name, byRule: own.recent.rule != nil)
             refused.count += 1
             refusedAsk = refused
             forgetFromLastAction(record)

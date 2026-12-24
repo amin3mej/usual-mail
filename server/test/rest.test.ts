@@ -81,6 +81,7 @@ describe("routes", () => {
         answers: true,
         drafting: true,
         senderMail: true,
+        ruleMatches: true,
       },
     });
   });

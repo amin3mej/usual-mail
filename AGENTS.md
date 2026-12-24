@@ -24,6 +24,8 @@ the software. Private planning stays in the parent workspace.
     how they write in that inbox, what is checked, what an app does with it).
   - [docs/contract-senders.md](docs/contract-senders.md): one sender's mail (which threads are a sender's, how much it
     is, one action for all of it, blocking by address).
+  - [docs/contract-rules.md](docs/contract-rules.md): rules and the mail already here (a rule's mail, mail that joins a
+    thread, what a person sorted by hand, how much a match fits, sorting it).
   - [docs/contract-sending.md](docs/contract-sending.md): writing and sending (drafts, taking a send back and sending
     later, who a mail is from, replies and forwards, files, whom to write to).
   - [docs/contract-pictures.md](docs/contract-pictures.md): pictures from the web (shown through the server,
@@ -75,7 +77,8 @@ the software. Private planning stays in the parent workspace.
   words, files, addresses), `server-alerts.md`, alerts (deciding, waiting for the AI, sealing and sending them),
   `server-answers.md`, answers owed (who, when, whether a mail asked something), `server-bulk.md`, many mails at once
   (batches, long work in turns, writing back together, one sender's mail), `server-drafting.md`, answers the AI
-  writes when asked, `server-microsoft.md`, signing in with Microsoft for Outlook, and `server-cloudflare.md`, the
+  writes when asked, `server-rules.md`, rules and the mail already here, `server-microsoft.md`, signing in with
+  Microsoft for Outlook, and `server-cloudflare.md`, the
   Cloudflare side: all seven build steps built and tested in local workerd, deployed once to a real account (the Worker, its Durable Object, the root
   `wrangler.jsonc` and `package.json`, the workerd tests; `server-cloudflare-limits.md`: the host's limits, start-up,
   pictures and site icons; `server-cloudflare-access.md`: the front Worker, the address, the Google client, the owner's
@@ -84,7 +87,7 @@ the software. Private planning stays in the parent workspace.
   provider's folders, cursor, sync, sending, watching and connections, `mail-outlook.md`, the Outlook provider over
   Microsoft Graph, and `mail-gmail-large.md`, Gmail's
   large messages and bounded memory: the size check, the full form, attachments, the shared gate), `design.md`,
-  `apps.md` (with `apps-keys.md`, the Mac's keys, `apps-kit.md`, the data layer, `apps-alerts.md`, alerts and the iPhone's notification extension, `apps-answers.md`, To reply's lists of answers owed, `apps-bulk.md`, picking several mails, a section archived at once, the undo strip and a sender's page, `apps-compose.md`, writing and sending mail, `apps-drafting.md`, answers the AI writes and answering one by one, `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`, the iPhone app, `apps-runs.md`, what was seen when the Mac app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
+  `apps.md` (with `apps-keys.md`, the Mac's keys, `apps-kit.md`, the data layer, `apps-alerts.md`, alerts and the iPhone's notification extension, `apps-answers.md`, To reply's lists of answers owed, `apps-bulk.md`, picking several mails, a section archived at once, the undo strip and a sender's page, `apps-compose.md`, writing and sending mail, `apps-drafting.md`, answers the AI writes and answering one by one, `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`, the iPhone app, `apps-rules.md`, making rules and Settings' page of them, `apps-runs.md`, what was seen when the Mac app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
   `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run one is in
   [relay/README.md](relay/README.md)), `site.md` (the static website for mail.usual.dev: landing page, privacy policy,
   terms). The overview says which parts exist.

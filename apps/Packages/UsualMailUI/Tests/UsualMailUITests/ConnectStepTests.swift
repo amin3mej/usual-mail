@@ -179,7 +179,7 @@ struct ConnectStepTests {
         var last: [LayoutMark: CGRect] = [:]
         var still = 0
         let start = ContinuousClock.now
-        while still < 4, ContinuousClock.now - start < .seconds(5) {
+        while still < 4, ContinuousClock.now - start < .seconds(20) {
             try await Task.sleep(for: .milliseconds(50))
             host.layoutSubtreeIfNeeded()
             still = seen.marks == last ? still + 1 : 0

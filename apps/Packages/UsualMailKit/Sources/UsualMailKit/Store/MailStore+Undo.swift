@@ -7,7 +7,7 @@ import Foundation
 struct OwnAction {
     /// Its turn among everything the person asked for, mails sent among them (`MailStore.nextAsk`).
     let order: Int
-    let recent: RecentAction
+    var recent: RecentAction
     /// Where the mails this device showed were, by thread, when it was all of a sender's mail. Any other action's are
     /// kept by record (`MailStore.undoSnapshots`).
     var before: [String: ThreadPlacement] = [:]
@@ -32,7 +32,7 @@ public struct UndoneStep: Hashable, Sendable, Identifiable {
     public let count: Int
     /// How many more were left as they are, since something changed them after the action.
     public let left: Int
-    /// The mail's subject, when it is about one.
+    /// The mail's subject, when it is about one, or the sentence of the rule it was.
     public let subject: String?
     /// Who they are all from, when it was all of a sender's mail.
     public let sender: String?
@@ -151,6 +151,7 @@ extension MailStore {
     /// or by the mailbox's refusal. One the server couldn't be asked for stays to be tried again.
     private func takeBack(_ own: OwnAction) async -> UndoneStep? {
         if let sender = own.recent.sender { return await takeBack(own, allFrom: sender) }
+        if let rule = own.recent.rule { return await takeBack(own, rule: rule) }
         let known = (try? await local.actions(ids: own.recent.records.map(\.id))) ?? [:]
         let standing = own.recent.records.filter { known[$0.id].map { $0.state == .applied } ?? true }
         let late = standing.filter { known[$0.id]?.undoable == false }
@@ -199,6 +200,30 @@ extension MailStore {
             count: undone ? result.undone : left.count, left: undone ? left.count : 0, sender: sender.name)
     }
 
+    /// First the mail the rule sorted, then the rule. Tried again after a failure, it goes on where it stopped.
+    private func takeBack(_ own: OwnAction, rule kept: RecentAction.KeptRule) async -> UndoneStep? {
+        var own = own
+        let failed = UndoneStep(outcome: .failed, threadIDs: [], subject: kept.rule.text)
+        var left: [String] = []
+        if let batch = kept.batch {
+            guard let result = await undo(batch, of: own.recent.action, records: [], from: [:]) else {
+                keep(own)
+                return failed
+            }
+            own.recent.rule?.batch = nil
+            left = result.left
+        }
+        do {
+            try await putBack(kept)
+        } catch {
+            report(error)
+            keep(own)
+            return failed
+        }
+        return UndoneStep(
+            outcome: .undone, threadIDs: [], subject: kept.rule.text, count: kept.changed, left: left.count)
+    }
+
     /// Takes back what one call did to several threads, with one request: the threads this device shows go back at once
     /// (`before`), and those the server left as they are come back as they were. Nil when it couldn't be asked, or
     /// wouldn't.
@@ -239,7 +264,8 @@ extension MailStore {
         }
     }
 
-    /// A record just undone, or refused by the mailbox, is nothing for the strip to offer any more.
+    /// A record just undone, or refused by the mailbox, is nothing for the strip to offer any more. The rule that made
+    /// one still is.
     func forgetFromLastAction(_ record: ActionRecord) {
         guard var recent = lastAction, recent.made(record) else { return }
         recent.records.removeAll { $0.id == record.id }

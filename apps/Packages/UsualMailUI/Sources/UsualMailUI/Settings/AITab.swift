@@ -10,7 +10,7 @@ struct AITab: View {
     @Environment(MailStore.self) private var store
 
     var body: some View {
-        SettingsView.page {
+        SettingsView.page(.ai) {
             if let settings = store.aiSettings {
                 SettingsView.group("Service") {
                     AISettingsRows(settings: settings)

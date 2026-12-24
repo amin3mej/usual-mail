@@ -7,6 +7,11 @@ struct SenderLink: Hashable {
     /// As the mail names them, else their address.
     let name: String
 
+    init(key: SenderKey, name: String) {
+        self.key = key
+        self.name = name
+    }
+
     /// Nil for a thread of only the mailbox's own mail.
     init?(_ thread: MailThread) {
         guard let key = thread.senderKey else { return nil }

@@ -61,7 +61,8 @@ test("goes on to the end when the app that asked is gone", async () => {
     signal: gone.signal as never,
   });
   const failed = assert.rejects(asked, "the app was gone before the answer");
-  await until("the first of them", async () => (await mail()).threads < COUNT);
+  // Asked without a pause: all of it takes a fraction of a second.
+  for (const end = Date.now() + 20_000; (await mail()).threads === COUNT;) assert.ok(Date.now() < end, "none of them");
   gone.abort();
   await failed;
   await until("all of them", async () => (await mail()).threads === 0, 60_000);

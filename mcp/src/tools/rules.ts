@@ -68,8 +68,8 @@ export function registerRuleTools(server: McpServer, { service, caller }: ToolCo
       title: "List an inbox's rules",
       description:
         "Lists what an inbox has learned: its rules, in plain language, with what each matches and does, " +
-        "who made it and whether it is on. Rules run first on new mail, before Usual Mail's AI, so a thread a rule " +
-        `categorized never reaches you. ${DATA_NOTICE}`,
+        "who made it and whether it is on. Rules run first on new mail, before Usual Mail's AI, and again when mail " +
+        `joins a thread that is all one rule's, so a thread a rule categorized never reaches you. ${DATA_NOTICE}`,
       inputSchema: z.object({ inboxId: id("The inbox, from list_inboxes.") }),
       annotations: READ_ONLY,
     },
@@ -95,7 +95,7 @@ export function registerRuleTools(server: McpServer, { service, caller }: ToolCo
         text: z.string().min(1).max(300).describe("One plain sentence saying what the rule does."),
         match: MATCH.optional().describe("What the rule matches. Every field given must match. Give at least one, or listFromThread."),
         listFromThread: id("A thread from a mailing list, from another Usual Mail result. The rule matches that list's mail.").optional(),
-        then: THEN.describe("What happens to a matching new thread, in order. For example categorize as newsletter, or categorize as receipt then done."),
+        then: THEN.describe("What happens to a new thread whose mail all matches, in order. For example categorize as newsletter, or categorize as receipt then done."),
       }),
       annotations: WRITES,
     },

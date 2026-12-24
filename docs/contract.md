@@ -67,8 +67,9 @@ of what people changed of the AI's decisions ([the server's AI](contract-ai.md#c
 asked for twelve features** ("do all 12 in order"), in 0.4.0; those that changed the contract have pages of their own:
 [writing and sending](contract-sending.md), [alerts](contract-alerts.md), [answers owed](contract-answers.md)
 (`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`), [drafted answers](contract-drafting.md)
-(`askDraft`, the AI's third job) and [one sender's mail](contract-senders.md) (with `ActionRecord.batch`, what one call
-did to many threads undone at once), beside Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
+(`askDraft`, the AI's third job), [one sender's mail](contract-senders.md) (with `ActionRecord.batch`, what one call did
+to many threads undone at once) and [rules and the mail already here](contract-rules.md) (a rule now also sorts mail that
+joins a thread), beside Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
 [agents/01-overview.md](agents/01-overview.md); open questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
@@ -85,6 +86,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-answers.md`](contract-answers.md) | Answers owed: which mail waits for an answer from the person or from the people they wrote to, when it is time, whether it asked something, the two lists, "No reply needed" |
 | [`docs/contract-drafting.md`](contract-drafting.md) | Drafted answers: an answer the server's AI writes when a person asks, what it is given, how it learns the way they write in that inbox, what the server checks, what an app does with it |
 | [`docs/contract-senders.md`](contract-senders.md) | One sender's mail: which threads are a sender's, how much it is, and one action for all of it |
+| [`docs/contract-rules.md`](contract-rules.md) | Rules and threads that already exist: which mail is a rule's, mail that joins a thread, what a person sorted by hand, how much of an inbox's mail a rule fits, and sorting that too |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -599,10 +601,11 @@ token is answered `needs_person`.
   the threads left as they are because something later changed the same part of them or because they are gone from the
   mailbox. An action the mailbox had refused was put back already and is in neither. The threads and records come as
   events. Nothing is undone when the caller can't see every record of the batch (`not_found`, as for a batch nobody
-  made) or may not undo one of them (`needs_person`). Each record can still be undone alone.
+  made) or may not undo one of them (`needs_person`). Each record can still be undone alone, and then leaves its batch.
 - **Undoing a `categorize`** puts the category back and sets `categorizedBy` and `categorizedByActor` to whoever undid
-  it (the person or an agent), so the server's AI doesn't decide it again. A thread whose category goes back to `unknown` this way stays
-  in Home and out of the triage queue.
+  it (the person or an agent), so the server's AI doesn't decide it again. A thread whose category goes back to
+  `unknown` this way stays in Home and out of the triage queue. Only a rule's batch taken back whole
+  ([the mail already here](contract-rules.md#the-mail-already-here)) puts back who had chosen it before.
 - **Undoing `allow_sender` or `block_sender`,** which change every thread from the sender: the undo always puts
   the sender back as they were (unknown, let in or blocked). It puts back each thread the action changed, unless
   where that thread is has changed since: its category, screened, done, stack, come-back time or trash. Reading it,
@@ -623,11 +626,12 @@ token is answered `needs_person`.
 
 - **A new thread delivered to the provider's inbox** is sorted by the first of these that applies, then summarized:
   1. **The new message's sender is blocked:** it arrives done. Nothing else happens, and the AI never sees it.
-  2. **An enabled rule matches:** the rule's `then` actions are applied in order: a rule the person taught always
-     applies, whatever the trust; a rule an agent made, under the trust table. Its `hits` goes up and the thread's
-     `reason` is the rule's `text`. A `categorize` in it sets `categorizedBy` to `rule` and `categorizedByActor` to the
-     rule, also when it is only proposed. The thread isn't screened. Unless the rule set or proposed its category, the
-     server's AI then categorizes it.
+  2. **An enabled rule fits all of its mail:** every incoming message in it, and the inbox wrote none
+     ([a rule's mail](contract-rules.md#a-rules-mail); a new thread mostly holds one message). The rule's `then` actions
+     are applied in order: a rule the person taught always applies, whatever the trust; a rule an agent made, under the
+     trust table. Its `hits` goes up and the thread's `reason` is the rule's `text`. A `categorize` in it sets
+     `categorizedBy` to `rule` and `categorizedByActor` to the rule, also when it is only proposed. The thread isn't
+     screened. Unless the rule set or proposed its category, the server's AI then categorizes it.
   3. **Its sender hasn't been let in:** the server's AI categorizes it first, if it may process the thread. **Some
      kinds of mail skip Screening** without letting the sender in (the owner's decision of 2026-11-25): one-time codes,
      sign-in links, email confirmations, security alerts, password resets and account changes, receipts and order
@@ -700,8 +704,10 @@ token is answered `needs_person`.
   beats what came before, and a person's rule always beats an agent's.
 - A rule's `domain` also matches subdomains. Its `listId` matches a message's `listId`. A rule holds only the
   action kinds in `RULE_ACTIONS`, `categorize` among them, and since 2026-12-05 `task` and `not_task` ("mail from my
-  landlord is a task"). Rules run only for new threads, never for mail joining
-  one.
+  landlord is a task").
+- **A rule also sorts mail that joins a thread** (since 0.4.0) when the whole thread is its mail, and, when a person
+  asks, the mail the inbox already holds; what a person sorted by hand stays
+  ([rules and the mail already here](contract-rules.md)). Before, rules ran only for new threads.
 - **A rule an agent creates** has source `agent` and starts disabled. Only a person turns a rule on. When an
   agent changes the `match` or `then` of an enabled rule an agent made, the rule is switched off until a person
   turns it on again. Changing only its `text` leaves it on.
@@ -877,6 +883,8 @@ version rises.**
 | `POST /v1/search/ask` | `SearchAskInput` (`{ "question", "inboxIds"?, "tz"? }`) | `SearchAskResult`: `understood` and `text` to search with, `found`, the AI's state; no mail ([asking in a sentence](contract-search.md#asking-in-a-sentence)) |
 | `GET /v1/senders` | none (`state=blocked`, `inboxId`, `limit`, `cursor`) | `Page<BlockedSender>`: the blocked senders, newest block first ([blocked senders](#blocked-senders)) |
 | `POST /v1/senders/allow` | `{ inboxId, address }` | `ActResult`: the `allow_sender` record, if one was made, and the threads it changed |
+| `GET /v1/inboxes/:id/rules/matches` | none (`from`, `domain`, `listId`, `subjectContains`, `to`, `automated`, at least one) | `RuleMatches` (`{ threads, newest }`): how much of the inbox's mail the match fits ([rules and the mail already here](contract-rules.md)) |
+| `POST /v1/rules/:id/apply` | `ApplyRuleInput` (`{ threadIds?, all? }`, one of them needed) | `ApplyRuleResult` (`{ batch?, changed, rule }`) |
 | `GET /v1/senders/mail` | none (`inboxId`, `address`, both needed) | `SenderMail`: how much one sender has sent the inbox ([one sender's mail](contract-senders.md)) |
 | `GET /v1/senders/threads` | none (`inboxId`, `address`, both needed; `cursor`, `limit`) | `Page<Thread>`: the threads they began, newest first |
 | `POST /v1/senders/actions` | `SenderActInput` (`{ inboxId, address, action }`, the action `done`, `read` or `trash`) | `SenderActResult` (`{ batch?, changed, sender }`) |

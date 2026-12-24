@@ -155,6 +155,8 @@ src/service/         MailServer and the service logic, one file per area
   refusals.ts        what the provider refused, put back: a failed record, a refused undo
   turns.ts           long work a hundred threads at a time, other calls answered in between
   sender-mail.ts     one sender's mail: how much, its threads, one action for all of it
+  rules.ts           making, changing and deleting rules, teach prompts, one rule on one thread; rule-mail.ts: which
+                     mail is a rule's, how much a match fits, sorting the mail that is here (server-rules.md)
   records.ts         adding and changing action records (versions, events, retiring undo, notes)
   first-sync.ts      the first sync's window: GET and PATCH /v1/first-sync
   state.ts           ThreadState, which parts each action touches, pure state changes

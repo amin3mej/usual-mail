@@ -16,7 +16,7 @@ struct BlockedTab: View {
     @State private var refusals: [SenderKey: String] = [:]
 
     var body: some View {
-        SettingsView.page {
+        SettingsView.page(.blocked) {
             if let list = store.blockedSenders {
                 let senders = list.items(in: inboxId)
                 SettingsView.group("Blocked senders", footer: BlockedWords.explanation) {

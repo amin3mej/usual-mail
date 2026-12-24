@@ -27,38 +27,6 @@ extension MailStore {
         }
     }
 
-    /// Turns a rule on or off. Only a person may turn a rule on, and this device is a person's: turning on an
-    /// agent's rule accepts its suggestion. Waits for the server and keeps its answer.
-    @discardableResult
-    public func setRule(_ rule: Rule, enabled: Bool) async -> Bool {
-        do {
-            let updated = try await client.updateRule(id: rule.id, patch: RulePatch(enabled: enabled))
-            await write(RefreshKeep(rules: [updated.id])) { try $0.upsert(rules: [updated]) }
-            await reloadLists()
-            return true
-        } catch {
-            report(error)
-            return false
-        }
-    }
-
-    /// Deletes a rule, for example an agent's suggestion the person turns down. It can't be undone.
-    @discardableResult
-    public func deleteRule(_ rule: Rule) async -> Bool {
-        do {
-            try await client.deleteRule(id: rule.id)
-        } catch let error as APIError where error.code == .notFound {
-            // Already gone on the server.
-        } catch {
-            report(error)
-            return false
-        }
-        let id = rule.id
-        await write(RefreshKeep(rules: [id])) { try $0.deleteRule(id: id) }
-        await reloadLists()
-        return true
-    }
-
     /// Checking for new mail, as pulling a list down does (on the iPhone, and with the Mac's trackpad): asks the server
     /// to sync `inboxId`, or every inbox when nil, from the mailbox now, and fetches everything again (`refresh`)
     /// meanwhile, not after: the syncs only queue the work, and what they find comes as events. A paused inbox isn't

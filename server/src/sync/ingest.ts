@@ -4,7 +4,7 @@
 
 import type { SyncBatch } from "@usualmail/core";
 import { and, eq, isNull, ne, or } from "drizzle-orm";
-import { inboxes, messages, threads, type InboxRow } from "../db/index.ts";
+import { inboxes, messages, threads, type InboxRow, type RuleRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { mailArrived } from "../alerts/decide.ts";
 import { ownAddresses } from "../answers/owed.ts";
@@ -22,6 +22,7 @@ import { createThread, dateOf, deleteMessage, findByRef, insertMessage, refreshT
 import { sentFolderFound } from "./sent-folder.ts";
 import { letInOwnSender, serverAddresses } from "./let-in.ts";
 import { classify, newMailInThread } from "./sorting.ts";
+import { sortAgain } from "../service/rule-mail.ts";
 import { emitRules } from "../service/rules.ts";
 
 /**
@@ -70,6 +71,8 @@ export async function ingest(
   const extraTidy = new Set<string>();
   const aiWork = new Set<string>();
   const mayAlert = new Set<string>();
+  /** Threads that were here before this batch and got new mail, with the rule whose mail they are by the last of it. */
+  const joined = new Map<string, RuleRow | undefined>();
   /** Threads new incoming mail joined: what may want a sender picture looked at again. */
   const arrived = new Set<string>();
   /** Who new incoming mail in this batch is from, lower case. */
@@ -174,7 +177,9 @@ export async function ingest(
       if (current && !current.screened && !await skippedWhileUnknown(ctx, current)) {
         for (const id of await markKnown(ctx, inbox.id, [incoming.from.email])) extraTidy.add(id);
       }
-      if (await newMailInThread(ctx, thread, incoming, before.get(thread.id)!.lastMessageAt, aiNow)) aiWork.add(thread.id);
+      const { aiNow: aiToo, rule } = await newMailInThread(ctx, thread, incoming, before.get(thread.id)!.lastMessageAt, aiNow);
+      if (aiToo) aiWork.add(thread.id);
+      joined.set(thread.id, rule);
     }
   }
 
@@ -238,6 +243,9 @@ export async function ingest(
     if (sorted.ruleId) ruleHits.push(sorted.ruleId);
     if (sorted.aiNow) aiWork.add(id);
     for (const other of sorted.tidy) extraTidy.add(other);
+  }
+  for (const [id, rule] of joined) {
+    if (rule && await sortAgain(ctx, inbox, id, rule)) ruleHits.push(rule.id);
   }
   if (!imported) {
     await ctx.db.update(inboxes)

@@ -22,7 +22,8 @@ import UsualMailKit
 ///   once and kept nowhere; only the token pairing gives is saved, in the Keychain, as pairing by hand does.
 /// - `-UsualMailPlace home|reads|receipts|notifications|reply|pinned|snoozed|drafts|screening|search|inbox|settings`,
 ///   `-UsualMailInbox <id>` (the profile) and `-UsualMailThread <id>` (read in the card): where the window opens.
-/// - `-UsualMailSettingsTab accounts|ai|alerts|appearance|blocked|about`: the tab Settings opens on, at launch with
+/// - `-UsualMailSettingsTab accounts|ai|alerts|appearance|rules|blocked|about`: the tab Settings opens on, at launch
+///   with
 ///   `-UsualMailPlace settings` (Accounts when not given).
 /// - `-UsualMailSearch "<text>"`: the window opens on search, over `-UsualMailPlace`'s stack (Home without), with that
 ///   text in the field, searched at once as if typed but without typing's pause. Only the ordinary search: no sentence
@@ -32,6 +33,8 @@ import UsualMailKit
 /// - `-UsualMailCompose new|reply|replyAll|forward|draft:<id>|all`: the composer opens once the lists are here: a new
 ///   mail from `-UsualMailInbox` (asked for without), an answer to `-UsualMailThread`'s mail, or a draft. `all` answers
 ///   the mails that wait on To reply one by one (`ReplySession`).
+/// - `-UsualMailRule new|<rule id>`: the sheet for a rule opens once the server is there: for the sender of
+///   `-UsualMailThread`'s mail, or that rule to change.
 /// - `-UsualMailKeys "jj return"`: on the Mac, presses those keys in the window once the lists are here
 ///   (`KeysAtLaunch`): letters and signs, a capital with Shift; and by name between spaces `up`, `down`, `sup` and
 ///   `sdown` (those with Shift), `return`, `esc`, `space`, `home`, `end`, `pageup`, `pagedown` and `all` (⌘A), with
@@ -180,6 +183,16 @@ public struct LaunchOptions: Sendable {
         // Typed text waits for typing's pause; asking again starts at once, in place of that wait.
         model.refresh()
         return model
+    }
+
+    /// `-UsualMailRule`: what the sheet for a rule opens for.
+    @MainActor
+    func rule(in store: MailStore) -> RuleAsk? {
+        guard let what = value("UsualMailRule") else { return nil }
+        let mail = thread.flatMap(store.lists.thread(id:))
+        if what == "new" { return mail.flatMap { mail in SenderLink(mail).map { .new($0, mail: mail) } } }
+        let rule = store.lists.inboxes.lazy.flatMap { store.lists.rules(inbox: $0.id) }.first { $0.id == what }
+        return rule.map { .change($0, mail: mail) }
     }
 
     /// `-UsualMailCompose`: what the composer opens for; nil without it, or for an answer without a thread.

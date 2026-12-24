@@ -9,7 +9,7 @@ struct AlertsTab: View {
     @State private var refusals: [SenderKey: String] = [:]
 
     var body: some View {
-        SettingsView.page {
+        SettingsView.page(.alerts) {
             AlertsHere()
             SettingsView.group("Inboxes") {
                 ForEach(store.lists.inboxes) { InboxAlertsRow(inbox: $0) }

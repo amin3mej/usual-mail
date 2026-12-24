@@ -15,7 +15,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { actions, threads, type ActionRow, type InboxRow, type SenderStatus, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "./context.ts";
 import { categoryCorrection, dropCorrectionsOf, recordCorrections, taskCorrection } from "./corrections.ts";
-import { insertRecord, insertRecords, retireSenderUndo, retireUndo, updateRecord, updateRecords } from "./records.ts";
+import { builtOnInBatch, insertRecord, insertRecords, retireSenderUndo, retireUndo, updateRecord, updateRecords } from "./records.ts";
 import { senderChanged, setSender } from "./senders.ts";
 import {
   emitThread,
@@ -294,7 +294,7 @@ async function commit(ctx: Ctx, deed: Deed, commits: readonly Commit[]): Promise
 
   // An earlier action on the same parts of these threads can no longer be undone exactly; nor an earlier
   // allow or block of the same sender, once this one is an allow or a block.
-  await retireUndo(ctx, [...next.keys()], groups, records.map((record) => record.id));
+  await retireUndo(ctx, [...next.keys()], groups, records.map((record) => record.id), batch);
   for (const [i, { inbox, change }] of commits.entries()) {
     if (change.sender) await retireSenderUndo(ctx, inbox.id, change.sender.email, records[i]!.id);
     const { id, kind } = records[i]!;
@@ -344,20 +344,36 @@ export async function restoreSender(ctx: Ctx, record: ActionRow): Promise<Before
 export async function undoRecord(ctx: Ctx, caller: Caller, record: ActionRow): Promise<ActionRow> {
   if (record.state !== "applied") throw new ServiceError("conflict", `This action is ${record.state}, so there is nothing to undo`);
   if (!record.undoable) throw new ServiceError("conflict", "This action can no longer be undone");
+  if (await builtOnInBatch(ctx, record)) throw new ServiceError("conflict", "The rule changed the same thing again after this: undo that first");
   return (await undoTogether(ctx, caller, [record]))[0]!;
 }
 
 /**
- * `undoRecord` for several records that can be undone, no two of which changed the same thread. Putting a sender back as
- * they were may change what the next record finds, so allows and blocks are undone one after another.
+ * `undoRecord` for records of one batch that can be undone, the newest first. A rule does several things to a thread in
+ * one batch: those are undone in rounds, each finding the thread as the one before left it. Putting a sender back as
+ * they were may change what the next record finds too, so allows and blocks are undone one after another.
  */
 export async function undoRecords(ctx: Ctx, caller: Caller, records: readonly ActionRow[]): Promise<ActionRow[]> {
-  const undone = await undoTogether(ctx, caller, records.filter((record) => !isSenderAction(record.kind)));
-  for (const record of records) if (isSenderAction(record.kind)) undone.push(...await undoTogether(ctx, caller, [record]));
+  const undone: ActionRow[] = [];
+  for (const round of rounds(records.filter((record) => !isSenderAction(record.kind)))) undone.push(...await undoTogether(ctx, caller, round, true));
+  for (const record of records) if (isSenderAction(record.kind)) undone.push(...await undoTogether(ctx, caller, [record], true));
   return undone;
 }
 
-async function undoTogether(ctx: Ctx, caller: Caller, records: readonly ActionRow[]): Promise<ActionRow[]> {
+/** Records in their order, no two in one round about the same thread. */
+function rounds(records: readonly ActionRow[]): ActionRow[][] {
+  const all: ActionRow[][] = [];
+  const next = new Map<string, number>();
+  for (const record of records) {
+    const round = next.get(record.threadId) ?? 0;
+    (all[round] ??= []).push(record);
+    next.set(record.threadId, round + 1);
+  }
+  return all;
+}
+
+/** Records no two of which changed the same thread. `whole`: all of their batch is taken back. */
+async function undoTogether(ctx: Ctx, caller: Caller, records: readonly ActionRow[], whole = false): Promise<ActionRow[]> {
   if (records.length === 0) return [];
   const rows = await getThreads(ctx, records.flatMap((record) => record.before.threads.map(({ id }) => id)));
   const states = await threadStates(ctx, [...rows.values()]);
@@ -369,7 +385,7 @@ async function undoTogether(ctx: Ctx, caller: Caller, records: readonly ActionRo
       const row = rows.get(id);
       if (!row || row.removed || !putsBack(record, row, revision)) continue;
       const current = states.get(id)!;
-      const state = undoneState(caller, record, id, current, before);
+      const state = undoneState(caller, record, id, current, before, whole);
       preUndo.threads.push({ id, state: current });
       next.push({ threadId: id, state });
       // Undoing the AI's category corrects it (docs/contract-ai.md, "Records and correcting"): the corrections log.
@@ -389,7 +405,8 @@ async function undoTogether(ctx: Ctx, caller: Caller, records: readonly ActionRo
     const sender = await restoreSender(ctx, record);
     if (sender) back[i]!.sender = sender;
   }
-  const undone = await updateRecords(ctx, ids, { state: "undone", undoneAt: ctx.now(), undoable: false, error: null });
+  // One taken back alone leaves its batch: what is still in an undone batch was taken back with all of it (rule-mail.ts).
+  const undone = await updateRecords(ctx, ids, { state: "undone", undoneAt: ctx.now(), undoable: false, error: null, ...(!whole && { batch: null }) });
   for (const [i, { inboxId, id, kind }] of records.entries()) {
     ctx.hooks.writeBack({ inboxId, threadIds: back[i]!.threads.map((thread) => thread.id), record: { id, kind }, undo: back[i]! });
   }
@@ -399,9 +416,15 @@ async function undoTogether(ctx: Ctx, caller: Caller, records: readonly ActionRo
 }
 
 /** A thread the record changed, as undoing the record leaves it. */
-function undoneState(caller: Caller, record: ActionRow, id: string, current: ThreadState, before: ThreadState): ThreadState {
+function undoneState(caller: Caller, record: ActionRow, id: string, current: ThreadState, before: ThreadState, whole: boolean): ThreadState {
   const next = withGroups(groupsOf(record.kind), current, before, record.at);
   if (id !== record.threadId) return next;
+  if (whole && record.actorKind === "rule") {
+    // A rule tried on the mail already here and taken back whole decided nothing, and neither did taking it back: else
+    // the next rule would find every one of these threads sorted by hand (docs/contract-rules.md).
+    const decider = { categorizedBy: before.categorizedBy, categorizedByActor: before.categorizedByActor ?? null };
+    return { ...next, ...(record.kind === "categorize" && decider), need: before.need, reason: before.reason };
+  }
   const same = caller.actor.kind === record.actorKind;
   if (record.kind !== "categorize") return same ? { ...next, need: before.need, reason: before.reason } : next;
   // Undoing a category decides it: whoever undid it has, so the AI doesn't decide it again (docs/contract.md, "Actions

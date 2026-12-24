@@ -15,6 +15,8 @@ import {
   type ActResult,
   type AnswersQuery,
   type AllowSenderInput,
+  type ApplyRuleInput,
+  type ApplyRuleResult,
   type BlockedSender,
   type Page,
   type SendersQuery,
@@ -57,6 +59,8 @@ import {
   type Message,
   type Rule,
   type RuleDraft,
+  type RuleMatches,
+  type RuleMatchesInput,
   type SampleData,
   type ThreadDetail,
   type Stack,
@@ -487,6 +491,15 @@ export class FakeMailService implements MailService {
       throw new ServiceError("needs_person", "Only a person may delete a rule a person made.");
     }
     this.rules = this.rules.filter((item) => item.id !== id);
+  }
+  // Trying a rule on the mail already here is a person's, and no tool offers it.
+  async ruleMatches(caller: Caller, input: RuleMatchesInput): Promise<RuleMatches> {
+    this.enter("ruleMatches", caller, [input]);
+    throw new ServiceError("needs_person", "Only a person can see how much mail a rule fits");
+  }
+  async applyRule(caller: Caller, id: Id, input: ApplyRuleInput): Promise<ApplyRuleResult> {
+    this.enter("applyRule", caller, [id, input]);
+    throw new ServiceError("needs_person", "Only a person can sort mail by a rule");
   }
   async answerTeach(caller: Caller, teachId: Id, accept: boolean) {
     this.enter("answerTeach", caller, [teachId, accept]);

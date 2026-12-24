@@ -527,11 +527,12 @@ struct FeedSeenTests {
         seen.scrolling(true)
         seen.place("thr_8", frame(0, 300))
         clock.advance(0.5)
+        let start = ContinuousClock.now
         seen.place("thr_8", frame(-900, -100))
-        await settle()
         #expect(marks.calls.isEmpty)
         try await waitFor { !marks.calls.isEmpty }
         #expect(marks.calls == [["thr_8"]])
+        #expect(ContinuousClock.now - start >= FeedSeen.batch)
     }
 
     @Test func aPostReadInPlaceIsMarkedOnlyOnceThePersonScrolls() async throws {

@@ -1,11 +1,17 @@
 # Apps: tests worth knowing
 
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
-[apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
+[apps.md](apps.md); `apps/scripts/check.sh` runs them all but the four that show something on the screen.
 
-- **Many mails at once** (2026-12-24; [apps-bulk.md](apps-bulk.md)): the tests are listed there. The one that asks
-  before a sender's mail goes to the trash shows its question on the screen for about a second, so it runs only with
-  `USUAL_MAIL_ONSCREEN_TESTS=1`.
+- **On the screen, opt in:** four tests show a question or a sheet on the Mac's screen for a second or so, since AppKit
+  pulls a sheet onto it whatever its window (known-issues.md). They run only with `USUAL_MAIL_ONSCREEN_TESTS=1`, for
+  instance `USUAL_MAIL_ONSCREEN_TESTS=1 swift test --filter RuleSheetTests` in `Packages/UsualMailUI`. Run them after
+  changing what they are about, while nobody uses the Mac: a swipe's question
+  (`TrackpadHostedTests.escapeCancelsTheQuestionAndReturnPressesNothing`), throwing away all of a sender's mail
+  (`SenderPageLoadingTests.throwingAllOfItAwayAsksFirst`), removing a rule
+  (`RuleSheetTests.removingItAsksFirstAndClosesOnceItIsGone`) and opening one (`RulesTabTests.aRuleOpensToChange`).
+- **Rules** (2026-12-24; [apps-rules.md](apps-rules.md)) and **many mails at once** (2026-12-24;
+  [apps-bulk.md](apps-bulk.md)): the tests are listed there.
 - **The Mac's keys** (2026-12-24; [apps-keys.md](apps-keys.md)):
   - Kit: `UndoNewestTests` (one thing after another, mail sent in its turn, what is still on its way, too late, failed,
     undone elsewhere), `BlockedSendersTests` (unblocking taken back) and `MailStoreOpeningTests` (a mail left at once).

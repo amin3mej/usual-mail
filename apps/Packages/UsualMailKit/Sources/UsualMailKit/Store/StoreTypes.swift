@@ -37,6 +37,20 @@ public struct RecentAction: Hashable, Sendable, Identifiable {
         }
     }
 
+    /// A rule the person made or changed, with the mail it sorted at once, whose records come as events too.
+    public struct KeptRule: Hashable, Sendable {
+        /// As it is now.
+        public var rule: Rule
+        /// As it was; nil for a new one.
+        public var former: Rule?
+        /// The person's other rules for exactly the same mail, whose place it took.
+        public var replaced: [Rule] = []
+        /// What undoes the sorting (`ActionRecord.batch`); nil when it changed no mail.
+        public var batch: String?
+        /// How many mails it changed.
+        public var changed = 0
+    }
+
     public let id = UUID()
     public var action: ActionInput
     public var records: [ActionRecord]
@@ -44,6 +58,8 @@ public struct RecentAction: Hashable, Sendable, Identifiable {
     /// Settings' Blocked tab).
     public var words: String?
     public var sender: WholeSender?
+    /// What was kept, when it is a rule; `action` is then the first of what the rule does.
+    public var rule: KeptRule?
 
     public init(
         action: ActionInput, records: [ActionRecord], words: String? = nil, sender: WholeSender? = nil
@@ -54,12 +70,17 @@ public struct RecentAction: Hashable, Sendable, Identifiable {
         self.sender = sender
     }
 
+    public init(rule: KeptRule) {
+        self.init(action: rule.rule.then.first ?? .done, records: [])
+        self.rule = rule
+    }
+
     /// How many mails it changed.
-    public var count: Int { sender?.changed ?? records.count }
+    public var count: Int { rule?.changed ?? sender?.changed ?? records.count }
 
     /// Whether `record` is one of its own.
     func made(_ record: ActionRecord) -> Bool {
-        if let sender { return sender.batch == record.batch }
+        if let batch = rule?.batch ?? sender?.batch { return batch == record.batch }
         return records.contains { $0.id == record.id }
     }
 }
@@ -84,4 +105,7 @@ public struct RefusedAsk: Hashable, Sendable, Identifiable {
     public var reason: Reason
     /// Who they are all from, when it was for all of a sender's mail.
     public var sender: String?
+    /// It was a rule sorting the mail already here, `count` then being its actions, several to a mail. The rule itself
+    /// was kept.
+    public var byRule = false
 }

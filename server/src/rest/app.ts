@@ -13,6 +13,7 @@ import {
   type AiSettingsPatch,
   type AlertSenderInput,
   type AnswerOwedBy,
+  type ApplyRuleInput,
   type FirstSyncWindowPatch,
   type Caller,
   type Category,
@@ -38,6 +39,7 @@ import {
   type PushRegistration,
   type RouteName,
   type RuleDraft,
+  type RuleMatch,
   type SearchAskInput,
   type SearchKind,
   type SearchQuery,
@@ -226,6 +228,8 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     },
     updateRule: async ({ c, caller }) => c.json(await server.updateRule(caller, c.req.param("id")!, await body(c))),
     deleteRule: async (r) => (await server.deleteRule(r.caller, r.c.req.param("id")!), noContent(r)),
+    ruleMatches: async ({ c, caller }) => c.json(await server.ruleMatches(caller, { inboxId: c.req.param("id")!, match: matchQuery(c) })),
+    applyRule: async ({ c, caller }) => c.json(await server.applyRule(caller, c.req.param("id")!, await body<ApplyRuleInput>(c))),
     answerTeach: async ({ c, caller }) =>
       c.json(await server.answerTeach(caller, c.req.param("id")!, field(await body(c), "accept") as boolean)),
 
@@ -346,6 +350,13 @@ function listQuery(c: Ctx): ListQuery {
 /** `inboxId` and `address`, both needed, for one sender's mail. */
 function senderQuery(c: Ctx): SenderRef {
   return { inboxId: c.req.query("inboxId") ?? "", address: c.req.query("address") ?? "" };
+}
+
+/** A rule's match, a field a parameter. Every parameter counts, so one this server doesn't know is refused, not left out. */
+function matchQuery(c: Ctx): RuleMatch {
+  const { automated, ...fields } = c.req.query();
+  if (automated !== undefined && automated !== "true" && automated !== "false") throw new ServiceError("invalid", "automated must be true or false");
+  return { ...fields, ...(automated !== undefined && { automated: automated === "true" }) } as RuleMatch;
 }
 
 /** `q`, `inboxId` and `limit` for `GET /v1/people`. */

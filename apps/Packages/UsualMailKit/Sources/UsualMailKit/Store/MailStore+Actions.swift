@@ -124,7 +124,7 @@ extension MailStore {
     /// (`refusedAsk`).
     func report(
         _ refusal: any Error, of action: ActionInput, count: Int, order: Int, asked: Bool, refusedWords: String? = nil,
-        sender: String? = nil
+        sender: String? = nil, byRule: Bool = false
     ) {
         let code = (refusal as? APIError)?.code
         // Only the server's conflict for a thread removed or trashed meanwhile (its `assertActionable`); any other
@@ -146,7 +146,8 @@ extension MailStore {
             } else {
                 .server(refusal.localizedDescription)
             }
-        refusedAsk = RefusedAsk(id: order, action: action, count: count, reason: reason, sender: sender)
+        refusedAsk = RefusedAsk(
+            id: order, action: action, count: count, reason: reason, sender: sender, byRule: byRule)
     }
 
     /// Undoes an applied action. The record shows as undone at once; for the person's own actions the thread

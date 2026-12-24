@@ -52,6 +52,7 @@ import type { GoogleClientInput, GoogleClientSaved } from "./google-client.ts";
 import type { GoogleSetup } from "./google-setup.ts";
 import type { MicrosoftSignIn, MicrosoftSignInFinish, MicrosoftSignInInput, MicrosoftSignInStart } from "./microsoft.ts";
 import type { RemoteSearchResult, SearchAskInput, SearchAskResult, SearchQuery, SearchResult } from "./search.ts";
+import type { ApplyRuleInput, ApplyRuleResult, RuleMatches, RuleMatchesInput } from "./rules.ts";
 import type { SenderActInput, SenderActResult, SenderMail, SenderRef, SenderThreadsQuery, UndoBatchResult } from "./senders.ts";
 import type { Draft, DraftFile, DraftFileInput, DraftInput, InboxSendingPatch, PeopleQuery, Person, SendInput } from "./sending.ts";
 
@@ -401,6 +402,10 @@ export interface MailService {
   createRule(caller: Caller, draft: RuleDraft, source?: RuleSource): Promise<Rule>;
   updateRule(caller: Caller, id: Id, patch: Partial<Pick<Rule, "text" | "match" | "then" | "enabled">>): Promise<Rule>;
   deleteRule(caller: Caller, id: Id): Promise<void>;
+  /** Person only: how much of the mail an inbox holds a match fits, before a rule is made (docs/contract-rules.md). */
+  ruleMatches(caller: Caller, input: RuleMatchesInput): Promise<RuleMatches>;
+  /** Person only: sorts mail the inbox already holds by a rule that is on, as one step of undo. */
+  applyRule(caller: Caller, id: Id, input: ApplyRuleInput): Promise<ApplyRuleResult>;
   /** Person only. Accepting creates the rule; declining returns null. */
   answerTeach(caller: Caller, teachId: Id, accept: boolean): Promise<Rule | null>;
 

@@ -13,7 +13,7 @@ struct AboutTab: View {
     @State private var reading: Acknowledgement?
 
     var body: some View {
-        SettingsView.page {
+        SettingsView.page(.about) {
             SettingsView.group(nil) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(verbatim: "Usual Mail")

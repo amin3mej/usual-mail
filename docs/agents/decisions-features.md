@@ -145,4 +145,25 @@ why; what a feature does is in the contract and in the parts' own notes.
   that is silently too low is worse than none.
 - **What didn't happen is said, with the reason.** With one mail, seeing it come back was a hint. With forty it isn't.
 - **A sender's page is a page, not a filter on a list,** so it holds what is about them: whether they are let in, their
-  alerts, unsubscribing, and later the rules for them.
+  alerts, unsubscribing, and the rules for them.
+
+## Rules in the apps (2026-12-24)
+
+- **A rule begins with a mail, not with a form of conditions.** The mail in front of the person fills in whom it is for,
+  and they say only what should happen. The apps ask for one sender, their domain or their list, and maybe words in the
+  subject; the dashboard and an agent also take the address a mail was sent to, and whether a machine sent it.
+- **Every rule is a sentence,** and it is there while the choices are being made. Whoever reads "Mail from Parcelway
+  (updates@parcelway.example) is archived" a year later knows what it does without opening it.
+- **The newest rule wins, and a sender has one.** Making a second one starts from the first and takes its place, so
+  nobody has to find out which of two rules acted. Changing the order isn't offered.
+- **A rule sorts mail that joins a thread too.** A mailbox puts a shop's weekly mail under one subject into one thread,
+  and a rule for new threads alone would have worked once.
+- **But only when the whole thread is the rule's mail.** Otherwise archiving a shop's notices would archive the person's
+  complaint with them. A rule that archives too little is noticed; one that archives too much isn't.
+- **What a person sorted by hand stays,** except the mail they made the rule from: that one is what they mean.
+- **How much of the mail here it fits is said first, and sorting it is asked,** off by default. "Always" is about mail
+  to come, and 91 mails moved without a word would frighten. Undo takes back the rule and the sorting together.
+- **"Everyone at gmail.com" isn't offered,** nor at any domain where anybody can have an address.
+- **An agent's suggestion changed is accepted.** Asking for a yes after somebody rewrote it would ask twice.
+- **Removing one asks first,** since that is the one step here nothing takes back.
+- **Labels of one's own wait** until people ask for them with rules there. "Label" stays in the menu, switched off.

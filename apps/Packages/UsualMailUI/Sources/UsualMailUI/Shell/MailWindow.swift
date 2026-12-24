@@ -145,6 +145,7 @@
             )
             .modifier(PicksInWindow(picks: picks, nav: nav))
             .modifier(SendersInWindow(nav: $nav))
+            .modifier(RulesInWindow(nav: $nav))
             .environment(\.compose, compose)
             .environment(\.answerAll, answerAll)
             .environment(\.railWindow, windowSize)

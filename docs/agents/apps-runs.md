@@ -168,6 +168,8 @@ launch options.
   `-UsualMailSender`, and the iPhone app on an iPhone 18 Pro Simulator (iOS 27.0), driven by touch. The demo's Personal
   inbox refuses every change, which is how a partly refused action was seen, and The Weekly Build has 91 mails to clear
   out. What was seen is under "Checked" in [apps-bulk.md](apps-bulk.md).
+- **Rules against the demo server (2026-12-24):** the iPhone app on the same Simulator, driven by touch, and the Mac's
+  preview copy opened with `-UsualMailRule`. What was seen is under "Checked" in [apps-rules.md](apps-rules.md).
 
 ## Not verified
 

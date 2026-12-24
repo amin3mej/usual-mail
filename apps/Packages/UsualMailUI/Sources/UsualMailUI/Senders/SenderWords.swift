@@ -6,6 +6,7 @@ enum SenderWords {
     static let none = "No mail from them here."
     static let blocked = "Blocked: what they send arrives archived."
     static let new = "Not let in yet: what they send waits in Screening."
+    static let rule = "Make a rule"
     /// Under their mail, once all of it is listed.
     static let foot = "This is what your server has. Older mail may still be in the mailbox."
 
@@ -102,12 +103,12 @@ enum SenderOffer: Hashable, CaseIterable {
     }
 
     /// What is asked before it: throwing away everything somebody sent, and what Undo can't wholly take back.
-    func question(for mail: SenderMail, name: String) -> SenderQuestion? {
+    func question(for mail: SenderMail, name: String) -> Question? {
         switch self {
         case .trash:
             let name = ActionWords.cut(HomeWords.oneLine(name), at: 40)
             let all = mail.threads > 1
-            return SenderQuestion(
+            return Question(
                 title: all
                     ? "Move all \(mail.threads) mails from \(name) to Trash?"
                     : "Move the mail from \(name) to Trash?",
@@ -116,18 +117,11 @@ enum SenderOffer: Hashable, CaseIterable {
                 button: "Move to Trash")
         case .unsubscribe:
             let asks = SwipeQuestion.unsubscribe
-            return SenderQuestion(title: asks.title(name), words: asks.words, button: asks.button)
+            return Question(title: asks.title(name), words: asks.words, button: asks.button)
         case .letIn, .archive, .read, .block:
             return nil
         }
     }
-}
-
-/// What the page asks in the system's dialog before it does something.
-struct SenderQuestion: Equatable {
-    let title: String
-    let words: String
-    let button: String
 }
 
 /// A mail's words on its sender's page: its own, as every list has them, without who it is from; before them, where it

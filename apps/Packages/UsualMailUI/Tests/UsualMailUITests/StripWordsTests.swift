@@ -74,6 +74,44 @@ struct StripWordsTests {
         #expect(ActionWords.done(whole(.done, count: 2, from: "Two\nlines")) == "Archived 2 mails from Two lines.")
     }
 
+    // MARK: A rule
+
+    private func kept(_ changed: Int, former: Rule? = nil) throws -> RecentAction {
+        let rule = try #require(SampleData.bundled.rules.first { $0.id == "rul_1" })
+        return RecentAction(
+            rule: .init(rule: rule, former: former, batch: changed > 0 ? "bat_1" : nil, changed: changed))
+    }
+
+    @Test func aRuleIsSaidWithTheMailItSorted() throws {
+        let rules = Dictionary(uniqueKeysWithValues: SampleData.bundled.rules.map { ($0.id, $0) })
+        #expect(
+            try [0, 1, 91].map { try ActionWords.done(kept($0)) }
+                == ["Rule made.", "Rule made, and one mail sorted.", "Rule made, and 91 mails sorted."])
+        #expect(try ActionWords.done(kept(2, former: rules["rul_1"])) == "Rule changed, and 2 mails sorted.")
+        // An agent's suggestion, taken as it was or changed.
+        #expect(try ActionWords.done(kept(0, former: rules["rul_4"])) == "Rule turned on.")
+        // Longer than one mail's, as for several.
+        #expect(try UndoStrip.time(for: kept(0)) == .seconds(10) && UndoStrip.time(for: kept(9)) == .seconds(10))
+        #expect(try UndoStrip.time(for: recent(.done, count: 1)) == .seconds(6))
+    }
+
+    /// The rule is there whatever became of the mail, and some of that may be sorted.
+    @Test func aRulesSortingRefusedLeavesTheRule() {
+        func refused(_ reason: RefusedAsk.Reason) -> String {
+            ActionWords.refused(RefusedAsk(id: 1, action: .done, count: 5, reason: reason, byRule: true))
+        }
+        #expect(
+            refused(.offline)
+                == "The rule is kept, but the mail already here couldn't be sorted: your server can't be reached.")
+        #expect(
+            refused(.server("This rule is off"))
+                == "The rule is kept, but the mail already here couldn't be sorted. This rule is off.")
+        #expect(refused(.mailbox(nil)) == "The rule is kept, but the mailbox refused some of its sorting.")
+        #expect(
+            refused(.mailbox("Over quota"))
+                == "The rule is kept, but the mailbox refused some of its sorting. It said: Over quota.")
+    }
+
     @Test func whatDidntHappenSaysWhy() {
         #expect(refused(.done, .offline) == "Couldn't archive 14 mails: your server can't be reached.")
         #expect(refused(.done, count: 1, .offline) == "Couldn't archive the mail: your server can't be reached.")

@@ -67,6 +67,46 @@ public struct Rule: Codable, Hashable, Sendable, Identifiable, Versioned {
     }
 }
 
+extension Rule {
+    /// Taught by the person: made by them, or agreed to after a correction. Checked before any agent's, newest first.
+    public var isOwn: Bool { source != .agent }
+
+    /// Made by an agent, and not turned on.
+    public var isSuggestion: Bool { source == .agent && !enabled }
+}
+
+/// How much of an inbox's mail a match fits (docs/contract-rules.md).
+public struct RuleMatches: Codable, Hashable, Sendable {
+    /// The threads that are the match's mail: every incoming message fits it, and the inbox wrote in none of them.
+    public var threads: Int
+    /// The newest of them, newest first: three at most.
+    public var newest: [MailThread]
+    /// True: anybody can have an address at the match's `domain`, such as gmail.com, so its mail isn't one company's.
+    public var anyone: Bool?
+
+    public init(threads: Int, newest: [MailThread] = [], anyone: Bool? = nil) {
+        self.threads = threads
+        self.newest = newest
+        self.anyone = anyone
+    }
+}
+
+/// What sorting the mail already here by a rule did. The threads and their records come as events.
+public struct ApplyRuleResult: Codable, Hashable, Sendable {
+    /// What undoes it (`ActionRecord.batch`); nil when nothing changed.
+    public var batch: String?
+    /// How many threads it changed.
+    public var changed: Int
+    /// As it is now, its `hits` counting them.
+    public var rule: Rule
+
+    public init(batch: String? = nil, changed: Int, rule: Rule) {
+        self.batch = batch
+        self.changed = changed
+        self.rule = rule
+    }
+}
+
 /// `RuleDraft` in core: the parts of a rule a caller writes.
 public struct RuleDraft: Codable, Hashable, Sendable {
     public var inboxId: String

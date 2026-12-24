@@ -43,6 +43,16 @@ enum BarFit {
         return widths.reduce(0, +) + measures.spacing * CGFloat(max(0, items.count - 1))
     }
 
+    /// The room between `items` as icons alone: the measures' own, or less where they are wider than the row (Settings'
+    /// seven on a 375-point iPhone).
+    static func spacing(
+        of items: [TopBar.Item], room: CGFloat, measures: ControlMeasures = ControlSize.current
+    ) -> CGFloat {
+        let over = width(items, title: { _ in nil }, measures: measures) - room
+        guard over > 0, items.count > 1 else { return measures.spacing }
+        return max(0, measures.spacing - over / CGFloat(items.count - 1))
+    }
+
     /// One capsule's width: round with an icon alone, else as wide as its icon and words.
     static func capsule(
         _ title: String?, inset: CGFloat, spacing: CGFloat, words: (String) -> CGFloat,

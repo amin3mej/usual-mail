@@ -142,6 +142,10 @@ export const ROUTES = {
   createRule: { method: "POST", path: "/v1/inboxes/:id/rules", auth: "any", calls: "createRule" },
   updateRule: { method: "PATCH", path: "/v1/rules/:id", auth: "any", calls: "updateRule" },
   deleteRule: { method: "DELETE", path: "/v1/rules/:id", auth: "any", calls: "deleteRule" },
+  /** Person only: how much of the inbox's mail a match fits, its fields in the query (docs/contract-rules.md). */
+  ruleMatches: { method: "GET", path: "/v1/inboxes/:id/rules/matches", auth: "person", calls: "ruleMatches" },
+  /** Person only: `ApplyRuleInput`; answers how many threads changed and the `batch` that undoes them. */
+  applyRule: { method: "POST", path: "/v1/rules/:id/apply", auth: "person", calls: "applyRule" },
   answerTeach: { method: "POST", path: "/v1/teach/:id", auth: "person", calls: "answerTeach" },
 
   triageQueue: { method: "GET", path: "/v1/triage", auth: "any", calls: "triageQueue" },

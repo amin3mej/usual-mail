@@ -69,13 +69,14 @@ struct MailStoreInboxTests {
         let store = try await loadedStore(server)
         let suggestion = try #require(store.lists.rules(inbox: "inb_personal").first { $0.id == "rul_4" })
         #expect(suggestion.source == .agent && !suggestion.enabled)
-        #expect(await store.setRule(suggestion, enabled: true))
+        #expect(await store.setRule(suggestion, enabled: true) == nil)
         let request = try #require(server.requests.last)
         #expect(request.httpMethod == "PATCH" && request.pathAndQuery == "/v1/rules/rul_4")
         #expect(request.jsonBody == json(#"{"enabled":true}"#))
         #expect(store.lists.rules(inbox: "inb_personal").first?.enabled == true)
 
-        #expect(await store.setRule(try #require(store.lists.rules(inbox: "inb_northwind").first), enabled: false))
+        #expect(
+            await store.setRule(try #require(store.lists.rules(inbox: "inb_northwind").first), enabled: false) == nil)
         #expect(store.lists.rules(inbox: "inb_northwind").first?.enabled == false)
     }
 
@@ -83,12 +84,25 @@ struct MailStoreInboxTests {
         let server = SampleServer()
         let store = try await loadedStore(server)
         let suggestion = try #require(store.lists.rules(inbox: "inb_personal").first)
-        #expect(await store.deleteRule(suggestion))
+        #expect(await store.deleteRule(suggestion) == nil)
         #expect(server.requests.last.map { "\($0.httpMethod!) \($0.pathAndQuery)" } == "DELETE /v1/rules/rul_4")
         #expect(store.lists.rules(inbox: "inb_personal").isEmpty)
         // A rule already gone on the server is gone here too, without a problem.
-        #expect(await store.deleteRule(suggestion))
+        #expect(await store.deleteRule(suggestion) == nil)
         #expect(store.problem == nil)
+    }
+
+    @Test func aRuleTheServerWontChangeStaysAndTheRefusalIsInItsWords() async throws {
+        let server = SampleServer()
+        let store = try await loadedStore(server)
+        let rule = try #require(store.lists.rules(inbox: "inb_northwind").first)
+        server.failOnce(
+            "PATCH /v1/rules/\(rule.id)", with: .error("invalid", "This rule can't be off.", status: 400))
+        #expect(await store.setRule(rule, enabled: false) == "This rule can't be off.")
+        #expect(store.problem?.message == "This rule can't be off.")
+        server.failOnce("DELETE /v1/rules/\(rule.id)", with: .noConnection)
+        #expect(await store.deleteRule(rule)?.hasPrefix("Can't reach your server.") == true)
+        #expect(store.lists.rules(inbox: "inb_northwind").first == rule)
     }
 
     @Test func aRefreshDuringARuleChangeDoesNotUndoIt() async throws {
@@ -100,7 +114,7 @@ struct MailStoreInboxTests {
         try await waitUntil("the rules were read") { server.hasAnswered("GET /v1/inboxes/inb_personal/rules") }
         let suggestion = try #require(store.lists.rules(inbox: "inb_personal").first)
         // The answer is version 2; the older list (version 1) doesn't turn it off again.
-        #expect(await store.setRule(suggestion, enabled: true))
+        #expect(await store.setRule(suggestion, enabled: true) == nil)
         await gate.open()
         await refresh.value
         let rule = try #require(store.lists.rules(inbox: "inb_personal").first)

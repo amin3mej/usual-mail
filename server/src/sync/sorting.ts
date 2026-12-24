@@ -5,12 +5,13 @@
 import type { FiledCategory, ProviderMessage, ProviderPlacement } from "@usualmail/core";
 import { FILED_CATEGORIES } from "@usualmail/core";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { inboxes, messages, threads, type InboxRow, type ThreadRow } from "../db/index.ts";
+import { inboxes, messages, threads, type InboxRow, type RuleRow, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { leaveOthersOut, movesAlone } from "./folders.ts";
 import { labelsOnly } from "./writeback.ts";
 import { retireUndo } from "../service/records.ts";
-import { applyRule, firstIncoming, firstMatch } from "../service/rules.ts";
+import { ruleOf } from "../service/rule-mail.ts";
+import { applyRule, firstIncoming } from "../service/rules.ts";
 import { BY_MAILBOX, doneState, NO_COME_BACK, sameIn, type Group, type ThreadState } from "../service/state.ts";
 import { getThread, markKnown, saveThreadState, senderStatus, skippedWhileUnknown, threadState } from "../service/store.ts";
 import { dateOf } from "./rows.ts";
@@ -31,7 +32,7 @@ export interface Sorted {
  * under Screening), no rules, no screening; the AI processes it later as history. After that, new mail the provider
  * delivered outside its inbox keeps the person's own filing the same way, without letting its sender in. New mail
  * delivered to the inbox is sorted by the first that applies: a blocked sender (done, the AI never sees it), the
- * first matching rule, a sender who isn't let in (screened; the AI categorizes it first and a one-time code isn't
+ * rule all of its mail fits, a sender who isn't let in (screened; the AI categorizes it first and a one-time code isn't
  * screened), or the AI. Then the AI summarizes it, unless it is a one-time code. A rule's match lets no one in.
  */
 export async function classify(ctx: Ctx, inbox: InboxRow, threadId: string, history: boolean, aiNow: boolean, imported = false): Promise<Sorted> {
@@ -84,7 +85,7 @@ export async function classify(ctx: Ctx, inbox: InboxRow, threadId: string, hist
     await saveState(ctx, threadId, { ...doneState(state), screened: true, reason: "You blocked this sender" });
     return none;
   }
-  const rule = await firstMatch(ctx, inbox.id, first);
+  const rule = await ruleOf(ctx, thread);
   if (rule) {
     const { decidedCategory } = await applyRule(ctx, inbox, thread, rule);
     const after = await getThread(ctx, threadId);
@@ -158,6 +159,14 @@ async function asFiled(
   return saveState(ctx, threadId, next);
 }
 
+/** What new mail in a thread leaves to do. */
+export interface Joined {
+  /** The AI has work on it that should start at once. */
+  aiNow: boolean;
+  /** The rule whose mail the whole thread is: it sorts the thread again, once what the thread shows was worked out anew. */
+  rule?: RuleRow;
+}
+
 /**
  * Someone else wrote into a thread that already existed. It ends a come-back-if-no-reply wait that is still
  * running, and brings a done thread back unless the writer is blocked or the thread is trashed. Mail older
@@ -168,14 +177,15 @@ async function asFiled(
  * nobody has decided it or the AI filed it elsewhere than `conversation`. Mail from someone not let in joining a
  * thread that skipped Screening while its sender isn't let in screens it again, and the gate judges the newest message
  * (held unwritten while the AI may answer now, `aiNow`): a stranger threaded onto a shop's order mustn't ride its pass.
- * Returns whether the AI has new work.
+ * Not when the whole thread is one rule's mail (docs/contract-rules.md): that rule sorts it, as it does a new one.
  */
-export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: ProviderMessage, lastBefore: number, aiNow: boolean): Promise<boolean> {
+export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: ProviderMessage, lastBefore: number, aiNow: boolean): Promise<Joined> {
+  const nothing: Joined = { aiNow: false };
   const row = await getThread(ctx, thread.id);
-  if (!row || row.removed) return false;
+  if (!row || row.removed) return nothing;
   // A blocked sender writing in changes nothing a person sees: no wait ends, nothing comes back, nothing is due.
   const standing = await senderStatus(ctx, row.inboxId, message.from.email.toLowerCase());
-  if (standing === "blocked") return false;
+  if (standing === "blocked") return nothing;
   // In Gmail, label only, new mail stays where it lands (the coordinator's decisions of 2026-12-01, after the re-check
   // of 8b56f62 and the review of d6ba865): in the inbox it brings its thread back from done whatever its date; and it
   // brings a trashed thread out of the trash, into the inbox or kept out where a filter filed it, the thread's older
@@ -183,9 +193,10 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
   const inbox = await ctx.db.select({ provider: inboxes.provider }).from(inboxes).where(eq(inboxes.id, row.inboxId)).get();
   const labels = inbox !== undefined && labelsOnly(inbox.provider);
   const staysInInbox = labels && message.placement.inInbox;
-  if (row.trashed && !labels) return false;
+  if (row.trashed && !labels) return nothing;
+  const rule = await ruleOf(ctx, row);
   const skipped = await skippedWhileUnknown(ctx, row);
-  const rejudge = skipped && standing !== "known";
+  const rejudge = skipped && standing !== "known" && !rule;
   const date = dateOf(message, ctx.now());
   const state = await threadState(ctx, row);
   let next = state;
@@ -221,11 +232,12 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
   const recategorize = rejudge || (!skipped && ((row.category === "unknown" && row.categorizedBy === null)
     || (row.categorizedBy === "ai" && row.category !== "conversation" && row.category !== "unknown")));
   const summarize = row.category !== "otp";
-  if (!recategorize && !summarize) return false;
+  const joined = { aiNow: false, ...(rule && { rule }) };
+  if (!recategorize && !summarize) return joined;
   await ctx.db.update(threads).set({
     ...(recategorize && { categoryDue: true }),
     ...(summarize && { summaryDue: true }),
     ...(rejudge && aiNow && { gatePending: true }),
   }).where(eq(threads.id, row.id));
-  return !next.done;
+  return { ...joined, aiNow: !next.done };
 }

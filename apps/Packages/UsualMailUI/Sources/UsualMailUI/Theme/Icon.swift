@@ -98,6 +98,8 @@ enum Icon: String, CaseIterable, Sendable {
     case select = "check-list"
     case tick = "tick-02"
     case sender = "mail-account-01"
+    /// Rules (2026-12-24): their tab in Settings and the mail's menus, drawn from the same free set (`FilterIcon`).
+    case rules = "filter"
 
     /// A profile's icon: the one its inbox chose.
     init(_ icon: InboxIcon) {

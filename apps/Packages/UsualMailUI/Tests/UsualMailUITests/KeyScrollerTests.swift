@@ -35,8 +35,18 @@ import Testing
 
             func press(_ how: KeyScroll) async throws -> Bool {
                 let moved = scroller.scroll(how, in: window)
-                try await Task.sleep(for: .milliseconds(450))
+                try await stands()
                 return moved
+            }
+
+            /// Waits until nothing has moved it for a while: on a busy Mac it is on its way for longer.
+            func stands() async throws {
+                var (last, still) = (y, 0)
+                for _ in 0..<200 where still < 9 {
+                    try await Task.sleep(for: .milliseconds(50))
+                    still = y == last ? still + 1 : 0
+                    last = y
+                }
             }
 
             static func scrolls(_ view: NSView) -> [NSScrollView] {
@@ -96,7 +106,7 @@ import Testing
             #expect(held > 552 && held < 1_104, "\(held)")
             // From there, not from where it was going, a press right after it goes a page.
             #expect(page.scroller.scroll(.lines(down: true), in: page.window))
-            try await Task.sleep(for: .milliseconds(400))
+            try await page.stands()
             #expect(abs(page.y - (held + KeyScroller.lines)) < 2, "\(page.y)")
             #expect(!page.scroller.scroll(nil, in: page.window))
             try await Task.sleep(for: .milliseconds(200))

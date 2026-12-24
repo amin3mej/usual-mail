@@ -21,7 +21,7 @@ struct AppearanceTab: View {
     #endif
 
     var body: some View {
-        SettingsView.page {
+        SettingsView.page(.appearance) {
             SettingsView.group(
                 "Background",
                 footer: ["The picture stays on \(SettingsWords.device). It isn't sent to your server or anywhere else."]

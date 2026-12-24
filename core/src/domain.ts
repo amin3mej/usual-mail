@@ -567,7 +567,7 @@ export interface BlockedSender {
   unsubscribe?: Unsubscribe;
 }
 
-/** A rule matches a message when every field that is set matches. */
+/** A match fits a message when every field that is set fits. Which threads a rule sorts is in docs/contract-rules.md. */
 export interface RuleMatch {
   /** Exact sender address, lower case. */
   from?: string;
@@ -595,7 +595,7 @@ export interface Rule {
   /** Plain language, shown as written: "Receipts from stripe.com are receipts". */
   text: string;
   match: RuleMatch;
-  /** Applied in order to a matching new thread. Only kinds in `RULE_ACTIONS`. */
+  /** Applied in order to the threads it sorts (docs/contract-rules.md). Only kinds in `RULE_ACTIONS`. */
   then: ActionInput[];
   source: RuleSource;
   /**
@@ -779,6 +779,12 @@ export interface ServerInfo {
    * page about a sender.
    */
   senderMail?: boolean;
+  /**
+   * True: this server says how much of an inbox's mail a rule fits and sorts that mail by it (`ruleMatches`,
+   * `applyRule`; docs/contract-rules.md). Since 0.4.0; a server that leaves it out is older, and an app then doesn't
+   * offer to make a rule from a mail.
+   */
+  ruleMatches?: boolean;
   /**
    * Whether Outlook can be connected by signing in with Microsoft here. Since 0.4.0; a server that leaves it out can't,
    * and an app then doesn't offer it.

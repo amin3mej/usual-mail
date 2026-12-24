@@ -13,7 +13,8 @@ import Synchronization
 /// paused inbox answers `conflict` to sending, files and syncs; drafts, held sends and their files are in
 /// `SampleServer+Sending`; actions are in `SampleServer+Actions`; new credentials make an inbox `connecting`; a wrong
 /// pairing code is `unauthorized`; the sample's sender pictures are drawn PNGs (`SampleServer+Avatars`); `block_sender`
-/// adds the sender to the blocked senders, and unsubscribing answers a request (`SampleServer+Senders`). The counts and the AI's status are the state's own (tests change them); a settings
+/// adds the sender to the blocked senders, and unsubscribing answers a request (`SampleServer+Senders`); rules are in
+/// `SampleServer+Rules`. The counts and the AI's status are the state's own (tests change them); a settings
 /// patch is kept, and its key never comes back. Tests can make one route fail once, hold every answer back until a
 /// gate opens, hand out a teach prompt, make sending fail or carry a note, or make the provider refuse new
 /// credentials.
@@ -25,9 +26,14 @@ final class SampleServer: HTTPTransport {
         var failures: [String: [StubReply?]] = [:]
         var teach: TeachPrompt?
         var before: [String: ThreadPlacement] = [:]
-        /// Whether it is a server since 0.4.0: what one call did to several threads is a batch, undone together, and a
-        /// sender has a page (`SampleServer+Senders`).
+        /// Whether it is a server since 0.4.0: what one call did to several threads is a batch, undone together, a
+        /// sender has a page (`SampleServer+Senders`), and a rule says how much mail it is for and sorts it
+        /// (`SampleServer+Rules`).
         var bulk = false
+        /// Who had chosen a thread's category before a record in a batch, for its undo.
+        var chosenBefore: [String: (by: CategorySource?, actor: Doer?)] = [:]
+        /// Domains at which anybody can have an address, such as a mail provider's.
+        var anyonesDomains: Set<String> = []
         /// Whether a sender was blocked before a record let them in or blocked them, for its undo.
         var blockedBefore: [String: Bool] = [:]
         /// Threads something else changed since the last action, which its undo leaves as they are.
@@ -238,10 +244,12 @@ final class SampleServer: HTTPTransport {
                     name: "usual-mail", version: bulk ? "0.4.0" : "0.1.0", apiVersion: 1, owner: owner,
                     providers: providers,
                     sending: SendingInfo(maxFilesBytes: most), alerts: alerts ? true : nil,
-                    drafting: drafting ? true : nil, senderMail: bulk ? true : nil))
+                    drafting: drafting ? true : nil, senderMail: bulk ? true : nil, ruleMatches: bulk ? true : nil))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = try sendersReply(method: method, parts: parts, query: query, body: body) {
+            return reply
+        } else if let reply = try rulesReply(method: method, parts: parts, query: query, body: body) {
             return reply
         } else if let reply = try alertsReply(method: method, parts: parts, body: body) {
             return reply
@@ -266,8 +274,6 @@ final class SampleServer: HTTPTransport {
                 return .error("conflict", "This inbox is paused, so it doesn't sync. Resume it first.", status: 409)
             }
             return data.inboxes.contains { $0.id == id } ? .noContent : .error("not_found", "No inbox", status: 404)
-        } else if let id = route("GET v1/inboxes/:id/rules")?.first {
-            return .json(data.rules.filter { $0.inboxId == id })
         } else if let id = route("PATCH v1/inboxes/:id")?.first {
             let patch = try MailJSON.decoder().decode(InboxPatch.self, from: body)
             if patch.credentials != nil, let refusal = state.withLock({ $0.credentialsRefusal }) {
@@ -282,17 +288,6 @@ final class SampleServer: HTTPTransport {
             }
             guard let inbox = updateInbox(id, patch) else { return .error("not_found", "No inbox", status: 404) }
             return .json(inbox)
-        } else if let id = route("PATCH v1/rules/:id")?.first {
-            let patch = try MailJSON.decoder().decode(RulePatch.self, from: body)
-            guard let rule = updateRule(id, patch) else { return .error("not_found", "No rule", status: 404) }
-            return .json(rule)
-        } else if let id = route("DELETE v1/rules/:id")?.first {
-            let removed = state.withLock { state in
-                let count = state.data.rules.count
-                state.data.rules.removeAll { $0.id == id }
-                return count != state.data.rules.count
-            }
-            return removed ? .noContent : .error("not_found", "No rule", status: 404)
         } else if route("GET v1/home") != nil {
             return .json(page(home(query), query))
         } else if let name = route("GET v1/categories/:category")?.first {
@@ -394,28 +389,6 @@ final class SampleServer: HTTPTransport {
             return accept ? .json(teachRule()) : .raw("null")
         }
         return .error("not_found", "No route \(key)", status: 404)
-    }
-
-    private func updateRule(_ id: String, _ patch: RulePatch) -> Rule? {
-        state.withLock { state in
-            guard let index = state.data.rules.firstIndex(where: { $0.id == id }) else { return nil }
-            state.data.rules[index].text = patch.text ?? state.data.rules[index].text
-            state.data.rules[index].match = patch.match ?? state.data.rules[index].match
-            state.data.rules[index].then = patch.then ?? state.data.rules[index].then
-            state.data.rules[index].enabled = patch.enabled ?? state.data.rules[index].enabled
-            state.data.rules[index].version += 1
-            return state.data.rules[index]
-        }
-    }
-
-    /// Changes a rule as the server would (raising its version) and returns the new copy, for events.
-    func changeRule(_ id: String, _ change: (inout Rule) -> Void) -> Rule {
-        state.withLock { state in
-            let index = state.data.rules.firstIndex { $0.id == id }!
-            change(&state.data.rules[index])
-            state.data.rules[index].version += 1
-            return state.data.rules[index]
-        }
     }
 
     private func teachRule() -> Rule? {

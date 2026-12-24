@@ -84,8 +84,12 @@ import {
   type PushRegistration,
   type PushTest,
   type RemoteSearchResult,
+  type ApplyRuleInput,
+  type ApplyRuleResult,
   type Rule,
   type RuleDraft,
+  type RuleMatches,
+  type RuleMatchesInput,
   type SearchAskInput,
   type SearchAskResult,
   type SearchQuery,
@@ -150,6 +154,7 @@ import * as firstSync from "./first-sync.ts";
 import * as inboxes from "./inboxes.ts";
 import * as rules from "./rules.ts";
 import * as pictures from "./pictures.ts";
+import { applyToMail, matchesOf } from "./rule-mail.ts";
 import { actOnSender, senderMail, senderThreads } from "./sender-mail.ts";
 import { listSenders } from "./senders.ts";
 import { Unsubscribes } from "../unsubscribe/queue.ts";
@@ -365,6 +370,7 @@ export class MailServer implements MailService {
       answers: true,
       drafting: true,
       senderMail: true,
+      ruleMatches: true,
       sending: { maxFilesBytes: ctx.limits.draftFileBytes },
       alerts: true,
       ...(microsoftSignIn && { microsoftSignIn }),
@@ -574,6 +580,14 @@ export class MailServer implements MailService {
 
   deleteRule(caller: Caller, id: Id): Promise<void> {
     return this.#ctx.lock.run(() => rules.deleteRule(this.#ctx, caller, id));
+  }
+
+  ruleMatches(caller: Caller, input: RuleMatchesInput): Promise<RuleMatches> {
+    return matchesOf(this.#ctx, caller, input);
+  }
+
+  applyRule(caller: Caller, id: Id, input: ApplyRuleInput): Promise<ApplyRuleResult> {
+    return applyToMail(this.#ctx, caller, id, input);
   }
 
   answerTeach(caller: Caller, teachId: Id, accept: boolean): Promise<Rule | null> {

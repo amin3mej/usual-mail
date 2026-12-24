@@ -342,9 +342,13 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     `markingRead: false` only looks (the previews use it). A mail left again before its messages came (J held down) is
     neither shown nor marked.
   - **Silent records:** the copy holds them; Handled leaves them out until `showSilent(true)`.
-  - **Inboxes and rules:** `updateInbox(_:_:)`, `setRule(_:enabled:)` and `deleteRule(_:)` wait for the server and
-    keep its answer. `dashboardURL(inboxId:)` is the dashboard's inbox page, the contract's `DASHBOARD_PATHS.inbox`:
-    `/inboxes/<id>` under the server's root, the id percent-encoded, a path prefix kept.
+  - **Rules** (`Store/MailStore+Rules.swift`, `Store/RuleForm.swift`, `Models/RuleWords.swift`; 0.4.0;
+    [apps-rules.md](apps-rules.md)): `keepRule` makes or changes one, takes the place of the person's others for the
+    same mail and has the mail here sorted, all of it one step of undo; `setRule(_:enabled:)` and `deleteRule(_:)` wait
+    for the server and give a refusal's words. `makesRules` is false on a server before 0.4.0.
+  - **Inboxes:** `updateInbox(_:_:)` waits for the server and keeps its answer. `dashboardURL(inboxId:)` is the
+    dashboard's inbox page, the contract's `DASHBOARD_PATHS.inbox`: `/inboxes/<id>` under the server's root, the id
+    percent-encoded, a path prefix kept.
   - **A new inbox** (since 2026-12-03, `Store/ImapConnect.swift`): `connectInbox(_:secrets:)` sends
     `POST /v1/inboxes` and answers `.connected(inbox)`, which it puts in the copy at once so the lists have it, or
     `.refused(words)`, the server's (the provider's on `provider_error`) with the secrets replaced by "•••", or why the

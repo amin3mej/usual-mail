@@ -83,11 +83,12 @@ extension SampleServer {
         state.data.threads.first { $0.id == id }?.trashed ?? true
     }
 
-    /// Takes back every action of a batch that still stands, but on the threads something else changed since.
+    /// Takes back every action of a batch that still stands, the last first, but on the threads something else changed
+    /// since.
     private func undo(batch: String) -> UndoBatchResult {
         state.withLock { state in
             var result = UndoBatchResult(undone: 0)
-            for index in state.data.actions.indices {
+            for index in state.data.actions.indices.reversed() {
                 let record = state.data.actions[index]
                 guard record.batch == batch, record.state == .applied else { continue }
                 guard !state.changedSince.contains(record.threadId),
@@ -101,6 +102,10 @@ extension SampleServer {
                 state.data.actions[index].undoneAt = state.data.now
                 state.data.actions[index].version += 1
                 if let placement = state.before[record.id] { state.data.threads[thread].placement = placement }
+                if let chosen = state.chosenBefore[record.id] {
+                    state.data.threads[thread].categorizedBy = chosen.by
+                    state.data.threads[thread].categorizedByActor = chosen.actor
+                }
                 state.data.threads[thread].version += 1
                 result.undone += 1
             }

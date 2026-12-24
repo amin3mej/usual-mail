@@ -98,9 +98,10 @@ struct UndoStrip: View {
         }
     }
 
-    /// How long an action can be taken back here: longer after one on several mails, which takes longer to see.
+    /// How long an action can be taken back here: longer after one on several mails, or a rule, which take longer to
+    /// see.
     static func time(for action: RecentAction) -> Duration {
-        .seconds(action.count > 1 ? 10 : 6)
+        .seconds(action.count > 1 || action.rule != nil ? 10 : 6)
     }
 
     /// The strip's height for one line.

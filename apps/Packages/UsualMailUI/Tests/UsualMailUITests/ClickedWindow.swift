@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 import Testing
 
-/// A view in a window far off any screen, clicked through AppKit's own hit-testing. The window is key, as one clicked
-/// in is: a button in a window that isn't takes no first click.
+/// A view in a window far off any screen, clicked through AppKit's own hit-testing. The window has no title bar, since
+/// AppKit pulls one that has onto the screen, and says it is key, as one clicked in is: a button in a window that isn't
+/// takes no first click.
 @MainActor
 final class ClickedWindow {
     let host: NSHostingView<AnyView>
@@ -11,7 +12,7 @@ final class ClickedWindow {
 
     init(_ view: some View, width: CGFloat, height: CGFloat) {
         let frame = NSRect(x: -4_000, y: -4_000, width: width, height: height)
-        window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window = KeyWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         host = NSHostingView(rootView: AnyView(view))
         window.contentView = host
@@ -31,8 +32,43 @@ final class ClickedWindow {
         }
     }
 
+    /// The AppKit views of a kind in it, in the order they are nested.
+    func views<Kind: NSView>(_ kind: Kind.Type) -> [Kind] {
+        func every(_ view: NSView) -> [Kind] { (view as? Kind).map { [$0] } ?? view.subviews.flatMap(every) }
+        return every(host)
+    }
+
+    /// Where a view in it stands, from its top left.
+    func frame(of view: NSView) -> CGRect { view.convert(view.bounds, to: host) }
+
+    /// How tall everything that scrolls in it is, seen or not.
+    var scrolledHeight: CGFloat { views(NSScrollView.self).first?.documentView?.frame.height ?? 0 }
+
     func close() {
         window.contentView = nil
         window.close()
     }
+
+    /// Key though the tests' process is never the active app.
+    private final class KeyWindow: NSWindow {
+        override var canBecomeKey: Bool { true }
+        override var isKeyWindow: Bool { true }
+    }
+}
+
+/// From its making to its `end()` the tests' process says it is the active app, which it never is: a red button
+/// (`.destructive`) takes no click in one that isn't. Every other test running meanwhile is told so too, so it is only
+/// for one that is asked for by name.
+@MainActor
+struct ActiveApp {
+    private let method: Method
+    private let before: IMP
+
+    init() throws {
+        method = try #require(class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isActive)))
+        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+        before = method_setImplementation(method, imp_implementationWithBlock(yes))
+    }
+
+    func end() { method_setImplementation(method, before) }
 }

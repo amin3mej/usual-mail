@@ -1,6 +1,6 @@
 // Rules: what each inbox has learned. Rules a person taught are checked first, newest first, then rules an
-// agent made, newest first; the first enabled rule that matches new mail is applied. Every change raises the
-// rule's version and sends `rule.changed`; a deletion sends `rule.removed`.
+// agent made, newest first; the first enabled rule that fits all of a thread's mail is applied (rule-mail.ts). Every
+// change raises the rule's version and sends `rule.changed`; a deletion sends `rule.removed`.
 
 import { ServiceError, type Caller, type Rule, type RuleDraft, type RuleSource } from "@usualmail/core";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -9,7 +9,6 @@ import { inList } from "../db/params.ts";
 import { isPerson, requireInbox } from "./access.ts";
 import { perform } from "./actions.ts";
 import type { Ctx } from "./context.ts";
-import { ruleMatches, subjectFor } from "./match.ts";
 import { toRule } from "./rows.ts";
 import { check, RuleDraftSchema, RulePatchSchema } from "./schemas.ts";
 import { decidedBy } from "./state.ts";
@@ -31,25 +30,19 @@ export function checkOrder(list: RuleRow[]): RuleRow[] {
   return [...list.filter(taughtByPerson).sort(newestFirst), ...list.filter((rule) => !taughtByPerson(rule)).sort(newestFirst)];
 }
 
-/** The first enabled rule, in checking order, that matches this message. */
-export async function firstMatch(ctx: Ctx, inboxId: string, message: MessageRow): Promise<RuleRow | undefined> {
-  const subject = subjectFor(message);
-  return checkOrder(await inboxRules(ctx, inboxId)).find((rule) => rule.enabled && ruleMatches(rule.match, subject));
-}
-
-/** The thread's first incoming message: what rules and screening look at. */
+/** The thread's first incoming message: what screening and teaching look at. */
 export async function firstIncoming(ctx: Ctx, threadId: string): Promise<MessageRow | undefined> {
   return ctx.db.select().from(messages).where(and(eq(messages.threadId, threadId), eq(messages.outgoing, false)))
     .orderBy(asc(messages.date), asc(messages.id)).limit(1).get();
 }
 
 /**
- * Applies a rule's actions to a new thread, in order: a rule the person taught always applies, an agent's rule under
- * the inbox's trust. Its hits and version rise; the
- * caller sends `rule.changed` once for the whole batch of new mail (`emitRules`). The thread's reason is the rule's
- * text; when the rule sets or proposes a category, the rule decided it. Returns whether it did.
+ * Applies a rule's actions to a thread new mail started or joined, in order: a rule the person taught always applies, an
+ * agent's rule under the inbox's trust. Unless it `counts` no new thread, its hits and version rise, and the caller sends
+ * `rule.changed` once for the whole batch of new mail (`emitRules`). The thread's reason is the rule's text; when the
+ * rule sets or proposes a category, the rule decided it. Returns whether it did.
  */
-export async function applyRule(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, rule: RuleRow): Promise<{ records: ActionRow[]; decidedCategory: boolean }> {
+export async function applyRule(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, rule: RuleRow, counts = true): Promise<{ records: ActionRow[]; decidedCategory: boolean }> {
   const records: ActionRow[] = [];
   const actor = { kind: "rule" as const, ruleId: rule.id };
   for (const action of rule.then) {
@@ -58,7 +51,7 @@ export async function applyRule(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, ru
     const record = await perform(ctx, { inbox, thread: current, action, actor, reason: rule.text, taught: taughtByPerson(rule) });
     if (record && !records.some((r) => r.id === record.id)) records.push(record);
   }
-  await ctx.db.update(rules).set({ hits: sql`${rules.hits} + 1`, version: sql`${rules.version} + 1` }).where(eq(rules.id, rule.id));
+  if (counts) await ctx.db.update(rules).set({ hits: sql`${rules.hits} + 1`, version: sql`${rules.version} + 1` }).where(eq(rules.id, rule.id));
   // Also when every action was already true of the thread: the rule sorted it.
   const decidedCategory = rule.then.some((action) => action.kind === "categorize");
   const after = await getThread(ctx, thread.id);
@@ -112,7 +105,7 @@ export async function createRule(ctx: Ctx, caller: Caller, input: RuleDraft, sou
   return rule;
 }
 
-async function requireRule(ctx: Ctx, caller: Caller, id: string): Promise<RuleRow> {
+export async function requireRule(ctx: Ctx, caller: Caller, id: string): Promise<RuleRow> {
   const row = await ctx.db.select().from(rules).where(eq(rules.id, id)).get();
   if (!row) throw new ServiceError("not_found", "No such rule");
   try {

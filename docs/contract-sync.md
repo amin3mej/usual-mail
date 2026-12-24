@@ -120,8 +120,9 @@ new mail are on the contract's main page.
   and nothing in the provider's quota.
 - **After that,** new mail starts a thread or joins one by its `threadKey`. A new thread is sorted or keeps its filing
   as [Rules and learning](contract.md#rules-and-learning) says. New mail in a done thread brings it back, unless the
-  new message's sender is blocked or the thread is trashed; mail older than the thread's newest message (a provider
-  catching up out of order) brings nothing back. In Gmail, label only, new mail stays where it lands (the
+  new message's sender is blocked, the thread is trashed or one rule sorts all of its mail
+  ([rules and mail that joins](contract-rules.md#mail-that-joins-a-thread)); mail older than the thread's newest message
+  (a provider catching up out of order) brings nothing back. In Gmail, label only, new mail stays where it lands (the
   coordinator's decisions of 2026-12-01): in the inbox it brings a done thread back whatever its date; and it brings a
   trashed thread out of the trash, into the inbox, or kept out of it where a person's filter filed it, the older
   messages left in Gmail's trash (`left_in_trash`; the app shows the whole conversation, from the server's copies,

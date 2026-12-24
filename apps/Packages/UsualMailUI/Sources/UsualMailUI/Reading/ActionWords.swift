@@ -34,22 +34,53 @@ enum ActionWords {
     /// `namesSender`: false leaves out who they are all from, where there is no room for it.
     static func done(_ action: RecentAction, namesSender: Bool = true) -> String {
         if let words = action.words { return words }
+        if let rule = action.rule { return kept(rule) }
         guard action.count > 1 || action.sender != nil else { return done(action.action) }
         return Deed(action.action).words(
             \.past, count: action.count, from: namesSender ? action.sender?.name : nil) + "."
     }
 
+    /// "Rule made, and 127 mails sorted.".
+    private static func kept(_ rule: RecentAction.KeptRule) -> String {
+        let what =
+            switch rule.former {
+            case nil: "Rule made"
+            case let former? where former.isSuggestion: "Rule turned on"
+            default: "Rule changed"
+            }
+        return switch rule.changed {
+        case ...0: "\(what)."
+        case 1: "\(what), and one mail sorted."
+        default: "\(what), and \(rule.changed) mails sorted."
+        }
+    }
+
     /// What didn't happen, and why.
     static func refused(_ ask: RefusedAsk) -> String {
-        let what = "Couldn't " + Deed(ask.action).words(\.plain, count: ask.count, from: ask.sender, the: true)
+        let what: String
+        if ask.byRule {
+            // The rule itself stands, and of what it did to the mail here some may.
+            if case .mailbox(let why) = ask.reason {
+                let what = "The rule is kept, but the mailbox refused some of its sorting"
+                return said(why).map { "\(what). It said: \($0)" } ?? "\(what)."
+            }
+            what = "The rule is kept, but the mail already here couldn't be sorted"
+        } else {
+            what = "Couldn't " + Deed(ask.action).words(\.plain, count: ask.count, from: ask.sender, the: true)
+        }
         return switch ask.reason {
         case .offline: "\(what): your server can't be reached."
         case .server(let why): "\(what). \(sentence(why))"
         case .mailbox(let why):
-            why.map { HomeWords.oneLine($0) }.flatMap { $0.isEmpty ? nil : $0 }
-                .map { "\(what). The mailbox said: \(sentence($0))" } ?? "\(what): the mailbox refused."
+            said(why).map { "\(what). The mailbox said: \($0)" } ?? "\(what): the mailbox refused."
         case .changed(let words): words
         }
+    }
+
+    /// The mailbox's own words, when it gave any.
+    private static func said(_ why: String?) -> String? {
+        let words = HomeWords.oneLine(why ?? "")
+        return words.isEmpty ? nil : sentence(words)
     }
 
     /// As much of someone's name, and of a reason, as the strip has room for.

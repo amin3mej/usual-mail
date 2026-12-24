@@ -3,6 +3,18 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## Rules (0.4.0, server-rules.md, apps-rules.md)
+
+- **Labels of one's own,** if people ask for them with rules there. "Label" stands in the menus, switched off. A label
+  would be the mailbox's own (Gmail, Outlook) or a keyword (IMAP), and a rule could set one.
+- **Which of two rules is checked first** can't be changed: the newest is, and an older one that is changed keeps its
+  place. Only a sender's rule and one for their domain or list can meet.
+- **Undo puts a replaced rule back as a new one:** the newest, its count starting at nothing. Restoring it as it was
+  needs the server's help.
+- **Only the exact domain is offered,** not `example.com` for `mail.example.com`.
+- **A rule from search:** "from:shop.example has:attachment", kept as one.
+- **"Never in Screening"** as a choice in the sheet: today a sender is let in from their mail or their page.
+
 ## Many mails at once (0.4.0, server-bulk.md, apps-bulk.md)
 
 - **A sender's older mail in the mailbox,** which the server never read: a sender's page could offer to archive or throw

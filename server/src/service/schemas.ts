@@ -131,6 +131,16 @@ export const RulePatchSchema = v.strictObject({
   enabled: v.optional(v.boolean()),
 });
 
+/** How much of an inbox's mail a match fits, and sorting it (docs/contract-rules.md). */
+export const RuleMatchesSchema = v.strictObject({ inboxId: id, match: RuleMatchSchema });
+export const ApplyRuleSchema = v.pipe(
+  v.strictObject({
+    threadIds: v.optional(v.pipe(v.array(id), v.minLength(1), v.maxLength(200))),
+    all: v.optional(v.boolean()),
+  }),
+  v.check((input) => input.threadIds !== undefined || input.all === true, "Name threads, or ask for all of the rule's mail"),
+);
+
 const color = v.pipe(v.string(), v.regex(/^#[0-9A-Fa-f]{6}$/, "A colour is #RRGGBB"), v.toUpperCase());
 
 export const ConnectInboxSchema = v.strictObject({

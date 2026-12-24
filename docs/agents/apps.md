@@ -25,7 +25,8 @@ screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [
 mail's files: [apps-files.md](apps-files.md). Alerts, with the iPhone's notification extension:
 [apps-alerts.md](apps-alerts.md). To reply's lists of answers owed: [apps-answers.md](apps-answers.md). Answers the AI
 writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Going through mail by key, on the Mac:
-[apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md).
+[apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md). "Always do this
+for this sender", and Settings' page of rules: [apps-rules.md](apps-rules.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 
@@ -400,7 +401,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   `-UsualMailPlace home|reads|receipts|reply|pinned|snoozed|screening|search|inbox|settings`, `-UsualMailInbox <id>`
   (the profile) and `-UsualMailThread <id>` (read in the card) say where the window opens; `-UsualMailWindowSize
   <w>x<h>` gives the window that content size once it opens; `-UsualMailSettingsTab
-  accounts|ai|appearance|blocked|about`, `-UsualMailSearch <text>` (searched at once, never Ask or older mail),
+  accounts|ai|alerts|appearance|rules|blocked|about`, `-UsualMailRule new` or a rule's id (the sheet for
+  `-UsualMailThread`'s sender, 0.4.0), `-UsualMailSearch <text>` (searched at once, never Ask or older mail),
   `-UsualMailRailOpen YES` (the rail held open), `-UsualMailRead thr_8,thr_4` (those sample threads read, for the Feed
   with nothing new) and `-UsualMailArrive thr_8` (done at launch, then brought by a `thread.changed` three seconds
   later, for the Feed's "new posts" capsule; both 2026-11-29); `-UsualMailRecipients YES` (thr_16 sent to two and

@@ -136,16 +136,19 @@ extension SampleServer {
     }
 
     @discardableResult
-    private static func record(
-        _ action: ActionInput, on index: Int, batch: String? = nil, in state: inout State
+    static func record(
+        _ action: ActionInput, on index: Int, by actor: Doer = .person(deviceId: "dev_test"), batch: String? = nil,
+        in state: inout State
     ) -> ActionRecord {
         let thread = state.data.threads[index]
         state.nextID += 1
         let record = ActionRecord(
             id: "act_\(state.nextID)", threadId: thread.id, inboxId: thread.inboxId, action: action,
-            actor: .person(deviceId: "dev_test"), state: .applied, at: state.data.now, undoable: true, batch: batch)
+            actor: actor, state: .applied, at: state.data.now, undoable: true, batch: batch)
         state.before[record.id] = thread.placement
-        state.data.threads[index] = thread.applying(action)
+        state.chosenBefore[record.id] = (thread.categorizedBy, thread.categorizedByActor)
+        state.data.threads[index] = thread.applying(action, by: CategorySource(actor))
+        if case .categorize = action { state.data.threads[index].categorizedByActor = actor }
         state.data.threads[index].version += 1
         state.data.actions.append(record)
         return record

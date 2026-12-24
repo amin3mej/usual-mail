@@ -155,7 +155,7 @@ struct SwipeActionTests {
             switch item {
             case .act(_, let input, _), .pick(_, let input, _): [input]
             case .menu(_, let inner): menuInputs(inner)
-            case .open, .select, .sender, .alerts, .divider: []
+            case .open, .select, .sender, .rule, .alerts, .divider: []
             }
         }
     }

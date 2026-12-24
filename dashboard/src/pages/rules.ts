@@ -130,7 +130,7 @@ ${checkbox({ id: "rule-done", name: "done", label: "Mark it done", checked: v.do
 ${checkbox({ id: "rule-allow", name: "allowSender", label: "Let the sender in", checked: v.allowSender })}
 ${checkbox({ id: "rule-block", name: "blockSender", label: "Block the sender", checked: v.blockSender })}
 ${checkbox({ id: "rule-trash", name: "trash", label: "Move it to the trash", checked: v.trash })}
-<p class="hint">Blocking and moving to the trash always wait for your yes in Handled. A thread on a stack is never done.</p>
+<p class="hint">A rule you add never waits for a yes, not even to block a sender or move mail to the trash. A thread on a stack is never done.</p>
 </fieldset>
 <div class="actions"><button class="button primary" type="submit">Add rule</button></div>`,
     "card form",

@@ -148,7 +148,7 @@ struct SenderWordsTests {
         }
         #expect(
             SenderOffer.trash.question(for: mail(91, open: 3), name: "The Weekly Build")
-                == SenderQuestion(
+                == Question(
                     title: "Move all 91 mails from The Weekly Build to Trash?",
                     words: "The archived ones too. Undo brings them back; later, look in your mailbox's trash.",
                     button: "Move to Trash"))
@@ -159,7 +159,7 @@ struct SenderWordsTests {
         for open in [0, 1] {
             #expect(
                 SenderOffer.trash.question(for: mail(1, open: open), name: "The Weekly Build")
-                    == SenderQuestion(
+                    == Question(
                         title: "Move the mail from The Weekly Build to Trash?",
                         words: "Undo brings it back; later, look in your mailbox's trash.", button: "Move to Trash"))
         }
@@ -172,7 +172,7 @@ struct SenderWordsTests {
         let unsubscribe = SwipeQuestion.unsubscribe
         #expect(
             SenderOffer.unsubscribe.question(for: mail(2), name: "The Weekly Build")
-                == SenderQuestion(
+                == Question(
                     title: unsubscribe.title("The Weekly Build"), words: unsubscribe.words, button: unsubscribe.button)
         )
     }

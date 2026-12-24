@@ -173,12 +173,15 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// True: this server knows a sender's mail as a whole (docs/contract-senders.md) and undoes a batch. Nil from one
     /// before 0.4.0: the apps have no sender's page there.
     public var senderMail: Bool?
+    /// True: this server says how much mail a rule fits and sorts it by the rule (docs/contract-rules.md). Nil from one
+    /// before 0.4.0: the apps list and change its rules, and make none.
+    public var ruleMatches: Bool?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
         providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
         microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil, drafting: Bool? = nil,
-        senderMail: Bool? = nil
+        senderMail: Bool? = nil, ruleMatches: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -193,6 +196,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.answers = answers
         self.drafting = drafting
         self.senderMail = senderMail
+        self.ruleMatches = ruleMatches
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

@@ -207,6 +207,40 @@ struct APIClientRequestTests {
         #expect(listTransport.lastRequest?.pathAndQuery == "/v1/inboxes/inb_harbor/rules")
     }
 
+    @Test func aRuleAndTheMailAlreadyHere() async throws {
+        let answer = RuleMatches(threads: 127, newest: [sample.threads[0]], anyone: true)
+        let (counts, countTransport) = self.client(.json(answer))
+        let match = RuleMatch(domain: "parcelway.example", subjectContains: "Your parcel & more", automated: false)
+        #expect(try await counts.ruleMatches(inboxId: "inb_personal", match: match) == answer)
+        #expect(
+            countTransport.lastRequest.map { "\($0.httpMethod!) \($0.pathAndQuery)" }
+                == "GET /v1/inboxes/inb_personal/rules/matches?domain=parcelway.example"
+                + "&subjectContains=Your%20parcel%20%26%20more&automated=false")
+        let rest = RuleMatch(from: "a@b.example", listId: "weekly.example", to: "me@b.example", automated: true)
+        _ = try await counts.ruleMatches(inboxId: "inb_personal", match: rest)
+        #expect(
+            countTransport.lastRequest?.pathAndQuery
+                == "/v1/inboxes/inb_personal/rules/matches?from=a%40b.example&listId=weekly.example&to=me%40b.example"
+                + "&automated=true")
+        // What a server leaves out: a domain that is one company's.
+        let own = try MailJSON.decoder().decode(RuleMatches.self, from: Data(#"{"threads":0,"newest":[]}"#.utf8))
+        #expect(own == RuleMatches(threads: 0) && own.anyone == nil)
+
+        let rule = sample.rules[0]
+        let (client, transport) = self.client(.json(ApplyRuleResult(batch: "bat_1", changed: 127, rule: rule)))
+        let result = try await client.applyRule(id: "rul_1", threadIds: ["thr_1", "thr_2"], all: true)
+        #expect(result.batch == "bat_1" && result.changed == 127 && result.rule == rule)
+        let sent = try #require(transport.lastRequest)
+        #expect(sent.httpMethod == "POST" && sent.pathAndQuery == "/v1/rules/rul_1/apply")
+        #expect(sent.jsonBody == json(#"{"threadIds":["thr_1","thr_2"],"all":true}"#))
+        // Thousands of mails take the server a while: longer than any other request may.
+        #expect(sent.timeoutInterval == 600)
+        _ = try await client.applyRule(id: "rul_1", all: true)
+        #expect(transport.lastRequest?.jsonBody == json(#"{"all":true}"#))
+        _ = try await client.applyRule(id: "rul_1", threadIds: ["thr_1"])
+        #expect(transport.lastRequest?.jsonBody == json(#"{"threadIds":["thr_1"]}"#))
+    }
+
     @Test func triage() async throws {
         let answer = ActResult(records: [sample.actions[0]], threads: [sample.threads[8]])
         let (client, transport) = self.client(.json(answer))

@@ -1023,7 +1023,12 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   window, `TrackpadHostedTests`). A titled window and a sheet attached to it can't be kept off the screen: AppKit moves
   a `.titled` window on screen when it is made, and pulls it back when a sheet attaches; neither `constrainFrameRect`
   nor a transparent parent stops it (the final check of 2026-12-01, which saw the alert on the owner's screen in every
-  run). So that test runs only with `USUAL_MAIL_ONSCREEN_TESTS=1` (apps-tests.md); borderless windows stay offscreen.
+  run). So the tests that open one run only with `USUAL_MAIL_ONSCREEN_TESTS=1` (apps-tests.md). A borderless window
+  stays offscreen until a sheet attaches to it; then AppKit moves both onto the screen.
+- **A red button takes no click in an app that isn't active** (Mac app, macOS 27, seen 2026-12-24 in the tests' process,
+  which never is): a click sent to a window presses a SwiftUI `Button`, but not one whose role is `.destructive`,
+  neither with `allowsWindowActivationEvents(true)` nor in a window that says it is key. With `NSApplication.isActive`
+  made to answer yes it does (`ActiveApp` in the tests' `ClickedWindow.swift`).
 
 ## Fixed
 

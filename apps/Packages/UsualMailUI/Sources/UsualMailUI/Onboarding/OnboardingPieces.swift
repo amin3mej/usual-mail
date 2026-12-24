@@ -265,7 +265,7 @@ struct ChoiceRow: View {
     var body: some View {
         Button(action: choose) {
             ChoiceRowLabel(selected: selected) {
-                mark.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                ChoiceMark(selected: selected).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 0) {
                         Text(title).font(Theme.sans(12, weight: .semibold)).foregroundStyle(Theme.ink)
@@ -289,8 +289,13 @@ struct ChoiceRow: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .animation(Motion.reveal, value: selected)
     }
+}
 
-    private var mark: some View {
+/// The round mark of one of several choices.
+struct ChoiceMark: View {
+    let selected: Bool
+
+    var body: some View {
         ZStack {
             Circle().strokeBorder(selected ? Theme.ink : Theme.ink.opacity(0.3), lineWidth: 1.5)
             if selected { Circle().fill(Theme.ink).padding(4) }

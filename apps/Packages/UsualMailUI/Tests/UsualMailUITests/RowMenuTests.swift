@@ -78,6 +78,16 @@ struct RowMenuTests {
             SenderAlertsChoice.options.map(SenderAlertsChoice.title(of:)) == ["Same as the inbox", "Always", "Never"])
     }
 
+    /// After where it moves, since a rule does that always; what its sender alerts for stays last.
+    @Test func itsRulesAreBesideWhereItMoves() throws {
+        let choice = SenderAlertsChoice(
+            sender: Address(name: "Maya Kim", email: "maya@studio.example"), inboxId: "inb_northwind", chosen: nil)
+        let ask = RuleAsk.new(try #require(SenderLink(thread())), mail: thread())
+        let items = RowMenu.items(for: thread(), now: now, calendar: calendar, alerts: choice, rules: [ask])
+        let index = try #require(items.firstIndex(of: .rule(ask)))
+        #expect(items[index - 1] == moveTo(current: .conversation) && items[index + 1] == .alerts(choice))
+    }
+
     @MainActor
     @Test func onlyASenderLetInHasAlertsToChoose() async throws {
         let store = try await MailStore.sample(.bundled)
@@ -197,7 +207,7 @@ struct RowMenuTests {
                 switch item {
                 case .act(_, let input, _), .pick(_, let input, _): [input]
                 case .menu(_, let inner): every(inner)
-                case .open, .select, .sender, .alerts, .divider: []
+                case .open, .select, .sender, .rule, .alerts, .divider: []
                 }
             }
         }

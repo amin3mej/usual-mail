@@ -158,7 +158,7 @@ struct PicksMoreMenu: View {
                             .transition(.blurReveal)
                     }
                 case .divider: Divider().padding(.vertical, 2)
-                case .open, .select, .sender, .pick, .alerts: EmptyView()
+                case .open, .select, .sender, .rule, .pick, .alerts: EmptyView()
                 }
             }
         }
