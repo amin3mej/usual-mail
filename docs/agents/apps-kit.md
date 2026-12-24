@@ -10,6 +10,8 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   `Store/MicrosoftSignInFlow.swift` (what the screen shows: checking, no registration, ready, signing in, finishing,
   connected, failed; the window that opens Microsoft's page is given to it, so tests use a stand-in).
   `ProviderKind.outlook`, `Connection.outlook`.
+- **Drafted answers** (0.4.0; [apps-drafting.md](apps-drafting.md)): `Models/Drafting.swift`,
+  `Compose/ComposeModel+Drafting.swift`, `Compose/ReplySession.swift`, `AiJob.draft` and `AiJobSetting.problem`.
 - **Answers owed** (0.4.0; [apps-answers.md](apps-answers.md)): `Models/Answers.swift` (`AnswerOwedBy`), the lists read
   with a refresh (`ServerFetch`, `MailLists.answers(owedBy:inbox:)`), the copy's column (migration `v6`),
   `MailStore.hasAnswers`, `ActionInput.noAnswer`, and the composer's nudge (`ComposeTarget.nudge`, `newest`).

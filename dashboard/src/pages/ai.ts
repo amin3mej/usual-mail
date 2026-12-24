@@ -125,6 +125,8 @@ ${postForm(
       value: o?.values[job] ?? setting?.model ?? "",
       autocomplete: "off",
       hint: setting?.defaultModel ? `Empty uses the server's default: ${setting.defaultModel}.` : "Empty uses the server's default.",
+      // Only drafting has trouble of its own: the other jobs' is the AI's state, above.
+      ...(setting?.problem && { error: `It didn't answer last time. ${setting.problem}` }),
       maxlength: 200,
     });
   })}
@@ -141,7 +143,7 @@ export function aiPage(view: View, data: AiPageData, o: AiPageOptions = {}): Htm
     signedIn: true,
     body: html`${pageHead(view, {
       title: "Usual Mail's AI",
-      lede: "The server categorizes and summarizes every inbox's mail itself, with your own AI key. Every device shows what it wrote.",
+      lede: "The server categorizes and summarizes every inbox's mail itself, with your own AI key, and drafts an answer when you ask for one. Every device shows what it wrote.",
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}

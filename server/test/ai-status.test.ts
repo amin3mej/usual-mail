@@ -27,7 +27,7 @@ describe("states and waits", () => {
     assert.ok((await status()).detail);
     await setKey();
     assert.equal((await status()).state, "working", "the settings call answers after its test, so the status already says so");
-    assert.equal(t.models.requests.length, 2, "one small request per job");
+    assert.equal(t.models.requests.length, 3, "one small request per job");
     for (const request of t.models.requests) assert.ok(!request.request.data.includes("Dana"), "the test sends no mail");
     await t.server.updateAiSettings(t.person, { paused: true });
     assert.equal((await status()).state, "paused");

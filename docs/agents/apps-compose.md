@@ -1,8 +1,9 @@
 # Apps: writing mail (`UsualMailUI/Compose`, `UsualMailKit/Compose`)
 
 Reply, reply all, forward and new mail on the Mac and the iPhone, files, sending as another address, a signature per
-inbox, sending later and ten seconds to take a send back (0.4.0). What the server does is in
-[the contract's sending page](../contract-sending.md) and [server-sending.md](server-sending.md).
+inbox, sending later and ten seconds to take a send back (0.4.0). What the server does is in [the contract's sending
+page](../contract-sending.md) and [server-sending.md](server-sending.md). The AI's part (Draft, and answering one by
+one) is in [apps-drafting.md](apps-drafting.md).
 
 ## What a person sees
 
@@ -39,7 +40,7 @@ inbox, sending later and ten seconds to take a send back (0.4.0). What the serve
 - `OutgoingMail` follows a send by the server's events, and by a refresh when they were missed.
 - `EnvironmentValues.compose` is nil on a server older than 0.4.0, whose inboxes don't say how they send
   (`MailStore.canWrite`), and nothing offers to write. In the sample the composer opens; Send says there is no server.
-- `-UsualMailCompose new|reply|replyAll|forward|draft:<id>` opens it at launch, to look at without clicking.
+- `-UsualMailCompose new|reply|replyAll|forward|draft:<id>|all` opens it at launch, to look at without clicking.
 
 ## Gotchas
 

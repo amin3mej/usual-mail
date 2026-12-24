@@ -27,8 +27,9 @@ import UsualMailKit
 /// - `-UsualMailSearch "<text>"`: the window opens on search, over `-UsualMailPlace`'s stack (Home without), with that
 ///   text in the field, searched at once as if typed but without typing's pause. Only the ordinary search: no sentence
 ///   is asked, and older mail waits for its button.
-/// - `-UsualMailCompose new|reply|replyAll|forward|draft:<id>`: the composer opens once the lists are here: a new mail
-///   from `-UsualMailInbox` (asked for without), an answer to `-UsualMailThread`'s mail, or a draft.
+/// - `-UsualMailCompose new|reply|replyAll|forward|draft:<id>|all`: the composer opens once the lists are here: a new
+///   mail from `-UsualMailInbox` (asked for without), an answer to `-UsualMailThread`'s mail, or a draft. `all` answers
+///   the mails that wait on To reply one by one (`ReplySession`).
 /// - `-UsualMailRailOpen YES`: the rail stays open (wide, each button named) for the session, as if the pointer rested
 ///   on it, so its open state can be captured.
 /// - `-UsualMailWindowSize <width>x<height>`: the window opens at that content size.
@@ -179,6 +180,9 @@ public struct LaunchOptions: Sendable {
         default: return nil
         }
     }
+
+    /// `-UsualMailCompose all`: the mails that wait on To reply, one by one.
+    var answersAll: Bool { value("UsualMailCompose") == "all" }
 
     /// How the rail opens: as ever, or kept open with `-UsualMailRailOpen`.
     @MainActor

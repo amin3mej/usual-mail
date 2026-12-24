@@ -63,6 +63,7 @@ extension ComposeModel {
     @discardableResult
     public func send(at date: Date? = nil) async -> Bool {
         guard phase == .writing else { return false }
+        stopDrafting()
         for field in Field.allCases where !takeTyped(in: field) {
             problem = "“\(typed[field] ?? "")” isn't an email address."
             return false
@@ -113,6 +114,7 @@ extension ComposeModel {
     @discardableResult
     public func close() async -> Bool {
         saveTimer?.cancel()
+        stopDrafting()
         guard phase == .writing else {
             if phase != .sending { finish() }
             return phase != .sending
@@ -160,6 +162,7 @@ extension ComposeModel {
 
     private func finish() {
         lookup?.cancel()
+        stopDrafting()
         store.composers.remove(self)
         phase = .finished
     }

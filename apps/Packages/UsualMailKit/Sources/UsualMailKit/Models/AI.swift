@@ -9,14 +9,17 @@ public enum AiJob: OpenEnum, CodingKeyRepresentable {
     case categorize
     /// Writes a thread's summary.
     case summarize
+    /// Writes an answer, when the person asks for one (docs/contract-drafting.md). Since 0.4.0.
+    case draft
     case unknown(String)
 
-    public static let known: [AiJob] = [.categorize, .summarize]
+    public static let known: [AiJob] = [.categorize, .summarize, .draft]
 
     public var rawValue: String {
         switch self {
         case .categorize: "categorize"
         case .summarize: "summarize"
+        case .draft: "draft"
         case .unknown(let raw): raw
         }
     }
@@ -172,18 +175,22 @@ public struct AiJobSetting: Codable, Hashable, Sendable {
     public var model: String?
     /// The model the server uses when `model` is nil, for the current connection. Empty while no connection is set.
     public var defaultModel: String
+    /// Why this job didn't work the last time, in words a person can act on, when that stops nothing else: only drafting
+    /// has one. Trouble with the other jobs stops all of the AI's work, so the status says it (`AiStatus`).
+    public var problem: String?
 
-    public init(job: AiJob, model: String? = nil, defaultModel: String) {
+    public init(job: AiJob, model: String? = nil, defaultModel: String, problem: String? = nil) {
         self.job = job
         self.model = model
         self.defaultModel = defaultModel
+        self.problem = problem
     }
 
     /// The model the job runs on: the chosen one, or the server's default.
     public var effectiveModel: String { model ?? defaultModel }
 
     private enum Key: String, CodingKey {
-        case job, model, defaultModel
+        case job, model, defaultModel, problem
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -191,6 +198,7 @@ public struct AiJobSetting: Codable, Hashable, Sendable {
         try container.encode(job, forKey: .job)
         try container.encode(model, forKey: .model)  // `null` for the default, as core writes it
         try container.encode(defaultModel, forKey: .defaultModel)
+        try container.encodeIfPresent(problem, forKey: .problem)
     }
 }
 

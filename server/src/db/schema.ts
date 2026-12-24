@@ -789,6 +789,11 @@ export const serverState = sqliteTable("server_state", {
   aiRetryAt: integer("ai_retry_at"),
   /** Failures in a row while unavailable, for the growing pause. */
   aiFailures: integer("ai_failures").notNull().default(0),
+  /**
+   * Why the drafting model didn't answer its last test or request (`AiJobSetting.problem`), scrubbed of the key; null
+   * once it answers or the settings change. Apart from the state above: drafting's trouble holds up nothing else.
+   */
+  aiDraftProblem: text("ai_draft_problem"),
   statusVersion: integer("status_version").notNull().default(1),
   countsVersion: integer("counts_version").notNull().default(1),
   /** When the server began keeping the AI's usage (`aiUsage.since`): set at its first start with `ai_usage`. */

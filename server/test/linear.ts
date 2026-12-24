@@ -17,6 +17,9 @@ import { checkReference } from "../src/ai/event-reference.ts";
 import { checkDetails, plainLine } from "../src/ai/payment.ts";
 import { partyName } from "../src/ai/payment-party.ts";
 import { acceptSummary } from "../src/ai/prompt.ts";
+import { ownWords } from "../src/answers/words.ts";
+import { checkDraft } from "../src/drafting/check.ts";
+import { draftRequest, type DraftQuestion } from "../src/drafting/prompt.ts";
 import { PicturePlans } from "../src/pictures/present.ts";
 import { normalizeListId } from "../src/service/match.ts";
 
@@ -59,7 +62,7 @@ export const BODIES: Record<string, string> = {
   "card and currency words before numbers": "ending in EUR 1500 •••• 4242 code ".repeat(MB / 35),
 };
 
-/** What reads a message under the server's lock: the one-time code check, the requests and snippets, the answers. */
+/** What reads a message: the one-time code check, the requests and snippets, the answers (most under the server's lock). */
 const WORK = {
   /** The screening gate's own check (gate.ts) of each kind, its evidence, and the readers it and the requests use. */
   gate(body: string): void {
@@ -114,6 +117,20 @@ const WORK = {
     withoutRelativeWords(body);
     normalizeListId(body);
     await new PicturePlans().present("m", body, undefined);
+  },
+  /** A draft: what a mail's writer wrote, the request, and the check of the answer against all of it. */
+  drafts(body: string): void {
+    ownWords(body, null);
+    ownWords(null, body);
+    const question: DraftQuestion = {
+      subject: body, messages: [{ from: body, at, words: body, answer: true }], name: body, points: body, nudge: false, now: at, timeZone: "UTC",
+      // As they are read: at most this much of a mail of the person's own.
+      samples: [{ words: body.slice(0, 800), to: "a@b.example", names: [body.slice(0, 800)] }, { words: body.slice(0, 800), to: "c@d.example", names: [body] }],
+    };
+    draftRequest("m", question, "id");
+    checkDraft({ answer: body, check: [body], instead: [body] }, question);
+    checkDraft({ answer: body.slice(0, 5_000), check: [], instead: [] }, question);
+    checkDraft({ answer: `Hi, 4500 euros. ${body.slice(0, 5_000)}`, check: [], instead: [] }, { ...question, messages: [] });
   },
 };
 export type Work = keyof typeof WORK;

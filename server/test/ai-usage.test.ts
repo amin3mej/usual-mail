@@ -43,6 +43,7 @@ describe("what counts", () => {
     assert.deepEqual(today, [
       row("categorize", "fake/categorize", { requests: 2, inputTokens: 200, outputTokens: 40, cost: { amount: 0.001, currency: "USD" } }),
       row("summarize", "fake/summarize", { requests: 2, inputTokens: 200, outputTokens: 40, cost: { amount: 0.001, currency: "USD" } }),
+      row("draft", "fake/draft", { requests: 1, inputTokens: 100, outputTokens: 20, cost: { amount: 0.0005, currency: "USD" } }),
     ]);
   });
 
@@ -54,6 +55,7 @@ describe("what counts", () => {
     assert.deepEqual(rows.map((r) => [r.requests, r.inputTokens, r.outputTokens, r.tokensPartial, r.cost, r.costPartial]), [
       [2, null, null, false, null, false],
       [2, null, null, false, null, false],
+      [1, null, null, false, null, false],
     ]);
     // The summarize job's requests: a conversation's summary and task is an object request since 2026-12-05.
     t.models.usage = (kind) => (kind !== "choose" ? { inputTokens: 50, outputTokens: null, costUsd: null } : reports);
@@ -62,6 +64,7 @@ describe("what counts", () => {
     assert.deepEqual(rows, [
       row("categorize", "fake/categorize", { requests: 3, inputTokens: 100, outputTokens: 20, tokensPartial: true, cost: { amount: 0.0005, currency: "USD" }, costPartial: true }),
       row("summarize", "fake/summarize", { requests: 3, inputTokens: 50, outputTokens: null, tokensPartial: true }),
+      row("draft", "fake/draft", { requests: 1 }),
     ]);
   });
 
@@ -91,7 +94,8 @@ describe("what counts", () => {
       ["categorize", "example/decision-2", 2],
       ["categorize", "fake/categorize", 2],
       ["summarize", "fake/summarize", 4],
-    ], "the unfit model has no row; its test's summarize request counts");
+      ["draft", "fake/draft", 2],
+    ], "the unfit model has no row, and its test stops there");
   });
 });
 

@@ -5,7 +5,8 @@
 // typed, when the AI isn't set up, is paused, is waiting after a failure, fails now, or gives nothing usable.
 
 import { ServiceError, type AiState, type Caller, type SearchAskInput, type SearchAskResult, type SearchUnderstood } from "@usualmail/core";
-import { AiServiceError, type AiObjectAnswer } from "../ai/models.ts";
+import { askLimit, askOnce } from "../ai/ask-once.ts";
+import { AiServiceError } from "../ai/models.ts";
 import { boundaryId, sentDay } from "../ai/prompt.ts";
 import { effectiveModels, loadState, mayRun, openCredentials } from "../ai/state.ts";
 import { currentStatus, recordAnswer, recordFailure } from "../ai/status.ts";
@@ -20,10 +21,8 @@ import { prepare, zoneOf } from "./local.ts";
 export const ASK_PER_MINUTE = 10;
 /** How long the server waits for the model before it answers with the sentence as typed. */
 export const ASK_TIMEOUT_MS = 15_000;
-const MINUTE = 60_000;
 
-/** When each device asked in the last minute, per server. In memory: a restart forgets it. */
-const asked = new WeakMap<Ctx, Map<string, number[]>>();
+const limitRate = askLimit(ASK_PER_MINUTE, "Too many sentences asked in a minute; try again shortly, or search by typing");
 
 export async function askSearch(ctx: Ctx, caller: Caller, input: SearchAskInput): Promise<SearchAskResult> {
   requirePerson(caller, "ask search in a sentence");
@@ -48,28 +47,17 @@ export async function askSearch(ctx: Ctx, caller: Caller, input: SearchAskInput)
   limitRate(ctx, caller);
 
   const request = askRequest(model, question, boundaryId(ctx.host.random.bytes(9)), sentDay(ctx.now(), zone));
-  const abort = new AbortController();
-  let cancel = () => {};
-  const tooLong = new Promise<"too_long">((resolve) => {
-    cancel = ctx.host.scheduler.setTimer(ASK_TIMEOUT_MS, () => resolve("too_long"));
-  });
-  const sent = ctx.models.open(credentials).extract({ ...request, signal: abort.signal });
-  // A request given up on still ends by itself; nothing waits on it but a stop.
-  ctx.background(sent.catch(() => undefined));
-  let answer: AiObjectAnswer | "too_long";
+  let answer: Awaited<ReturnType<typeof askOnce>>;
   try {
-    answer = await Promise.race([sent, tooLong]);
+    answer = await askOnce(ctx, ctx.models.open(credentials), request, ASK_TIMEOUT_MS);
   } catch (error) {
     await recordUsage(ctx, "ask", model, { failed: true });
     // Only a service error's own words are kept, as for mail: never the error, which may hold what was sent.
     const known = error instanceof AiServiceError ? error : new AiServiceError("unavailable", "The AI request failed in an unexpected way.");
     await ctx.lock.run(() => recordFailure(ctx, known, "summarize"));
     return asTyped(known.failure, (await currentStatus(ctx)).detail);
-  } finally {
-    cancel();
   }
   if (answer === "too_long") {
-    abort.abort();
     await recordUsage(ctx, "ask", model, { failed: true });
     return asTyped("unavailable", "The AI took too long to answer, so the sentence is searched as typed.");
   }
@@ -96,19 +84,4 @@ export async function askSearch(ctx: Ctx, caller: Caller, input: SearchAskInput)
 function result(understood: SearchUnderstood, found: boolean, ai: AiState, detail?: string): SearchAskResult {
   const left = (understood.exclude ?? []).map((word) => (/\s/.test(word) ? `-"${word}"` : `-${word}`));
   return { understood, text: [understood.text, ...left].filter(Boolean).join(" "), found, ai, ...(detail && { detail }) };
-}
-
-/** At most `ASK_PER_MINUTE` sentences per device a minute; `rate_limited` beyond, with the wait. */
-function limitRate(ctx: Ctx, caller: Caller): void {
-  const device = caller.actor.kind === "person" ? caller.actor.deviceId : "-";
-  let byDevice = asked.get(ctx);
-  if (!byDevice) asked.set(ctx, byDevice = new Map());
-  const now = ctx.now();
-  const recent = (byDevice.get(device) ?? []).filter((at) => at > now - MINUTE);
-  if (recent.length >= ASK_PER_MINUTE) {
-    const retryAfter = Math.max(1, Math.ceil((recent[0]! + MINUTE - now) / 1000));
-    throw new ServiceError("rate_limited", "Too many sentences asked in a minute; try again shortly, or search by typing", { retryAfter });
-  }
-  recent.push(now);
-  byDevice.set(device, recent);
 }

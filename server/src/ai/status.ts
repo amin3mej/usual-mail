@@ -68,7 +68,7 @@ export async function recordFailure(ctx: Ctx, error: AiServiceError, job: AiJob)
   ctx.changes.touch();
 }
 
-/** A person changed the settings or tests: whatever stopped processing is forgotten until the service answers again. */
-export function freshStart(): { aiState: null; aiDetail: null; aiJob: null; aiRetryAt: null; aiFailures: number } {
-  return { aiState: null, aiDetail: null, aiJob: null, aiRetryAt: null, aiFailures: 0 };
+/** A person changed the settings: whatever stopped processing or drafting is forgotten until the service answers again. */
+export function freshStart(): { aiState: null; aiDetail: null; aiJob: null; aiRetryAt: null; aiFailures: number; aiDraftProblem: null } {
+  return { aiState: null, aiDetail: null, aiJob: null, aiRetryAt: null, aiFailures: 0, aiDraftProblem: null };
 }

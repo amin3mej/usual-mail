@@ -4,7 +4,8 @@
  * going to that service (docs/contract-ai.md, "What leaves the server"). The server builds requests only from the fields named in `AI_SENT_FIELD_WORDS`, and its tests fail on
  * any other, so the words a person reads stay exactly true.
  */
-import type { AiConnection, AiGateway, AiJob, AiJobSetting, AiProvider } from "./ai.ts";
+import { AI_JOBS, type AiConnection, type AiGateway, type AiJob, type AiJobSetting, type AiProvider } from "./ai.ts";
+import { DRAFT_SAMPLES_MAX, DRAFT_SAMPLES_TEXT_LIMIT, DRAFT_THREAD_TEXT_LIMIT } from "./drafting.ts";
 
 /** The most of one message's text the categorize job sends. */
 export const CATEGORIZE_TEXT_LIMIT = 4_000;
@@ -113,9 +114,10 @@ function thousands(n: number): string {
 }
 
 /**
- * Every field a job's request carries about mail, with the words that name it. A categorize request carries one item
- * with these fields (`from` holds `name` and `email`); a summarize request carries `subject` first, then one item per
- * message with `from` and `text`. Nothing else about mail is ever sent.
+ * Every field the request of a job that runs by itself carries about mail, with the words that name it. A categorize
+ * request carries one item with these fields (`from` holds `name` and `email`); a summarize request carries `subject`
+ * first, then one item per message with `from` and `text`. Nothing else about mail is ever sent for them; a draft's
+ * fields are in `AI_DRAFT_FIELD_WORDS`.
  */
 export const AI_SENT_FIELD_WORDS = {
   categorize: {
@@ -135,7 +137,7 @@ export const AI_SENT_FIELD_WORDS = {
     from: `each with its sender's name ("${NAMELESS_SENDER}" when the sender gave none, "${OWN_SENDER}" for your own)`,
     sent: "the day it was sent (its weekday and date where the server runs)",
   },
-} as const satisfies Record<AiJob, Record<string, string>>;
+} as const satisfies Record<Exclude<AiJob, "draft">, Record<string, string>>;
 
 /**
  * The one field a search asked in a sentence carries (docs/contract-search.md, "Asking in a sentence"): the sentence.
@@ -155,8 +157,25 @@ export const AI_ANSWER_FIELD_WORDS = {
   text: `its text without the mail quoted under it, at most ${thousands(CATEGORIZE_TEXT_LIMIT)} characters`,
 } as const;
 
+/**
+ * The fields of a draft the person asks for (docs/contract-drafting.md): `subject` first, then one item per message of
+ * the conversation, then one per mail of the person's own. Beside them, in the server's own words, the person's name as
+ * people see it, the date and time, and what they typed.
+ */
+export const AI_DRAFT_FIELD_WORDS = {
+  subject: `the subject (at most ${thousands(SUBJECT_LIMIT)} characters)`,
+  text: `what the messages of that conversation say, without the mail quoted under them, at most ${thousands(DRAFT_THREAD_TEXT_LIMIT)} characters in all`,
+  from: `each with its sender's name ("${NAMELESS_SENDER}" when the sender gave none, "${OWN_SENDER}" for your own)`,
+  sent: "the day it was sent",
+  answer: "which of them you answer",
+  yours:
+    `up to ${DRAFT_SAMPLES_MAX} mails you sent from the same inbox, only what you wrote in them, at most ` +
+    `${thousands(DRAFT_SAMPLES_TEXT_LIMIT)} characters in all, so the answer reads like you`,
+} as const;
+
 const C = AI_SENT_FIELD_WORDS.categorize;
 const S = AI_SENT_FIELD_WORDS.summarize;
+const D = AI_DRAFT_FIELD_WORDS;
 
 /** What each job sends, and what is never sent, as sentences. The same for every inbox and service. */
 export const AI_SENT_WORDS = {
@@ -176,14 +195,18 @@ export const AI_SENT_WORDS = {
     "once for a thread whose newest mail nobody has answered for a working day (three, when that mail is yours), to ask " +
     `whether its writer waits for an answer: ${AI_ANSWER_FIELD_WORDS.subject}; ${AI_ANSWER_FIELD_WORDS.from}; and ` +
     `${AI_ANSWER_FIELD_WORDS.text}, with links cut and any email address replaced as for a summary.`,
+  draft:
+    `only when you ask for a draft, and only then: ${D.subject}; ${D.text}, ${D.from} and ${D.sent}, and ${D.answer}; ` +
+    `${D.yours}; and beside them the name people see on your mail, the date and time, and what you typed. Links are cut ` +
+    "and any email address is replaced as for a summary. Never a mail from another inbox.",
   ask:
     `only when you ask search in a sentence, and only then: ${AI_ASK_FIELD_WORDS.question}, with today's date and ` +
     "weekday, to be turned into search filters. Nothing from your mail goes with it: no message, no sender's name or " +
     "address, no inbox's name or address. What you type into the search field otherwise is never sent.",
   never:
     "attachments or their names, HTML, remote pictures, who else a message was sent or copied to, any credentials, " +
-    "an inbox's guide, rules, anything from a sender you blocked, spam, or threads that are done or in the trash. " +
-    "Testing the AI sends no mail.",
+    "an inbox's guide, rules, anything from a sender you blocked, spam, or threads that are done (unless you ask for a " +
+    "draft on one) or in the trash. Testing the AI sends no mail.",
 } as const;
 
 /**
@@ -198,7 +221,7 @@ export interface AiDisclosure {
   /**
    * A whole sentence: "Saving this key sends the mail of every inbox connected to this server, now and later, out of
    * your server to Vercel's AI Gateway, which passes it on to the company that runs each model (categorize: …;
-   * summarize: …)." The models are named when the builder is given them, as the server always does.
+   * summarize: …; draft: …)." The models are named when the builder is given them, as the server always does.
    */
   destination: string;
   /** "Vercel's AI Gateway's own terms then apply to what it receives." */
@@ -210,7 +233,10 @@ export interface AiDisclosure {
   cost?: string;
   /** "For each thread the AI processes, the server sends:" */
   lead: string;
-  /** To categorize it, to summarize it, to see who owes an answer, to search by a sentence, and never, in that order. */
+  /**
+   * To categorize it, to summarize it, to see who owes an answer, to draft an answer, to search by a sentence, and
+   * never, in that order.
+   */
   sent: Array<{ label: string; words: string }>;
   /** What it works through: new mail as it arrives, then all the synced mail that isn't done. */
   history: string;
@@ -227,7 +253,7 @@ export function aiDisclosure(input: { connection: AiConnection; jobs?: readonly 
     const setting = input.jobs?.find((item) => item.job === job);
     return setting?.model ?? setting?.defaultModel ?? "";
   };
-  const models = input.jobs ? ` (categorize: ${model("categorize")}; summarize: ${model("summarize")})` : "";
+  const models = input.jobs ? ` (${AI_JOBS.map((job) => `${job}: ${model(job)}`).join("; ")})` : "";
   const gateway = input.connection.kind === "gateway";
   // OpenRouter passes a request to one of several companies that run a model; the server asks for those that don't
   // collect what they receive, by OpenRouter's account of each (`data_collection: "deny"`; docs/contract-ai.md, "What
@@ -247,6 +273,7 @@ export function aiDisclosure(input: { connection: AiConnection; jobs?: readonly 
       { label: "To categorize it", words: AI_SENT_WORDS.categorize },
       { label: "To summarize it", words: AI_SENT_WORDS.summarize },
       { label: "To see who owes an answer", words: AI_SENT_WORDS.answer },
+      { label: "To draft an answer", words: AI_SENT_WORDS.draft },
       { label: "To search by a sentence", words: AI_SENT_WORDS.ask },
       { label: "Never", words: AI_SENT_WORDS.never },
     ],

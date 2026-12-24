@@ -6,9 +6,17 @@ extension ComposeModel {
     static let onItsWay = "This mail is going out now."
     static let alreadySent = "This mail has been sent."
 
-    /// Fills the composer: with the mail it answers or passes on, or with the draft. Once.
+    /// Fills the composer: with the mail it answers or passes on, or with the draft. Once; asked again meanwhile, it
+    /// waits for that.
     public func open() async {
         guard phase == .loading else { return }
+        let task = opening ?? Task { await fillIn() }
+        opening = task
+        await task.value
+        opening = nil
+    }
+
+    private func fillIn() async {
         store.composers.add(self)
         // How much the files may weigh.
         if store.serverInfo == nil { Task { await store.loadServerInfo() } }
@@ -33,6 +41,7 @@ extension ComposeModel {
     private func openAnswer(all: Bool) async {
         guard let (detail, message) = await mail() else { return }
         original = message
+        conversation = detail
         let inbox = store.lists.inbox(id: message.inboxId)
         let reply = DraftInput.reply(to: message, in: inbox, all: all)
         start(from: reply)
@@ -66,6 +75,7 @@ extension ComposeModel {
         case .draft, .queued, .failed, .unknown:
             load(draft)
             if let answered = draft.inReplyToMessageId ?? draft.forwardOf { original = await message(answered) }
+            if let thread = draft.threadId { conversation = try? await store.local.detail(threadId: thread) }
             failure = draft.state == .failed ? draft.error : nil
             phase = draft.state == .queued ? .planned(draft.sendAt ?? store.now) : .writing
         }
@@ -127,6 +137,7 @@ extension ComposeModel {
         kind = draft.forwardOf != nil ? .forward : draft.threadId != nil ? .reply : .new
         if kind == .reply { fill { quote = draft.quote ?? false } }
         blank = nil
+        drafting.gaps = Self.gaps(in: draft.body)
         saved = .saved
         savedRevision = revision
         take(draft)

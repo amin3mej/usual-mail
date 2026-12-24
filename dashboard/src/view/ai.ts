@@ -27,7 +27,7 @@ export function serviceName(connection: AiConnection | undefined): string {
   return connection ? aiServiceName(connection) : "no service";
 }
 
-export const JOB_NAMES: Record<AiJob, string> = { categorize: "Categorize", summarize: "Summarize" };
+export const JOB_NAMES: Record<AiJob, string> = { categorize: "Categorize", summarize: "Summarize", draft: "Draft answers" };
 
 export const STATE_NAMES: Record<AiState, string> = {
   not_set_up: "Not set up",

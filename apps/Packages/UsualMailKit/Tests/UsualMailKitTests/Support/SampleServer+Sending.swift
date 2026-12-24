@@ -4,7 +4,8 @@ import Foundation
 
 /// The stand-in server's writing and sending (docs/contract-sending.md): drafts with their address, files and forwarded
 /// mail; a send held as `queued` (`undoSeconds`, `at`) until a test lets it go (`letGo`), taken back or deleted; a
-/// queued draft refuses changes; files put on and taken off; and the people a test gives it (`State.people`).
+/// queued draft refuses changes; files put on and taken off; the people a test gives it (`State.people`); and the answers
+/// its AI writes (`State.draftAnswers`).
 extension SampleServer {
     /// The drafts' and people's routes, or nil for any other.
     func sendingReply(method: String, parts: [String], query: [String: String], request: URLRequest) throws
@@ -21,6 +22,13 @@ extension SampleServer {
             return .json(Page(items: data.drafts.filter { [.draft, .queued, .failed].contains($0.state) }))
         case ("POST", "drafts", 2):
             return save(try MailJSON.decoder().decode(DraftInput.self, from: body))
+        case ("POST", "drafts", 3) where parts[2] == "ask":
+            let input = try MailJSON.decoder().decode(DraftAskInput.self, from: body)
+            return state.withLock { state in
+                state.draftAsks.append(input)
+                let plain = DraftAskResult(text: "Answer \(state.draftAsks.count)", sentRead: 2)
+                return .json(state.draftAnswers.isEmpty ? plain : state.draftAnswers.removeFirst())
+            }
         case ("DELETE", "drafts", 3):
             state.withLock { $0.data.drafts.removeAll { $0.id == parts[2] } }
             return .noContent

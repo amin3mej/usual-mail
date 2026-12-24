@@ -16,6 +16,15 @@ cross parts.
   review of its own.
 - **Noticing mail at once** on a server with a public address (Graph's notifications) instead of asking each minute.
 
+## Drafted answers (0.4.0, server-drafting.md, apps-drafting.md)
+
+- **A note per inbox for its answers** ("we never give discounts by mail"), kept with the inbox and sent with each
+  request.
+- **"Shorter" as a chip,** and drafting a new mail from a few points: today only answers and nudges.
+- **Leaving mail the AI began out of the samples,** so the way someone writes isn't learned from the AI's own words.
+- **Putting a removed address back** when the person knows it: the model never sees one, so an answer says "[address]".
+- **A greeting-only first line skipped** in the session's short mail ("Sam Okafor wrote: Hi,").
+
 ## Writing mail (0.4.0, apps-compose.md, server-sending.md)
 
 - **Words kept on the device while the server can't be reached.** A composer closed then opens again; quitting the app

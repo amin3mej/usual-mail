@@ -83,6 +83,8 @@ enum Icon: String, CaseIterable, Sendable {
     case image = "image-01"
     case file = "file-01"
     case alert = "alert-circle"
+    /// An answer the server's AI writes (2026-12-24), drawn from the same free set (`AiEditingIcon`).
+    case draft = "ai-editing"
     /// Saving a mail's file (2026-12-23), drawn from the same free set (`Download04Icon`).
     case download = "download-04"
     /// Alerts (2026-12-24): their tab in Settings and a sender's in the mail's menus, drawn from the same free set

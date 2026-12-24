@@ -41,15 +41,16 @@ describe("looking costs up", () => {
     await t.aiOn();
     await t.receive(inbox, { from: KNOWN, subject: "Costs" });
     const sent = t.models.requests.length;
-    assert.deepEqual(await costs(), [["categorize", 2, null, false], ["summarize", 2, null, false]], "not looked up yet");
+    assert.deepEqual(await costs(), [["categorize", 2, null, false], ["summarize", 2, null, false], ["draft", 1, null, false]], "not looked up yet");
     assert.deepEqual(t.models.lookups, [], "the mail work never waits for a lookup");
     await t.tick(10 * SECOND);
-    assert.deepEqual(t.models.lookups.length, 4, "one lookup per generation id: the key's tests and the thread's two");
+    assert.deepEqual(t.models.lookups.length, 5, "one lookup per generation id: the key's three tests and the thread's two");
     assert.ok(t.models.lookups.every((id) => /^gen_FAKE\d{4}$/.test(id)), "a lookup sends the id and nothing else");
     assert.equal(t.models.requests.length, sent, "lookups aren't requests to a model");
     assert.deepEqual(await costs(), [
       ["categorize", 2, { amount: 0.0004, currency: "USD" }, false],
       ["summarize", 2, { amount: 0.0004, currency: "USD" }, false],
+      ["draft", 1, { amount: 0.0002, currency: "USD" }, false],
     ]);
   });
 
@@ -73,6 +74,7 @@ describe("looking costs up", () => {
     assert.deepEqual(await costs("last7Days"), [
       ["categorize", 2, { amount: 0.001, currency: "USD" }, true],
       ["summarize", 2, null, false],
+      ["draft", 1, null, false],
     ], "a day later; the key's tests came back with no id, so their costs are unreported too");
     assert.deepEqual(t.infos.filter((line) => line.startsWith("AI cost")), ["AI cost lookup given up after 5 tries: no cost for 1 request"]);
   });
@@ -102,11 +104,11 @@ describe("looking costs up", () => {
     assert.deepEqual(t.models.lookups, [], "paused: nothing is sent, ids included");
     await t.server.updateAiSettings(t.person, { paused: false });
     await t.tick(10 * SECOND);
-    assert.equal(t.models.lookups.length, 2);
+    assert.equal(t.models.lookups.length, 3);
     await t.receive(inbox, { from: KNOWN, subject: "Then removed" });
     await t.server.updateAiSettings(t.person, { credentials: null });
     await t.tick(10 * MINUTE);
-    assert.equal(t.models.lookups.length, 2, "no key: the waiting lookups were dropped");
+    assert.equal(t.models.lookups.length, 3, "no key: the waiting lookups were dropped");
   });
 });
 
@@ -134,11 +136,12 @@ describe("a restart", () => {
     try {
       clock.advance(10 * SECOND);
       await second.whenIdle();
-      assert.deepEqual(after.lookups, ["gen_FAKE0001", "gen_FAKE0002"]);
+      assert.deepEqual(after.lookups, ["gen_FAKE0001", "gen_FAKE0002", "gen_FAKE0003"]);
       const rows = (await second.aiUsage(person, {})).periods.today;
       assert.deepEqual(rows.map((row) => [row.job, row.cost]), [
         ["categorize", { amount: 0.003, currency: "USD" }],
         ["summarize", { amount: 0.003, currency: "USD" }],
+        ["draft", { amount: 0.003, currency: "USD" }],
       ]);
     } finally {
       await second.stop();

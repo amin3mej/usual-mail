@@ -239,6 +239,13 @@
       "when": 1798075941387,
       "tag": "0033_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1798080474533,
+      "tag": "0034_drafting",
+      "breakpoints": true
     }
   ]
 }

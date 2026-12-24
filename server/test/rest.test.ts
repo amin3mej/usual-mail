@@ -79,6 +79,7 @@ describe("routes", () => {
         sending: { maxFilesBytes: 25 * 1024 * 1024 },
         alerts: true,
         answers: true,
+        drafting: true,
       },
     });
   });

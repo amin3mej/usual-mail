@@ -763,6 +763,12 @@ export interface ServerInfo {
    */
   answers?: boolean;
   /**
+   * True: this server's AI writes an answer when a person asks for one (`askDraft`; docs/contract-drafting.md). Since
+   * 0.4.0; a server that leaves it out is older, and an app then doesn't offer it. Whether the AI is set up is in its
+   * status.
+   */
+  drafting?: boolean;
+  /**
    * Whether Outlook can be connected by signing in with Microsoft here. Since 0.4.0; a server that leaves it out can't,
    * and an app then doesn't offer it.
    */

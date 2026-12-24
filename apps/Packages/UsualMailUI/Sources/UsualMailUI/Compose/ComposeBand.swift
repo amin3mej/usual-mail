@@ -4,8 +4,10 @@ import UsualMailKit
 /// The composer's top: the company the mail goes out from, its icon, name and address on a band in its colour. It is
 /// the first thing seen, so nobody answers as the wrong company. A reply is locked to the address the mail came to; a
 /// new mail's is a menu of every inbox and address. On the iPhone it also holds the way out and Send, as a sheet does.
+/// In a reply session it holds the way through it (`SessionControls`), on the iPhone in a row of its own.
 struct ComposeBand: View {
     let model: ComposeModel
+    var session: ReplySession? = nil
     let close: () -> Void
     let send: () -> Void
 
@@ -21,6 +23,17 @@ struct ComposeBand: View {
     static let locked = "Your answer goes out from the address this mail came to."
 
     var body: some View {
+        VStack(spacing: 0) {
+            line
+            #if os(iOS)
+                if let session { SessionControls(session: session).padding(.horizontal, 16).padding(.bottom, 12) }
+            #endif
+        }
+        .background { InboxTint.band(model.inbox).ignoresSafeArea(edges: [.top, .horizontal]) }
+        .animation(Motion.reveal, value: model.inboxId)
+    }
+
+    private var line: some View {
         HStack(spacing: 12) {
             #if os(iOS)
                 Button(action: close) {
@@ -37,6 +50,7 @@ struct ComposeBand: View {
             #else
                 sender
                 Spacer(minLength: 0)
+                if let session { SessionControls(session: session) }
             #endif
         }
         #if os(iOS)
@@ -47,8 +61,6 @@ struct ComposeBand: View {
         #endif
         .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { InboxTint.band(model.inbox).ignoresSafeArea(edges: [.top, .horizontal]) }
-        .animation(Motion.reveal, value: model.inboxId)
     }
 
     @ViewBuilder private var sender: some View {

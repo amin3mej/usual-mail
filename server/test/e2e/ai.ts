@@ -37,7 +37,7 @@ export async function turnAiOn(w: World, inboxId: string): Promise<Json> {
   assert.deepEqual([settings.credentialsSet, settings.connection], [true, { kind: "gateway", gateway: "vercel" }]);
   assert.ok(!("apiKey" in settings) && !JSON.stringify(settings).includes(KEY), "the settings never carry the key");
   // Saving the key tested it at once: one small request per job, with no mail in it.
-  assert.deepEqual(w.models.requests.map((r) => r.kind), ["choose", "write"]);
+  assert.deepEqual(w.models.requests.map((r) => r.kind), ["choose", "write", "extract"]);
   for (const request of w.models.requests) assert.equal(subjectOf(request.request.data), "A test from Usual Mail", "the test sends no mail");
   w.models.requests.length = 0;
   await w.ok("PATCH", "/v1/ai", { body: { paused: false } });

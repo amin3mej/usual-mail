@@ -638,6 +638,7 @@ export class FakeService implements MailService {
   searchRemote = notUsed("searchRemote");
   openRemote = notUsed("openRemote");
   askSearch = notUsed("askSearch");
+  askDraft = notUsed("askDraft");
   senders = notUsed("senders");
   allowSender = notUsed("allowSender");
   act = notUsed("act");

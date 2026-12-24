@@ -58,18 +58,19 @@ function noTools(sent: Sent[]): void {
 }
 
 describe("defaults", () => {
-  test("a decision model on the gateway for categorizing, each provider's smallest current model otherwise", () => {
+  test("a decision model on the gateway for categorizing, each provider's smallest for summaries, one that writes for drafts", () => {
     const access = sdkModelAccess();
     assert.deepEqual(access.defaults({ kind: "gateway", gateway: "vercel" }), DEFAULT_MODELS.vercel);
-    assert.deepEqual(access.defaults({ kind: "direct", provider: "openai" }), { categorize: "gpt-6-luna", summarize: "gpt-6-luna" });
-    assert.deepEqual(access.defaults({ kind: "direct", provider: "anthropic" }), { categorize: "claude-haiku-5-5", summarize: "claude-haiku-5-5" });
-    assert.deepEqual(DEFAULT_MODELS.vercel, { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5" });
+    assert.deepEqual(access.defaults({ kind: "direct", provider: "openai" }), { categorize: "gpt-6-luna", summarize: "gpt-6-luna", draft: "gpt-6.2-sol" });
+    assert.deepEqual(access.defaults({ kind: "direct", provider: "anthropic" }), { categorize: "claude-haiku-5-5", summarize: "claude-haiku-5-5", draft: "claude-sonnet-5-6" });
+    assert.deepEqual(DEFAULT_MODELS.vercel, { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5", draft: "anthropic/claude-sonnet-5.6" });
   });
 
-  test("on OpenRouter one language model does both jobs", () => {
+  test("on OpenRouter one language model does both jobs on mail", () => {
     assert.deepEqual(sdkModelAccess().defaults({ kind: "gateway", gateway: "openrouter" }), {
       categorize: "anthropic/claude-haiku-5.5",
       summarize: "anthropic/claude-haiku-5.5",
+      draft: "anthropic/claude-sonnet-5.6",
     });
   });
 });

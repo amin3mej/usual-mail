@@ -94,3 +94,20 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **When it isn't clear, nobody owes.** A missing row is noticed less than a list full of thank-yous.
 - **"No reply needed" is remembered for that mail alone.** The next mail in the conversation is looked at anew.
 - **A nudge is the person's own mail.** The app opens it, addressed and quoted, and writes nothing in it.
+
+## Drafted answers (2026-12-24)
+
+- **Only when asked.** Tools that draft every mail are what people complained of most: generic text to throw away, paid
+  for each time. Here the person presses Draft, or goes through the mails that wait.
+- **Their own mails show how they write, from that inbox alone.** No tone to choose, no setting to fill in. Eight mails
+  are enough to hear a greeting and a length, and a second company's voice never comes in.
+- **A gap rather than a guess.** An invented price is worse than "[price]". A mail with one still in it isn't sent
+  without a question.
+- **What it agreed to is said beside it,** in a line of its own, since a yes is the part people skim over.
+- **Undo, not versions.** The words from before are one press away. A history of answers would be one more thing to
+  read.
+- **One at a time, and never in one go.** "Send all" would send mail nobody read. The next answer is written while this
+  one is read, so nobody waits.
+- **"No reply needed" stands beside Send there.** Half of a list of answers owed is settled by deciding that.
+- **The button is the same in every company's inbox,** and the AI's own limits per company come with the agent's
+  ("read" or "read and draft") when that is built.

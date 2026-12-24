@@ -10,6 +10,7 @@ struct ToReplyView: View {
     let inboxId: String?
     let open: (String) -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.answerAll) private var answerAll
 
     /// Shown when nothing waits on either side.
     static let emptyWords = "Nothing to reply to."
@@ -22,9 +23,24 @@ struct ToReplyView: View {
     private func rows(now: Date, timeZone: TimeZone) -> some View {
         let list = ToReplyList(store.lists, inbox: inboxId)
         let rows = TitledRows(list.sections.map { (title: $0.title, rows: $0.rows) })
+        // With one, its own button does.
+        let mine = answerAll == nil ? [] : list.mine(in: store)
         return ScrollView {
             // Lazy, as every list; one stack of titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
+                if let answerAll, mine.count > 1 {
+                    Button {
+                        answerAll(mine)
+                    } label: {
+                        PaperButtonLabel(title: SessionWords.title, icon: .toReply)
+                    }
+                    .buttonStyle(PlainControlStyle())
+                    .tooltip(SessionWords.explained(drafts: store.draftsAnswers), edge: .bottom)
+                    .accessibilityHint(SessionWords.explained(drafts: store.draftsAnswers))
+                    .frame(maxWidth: .infinity)
+                    .revealOnAppear()
+                    .id(ListRowID.words("answer"))
+                }
                 TitledRowsContent(rows: rows) { row in rowView(row, now: now, timeZone: timeZone) }
                 if rows.items.isEmpty && store.hasLoadedFromDisk {
                     Text(verbatim: Self.emptyWords)
@@ -102,6 +118,16 @@ struct ToReplyList: Equatable {
         }
         // The title is the button's that puts a mail here.
         sections = ([Section(title: BarAction.replyLater.title, rows: later)] + owed).filter { !$0.rows.isEmpty }
+    }
+
+    /// The mails that wait for the person's answer, to go through one by one (`ReplySession`): what they put here, then what
+    /// they owe. Not one that can't be answered now: its inbox is paused, or its sender still waits in Screening.
+    @MainActor
+    func mine(in store: MailStore) -> [ReplySession.Item] {
+        sections.flatMap(\.rows).filter { row in
+            row.side != .them && !row.thread.screened && store.lists.inbox(id: row.thread.inboxId)?.isPaused == false
+        }
+        .map { ReplySession.Item(threadId: $0.id, owed: $0.side == .you) }
     }
 
     /// The threads the server's AI summarizes: a done one, as most the others owe an answer on are, is never sent to it,

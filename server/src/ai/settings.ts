@@ -15,16 +15,16 @@ import {
   ServiceError,
   type AiConnection,
   type AiDisclosure,
-  type AiJob,
   type AiSettings,
   type AiSettingsPatch,
   type AiStatus,
   type Caller,
 } from "@usualmail/core";
 import * as v from "valibot";
+import { z } from "zod";
 import { requirePerson } from "../service/access.ts";
 import type { Ctx } from "../service/context.ts";
-import { AiServiceError, connectionOf, sameService } from "./models.ts";
+import { AiServiceError, connectionOf, sameService, scrubKey, type AiModels } from "./models.ts";
 import { dataBlock, CATEGORY_OPTIONS, boundaryId, categorizeInstructions } from "./prompt.ts";
 import { effectiveModels, loadState, openCredentials, saveState, sealCredentials } from "./state.ts";
 import { freshStart, recordAnswer, recordFailure } from "./status.ts";
@@ -56,7 +56,7 @@ const browserAgentSchema = v.strictObject({
 }, 'browserAgent must be { "service": "browser_use", "apiKey" } or null');
 const patchSchema = v.strictObject({
   credentials: v.optional(v.nullable(credentialsSchema)),
-  models: v.optional(v.strictObject({ categorize: v.optional(modelId), summarize: v.optional(modelId) }, "models names categorize and summarize only")),
+  models: v.optional(v.strictObject({ categorize: v.optional(modelId), summarize: v.optional(modelId), draft: v.optional(modelId) }, `models names ${AI_JOBS.join(", ")} only`)),
   paused: v.optional(v.boolean("paused is true or false")),
   browserAgent: v.optional(v.nullable(browserAgentSchema)),
 }, "The AI settings' fields are credentials, models, paused and browserAgent");
@@ -81,7 +81,12 @@ export async function readAiSettings(ctx: Ctx): Promise<AiSettings> {
   return {
     ...(set && { connection: structuredClone(row.aiService!) }),
     credentialsSet: set,
-    jobs: AI_JOBS.map((job) => ({ job, model: row.aiModels[job] ?? null, defaultModel: defaults?.[job] ?? "" })),
+    jobs: AI_JOBS.map((job) => ({
+      job,
+      model: row.aiModels[job] ?? null,
+      defaultModel: defaults?.[job] ?? "",
+      ...(job === "draft" && row.aiDraftProblem && { problem: row.aiDraftProblem }),
+    })),
     services: structuredClone([...AI_SERVICE_CHOICES]),
     paused: row.aiPaused,
     ...(browserAgent && { browserAgent }),
@@ -195,7 +200,10 @@ export async function testAi(ctx: Ctx, caller: Caller, status: () => Promise<AiS
   return status();
 }
 
-/** The test itself: no mail, a fixed sentence. The first job that fails says why in the status. */
+/**
+ * The test itself: no mail, a fixed sentence. The first of the jobs on mail that fails says why in the status. Drafting
+ * comes last and says its trouble in its own setting: mail is sorted all the same.
+ */
 async function runTest(ctx: Ctx): Promise<void> {
   const row = await ctx.lock.run(() => loadState(ctx));
   const credentials = await openCredentials(ctx, row);
@@ -203,7 +211,7 @@ async function runTest(ctx: Ctx): Promise<void> {
   if (!credentials || !models) return;
   const open = ctx.models.open(credentials);
   const sample = (id: string) => dataBlock([{ subject: "A test from Usual Mail", text: "This is a test. It holds no mail." }], id);
-  for (const job of AI_JOBS) {
+  for (const job of ["categorize", "summarize"] as const) {
     const id = boundaryId(ctx.host.random.bytes(9));
     try {
       // A model that can't do its job (on a gateway: categorizing needs a decision model) fails the test in words.
@@ -218,9 +226,42 @@ async function runTest(ctx: Ctx): Promise<void> {
       // A model the gateway says can't do the job was never sent anything: no request to count.
       if (!(error instanceof AiServiceError && error.unfit)) await recordUsage(ctx, job, models[job], { failed: true });
       const known = error instanceof AiServiceError ? error : new AiServiceError("unavailable", "The AI test failed in an unexpected way.");
-      await ctx.lock.run(() => recordFailure(ctx, known, job as AiJob));
+      await ctx.lock.run(() => recordFailure(ctx, known, job));
       return;
     }
   }
   await ctx.lock.run(() => recordAnswer(ctx, false));
+  await testDrafting(ctx, open, models.draft, credentials.apiKey);
+}
+
+/** A draft's own kind of request (an object of a fixed form, from a language model) with no mail in it. */
+async function testDrafting(ctx: Ctx, open: AiModels, model: string, key: string): Promise<void> {
+  const id = boundaryId(ctx.host.random.bytes(9));
+  try {
+    const unfit = await open.fitFor?.("draft", model);
+    if (unfit) throw new AiServiceError("model_not_found", unfit, { unfit: true });
+    const answer = await open.extract({
+      model,
+      name: "test",
+      schema: z.object({ works: z.boolean() }),
+      instructions: "This is a test of the connection. Answer true.",
+      data: dataBlock([{ subject: "A test from Usual Mail" }], id),
+      retries: 1,
+    });
+    await recordUsage(ctx, "draft", model, { usage: answer.usage, generation: answer.generation ?? null });
+    await noteDraftProblem(ctx, null);
+  } catch (error) {
+    if (!(error instanceof AiServiceError && error.unfit)) await recordUsage(ctx, "draft", model, { failed: true });
+    await noteDraftProblem(ctx, scrubKey(error instanceof AiServiceError ? error.message : "The AI test failed in an unexpected way.", key));
+  }
+}
+
+/** Keeps why drafting doesn't work, or that it does (null), for the settings to show. Takes the lock. */
+export async function noteDraftProblem(ctx: Ctx, problem: string | null): Promise<void> {
+  await ctx.lock.run(async () => {
+    const row = await loadState(ctx);
+    if (row.aiDraftProblem === problem) return;
+    await saveState(ctx, { aiDraftProblem: problem, settingsVersion: row.settingsVersion + 1 });
+    ctx.emit({ type: "ai.settings.changed", settings: await readAiSettings(ctx) });
+  });
 }

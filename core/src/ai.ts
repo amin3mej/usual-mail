@@ -8,15 +8,16 @@ import type { BrowserAgentCredentials, BrowserAgentSettings } from "./unsubscrib
 
 /**
  * A job the server's AI does, each with its own model. `categorize` sets a thread's category and `summarize` writes
- * its summary, or for a receipt or an invoice its payment details (`Thread.payment`). Planned, not built: a one-time
- * code and when it expires, and drafting replies. They join this list when they are built.
+ * its summary, or for a receipt or an invoice its payment details (`Thread.payment`): both on every inbox's mail, by
+ * themselves. `draft` (since 0.4.0) writes an answer, only when a person asks for one (docs/contract-drafting.md), so
+ * it never appears on a thread or an action.
  */
-export type AiJob = "categorize" | "summarize";
-export const AI_JOBS = ["categorize", "summarize"] as const;
+export type AiJob = "categorize" | "summarize" | "draft";
+export const AI_JOBS = ["categorize", "summarize", "draft"] as const;
 
 /**
  * A service whose one key reaches several providers' models. Model ids are "provider/model". On Vercel's AI Gateway
- * categorizing runs on a decision model; OpenRouter (since 0.2.0) reaches language models, which do both jobs.
+ * categorizing runs on a decision model; OpenRouter (since 0.2.0) reaches language models, which do every job.
  */
 export type AiGateway = "vercel" | "openrouter";
 export const AI_GATEWAYS = ["vercel", "openrouter"] as const;
@@ -46,7 +47,7 @@ export interface AiJobSetting {
   job: AiJob;
   /**
    * The model the person chose, as the service names it, or null for the server's default. On Vercel's AI Gateway the
-   * `categorize` job needs a decision model and `summarize` a language model; a model that can't do its job fails the
+   * `categorize` job needs a decision model and the others a language model; a model that can't do its job fails the
    * test with `model_not_found` and words that say why.
    */
   model: string | null;
@@ -55,6 +56,12 @@ export interface AiJobSetting {
    * it in a later version; it is shown to the person. Empty while no connection is set.
    */
   defaultModel: string;
+  /**
+   * Why this job doesn't work, in words a person can act on, when that stops nothing else. Only `draft` has one: what
+   * its last test or request ran into, gone once it answers or the settings change. Trouble with the other two jobs
+   * stops all of the AI's work, so the status says it (`AiStatus`). Never a part of the key.
+   */
+  problem?: string;
 }
 
 /** The server's AI as the person set it up. Person only. */

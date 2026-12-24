@@ -5,7 +5,7 @@
 import {
   SEND_LATE_MS, SEND_LATER_MAX_DAYS, ServiceError, type Caller, type Draft, type OutgoingMessage, type SendInput,
 } from "@usualmail/core";
-import { and, asc, eq, isNotNull, lte } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, lte } from "drizzle-orm";
 import { drafts, messages, sentMessageIds, type DraftRow, type InboxRow, type MessageRow } from "../db/index.ts";
 import { requireInbox, requirePerson } from "../service/access.ts";
 import { act } from "../service/act.ts";
@@ -236,12 +236,18 @@ async function finish(ctx: Ctx, draft: DraftRow, outcome: { error: unknown } | {
 
 /**
  * A reply went out: a thread that was on the "To reply" stack for it is done, as the person who sent it. Not when mail
- * came into the thread after they wrote: that is still to be read.
+ * came into the thread after they wrote: that is still to be read. The reply itself may be in the thread by now, as some
+ * mailboxes show a sent mail before the server hears that it went.
  */
 async function answered(ctx: Ctx, draft: DraftRow, askedAt: number): Promise<void> {
   if (!draft.threadId || draft.sentBy?.kind !== "person") return;
   const thread = await getThread(ctx, draft.threadId);
-  if (thread?.stack !== "reply_later" || thread.trashed || thread.removed || thread.lastMessageAt > askedAt) return;
+  if (thread?.stack !== "reply_later" || thread.trashed || thread.removed) return;
+  if (thread.lastMessageAt > askedAt) {
+    const newer = await ctx.db.select({ id: messages.id }).from(messages)
+      .where(and(eq(messages.threadId, thread.id), eq(messages.outgoing, false), gt(messages.date, askedAt))).limit(1).get();
+    if (newer) return;
+  }
   try {
     await act(ctx, { actor: draft.sentBy }, { threadIds: [thread.id], action: { kind: "done" }, reason: "You answered it" });
   } catch (error) {

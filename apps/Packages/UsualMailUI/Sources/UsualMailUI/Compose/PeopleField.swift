@@ -9,7 +9,9 @@ struct PeopleField: View {
     let field: ComposeModel.Field
     let model: ComposeModel
     @FocusState.Binding var focus: ComposeFocus?
-    /// Shows Cc and Bcc, from the end of the To line. Nil once they show.
+    /// Adds the others the answered mail went to, from the end of the To line. Nil when nobody is left out.
+    var answerEveryone: (() -> Void)? = nil
+    /// Shows Cc and Bcc, after it. Nil once they show.
     var showCopies: (() -> Void)? = nil
     /// The suggestion the arrows are on.
     @State private var chosen = 0
@@ -59,16 +61,9 @@ struct PeopleField: View {
             .scrollBounceBehavior(.basedOnSize)
             // The field, after the last of them, stays in sight.
             .defaultScrollAnchor(.bottom)
+            if let answerEveryone { LineEnd(title: Answer.replyAll.title, action: answerEveryone) }
             if let showCopies {
-                Button(action: showCopies) {
-                    Text(verbatim: "Cc Bcc")
-                        .font(Theme.sans(ComposeType.field))
-                        .foregroundStyle(Theme.time)
-                        .frame(height: ComposeType.chip)
-                        .contentShape(Rectangle().inset(by: -8))
-                }
-                .buttonStyle(PlainControlStyle())
-                .accessibilityLabel("Show Cc and Bcc")
+                LineEnd(title: "Cc Bcc", action: showCopies).accessibilityLabel("Show Cc and Bcc")
             }
         }
         // Anywhere on the line writes in it.
@@ -165,6 +160,25 @@ struct PeopleField: View {
     }
 }
 
+/// A quiet button at the end of the To line: "Reply all", "Cc Bcc".
+private struct LineEnd: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .font(Theme.sans(ComposeType.field))
+                .foregroundStyle(Theme.time)
+                .fixedSize()
+                .frame(height: ComposeType.chip)
+                .contentShape(Rectangle().inset(by: -8))
+        }
+        .buttonStyle(PlainControlStyle())
+        .padding(.leading, 12)
+    }
+}
+
 extension View {
     /// Shows `content` under this view, over whatever follows it: its top at this view's foot, so what is typed here
     /// stays in sight.
@@ -178,25 +192,29 @@ extension View {
     }
 }
 
-/// Everyone a mail goes to on one line, while its words are written on the iPhone: the keyboard leaves no room for
-/// more. A tap opens the lines again.
+/// Everyone a mail goes to on one line: while its words are written on the iPhone, whose keyboard leaves no room for
+/// more, and in a reply session. A press opens the lines.
 struct FoldedPeople: View {
     let model: ComposeModel
+    var answerEveryone: (() -> Void)? = nil
     let open: () -> Void
 
     var body: some View {
-        Button(action: open) {
-            ComposeRow(title: PeopleField.title(.to)) {
+        ComposeRow(title: PeopleField.title(.to)) {
+            Button(action: open) {
                 Text(verbatim: Self.words(to: model.to, cc: model.cc, bcc: model.bcc))
                     .font(Theme.sans(ComposeType.field))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: ComposeType.chip, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(PlainControlStyle())
+            .accessibilityHint("Shows everyone it goes to.")
+            if let answerEveryone { LineEnd(title: Answer.replyAll.title, action: answerEveryone) }
         }
-        .buttonStyle(PlainControlStyle())
-        .accessibilityHint("Shows everyone it goes to.")
+        .contentShape(Rectangle())
+        .onTapGesture(perform: open)
     }
 
     /// "Lotte Brandt, Quay Properties, Cc Dana Whitfield".

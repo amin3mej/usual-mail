@@ -1,7 +1,7 @@
 // The server's AI in words: its services, its states and what to do about each, and what leaves the server when a
 // person saves a key (docs/contract-ai.md, "What leaves the server"), which must be shown before it is saved.
 
-import { aiServiceName, type AiConnection, type AiDisclosure, type AiJob, type AiSettings, type AiState, type AiStatus, type FirstSyncWindow } from "@usualmail/core";
+import { AI_JOBS, aiServiceName, type AiConnection, type AiDisclosure, type AiJob, type AiSettings, type AiState, type AiStatus, type FirstSyncWindow } from "@usualmail/core";
 
 /** "Vercel's AI Gateway", "OpenRouter", "OpenAI", "Anthropic": core's names. */
 export function serviceName(connection: AiConnection | undefined): string {
@@ -27,6 +27,11 @@ export const NEEDS_PERSON_STATES: readonly AiState[] = ["key_refused", "model_no
  */
 export function plain(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").trim();
+}
+
+/** The jobs this server has: one from before 0.4.0 drafts nothing. */
+export function jobsOf(settings: AiSettings): AiJob[] {
+  return AI_JOBS.filter((job) => settings.jobs.some((item) => item.job === job));
 }
 
 /** The model a job uses: the person's choice, or the server's default. */

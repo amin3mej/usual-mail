@@ -44,6 +44,8 @@ export interface ObjectRequest {
    * Default: the access's own (two). 0 for a request a person waits on, so it is never sent twice.
    */
   retries?: number;
+  /** The most the model may write for it, its thinking included. Default: the access's own (4,000 tokens). */
+  maxOutputTokens?: number;
 }
 
 /**
@@ -98,8 +100,8 @@ export interface AiModels {
   lookupCost?(generation: string): Promise<number>;
   /**
    * Why this model can't do this job, in words a person can act on, or null when it can or the service can't say.
-   * On a gateway, categorizing needs a decision model and summarizing a language model. Sends no mail. Optional: a
-   * provider's own key reaches only language models, which do both jobs.
+   * On a gateway, categorizing needs a decision model and the other jobs a language model. Sends no mail. Optional: a
+   * provider's own key reaches only language models, which do every job.
    */
   fitFor?(job: AiJob, model: string): Promise<string | null>;
 }
@@ -108,7 +110,10 @@ export interface AiModels {
 export type ModelKind = "decision" | "language" | string;
 
 /** The kind of model each job needs on Vercel's AI Gateway. */
-const NEEDS: Record<AiJob, "decision" | "language"> = { categorize: "decision", summarize: "language" };
+const NEEDS: Record<AiJob, "decision" | "language"> = { categorize: "decision", summarize: "language", draft: "language" };
+
+/** Doing a job, in the middle of a sentence. */
+const DOING: Record<AiJob, string> = { categorize: "categorizing", summarize: "summarizing", draft: "drafting" };
 
 /**
  * The words for a model that can't do its job on Vercel's AI Gateway, or null when its kind fits: "On Vercel's AI
@@ -118,18 +123,17 @@ export function unfitWords(job: AiJob, model: string, kind: ModelKind): string |
   const needs = NEEDS[job];
   const fits = needs === "decision" ? kind === "decision" || kind === "evaluation" : kind === "language";
   if (fits) return null;
-  const doing = job === "categorize" ? "categorizing" : "summarizing";
-  return `On Vercel's AI Gateway, ${doing} needs a ${needs} model; ${model} is a${/^[aeiou]/.test(kind) ? "n" : ""} ${kind} model. `
+  return `On Vercel's AI Gateway, ${DOING[job]} needs a ${needs} model; ${model} is a${/^[aeiou]/.test(kind) ? "n" : ""} ${kind} model. `
     + `Choose a ${needs} model for ${job}, or go back to the server's default.`;
 }
 
 /**
- * The words for a model OpenRouter lists that can't answer in the fixed form both jobs ask for (structured output),
+ * The words for a model OpenRouter lists that can't answer in the fixed form every job asks for (structured output),
  * as its own model list says (`supported_parameters`).
  */
 export function unstructuredWords(job: AiJob, model: string): string {
-  const doing = job === "categorize" ? "Categorizing" : "Summarizing";
-  return `${doing} needs a model that answers in a fixed form (structured output), and OpenRouter lists ${model} without it. `
+  const doing = DOING[job];
+  return `${doing[0]!.toUpperCase()}${doing.slice(1)} needs a model that answers in a fixed form (structured output), and OpenRouter lists ${model} without it. `
     + `Choose another model for ${job}, or go back to the server's default.`;
 }
 

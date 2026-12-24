@@ -8,7 +8,7 @@ and the same day by the owner's request for payment details on receipts and invo
 owner's decision that more kinds of mail than one-time codes skip Screening, through one more question at the gate;
 amended 2026-11-28 by the owner's request for the newest one-time code in the apps' header, found without a model;
 amended 2026-12-01 by the owner's request for a pill that opens a sign-in link; amended 2026-12-05 by the owner's Tasks,
-read with the summary, and the corrections log).
+read with the summary, and the corrections log; amended 2026-12-24 by answers drafted when a person asks, a third job).
 Shapes are in
 `core/src/ai.ts` and `core/src/ai-usage.ts`, and what leaves the server, in numbers and in the words a person is shown,
 in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail are on the contract's main page.
@@ -17,13 +17,15 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
 ## Jobs and settings
 
 - **The server runs AI jobs on mail itself,** with the AI account the person set up, and the clients only show the
-  results, so every device shows the same. Two jobs are built: `categorize` sets a thread's category and
-  `summarize` writes its summary, or for a `receipt` or an `invoice` asks for its payment details instead, and for a
-  `notification` for its summary and its event together, and since 2026-12-05 for a `notification` and a
-  `conversation` its task with them ([below](#tasks); the same job for its model, settings, status, pausing and usage). **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by fixed
-  rules ([below](#the-newest-one-time-code)), and since 2026-12-01 the newest sign-in link, found the same way
-  ([below](#the-newest-sign-in-link-2026-12-01)). **Planned, not built:** when a code expires, and drafting replies.
-  Each job has its own model.
+  results, so every device shows the same. Two jobs work on all mail by themselves: `categorize` sets a thread's
+  category and `summarize` writes its summary, or for a `receipt` or an `invoice` asks for its payment details instead,
+  and for a `notification` for its summary and its event together, and since 2026-12-05 for a `notification` and a
+  `conversation` its task with them ([below](#tasks); the same job for its model, settings, status, pausing and usage).
+  A third, `draft`, writes an answer and runs only when a person asks for one (since 0.4.0, [drafted
+  answers](contract-drafting.md)). **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by
+  fixed rules ([below](#the-newest-one-time-code)), and since 2026-12-01 the newest sign-in link, found the same way
+  ([below](#the-newest-sign-in-link-2026-12-01)). **Planned, not built:** when a code expires. Each job has its own
+  model.
 - **Settings are for a person only** (`aiSettings`, `updateAiSettings`): how models are reached, the key, which model
   each job uses, and whether the AI is `paused`. **There is no history setting** (removed 2026-11-18): the AI works
   through all the mail the server has synced that isn't done, newest first, and how much older mail that is is
@@ -56,19 +58,22 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   current connection (`defaultModel`). The server chooses the defaults and may change them in a later version; the
   settings show them to the person. Model ids are as the service names them.
 - **The kinds of model each job needs.** On Vercel's AI Gateway, `categorize` needs a decision model (it goes through
-  the gateway's decision API) and `summarize` a language model. On OpenRouter and with a provider's own key both jobs
-  use language models, categorizing through structured output; on OpenRouter a model must be one its list offers
-  structured output for (`supported_parameters` holds `structured_outputs`). When a person sets a model the server can't use for its job, the test
-  fails with `model_not_found`, that job, and words that say why ("On Vercel's AI Gateway, categorizing needs a
-  decision model; anthropic/claude-haiku-5.5 is a language model. …"), before any request is sent to it. The server
-  tells from the gateway's own list of models (Vercel's with the key; OpenRouter's public list, without it); a model
-  Vercel's list doesn't name is left to the request, and one OpenRouter's list doesn't name fails the test. Reading
-  a list sends nothing of the person's mail.
+  the gateway's decision API) and the others a language model. On OpenRouter and with a provider's own key every job
+  uses a language model, categorizing through structured output; on OpenRouter a model must be one its list offers
+  structured output for (`supported_parameters` holds `structured_outputs`). When a person sets a model the server can't
+  use for its job, the test fails with `model_not_found`, that job, and words that say why ("On Vercel's AI Gateway,
+  categorizing needs a decision model; anthropic/claude-haiku-5.5 is a language model. …"), before any request is sent
+  to it. The server tells from the gateway's own list of models (Vercel's with the key; OpenRouter's public list,
+  without it); a model Vercel's list doesn't name is left to the request, and one OpenRouter's list doesn't name fails
+  the test. Reading a list sends nothing of the person's mail.
 - **Saving credentials or a model tests them at once,** as `testAi` does, and **the call answers only after that test
   has run**, so a status read straight after says how it went. They are stored even when the service refuses them,
   so the person can fix the account and test again.
 - **Testing** (`testAi`, person only) sends one small request per job's model, with no mail in it, and answers with
-  the status that follows.
+  the status that follows. `draft` is tested last, and only when the other two passed.
+- **A job's own trouble** (`AiJobSetting.problem`, since 0.4.0): when the test or a draft finds that `draft`'s model
+  doesn't work, its setting says why, and nothing else stops. It goes when a draft works again or the settings change.
+  Trouble with the other two stops all of the AI's work, so the status says it (below).
 - **Pausing** (`paused: true`) stops all processing, for every inbox: nothing is sent. Resuming carries on.
 - **The browser agent** (`browserAgent`, since 2026-11-27) is set in the same settings but isn't the AI: an optional
   Browser Use key that opens a sender's unsubscribe page when nothing cheaper works. It never reads mail, pausing the
@@ -234,6 +239,13 @@ answer is kept), and the answer's cost with the answer (`usage.include`); no hea
   name), and its text without the mail quoted under it, cleaned and with email addresses replaced as for a summary, at
   most 4,000 characters. The AI answers with one of two words, whether its writer waits for an answer. Asked on the
   categorize job's model (`server/src/answers/ask.ts`, `AI_ANSWER_FIELD_WORDS`).
+- **To draft an answer** (since 0.4.0, [drafted answers](contract-drafting.md#what-it-is-asked)): only when a person
+  asks for one, and only then: the subject; what the messages of that conversation say, without the mail quoted under
+  them, at most 8,000 characters in all, each with its sender's name and day as for a summary; up to eight mails the
+  person sent from the same inbox, only what they wrote in them, at most 4,000 characters in all; and beside them the
+  name people see on their mail, the date and time, and what they typed. Links are cut and addresses replaced as for a
+  summary, in what they typed too. It is the one request that may be about a done thread (`AI_SENT_WORDS.draft`,
+  `AI_DRAFT_FIELD_WORDS`).
 
 **The day a message was sent** (2026-11-19; `sentDay` in `server/src/ai/prompt.ts`): each message's item carries
 `sent`, its weekday in English and its date as YYYY-MM-DD, `"sent": "Thursday 2026-11-19"`, between `from` and
@@ -256,16 +268,16 @@ followed by many ")" or a run of "<" took seconds for 40,000 characters; taking 
 55 seconds for 128 KB without an "@"). Since then a request's text and subject are cut to their limits, with room for
 one address, before addresses are taken out, and no part of an address cut there can come within the limit. A
 subject sent to any job is at most 1,000 characters (`SUBJECT_LIMIT`).
-- **To search by a sentence** (2026-11-20, [asking in a sentence](contract-search.md#asking-in-a-sentence)): only
-  when a person asks search in a sentence, and only then: the sentence as they wrote it, with today's date and weekday
-  (in the time zone the app gives), to be turned into search filters. Nothing from the mail goes with it: no message,
-  no sender's name or address, no inbox's name or address. What is typed into the search field otherwise is never
-  sent. These are `AI_SENT_WORDS.ask` and `AI_ASK_FIELD_WORDS` (the one field, `question`); the disclosure shows them
-  as a fourth item, "To search by a sentence", before "Never". Unlike a summary request, an address the person writes
+- **To search by a sentence** (2026-11-20, [asking in a sentence](contract-search.md#asking-in-a-sentence)): only when a
+  person asks search in a sentence, and only then: the sentence as they wrote it, with today's date and weekday (in the
+  time zone the app gives), to be turned into search filters. Nothing from the mail goes with it: no message, no
+  sender's name or address, no inbox's name or address. What is typed into the search field otherwise is never sent.
+  These are `AI_SENT_WORDS.ask` and `AI_ASK_FIELD_WORDS` (the one field, `question`); the disclosure shows them as an
+  item of their own, "To search by a sentence", before "Never". Unlike a summary request, an address the person writes
   in the sentence is sent as written: it is their own sentence, not mail.
 - **Never:** attachments or their names, HTML, remote pictures, who else a message was sent or copied to, any
-  credentials, an inbox's guide, rules, anything from a sender you blocked, spam, or threads that are done or in the
-  trash. Testing the AI sends no mail.
+  credentials, an inbox's guide, rules, anything from a sender you blocked, spam, or threads that are done (unless a
+  person asks for a draft on one) or in the trash. Testing the AI sends no mail.
 
 A sender's name counts as none when it holds an address. The categorize job sends the newest incoming message's
 sender name and address as they are; the summarize job never sends an address.
@@ -285,7 +297,8 @@ mail that isn't done, newest first. For OpenRouter `destination` adds that the s
 don't collect what they receive (not zero retention). `cost` (since 0.2.0) is what the AI costs with the server's
 default models, `AI_COST_ESTIMATE_CENTS` (`aiCostWords`): about 40 US cents for every 1,000 messages on Vercel's AI
 Gateway, measured on one person's mail (the maintainer's server) in December 2026, and an estimate of 50 to 80
-elsewhere, where one language model does both jobs; never a promise: the person's account at the service shows what
+elsewhere, where one language model does both jobs on mail; drafts come on top, about one cent each with the default
+model by its list price, not measured; never a promise: the person's account at the service shows what
 it really costs. An interface shows it with the rest. A missing, doubled
 or unknown service is `invalid`. The command, the dashboard and the apps all
 show what it answers, so their words can't differ.
@@ -1059,18 +1072,19 @@ The owner's request of 2026-11-18: a person's Settings show what the AI used of 
 (`aiUsage`, person only: an agent's token gets `needs_person`, 403, like the other person-only AI routes) answers
 `AiUsage` (`core/src/ai-usage.ts`). No event: clients fetch it when Settings opens and again on `ai.status.changed`.
 
-- **Jobs in the usage** (`AiUsageJob`, `AI_USAGE_JOBS`): `categorize`, `summarize`, and since 2026-11-20 **`ask`**, a
-  search asked in a sentence ([asking in a sentence](contract-search.md#asking-in-a-sentence)). `ask` runs on the
-  summarize job's model but is counted apart, so a person sees what asking costs and the summarize row stays what mail
-  cost. It is a name in the usage only: `AiJob` (the jobs a person chooses a model for, `AiSettings.jobs`, a failure's
-  `AiStatus.job`) stays `categorize` and `summarize`, and a refused `ask` names `summarize` as the job whose model
-  failed. A client that doesn't know a job name shows it as it is (the Mac app capitalizes it: "Ask").
-- **What one request is:** one call the server makes to the service for one job: categorizing or summarizing a
-  thread, turning one search sentence into filters, or one job's part of a test (`testAi`, and the test on saving a key or a model; these count like the rest,
-  not marked apart). Whatever the server then makes of the answer, it counts: a summary dropped by the checks is a
-  request. A model the gateway says can't do its job is never sent anything, so it isn't one. The AI SDK retries a
-  call itself, at most twice, after a 429, a 5xx or a dropped connection; those retries are inside the one request,
-  not seen by the server and not counted apart. A search sentence is the exception: it is never sent again. Looking up the gateway's model list isn't a request.
+- **Jobs in the usage** (`AiUsageJob`, `AI_USAGE_JOBS`): `categorize`, `summarize`, `draft` (since 0.4.0), and since
+  2026-11-20 **`ask`**, a search asked in a sentence ([asking in a sentence](contract-search.md#asking-in-a-sentence)).
+  `ask` runs on the summarize job's model but is counted apart, so a person sees what asking costs and the summarize row
+  stays what mail cost. It is a name in the usage only: `AiJob` (the jobs a person chooses a model for,
+  `AiSettings.jobs`, a failure's `AiStatus.job`) doesn't hold it, and a refused `ask` names `summarize` as the job whose
+  model failed. A client that doesn't know a job name shows it as it is (the Mac app capitalizes it: "Ask").
+- **What one request is:** one call the server makes to the service for one job: categorizing or summarizing a thread,
+  drafting an answer, turning one search sentence into filters, or one job's part of a test (`testAi`, and the test on
+  saving a key or a model; these count like the rest, not marked apart). Whatever the server then makes of the answer,
+  it counts: a summary dropped by the checks is a request. A model the gateway says can't do its job is never sent
+  anything, so it isn't one. The AI SDK retries a call itself, at most twice, after a 429, a 5xx or a dropped
+  connection; those retries are inside the one request, not seen by the server and not counted apart. A search sentence
+  and a draft are the exceptions: neither is ever sent again. Looking up the gateway's model list isn't a request.
 - **`failed`** is counted inside `requests`: a request the service refused or couldn't answer (after its retries).
 - **Only what the service reported counts; nothing is estimated.** Tokens are what the AI SDK reports for the call:
   language models report input and output tokens; the gateway's Decisions API may report them or not. A failed

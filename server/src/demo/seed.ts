@@ -15,6 +15,7 @@ import type { Before, ThreadState } from "../service/state.ts";
 import { memoryFactory } from "../testing/memory-adapter.ts";
 import { MemoryMailbox } from "../testing/memory-provider.ts";
 import { belongsAt } from "../sync/writeback.ts";
+import { demoDraft } from "./drafts.ts";
 import { seedAnswer } from "./owed.ts";
 import { samplePdf } from "./pdf.ts";
 
@@ -23,10 +24,20 @@ export interface Demo {
   mailboxes: Map<string, MemoryMailbox>;
 }
 
+/** How long the demo takes over a draft, so the apps show what they show while a real model writes. */
+const DRAFT_MS = 1_200;
+
 /** Fake models whose defaults are the sample's, so the settings say what the sample says. No real model is called. */
-export function demoModels(sample: SampleData): FakeModels {
+export function demoModels(sample: SampleData, draftMs = DRAFT_MS): FakeModels {
   const defaults = Object.fromEntries(sample.ai.jobs.map((job) => [job.job, job.defaultModel || `example/${job.job}`])) as Record<AiJob, string>;
-  return new FakeModels({ label: "demo (fake models)", defaults });
+  const models = new FakeModels({ label: "demo (fake models)", defaults });
+  const guess = models.extract;
+  models.extract = async (request) => {
+    if (request.name !== "answer") return guess(request);
+    await new Promise((resolve) => setTimeout(resolve, draftMs));
+    return demoDraft(request) ?? guess(request);
+  };
+  return models;
 }
 
 /**

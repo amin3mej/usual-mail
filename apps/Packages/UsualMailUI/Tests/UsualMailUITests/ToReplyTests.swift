@@ -55,6 +55,30 @@ struct ToReplyTests {
         #expect(shown(store)["They owe you a reply"] == ["thr_33", "thr_32"])
     }
 
+    @Test func whatWaitsForThePersonIsAnsweredOneByOneInThePagesOrder() async throws {
+        let store = try await MailStore.sample(keepsActions: true)
+        func mine(_ inbox: String? = nil) -> [ReplySession.Item] {
+            ToReplyList(store.lists, inbox: inbox).mine(in: store)
+        }
+        // Not what the others owe.
+        #expect(
+            mine() == [
+                ReplySession.Item(threadId: "thr_7", owed: false), ReplySession.Item(threadId: "thr_16", owed: true),
+            ])
+        #expect(mine("inb_harbor").map(\.threadId) == ["thr_7"])
+        // Nor from an inbox that can't send now, or from someone who still waits in Screening.
+        var harbor = try #require(store.lists.inbox(id: "inb_harbor"))
+        harbor.status = .paused
+        harbor.version += 1
+        await store.receive(.inboxChanged(harbor))
+        #expect(mine().map(\.threadId) == ["thr_16"])
+        var brand = try #require(store.lists.thread(id: "thr_16"))
+        brand.screened = true
+        brand.version += 1
+        await store.receive(.threadChanged(brand))
+        #expect(mine().isEmpty)
+    }
+
     @Test func howLongItHasWaitedInTheDaysOfTheCalendar() {
         func waited(_ since: String, _ now: String = "2026-11-16T09:30:00Z") -> String {
             OwedWords.waited(since: time(since), now: time(now), timeZone: berlin)

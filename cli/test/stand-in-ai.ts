@@ -41,10 +41,10 @@ export const KEYS = { refused: "refused-key-0000", noCredit: "no-credit-key-0000
 export const MISSING_MODEL = "example/missing-model";
 
 const DEFAULTS: Record<string, Record<AiJob, string>> = {
-  "gateway:vercel": { categorize: "example/decision-1", summarize: "example/text-small-1" },
-  "gateway:openrouter": { categorize: "example/text-small-1", summarize: "example/text-small-1" },
-  "direct:openai": { categorize: "example-openai-small", summarize: "example-openai-small" },
-  "direct:anthropic": { categorize: "example-anthropic-small", summarize: "example-anthropic-small" },
+  "gateway:vercel": { categorize: "example/decision-1", summarize: "example/text-small-1", draft: "example/text-1" },
+  "gateway:openrouter": { categorize: "example/text-small-1", summarize: "example/text-small-1", draft: "example/text-1" },
+  "direct:openai": { categorize: "example-openai-small", summarize: "example-openai-small", draft: "example-openai" },
+  "direct:anthropic": { categorize: "example-anthropic-small", summarize: "example-anthropic-small", draft: "example-anthropic" },
 };
 
 const connectionOf = (c: AiCredentials): AiConnection =>
@@ -57,7 +57,11 @@ export class StandInAi {
   credentials: AiCredentials | null = null;
   /** The service of the last credentials set, remembered when they are removed. */
   service: AiConnection | undefined;
-  models: Record<AiJob, string | null> = { categorize: null, summarize: null };
+  models: Record<AiJob, string | null> = { categorize: null, summarize: null, draft: null };
+  /** Why the drafting model didn't answer last (`AiJobSetting.problem`). */
+  draftProblem: string | null = null;
+  /** False: a server from before 0.4.0, whose settings have no draft job. */
+  drafts = true;
   paused = false;
   version = 1;
   /** The state the last test left, before pausing is taken into account. */
@@ -77,11 +81,14 @@ export class StandInAi {
 
   settings(): AiSettings {
     const connection = this.connection();
-    const defaults = connection ? DEFAULTS[service(connection)]! : { categorize: "", summarize: "" };
+    const defaults = connection ? DEFAULTS[service(connection)]! : { categorize: "", summarize: "", draft: "" };
     return {
       ...(connection ? { connection } : {}),
       credentialsSet: this.credentials !== null,
-      jobs: AI_JOBS.map((job) => ({ job, model: this.models[job], defaultModel: defaults[job] })),
+      jobs: AI_JOBS.filter((job) => job !== "draft" || this.drafts).map((job) => ({
+        job, model: this.models[job], defaultModel: defaults[job],
+        ...(job === "draft" && this.draftProblem && { problem: this.draftProblem }),
+      })),
       paused: this.paused,
       version: this.version,
     };
@@ -96,7 +103,7 @@ export class StandInAi {
     if (provider !== null && !(AI_PROVIDERS as readonly string[]).includes(provider)) throw new AiRefusal("invalid", "provider is openai or anthropic");
     const connection = (gateway !== null ? { kind: "gateway", gateway } : { kind: "direct", provider }) as AiConnection;
     const current = this.connection() ?? this.service;
-    const chosen = current && service(current) === service(connection) ? this.models : { categorize: null, summarize: null };
+    const chosen = current && service(current) === service(connection) ? this.models : { categorize: null, summarize: null, draft: null };
     const defaults = DEFAULTS[service(connection)]!;
     return aiDisclosure({ connection, jobs: AI_JOBS.map((job) => ({ job, model: chosen[job], defaultModel: defaults[job] })) });
   }
@@ -132,7 +139,7 @@ export class StandInAi {
       // remembers the service, so a new key for it keeps the models; a new key for the same service keeps them. No
       // inbox changes: there is no per-inbox switch.
       const moved = after !== undefined && this.service !== undefined && service(this.service) !== service(after);
-      if (moved && !models) this.models = { categorize: null, summarize: null };
+      if (moved && !models) this.models = { categorize: null, summarize: null, draft: null };
       this.credentials = credentials;
       if (after) this.service = after;
       else this.tested = { state: "not_set_up" };

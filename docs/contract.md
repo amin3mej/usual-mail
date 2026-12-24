@@ -65,9 +65,9 @@ lists, with Gmail labels "Usual Mail/Updates" (notifications' label renamed) and
 ([tasks](#tasks), [the server's AI](contract-ai.md#tasks), [providers](contract-sync.md#providers)); and a corrections log
 of what people changed of the AI's decisions ([the server's AI](contract-ai.md#corrections)). **On 2026-12-23 the owner
 asked for twelve features** ("do all 12 in order"), in 0.4.0; those that changed the contract have pages of their own:
-[writing and sending](contract-sending.md), [alerts](contract-alerts.md) and [answers owed](contract-answers.md)
-(`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`), beside Outlook in
-[sync and providers](contract-sync.md). Which parts follow it is in
+[writing and sending](contract-sending.md), [alerts](contract-alerts.md), [answers owed](contract-answers.md)
+(`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`) and [drafted answers](contract-drafting.md)
+(`askDraft`, the AI's third job), beside Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
 [agents/01-overview.md](agents/01-overview.md); open questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
@@ -82,6 +82,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-sending.md`](contract-sending.md) | Writing and sending: drafts, taking a send back and sending later, who a mail is from (addresses, names, signature), what goes out (replies, forwards, HTML beside text), files, whom to write to |
 | [`docs/contract-alerts.md`](contract-alerts.md) | Alerts for mail that matters: what raises one and when, each inbox's choice (people, codes, new senders, hours, chosen senders), what an alert says, how it reaches a Mac, and an iPhone through a relay that can't read it |
 | [`docs/contract-answers.md`](contract-answers.md) | Answers owed: which mail waits for an answer from the person or from the people they wrote to, when it is time, whether it asked something, the two lists, "No reply needed" |
+| [`docs/contract-drafting.md`](contract-drafting.md) | Drafted answers: an answer the server's AI writes when a person asks, what it is given, how it learns the way they write in that inbox, what the server checks, what an app does with it |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -853,6 +854,7 @@ version rises.**
 | `POST /v1/drafts/:id/files?name=<name>` | the file's bytes, its type in `Content-Type` | `Draft` |
 | `GET /v1/drafts/:id/files/:fileId` | none | the file's bytes with its type |
 | `GET /v1/people` | none (`q`, `inboxId`, `limit`) | `Person[]`: whom to write to |
+| `POST /v1/drafts/ask` | `DraftAskInput` (`{ "threadId", "messageId"?, "points"?, "tz"? }`) | `DraftAskResult`: an answer the AI wrote, its gaps and what to look at; nothing is saved; a person only ([drafted answers](contract-drafting.md)) |
 | `GET /v1/messages/:id/attachments/:attachmentId` | none | the file's bytes with its type |
 | `GET /v1/messages/:id/pictures/:pictureId` | none | the picture's bytes, with the type read from them ([pictures from the web](contract-pictures.md)) |
 | `GET /v1/avatars/:id` | none | a sender picture's bytes: PNG, JPEG or WebP, kept for good ([sender pictures](contract-avatars.md)) |
@@ -967,7 +969,8 @@ version rises.**
   leaves it out is older and takes `imap` and `gmail`. And `sending` (since 0.4.0): `maxFilesBytes`, the most a mail's
   files may weigh together. A server that leaves it out sends plain text at once from the inbox's own address only, so
   an interface then offers no writing ([sending](contract-sending.md)). And `answers: true` (since 0.4.0): the server
-  works out who owes an answer ([answers owed](contract-answers.md)); without it an interface shows no such lists.
+  works out who owes an answer ([answers owed](contract-answers.md)); without it an interface shows no such lists. And
+  `drafting: true` (since 0.4.0): its AI writes an answer when asked ([drafted answers](contract-drafting.md)).
 
 ### The owner's password
 

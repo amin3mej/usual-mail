@@ -10,6 +10,8 @@ public final class ComposeDesk {
 
     /// The store mail is written on: the paired server's, or the sample's a person looks around in. Nil without either.
     public private(set) var store: MailStore?
+    /// The mails being answered one by one, in the Mac's window for that (`AnswersWindow`).
+    private(set) var session: ReplySession?
     @ObservationIgnored private var kept: [ComposeTarget: ComposeModel] = [:]
 
     init() {}
@@ -18,13 +20,21 @@ public final class ComposeDesk {
     func take(_ store: MailStore) {
         guard self.store !== store else { return }
         self.store = store
+        session = nil
         kept = [:]
     }
 
     /// The server is forgotten, or the sample left: nothing can be written.
     func clear() {
         store = nil
+        session = nil
         kept = [:]
+    }
+
+    /// Goes through `items` one by one, unless that is under way already.
+    func answer(_ items: [ReplySession.Item]) {
+        guard let store, session?.item == nil else { return }
+        session = ReplySession(items, store: store)
     }
 
     /// The composer for `target`: the one that closed unsaved, else a new one. Nil with no store.
@@ -46,6 +56,13 @@ public final class ComposeDesk {
         guard store === model.store else { return false }
         kept[model.target] = model
         return true
+    }
+
+    /// The same for a reply session. The answer that couldn't be kept, if any, comes back in a composer of its own.
+    func closed(_ session: ReplySession) async -> ComposeTarget? {
+        if self.session === session { self.session = nil }
+        guard let model = await session.end(), await closed(model) else { return nil }
+        return model.target
     }
 }
 
@@ -84,5 +101,40 @@ struct ComposeHost: View {
                 if await ComposeDesk.shared.closed(model) { reopen(model.target) }
             }
         }
+    }
+}
+
+/// A reply session in its window or sheet: ended when that goes, and an answer that couldn't be saved then shown again in
+/// a composer of its own.
+struct SessionHost: View {
+    let session: ReplySession
+    /// Closes the window or the sheet.
+    let close: () -> Void
+    /// Opens a composer beside it.
+    let compose: @MainActor (ComposeTarget) -> Void
+    private var desk: ComposeDesk { .shared }
+
+    var body: some View {
+        ReplySessionView(session: session, leave: close)
+            .environment(session.store)
+            .environment(\.senderPictures, session.store.senderPictures)
+            // A mail taken back, or one that didn't go out, shows here again when it is from here.
+            .environment(
+                \.compose,
+                ComposeAction { target in
+                    Task {
+                        if await !session.take(target) { compose(target) }
+                    }
+                }
+            )
+            .onChange(of: desk.store.map(ObjectIdentifier.init)) { _, store in
+                if store != ObjectIdentifier(session.store) { close() }
+            }
+            .onDisappear {
+                let compose = compose
+                Task {
+                    if let target = await ComposeDesk.shared.closed(session) { compose(target) }
+                }
+            }
     }
 }

@@ -2,25 +2,33 @@ import SwiftUI
 import UsualMailDesign
 import UsualMailKit
 
-/// The composer's foot: files, when it goes out, throwing it away, whether it is saved, and on the Mac, Send (the
-/// iPhone's is in its band, over the keyboard's reach).
+/// The composer's foot: the AI's answer (`DraftButton`), files, when it goes out, throwing it away, whether it is saved,
+/// and on the Mac, Send (the iPhone's is in its band, over the keyboard's reach).
 struct ComposeFoot: View {
     let model: ComposeModel
     let send: (Date?) -> Void
-    let discard: () -> Void
+    /// Nil in a reply session, where a mail is left by going on.
+    let discard: (() -> Void)?
+    /// Before the AI writes.
+    let startsDraft: () -> Void
+
+    static let height: CGFloat = 48
 
     var body: some View {
         HStack(spacing: 4) {
+            DraftButton(model: model, starts: startsDraft)
             AttachButton(model: model)
             #if os(iOS)
                 SendLaterButton(model: model, send: send)
             #endif
-            Button(action: discard) {
-                FootIcon(icon: .remove)
+            if let discard {
+                Button(action: discard) {
+                    FootIcon(icon: .remove)
+                }
+                .buttonStyle(PlainControlStyle())
+                .tooltip("Throw away", edge: .top)
+                .accessibilityLabel("Throw away")
             }
-            .buttonStyle(PlainControlStyle())
-            .tooltip("Throw away", edge: .top)
-            .accessibilityLabel("Throw away")
             Spacer(minLength: 8)
             SavedWords(model: model)
             #if os(macOS)
@@ -28,7 +36,7 @@ struct ComposeFoot: View {
                 SendButton(model: model) { send(nil) }
             #endif
         }
-        .frame(height: 48)
+        .frame(height: Self.height)
         .disabled(model.phase != .writing)
     }
 }

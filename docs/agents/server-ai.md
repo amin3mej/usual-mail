@@ -5,7 +5,9 @@ about 500 lines. The contract is [contract-ai.md](../contract-ai.md); what runs 
 server are in server.md.
 
 Tasks (a task read with a notification's event or a conversation's summary, its checks; stored mail never asked) and the
-corrections log are in [server-tasks.md](server-tasks.md) (2026-12-05).
+corrections log are in [server-tasks.md](server-tasks.md) (2026-12-05). The third job, an answer written when a person
+asks for one, is in [server-drafting.md](server-drafting.md) (2026-12-24); where this note says "both jobs" it means the
+two that work on mail by themselves.
 
 ## How it reaches models
 
@@ -101,7 +103,8 @@ A thread whose mail keeps arriving is summarized again; a model the person choos
   paused"), and the status no `beyondHistory`. The AI works through all synced mail that isn't done; how far back that
   goes is the first sync's window (`service/first-sync.ts`, in [server.md](server.md)). The `history_days` column
   stays, unread. `testAi` sends one small request per job's model with a fixed sentence and no mail, and answers with
-  the status; first it asks `fitFor` whether each job's model can do that job (only the gateway can say).
+  the status; first it asks `fitFor` whether each job's model can do that job (only the gateway can say). `draft` is
+  tested last, once the other two passed, and its trouble is kept in its own setting (`noteDraftProblem`).
 
 ## What it processes, and when (`work.ts`, `runner.ts`, `process.ts`)
 

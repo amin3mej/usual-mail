@@ -37,6 +37,8 @@ import {
   type Counts,
   type Device,
   type Draft,
+  type DraftAskInput,
+  type DraftAskResult,
   type DraftFile,
   type DraftFileInput,
   type DraftInput,
@@ -121,6 +123,7 @@ import type { MicrosoftOptions } from "../microsoft/oauth.ts";
 import * as microsoft from "../microsoft/sign-in.ts";
 import type { ProviderRegistry } from "../providers.ts";
 import { SyncEngine } from "../sync/engine.ts";
+import { askDraft } from "../drafting/ask.ts";
 import { askSearch } from "../search/ask.ts";
 import { SearchIndex } from "../search/indexer.ts";
 import { searchLocal } from "../search/local.ts";
@@ -353,6 +356,7 @@ export class MailServer implements MailService {
       providers: ctx.providers.kinds(),
       tasks: true,
       answers: true,
+      drafting: true,
       sending: { maxFilesBytes: ctx.limits.draftFileBytes },
       alerts: true,
       ...(microsoftSignIn && { microsoftSignIn }),
@@ -567,6 +571,10 @@ export class MailServer implements MailService {
 
   saveDraft(caller: Caller, input: DraftInput): Promise<Draft> {
     return this.#ctx.lock.run(() => drafts.saveDraft(this.#ctx, caller, input));
+  }
+
+  askDraft(caller: Caller, input: DraftAskInput): Promise<DraftAskResult> {
+    return askDraft(this.#ctx, caller, input);
   }
 
   deleteDraft(caller: Caller, id: Id): Promise<void> {

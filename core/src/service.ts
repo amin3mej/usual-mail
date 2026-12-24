@@ -11,6 +11,7 @@ import type { AiDisclosure } from "./ai-words.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 import type { RecentCodeAnswer } from "./codes.ts";
 import type { CorrectionsAnswer, CorrectionsQuery } from "./corrections.ts";
+import type { DraftAskInput, DraftAskResult } from "./drafting.ts";
 import type { NotificationLabelInput, NotificationLabelResult } from "./provider.ts";
 import type {
   BlockedSender,
@@ -394,6 +395,13 @@ export interface MailService {
   saveDraft(caller: Caller, input: DraftInput): Promise<Draft>;
   /** Deleting a `queued` draft cancels its send (a person only). */
   deleteDraft(caller: Caller, id: Id): Promise<void>;
+  /**
+   * An answer to a message, written by the server's AI from its conversation, what the person typed and how they write
+   * in that inbox (docs/contract-drafting.md). Person only. Nothing is saved, sent or recorded. Whatever the AI does,
+   * it answers: an empty `text` says it wrote nothing, and `ai` and `detail` say why. `conflict` for a one-time code and
+   * for mail in the trash, `not_found` for a message a blocked sender wrote, `rate_limited` beyond 20 a minute per device.
+   */
+  askDraft(caller: Caller, input: DraftAskInput): Promise<DraftAskResult>;
   /**
    * Sends a draft now, or `queued` when `input` holds it. A paused inbox sends nothing: `conflict`. A draft left
    * `sending` by a stop is `failed` after the next start, saying it may have gone out.

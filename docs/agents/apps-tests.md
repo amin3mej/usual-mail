@@ -3,6 +3,9 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **Drafted answers** (2026-12-24; [apps-drafting.md](apps-drafting.md)): `DraftingTests` (what is asked, typing wins,
+  Undo, Stop, gaps, why there is none) and `ReplySessionTests` (one ahead, sending goes on, skipping, taking back, what
+  is kept, its window gone) in the Kit; `DraftedNoteTests` and `ReplySessionViewTests` in the UI.
 - **Answers owed** (2026-12-24; [apps-answers.md](apps-answers.md)): `AnswersTests` (both lists read and kept, an older
   server, `no_answer` at once and undone, a done thread that left its list) and `NudgeTests` (a nudge answers one's own
   newest mail to everyone it went to; a mail not opened since its newest came is asked for first) in the Kit;

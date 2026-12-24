@@ -35,6 +35,8 @@
         @State private var news = TabNews()
         /// The mail being written, in a sheet over the window (`ComposeHost`).
         @State private var composing: ComposeTarget?
+        /// The mails being answered one by one, in a sheet too.
+        @State private var answering: ReplySession?
         /// Which set of tabs the row at the card's foot shows (`TabSet`): the one holding the page the app opens on.
         @State private var tabSets = TabSets(opening: LaunchOptions.current.navigation)
 
@@ -56,16 +58,12 @@
             .animation(Motion.move, value: stage)
             .environment(\.senderPictures, store.senderPictures)
             .environment(\.compose, store.canWrite ? ComposeAction { composing = $0 } : nil)
-            .sheet(item: $composing) { target in
-                ComposeHost(target: target) {
-                    if composing == target { composing = nil }
-                } reopen: {
-                    composing = $0
-                }
-                .environment(\.senderPictures, store.senderPictures)
-                .presentationDragIndicator(.visible)
-                .preferredColorScheme(.light)
-            }
+            .environment(
+                \.answerAll,
+                store.canWrite ? AnswerAllAction { answering = ReplySession($0, store: store) } : nil
+            )
+            .modifier(ComposeSheet(target: $composing))
+            .modifier(AnswersSheet(session: $answering, reopen: { composing = $0 }))
             .onAppear {
                 ComposeDesk.shared.take(store)
                 AlertDesk.shared.take(store)
@@ -74,6 +72,9 @@
             .task(id: store.hasLoadedFromDisk) {
                 guard store.hasLoadedFromDisk, store.canWrite else { return }
                 if let target = LaunchOptions.current.compose { composing = target }
+                if LaunchOptions.current.answersAll {
+                    answering = ReplySession(ToReplyList(store.lists, inbox: nil).mine(in: store), store: store)
+                }
             }
             // iOS stops the app's connection while it is in the background: back from it, the lists are asked for
             // afresh, the Feed holding its marks until they have come (`Comeback`).

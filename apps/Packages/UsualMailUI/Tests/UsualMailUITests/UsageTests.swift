@@ -93,9 +93,9 @@ struct UsageTests {
 
     @Test func jobsComeInTheContractsOrder() {
         let table = UsageTable(rows: [
-            row(.unknown("extract")), row(.summarize), row(.categorize, "x"), row(.categorize, "y"),
+            row(.unknown("extract")), row(.draft), row(.summarize), row(.categorize, "x"), row(.categorize, "y"),
         ])
-        #expect(table.jobs.map(UsageWords.name) == ["Categorize", "Summarize", "Extract"])
+        #expect(table.jobs.map(UsageWords.name) == ["Categorize", "Summarize", "Draft answers", "Extract"])
         #expect(table.jobs.first?.models == ["x", "y"])
     }
 

@@ -105,7 +105,7 @@ describe("ai status", () => {
       [() => { keySet(); server.ai.paused = true; }, /paused[\s\S]*You paused it: nothing is sent to Vercel's AI Gateway/, /`usual-mail ai resume` carries on/],
     ];
     for (const [setUp, why, fix] of cases) {
-      server.ai.models = { categorize: null, summarize: null };
+      server.ai.models = { categorize: null, summarize: null, draft: null };
       server.ai.paused = false;
       setUp();
       const ran = await run(["ai", "status"], options);
@@ -151,7 +151,7 @@ describe("ai set", () => {
         // With --json the words go to standard error, so the JSON stays clean.
         assertDisclosure(ran.stderr, /out of your server to Vercel's AI Gateway/);
       } else {
-        assertDisclosure(ran.stdout, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: example\/decision-1; summarize: example\/text-small-1\)\./);
+        assertDisclosure(ran.stdout, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: example\/decision-1; summarize: example\/text-small-1; draft: example\/text-1\)\./);
         assert.ok(ran.stdout.indexOf("Never:") < ran.stdout.indexOf("Saved the key"), "the words come before the key is saved");
         assert.match(ran.stdout, /Saved the key for Vercel's AI Gateway\. The server keeps it sealed; this command kept no copy\./);
         assert.match(ran.stdout, /From now on every inbox's mail goes to Vercel's AI Gateway: new mail as it arrives, then all the synced mail that isn't done, newest first\./);
@@ -185,7 +185,7 @@ describe("ai set", () => {
     assert.deepEqual(ran.questions, ["Number [1]: ", "Save a key for Anthropic and send every inbox's mail there? [y/N] ", "(secret) Anthropic API key (not shown): "]);
     assert.match(ran.stdout, /Which service is the key for\?\n\s+1\s+Vercel's AI Gateway: one key reaches several companies' models\n\s+2\s+OpenRouter: one key reaches several companies' models\n\s+3\s+OpenAI: OpenAI's own key\n\s+4\s+Anthropic: Anthropic's own key/);
     assert.match(ran.stdout, /Make a key at https:\/\/platform\.claude\.com\/settings\/keys if you don't have one\./);
-    assertDisclosure(ran.stdout, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Anthropic \(categorize: example-anthropic-small; summarize: example-anthropic-small\)\. Anthropic's own terms/);
+    assertDisclosure(ran.stdout, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Anthropic \(categorize: example-anthropic-small; summarize: example-anthropic-small; draft: example-anthropic\)\. Anthropic's own terms/);
     assert.deepEqual(patches()[0], { credentials: { kind: "direct", provider: "anthropic", apiKey: KEY } });
     assertNowhere(KEY, ran.stdout + ran.stderr);
 
@@ -256,13 +256,13 @@ describe("ai set", () => {
 
     const same = await run(["ai", "set", "--provider", "openai", "--key-stdin", "--yes"], { ...options, stdin: "new-openai-key-1111\n" });
     assert.equal(same.code, 0, same.stderr);
-    assertDisclosure(same.stdout, /out of your server to OpenAI \(categorize: [^;]+; summarize: example-openai-large\)\./);
+    assertDisclosure(same.stdout, /out of your server to OpenAI \(categorize: [^;]+; summarize: example-openai-large; draft: example-openai\)\./);
     assert.match(same.stdout, /A new key for the same service keeps the models you chose\./);
     assert.equal(server.ai.models.summarize, "example-openai-large");
 
     const moved = await run(flags, { ...options, stdin: `${KEY}\n` });
     assert.equal(moved.code, 0, moved.stderr);
-    assertDisclosure(moved.stdout, /out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: example\/decision-1; summarize: example\/text-small-1\)\./);
+    assertDisclosure(moved.stdout, /out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: example\/decision-1; summarize: example\/text-small-1; draft: example\/text-1\)\./);
     assert.match(moved.stdout, /Moving from OpenAI to Vercel's AI Gateway put each job back on the server's default model\./);
     assert.doesNotMatch(moved.stdout, /turned AI off/);
     assert.equal(server.ai.models.summarize, null);
@@ -287,7 +287,31 @@ describe("ai models, pause, resume and test; ai history is gone", () => {
     assert.match(ran.stdout, /Through Vercel's AI Gateway:/);
     assert.match(ran.stdout, /categorize\s+example\/decision-1 \(the server's default\)/);
     assert.match(ran.stdout, /summarize\s+example\/text-small-2 \(the server's default is example\/text-small-1\)/);
+    assert.match(ran.stdout, /draft\s+example\/text-1 \(the server's default\)/);
     assert.equal(patches().length, 0);
+  });
+
+  test("the model for drafts is chosen apart; what went wrong with it is said beside a state that works", async () => {
+    keySet();
+    const ran = await run(["ai", "models", "--draft", "example/text-2"], options);
+    assert.equal(ran.code, 0, ran.stderr);
+    assert.deepEqual(patches()[0], { models: { draft: "example/text-2" } });
+    assert.match(ran.stdout, /Draft now uses example\/text-2/);
+    assert.doesNotMatch(ran.stdout, /didn't work last time/);
+
+    server.ai.draftProblem = "The service has no model example/text-2.\u001b[2J";
+    const status = await run(["ai", "status"], options);
+    assert.match(status.stdout, /Usual Mail's AI: working[\s\S]*Draft\s+example\/text-2[\s\S]*Drafting an answer didn't work last time\. The service has no model example\/text-2\./);
+    assert.ok(!status.stdout.includes("\u001b[2J"), "the service's words can't move the terminal's cursor");
+  });
+
+  test("a server from before drafts lists the jobs it has", async () => {
+    keySet();
+    server.ai.drafts = false;
+    const models = await run(["ai", "models"], options);
+    assert.match(models.stdout, /categorize\s+example\/decision-1[\s\S]*summarize\s+example\/text-small-1/);
+    assert.doesNotMatch(models.stdout, /draft\s/);
+    assert.doesNotMatch((await run(["ai", "status"], options)).stdout, /Draft/);
   });
 
   test("models sets one job's model and puts another back on the default; the server tests it at once", async () => {

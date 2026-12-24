@@ -74,11 +74,12 @@ enum AIWords {
         return settings.credentialsSet ? name : "\(name), no key"
     }
 
-    /// "Categorize", "Summarize"; a job a newer server names, capitalized.
+    /// "Categorize", "Summarize", "Draft answers"; a job a newer server names, capitalized.
     static func job(_ job: AiJob) -> String {
         switch job {
         case .categorize: "Categorize"
         case .summarize: "Summarize"
+        case .draft: "Draft answers"
         case .unknown(let raw): raw.prefix(1).uppercased() + raw.dropFirst()
         }
     }

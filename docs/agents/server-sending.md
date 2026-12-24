@@ -33,7 +33,8 @@ mailbox said); `drafts` has `from_email`, `quote`, `forward_of`, `dropped_files`
   provider's connection closes.
 - `finish` stores the key a copy of the mail is known by (`sentKey`, over what the provider says it sent:
   `SendResult.content`), lets the recipients in, deletes the draft's files, and marks a To reply thread done as the
-  person, unless mail came into it after they pressed send.
+  person, unless somebody else's mail came into it after they pressed send. The reply itself may be back from the
+  mailbox before the send has answered: it doesn't count (fixed 2026-12-24, when a held reply stayed on To reply).
 
 ## Choices
 

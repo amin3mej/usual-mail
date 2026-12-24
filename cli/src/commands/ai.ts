@@ -1,9 +1,9 @@
-// `usual-mail ai`: the server's own AI, which categorizes and summarizes mail with the person's own key. Its status,
+// `usual-mail ai`: the server's own AI, which categorizes, summarizes and drafts with the person's own key. Its status,
 // each job's model, pausing and testing. Setting the key is in ai-set.ts. There is no history setting: the AI works
 // through all synced mail that isn't done, and how far back that goes is the first sync's window (`sync-days`).
 
 import { AI_JOBS, type AiJob, type AiSettings, type AiStatus, type FirstSyncWindow, type Inbox } from "@usualmail/core";
-import { explainStatus, modelWords, pendingWords, reachWords, serviceName, STATE_WORDS } from "../ai-words.ts";
+import { explainStatus, jobsOf, modelWords, pendingWords, plain, reachWords, serviceName, STATE_WORDS } from "../ai-words.ts";
 import { clientFor, type Client } from "../client.ts";
 import { flag, needTerminal, text, type Command } from "../command.ts";
 import { printJson, say, type Context } from "../context.ts";
@@ -53,7 +53,7 @@ export function printStatus(ctx: Context, view: AiView): void {
   const rows: string[][] = [];
   if (settings) {
     rows.push(["Connection", settings.credentialsSet ? `${serviceName(settings.connection)}, key set` : "none: no key is set"]);
-    if (settings.credentialsSet) for (const job of AI_JOBS) rows.push([job[0]!.toUpperCase() + job.slice(1), modelWords(settings, job)]);
+    if (settings.credentialsSet) for (const job of jobsOf(settings)) rows.push([job[0]!.toUpperCase() + job.slice(1), modelWords(settings, job)]);
   }
   if (!inboxes.length) rows.push(["Inboxes", "none connected yet"]);
   rows.push(["Last run", utc(status.lastRunAt)]);
@@ -62,6 +62,9 @@ export function printStatus(ctx: Context, view: AiView): void {
   say(ctx, `Usual Mail's AI: ${STATE_WORDS[status.state] ?? status.state}`);
   const width = Math.max(...rows.map(([label]) => label!.length)) + 2;
   for (const [label, value] of rows) say(ctx, `  ${label!.padEnd(width)}${value}`);
+  // Drafting has trouble of its own, which stops no sorting and so isn't in the state.
+  const drafting = settings?.jobs.find((item) => item.job === "draft")?.problem;
+  if (drafting) say(ctx, `\nDrafting an answer didn't work last time. ${plain(drafting)}`);
   const { why, fix } = explainStatus(status, settings);
   if (why) {
     say(ctx);
@@ -153,18 +156,19 @@ export const aiResume = pauseCommand(false);
 export const aiModels: Command = {
   name: "ai models",
   summary: "show or choose the model each AI job uses",
-  usage: "usual-mail ai models [--categorize MODEL|default] [--summarize MODEL|default] [--json]",
+  usage: "usual-mail ai models [--categorize MODEL|default] [--summarize MODEL|default] [--draft MODEL|default] [--json]",
   details: `
 Without flags, shows each job's model and the server's default for it.
 
 --categorize MODEL   the model that sets each thread's category
 --summarize MODEL    the model that writes each thread's summary
+--draft MODEL        the model that writes an answer when you ask for one
                      MODEL is the service's own id: provider/model through Vercel's AI Gateway or OpenRouter, or
                      the provider's own id with its own key. "default" goes back to the server's default.
 --json               print { settings, status }
 
 The server tests a new model at once; the status afterwards says whether the service knows it.`,
-  options: { categorize: { type: "string" }, summarize: { type: "string" }, ...json },
+  options: { categorize: { type: "string" }, summarize: { type: "string" }, draft: { type: "string" }, ...json },
   maxPositionals: 0,
   async run(ctx, { values }) {
     const client = clientFor(ctx);
@@ -181,7 +185,7 @@ The server tests a new model at once; the status afterwards says whether the ser
       if (flag(values, "json")) return printJson(ctx, { settings, status: await client.call<AiStatus>("aiStatus") });
       if (!settings.credentialsSet) say(ctx, "No AI key is set yet; `usual-mail ai set` sets one. The defaults depend on the service.");
       else say(ctx, `Through ${serviceName(settings.connection)}:`);
-      ctx.stdout.write(table(["JOB", "MODEL"], AI_JOBS.map((job) => [job, modelWords(settings, job)])));
+      ctx.stdout.write(table(["JOB", "MODEL"], jobsOf(settings).map((job) => [job, modelWords(settings, job)])));
       return say(ctx, "`usual-mail ai models --<job> <model>` changes one; `--<job> default` goes back to the server's default.");
     }
     const settings = await client.call<AiSettings>("updateAiSettings", { body: { models }, timeoutMs: 120_000 });

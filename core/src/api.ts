@@ -139,6 +139,11 @@ export const ROUTES = {
   listDrafts: { method: "GET", path: "/v1/drafts", auth: "any", calls: "listDrafts" },
   saveDraft: { method: "POST", path: "/v1/drafts", auth: "any", calls: "saveDraft" },
   deleteDraft: { method: "DELETE", path: "/v1/drafts/:id", auth: "any", calls: "deleteDraft" },
+  /**
+   * Person only: an answer written by the server's AI (`DraftAskInput`; docs/contract-drafting.md). Nothing is saved
+   * or sent: the client shows the words, and saves them as a draft of the person's once they are kept.
+   */
+  askDraft: { method: "POST", path: "/v1/drafts/ask", auth: "person", calls: "askDraft" },
   /** Person only: `SendInput` (`at`, or `undoSeconds`), or no body to send at once. */
   sendDraft: { method: "POST", path: "/v1/drafts/:id/send", auth: "person", calls: "sendDraft" },
   /** Person only: takes a held send back. No body. */

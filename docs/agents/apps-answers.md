@@ -11,6 +11,7 @@ The To reply page's lists of who waits on whom (0.4.0). Who is on them is the se
   or "Nudge" on the mail nobody answered. The round check is "No reply needed": the row goes, with Undo.
 - **"No reply needed"** is also in the menu of any mail with an answer owed, wherever it is listed, and in the open mail's
   More menu.
+- **"Answer one by one"** stands on top when at least two mails wait for the person ([apps-drafting.md](apps-drafting.md)).
 - **On an older server** To reply is the hand-made list alone, as before (`MailStore.hasAnswers`).
 
 ## How it holds together

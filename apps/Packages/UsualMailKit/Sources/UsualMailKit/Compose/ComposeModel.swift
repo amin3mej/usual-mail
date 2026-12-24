@@ -45,6 +45,8 @@ public final class ComposeModel: Identifiable {
     public internal(set) var failure: String?
     /// The mail it answers or passes on. Nil for a new mail, and when this device doesn't hold it.
     public internal(set) var original: Message?
+    /// The conversation it answers, as it was when the composer opened.
+    public internal(set) var conversation: ThreadDetail?
     /// When it was to go out, for one taken back to change it.
     public internal(set) var wasPlanned: Date?
 
@@ -68,6 +70,8 @@ public final class ComposeModel: Identifiable {
     var pendingFiles: [ComposeFile] = []
     /// People matching what is typed.
     public internal(set) var suggestions: [Person] = []
+    /// The answer the AI wrote here, if it was asked (`ComposeModel+Drafting`).
+    public internal(set) var drafting = Drafting()
 
     public enum Field: Hashable, Sendable, CaseIterable {
         case to, cc, bcc
@@ -94,6 +98,11 @@ public final class ComposeModel: Identifiable {
     @ObservationIgnored var waitingFiles: [(id: String, file: NewFile)] = []
     @ObservationIgnored var uploading: Task<Void, Never>?
     @ObservationIgnored var lookup: Task<Void, Never>?
+    @ObservationIgnored var opening: Task<Void, Never>?
+    @ObservationIgnored var asking: Task<Void, Never>?
+    /// Whether the AI's words are worth keeping before the person has changed them. Not in a reply session, which has
+    /// them written before the person has seen the mail.
+    @ObservationIgnored var keepsUnchangedAnswer = true
     /// How long after the last change it saves; the tests' own.
     @ObservationIgnored var saveDelay: Duration = .seconds(1)
 
@@ -211,6 +220,21 @@ public final class ComposeModel: Identifiable {
         suggestions = []
     }
 
+    /// Whether the mail it answers went to others too, whom this answer leaves out.
+    public var leavesOthersOut: Bool { !others.isEmpty }
+
+    /// Adds them, as Reply all does.
+    public func answerEveryone() {
+        cc += others
+    }
+
+    private var others: [Address] {
+        guard kind == .reply, let original else { return [] }
+        let everyone = DraftInput.reply(to: original, in: inbox, all: true)
+        let already = Set(recipients.map { $0.email.lowercased() })
+        return (everyone.to + (everyone.cc ?? [])).filter { !already.contains($0.email.lowercased()) }
+    }
+
     // MARK: Changes
 
     /// Notes a change and saves it a moment later.
@@ -249,6 +273,6 @@ public final class ComposeModel: Identifiable {
         guard serverFiles.allSatisfy({ $0.forwarded == true }), pendingFiles.isEmpty else { return true }
         guard let blank else { return !recipients.isEmpty || !subject.isEmpty || !body.isEmpty || forwardOf != nil }
         return Set(to) != Set(blank.to) || Set(cc) != Set(blank.cc ?? []) || Set(bcc) != Set(blank.bcc ?? [])
-            || subject != blank.subject || body != blank.body
+            || subject != blank.subject || (body != blank.body && (keepsUnchangedAnswer || !isAsDrafted))
     }
 }

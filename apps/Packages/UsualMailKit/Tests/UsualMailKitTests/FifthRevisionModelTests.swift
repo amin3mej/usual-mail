@@ -83,10 +83,17 @@ struct FifthRevisionDecodingTests {
         let encoded = try encodedJSON(settings)
         #expect(encoded["historyDays"] == nil && encoded["maxHistoryDays"] == nil)
         #expect(try encodedJSON(status)["beyondHistory"] == nil)
-        #expect(settings.jobs.map(\.job) == [.categorize, .summarize])
+        #expect(settings.jobs.map(\.job) == [.categorize, .summarize, .draft])
         let categorize = try #require(settings.job(.categorize))
         #expect(categorize.model == nil && categorize.effectiveModel == "example/decision-1")
         #expect(settings.job(.summarize)?.effectiveModel == "example/text-small-2")
+        // Drafting answers can fail alone, and then says why (2026-12-24).
+        #expect(settings.job(.draft)?.effectiveModel == "example/text-1" && settings.job(.draft)?.problem == nil)
+        let refused = try MailJSON.decoder().decode(
+            AiJobSetting.self,
+            from: Data(#"{"job":"draft","model":"x/y","defaultModel":"example/text-1","problem":"No such model"}"#.utf8)
+        )
+        #expect(refused.problem == "No such model" && refused.effectiveModel == "x/y")
         // A null model is written back as null, as core has it.
         #expect(try encodedJSON(categorize)["model"] == .null)
         let raw = String(decoding: try Data(contentsOf: SampleData.bundledURL), as: UTF8.self)

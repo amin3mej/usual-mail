@@ -17,6 +17,7 @@ import {
   type Caller,
   type Category,
   type ConnectInboxInput,
+  type DraftAskInput,
   type DraftInput,
   type ErrorCode,
   type GoogleSignInInput,
@@ -226,6 +227,7 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
 
     listDrafts: async ({ c, caller }) => c.json(await server.listDrafts(caller, listQuery(c))),
     saveDraft: async ({ c, caller }) => c.json(await server.saveDraft(caller, await body<DraftInput>(c))),
+    askDraft: async ({ c, caller }) => c.json(await server.askDraft(caller, await body<DraftAskInput>(c))),
     deleteDraft: async (r) => (await server.deleteDraft(r.caller, r.c.req.param("id")!), noContent(r)),
     // No body: at once.
     sendDraft: async ({ c, caller }) => c.json(await server.sendDraft(caller, c.req.param("id")!, await body<SendInput>(c, {}))),

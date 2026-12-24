@@ -74,6 +74,12 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Drafted answers** (2026-12-24, for 0.4.0; [the contract](../contract-drafting.md),
+  [server-drafting.md](server-drafting.md), [apps-drafting.md](apps-drafting.md)): "Draft" in a reply has the server's AI write
+  the answer, from the conversation, what the person typed and how they write in that inbox; what it doesn't know is a gap,
+  and nothing is sent without the person. "Answer one by one" on To reply goes through the mails that wait, each with its
+  answer ready. A third AI job with a model of its own (migration 0034). Tried in both apps with the demo's written answers,
+  and the request's words on real models with made-up mail; never with a real key or mailbox.
 - **Answers owed** (2026-12-24, for 0.4.0; [the contract](../contract-answers.md), [server-answers.md](server-answers.md),
   [apps-answers.md](apps-answers.md)): To reply also lists the mail people wait to hear back on, and the mail nobody
   answered, across every inbox (migration 0033). Plain rules decide who and when, the server's AI only whether a mail asked

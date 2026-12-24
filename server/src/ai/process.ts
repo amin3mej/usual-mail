@@ -74,7 +74,7 @@ function sendable(blocked: Set<string>): (message: MessageRow) => boolean {
 }
 
 /** The thread's messages a model may see, oldest first: none from a sender blocked now. */
-async function sendableMessages(ctx: Ctx, thread: Pick<ThreadRow, "id" | "inboxId">): Promise<MessageRow[]> {
+export async function sendableMessages(ctx: Ctx, thread: Pick<ThreadRow, "id" | "inboxId">): Promise<MessageRow[]> {
   const all = await ctx.db.select().from(messages).where(eq(messages.threadId, thread.id)).orderBy(asc(messages.date), asc(messages.id));
   return all.filter(sendable(await blockedSenders(ctx, thread.inboxId)));
 }
@@ -88,7 +88,7 @@ export async function incoming(ctx: Ctx, thread: Pick<ThreadRow, "id" | "inboxId
  * The subject a request carries: the thread's, unless a blocked sender wrote the message it comes from (the thread's
  * oldest); then the subject of the oldest message that may be sent. `sent` is every message that may be sent.
  */
-async function subjectToSend(ctx: Ctx, thread: ThreadRow, sent: MessageRow[]): Promise<string> {
+export async function subjectToSend(ctx: Ctx, thread: ThreadRow, sent: MessageRow[]): Promise<string> {
   const oldest = await ctx.db.select().from(messages).where(eq(messages.threadId, thread.id)).orderBy(asc(messages.date), asc(messages.id)).limit(1).get();
   if (!oldest || sent.some((message) => message.id === oldest.id)) return thread.subject;
   return sent[0]?.subject ?? "";

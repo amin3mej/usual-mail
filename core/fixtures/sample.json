@@ -2880,6 +2880,11 @@
         "job": "summarize",
         "model": "example/text-small-2",
         "defaultModel": "example/text-small-1"
+      },
+      {
+        "job": "draft",
+        "model": null,
+        "defaultModel": "example/text-1"
       }
     ],
     "paused": false,

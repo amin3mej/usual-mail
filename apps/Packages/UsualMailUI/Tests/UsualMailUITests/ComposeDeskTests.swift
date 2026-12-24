@@ -51,6 +51,58 @@ struct ComposeDeskTests {
         #expect(desk.store == nil && desk.model(for: target) == nil)
     }
 
+    // MARK: One by one
+
+    private let items = [
+        ReplySession.Item(threadId: "thr_7", owed: false), ReplySession.Item(threadId: "thr_16", owed: true),
+    ]
+
+    @Test func aSessionGoesOnUntilItIsOver() async throws {
+        let desk = ComposeDesk()
+        desk.answer(items)
+        #expect(desk.session == nil)  // on no store
+        desk.take(try await unreachableStore())
+        desk.answer(items)
+        let session = try #require(desk.session)
+        session.start()
+        // Asked for again, it is the same one; once its last mail is behind, a new one.
+        desk.answer([items[1]])
+        #expect(desk.session === session)
+        try await waitUntil("it opened") { session.composer?.phase == .writing }
+        await session.next()
+        await session.next()
+        #expect(session.item == nil)
+        desk.answer([items[1]])
+        #expect(desk.session !== session && desk.session?.items == [items[1]])
+        // The old one's page goes only then, and takes nothing from the new one.
+        #expect(await desk.closed(session) == nil && desk.session?.items == [items[1]])
+        // Another server, or none, ends it.
+        desk.take(try await unreachableStore())
+        #expect(desk.session == nil)
+        desk.answer(items)
+        desk.clear()
+        #expect(desk.session == nil)
+    }
+
+    @Test func anAnswerThatCouldNotBeSavedComesBackFromASession() async throws {
+        let desk = ComposeDesk()
+        desk.take(try await unreachableStore())
+        desk.answer(items)
+        let session = try #require(desk.session)
+        session.start()
+        try await waitUntil("it opened") { session.composer?.phase == .writing }
+        session.composer?.body = "Thank you, Lotte"
+        let target = try #require(await desk.closed(session))
+        #expect(target == .reply(threadId: "thr_7") && desk.session == nil)
+        #expect(desk.model(for: target)?.body == "Thank you, Lotte")
+        // One nobody wrote in is just over.
+        desk.answer(items)
+        let empty = try #require(desk.session)
+        empty.start()
+        try await waitUntil("it opened") { empty.composer?.phase == .writing }
+        #expect(await desk.closed(empty) == nil && desk.session == nil)
+    }
+
     /// A store whose server can't be reached.
     private func unreachableStore() async throws -> MailStore {
         let client = APIClient(

@@ -12,6 +12,8 @@ no writing.
   state `failed`, with `error`.
 - **States:** `draft`; `queued` (sent by the person, held until `sendAt`); `sending`; then `sent` or `failed`.
   `listDrafts` lists `draft`, `queued` and `failed`; `thread(id)` adds those of its thread, one being sent included.
+- An answer the server's AI writes when a person asks for it isn't a draft until the person keeps it
+  ([drafted answers](contract-drafting.md)).
 - `body` holds the person's own words, plain text. The server adds the signature, and the quoted or forwarded mail, as it
   sends, so a draft never carries a copy of them.
 - **Changing a draft** replaces its recipients, subject and body; `from`, `quote` and `forwardOf` left out stay as they

@@ -38,6 +38,8 @@ import {
   type Counts,
   type Device,
   type Draft,
+  type DraftAskInput,
+  type DraftAskResult,
   type DraftInput,
   type ErrorCode,
   type HandledItem,
@@ -322,6 +324,10 @@ export class FakeMailService implements MailService {
   async askSearch(caller: Caller, input: SearchAskInput): Promise<SearchAskResult> {
     this.enter("askSearch", caller, [input]);
     throw new ServiceError("needs_person", "Only a person can ask search in a sentence");
+  }
+  async askDraft(caller: Caller, input: DraftAskInput): Promise<DraftAskResult> {
+    this.enter("askDraft", caller, [input]);
+    throw new ServiceError("needs_person", "Only a person can ask for a draft");
   }
   async openRemote(caller: Caller, id: Id): Promise<ThreadDetail> {
     this.enter("openRemote", caller, [id]);

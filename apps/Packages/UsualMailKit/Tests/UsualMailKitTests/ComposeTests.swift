@@ -91,6 +91,7 @@ struct ComposeTests {
         let store = try await composingStore(server)
         let model = await composer(.reply(threadId: "thr_7"), store)
         #expect(model.kind == .reply && model.original?.id == "msg_7b" && model.quote)
+        #expect(model.conversation?.messages.map(\.id) == ["msg_7a", "msg_7b"])
         #expect(model.sender?.email == "founder@harborpine.example" && !model.mayChooseSender)
         #expect(model.to.map(\.email) == ["lotte@brandtphoto.example"])
         model.choose(try #require(store.lists.inbox(id: "inb_personal")))
@@ -187,6 +188,7 @@ struct ComposeTests {
         let draft = sample.drafts[0]
         let model = await composer(store.composeTarget(for: draft), store)
         #expect(model.kind == .reply && model.body == draft.body && model.original?.id == "msg_1b")
+        #expect(model.conversation?.thread.id == "thr_1")
         #expect(model.sender?.email == "hello@northwind.example" && !model.quote)  // as the draft says
         #expect(await model.close())
         #expect(server.draftRequests.isEmpty)  // looked at, not changed

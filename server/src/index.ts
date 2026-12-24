@@ -27,6 +27,6 @@ export type { Database } from "./db/index.ts";
 export { ANSWERS_AFTER_MS, answerMail } from "./demo/answers.ts";
 export { DEMO_SUFFIXES, demoModels, demoProviders, seedSample, seedSamplePictures, type Demo } from "./demo/seed.ts";
 export { FakeModels, failure, dataItems, type FakeRequest } from "./ai/fake.ts";
-export { AiServiceError, type AiModelAccess, type AiModels, type ChoiceRequest, type TextRequest } from "./ai/models.ts";
+export { AiServiceError, type AiModelAccess, type AiModels, type ChoiceRequest, type ObjectRequest, type TextRequest } from "./ai/models.ts";
 export { DEFAULT_MODELS, sdkModelAccess, type SdkAccessOptions } from "./ai/sdk.ts";
 export { SERVER_VERSION } from "./version.ts";

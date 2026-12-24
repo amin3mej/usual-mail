@@ -167,11 +167,14 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// True: this server works out who owes an answer (`MailThread.answerOwedBy`, the two lists, the `no_answer` action).
     /// Nil from one before 0.4.0: To reply shows its stack alone there.
     public var answers: Bool?
+    /// True: this server's AI writes an answer when the person asks for one (docs/contract-drafting.md). Nil from one
+    /// before 0.4.0: the composer doesn't offer it there. Whether the AI is set up is in its status.
+    public var drafting: Bool?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
         providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
-        microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil
+        microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil, drafting: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -184,6 +187,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.alerts = alerts
         self.microsoftSignIn = microsoftSignIn
         self.answers = answers
+        self.drafting = drafting
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

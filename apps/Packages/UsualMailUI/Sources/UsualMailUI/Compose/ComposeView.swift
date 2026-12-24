@@ -6,20 +6,31 @@ import UsualMailKit
 /// colour on top (`ComposeBand`), whom it goes to and what it is about, the person's words, its files, and the mail it
 /// answers folded below. It saves itself as it is written; closing keeps it as a draft, and Send holds it ten seconds
 /// on the server so it can be taken back (`SendStrip`). A mail that waits for its time is shown and changed only once
-/// it is taken back.
+/// it is taken back. In a reply session (`ReplySessionView`) the mail it answers stands over the words, and sending goes
+/// on to the next.
 struct ComposeView: View {
     @Bindable var model: ComposeModel
+    /// The reply session it is a mail of.
+    var session: ReplySession? = nil
+    /// Room over the foot for the session's strips.
+    var room: CGFloat = 0
     /// Closes the window or the sheet: the mail is saved, sent or thrown away.
     let leave: () -> Void
     @Environment(MailStore.self) private var store
     @FocusState private var focus: ComposeFocus?
     @State private var showsCopies = false
-    @State private var asking: Question?
+    /// Whether a session's composer shows its people and subject, which the mail over it says already.
+    @State private var showsAddress = false
+    @State private var asks = false
+    @State private var question = Question.throwAway
     @State private var dropping = false
+    @State private var height: CGFloat = 0
 
-    /// What the composer asks before something is lost.
+    /// What the composer asks before something is lost, or goes out unfinished.
     enum Question: Hashable {
         case throwAway, unsaved
+        /// Sending, now or at a time, with places the AI left open.
+        case open([String], at: Date?)
     }
 
     #if os(iOS)
@@ -30,7 +41,7 @@ struct ComposeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ComposeBand(model: model, close: close) { send() }
+            ComposeBand(model: model, session: session, close: close) { send() }
             content
         }
         .background(Color.white)
@@ -39,7 +50,8 @@ struct ComposeView: View {
             startWriting()
         }
         .onChange(of: model.phase) { _, phase in
-            if phase == .finished { leave() }
+            // A session goes on instead.
+            if phase == .finished, session == nil { leave() }
         }
         .onChange(of: focus) { old, _ in
             // Leaving a line of people makes chips of what was typed there.
@@ -47,24 +59,46 @@ struct ComposeView: View {
             model.takeTyped(in: field)
             model.clearSuggestions()
         }
+        .onChange(of: model.drafting) { old, new in
+            guard let words = DraftedWords.news(from: old, to: new) else { return }
+            AccessibilityNotification.Announcement(words).post()
+        }
         .background { shortcuts }
-        .alert(
-            asking == .unsaved ? "This mail isn't saved" : "Throw this mail away?", isPresented: isAsking,
-            presenting: asking
-        ) { question in
+        .alert(title, isPresented: $asks, presenting: question) { question in
             switch question {
             case .throwAway:
                 Button("Throw away", role: .destructive) { Task { await model.discard() } }
             case .unsaved:
-                Button("Close without saving", role: .destructive) { model.leaveUnsaved() }
+                Button("Close without saving", role: .destructive) {
+                    model.leaveUnsaved()
+                    if session != nil { close() }
+                }
+            case .open(_, let date):
+                Button("Send anyway") { deliver(at: date) }
             }
-            Button("Keep writing", role: .cancel) {}
+            Button("Keep writing", role: .cancel) {
+                if case .open(let gaps, _) = question { OpenGap.select(gaps[0]) }
+            }
         } message: { question in
             switch question {
             case .throwAway: Text(verbatim: "Its words and files are gone for good.")
             case .unsaved: Text(verbatim: unsavedWords)
+            case .open(let gaps, _): Text(verbatim: DraftedWords.stillOpenDetail(gaps))
             }
         }
+    }
+
+    private var title: String {
+        switch question {
+        case .throwAway: "Throw this mail away?"
+        case .unsaved: "This mail isn't saved"
+        case .open(let gaps, _): DraftedWords.stillOpen(gaps)
+        }
+    }
+
+    private func ask(_ question: Question) {
+        self.question = question
+        asks = true
     }
 
     @ViewBuilder private var content: some View {
@@ -78,8 +112,12 @@ struct ComposeView: View {
                     .font(Theme.sans(ComposeType.body))
                     .foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
-                Button(action: leave) { PaperButtonLabel(title: "Close") }
-                    .buttonStyle(PlainControlStyle())
+                Button {
+                    if let session { Task { await session.next() } } else { leave() }
+                } label: {
+                    PaperButtonLabel(title: session == nil ? "Close" : "Go on")
+                }
+                .buttonStyle(PlainControlStyle())
             }
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -97,15 +135,7 @@ struct ComposeView: View {
             } else if let failure = model.failure {
                 ComposeNote(words: failure.isEmpty ? "It didn't go out." : "It didn't go out. \(failure)")
             }
-            address.zIndex(1)
-            // What gives way when there is little room, with a keyboard up: never the lines above or the foot.
-            VStack(alignment: .leading, spacing: 0) {
-                words
-                ComposeFiles(model: model)
-                AnsweredMail(model: model) { focus = nil }
-            }
-            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-            .clipped()
+            page
             if let problem = model.problem {
                 Text(verbatim: problem)
                     .font(Theme.sans(ComposeType.note))
@@ -114,11 +144,21 @@ struct ComposeView: View {
                     .padding(.vertical, 6)
                     .transition(.blurReveal)
             }
+            Color.clear.frame(height: room)
             Rectangle().fill(Theme.cardRule).frame(height: 1)
-            ComposeFoot(model: model, send: { send(at: $0) }, discard: throwAway)
+            ComposeFoot(model: model, send: { send(at: $0) }, discard: discard) {
+                if hasKeyboard { focus = nil }
+            }
         }
         .padding(.horizontal, Self.inset)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            height = $0
+        }
         .animation(Motion.move, value: model.problem)
+        .animation(Motion.move, value: hasKeyboard)
+        .animation(Motion.move, value: room)
         .animation(Motion.move, value: model.files)
         .overlay {
             if dropping {
@@ -139,15 +179,77 @@ struct ComposeView: View {
         }
     }
 
-    /// Whether the people take one line: on the iPhone, while the words are written, once they would take more. Not
-    /// while something typed there isn't an address.
-    private var folds: Bool {
+    /// What lies between the notes on top and the foot.
+    @ViewBuilder private var page: some View {
         #if os(iOS)
-            focus == .body && model.typed.isEmpty && !model.recipients.isEmpty
-                && (showsCopies || !model.cc.isEmpty || !model.bcc.isEmpty || model.to.count > 1)
+            if session != nil {
+                SessionPage(typing: focus == .body, text: model.body) {
+                    mail
+                    address
+                } words: {
+                    words
+                } rest: {
+                    underWords
+                }
+            } else {
+                still
+            }
+        #else
+            still
+        #endif
+    }
+
+    /// The page standing still, its words scrolling in their own room.
+    @ViewBuilder private var still: some View {
+        if session != nil { mail }
+        address.zIndex(1)
+        // What gives way when there is little room, with a keyboard up: never the lines above or the foot.
+        VStack(alignment: .leading, spacing: 0) {
+            words
+            underWords
+        }
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .clipped()
+    }
+
+    /// In a session, the mail it answers.
+    private var mail: some View {
+        SessionMail(model: model, folded: hasKeyboard, height: height * SessionMail.share) { focus = nil }
+    }
+
+    @ViewBuilder private var underWords: some View {
+        // The words have the room while they are written; an answer that waits is one line.
+        if !hasKeyboard || model.drafting.ready != nil {
+            DraftedNote(model: model) { gap in
+                focus = .body
+                OpenGap.select(gap)
+            }
+        }
+        ComposeFiles(model: model)
+        if session == nil { AnsweredMail(model: model) { focus = nil } }
+    }
+
+    /// Whether the iPhone's keyboard takes the room under the words.
+    private var hasKeyboard: Bool {
+        #if os(iOS)
+            focus != nil
         #else
             false
         #endif
+    }
+
+    /// Whether the people take one line: in a session, until they are opened, and on the iPhone while the words are
+    /// written, once they would take more. Not while something typed there isn't an address.
+    private var folds: Bool {
+        guard model.typed.isEmpty, !model.recipients.isEmpty else { return false }
+        if session != nil, !showsAddress { return true }
+        return hasKeyboard && focus == .body
+            && (showsCopies || !model.cc.isEmpty || !model.bcc.isEmpty || model.to.count > 1)
+    }
+
+    /// Reply all, for an answer that leaves out others the mail went to.
+    private var answerEveryone: (() -> Void)? {
+        model.leavesOthersOut ? { model.answerEveryone() } : nil
     }
 
     /// Whom it goes to and what it is about.
@@ -155,10 +257,13 @@ struct ComposeView: View {
         VStack(spacing: 0) {
             let copies = showsCopies || !model.cc.isEmpty || !model.bcc.isEmpty
             if folds {
-                FoldedPeople(model: model) { focus = .people(.to) }
+                FoldedPeople(model: model, answerEveryone: answerEveryone) {
+                    showsAddress = true
+                    focus = .people(.to)
+                }
             } else {
                 PeopleField(
-                    field: .to, model: model, focus: $focus,
+                    field: .to, model: model, focus: $focus, answerEveryone: answerEveryone,
                     showCopies: copies
                         ? nil
                         : {
@@ -172,16 +277,18 @@ struct ComposeView: View {
                     PeopleField(field: .bcc, model: model, focus: $focus).zIndex(1)
                 }
             }
-            ComposeRow(title: "Subject") {
-                TextField("Subject", text: $model.subject, prompt: Text(verbatim: ""))
-                    .labelsHidden()
-                    .textFieldStyle(.plain)
-                    .font(Theme.sans(ComposeType.field, weight: .medium))
-                    .foregroundStyle(Theme.ink)
-                    .frame(height: ComposeType.chip)
-                    .focused($focus, equals: .subject)
-                    .onSubmit { focus = .body }
-                    .submitLabel(.next)
+            if session == nil || showsAddress {
+                ComposeRow(title: "Subject") {
+                    TextField("Subject", text: $model.subject, prompt: Text(verbatim: ""))
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                        .font(Theme.sans(ComposeType.field, weight: .medium))
+                        .foregroundStyle(Theme.ink)
+                        .frame(height: ComposeType.chip)
+                        .focused($focus, equals: .subject)
+                        .onSubmit { focus = .body }
+                        .submitLabel(.next)
+                }
             }
         }
         .disabled(model.phase != .writing)
@@ -189,10 +296,8 @@ struct ComposeView: View {
     }
 
     private var words: some View {
-        TextEditor(text: $model.body)
-            .font(Theme.sans(ComposeType.body))
-            .foregroundStyle(Theme.ink)
-            .lineSpacing(3)
+        Self.set(TextEditor(text: $model.body))
+            .foregroundStyle(model.isBeingReplaced ? Theme.sectionTitle : Theme.ink)
             .scrollContentBackground(.hidden)
             .focused($focus, equals: .body)
             // The editor sets its text a few points in; level with the lines above.
@@ -200,24 +305,34 @@ struct ComposeView: View {
             .padding(.top, 10)
             .overlay(alignment: .topLeading) {
                 if model.body.isEmpty {
-                    Text(verbatim: Self.prompt(model.kind))
-                        .font(Theme.sans(ComposeType.body))
-                        .foregroundStyle(Theme.sectionTitle)
-                        .padding(.top, Self.promptTop)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    Text(
+                        verbatim: model.drafting.isWriting
+                            ? "Writing…" : Self.prompt(model.kind, drafts: model.canDraft)
+                    )
+                    .font(Theme.sans(ComposeType.body))
+                    .foregroundStyle(Theme.sectionTitle)
+                    .padding(.top, Self.promptTop)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: 96, maxHeight: .infinity)
+            .frame(minHeight: Self.leastWords, maxHeight: .infinity)
             .disabled(model.phase != .writing)
             .accessibilityLabel("Message")
     }
 
-    /// What the empty page says.
-    static func prompt(_ kind: ComposeModel.Kind) -> String {
+    /// The words' type.
+    static func set(_ words: some View) -> some View {
+        words.font(Theme.sans(ComposeType.body)).lineSpacing(3)
+    }
+
+    static let leastWords: CGFloat = 96
+
+    /// What the empty page says. `drafts`: the AI writes an answer when asked.
+    static func prompt(_ kind: ComposeModel.Kind, drafts: Bool = false) -> String {
         switch kind {
         case .new: "Write your mail"
-        case .reply: "Write your answer"
+        case .reply: drafts ? "Write your answer, or a few words and press Draft" : "Write your answer"
         case .forward: "Add a few words, or none"
         }
     }
@@ -230,15 +345,26 @@ struct ComposeView: View {
 
     // MARK: What the person does
 
-    /// Puts the keyboard where writing starts. One that didn't go out is read first, with why.
+    /// Puts the keyboard where writing starts. One that didn't go out is read first, with why, and so is the mail a
+    /// session shows, which the iPhone's keyboard would cover.
     private func startWriting() {
         guard model.phase == .writing, model.inboxId != nil, model.failure == nil else { return }
+        #if os(iOS)
+            guard session == nil else { return }
+        #endif
         focus = model.recipients.isEmpty ? .people(.to) : .body
     }
 
     private func send(at date: Date? = nil) {
         guard model.canSend else { return }
-        Task { await model.send(at: date) }
+        let open = model.openGaps
+        if open.isEmpty { deliver(at: date) } else { ask(.open(open, at: date)) }
+    }
+
+    private func deliver(at date: Date?) {
+        Task {
+            if let session { await session.send(at: date) } else { await model.send(at: date) }
+        }
     }
 
     private func close() {
@@ -246,8 +372,17 @@ struct ComposeView: View {
         if !model.suggestions.isEmpty { return model.clearSuggestions() }
         guard model.phase != .sending else { return }
         Task {
-            if await !model.close() { asking = .unsaved }
+            if let session {
+                if await session.close() { leave() } else { ask(.unsaved) }
+            } else if await !model.close() {
+                ask(.unsaved)
+            }
         }
+    }
+
+    /// Not in a session, where a mail is left by going on.
+    private var discard: (() -> Void)? {
+        session == nil ? { throwAway() } : nil
     }
 
     private func throwAway() {
@@ -255,11 +390,7 @@ struct ComposeView: View {
             Task { await model.discard() }
             return
         }
-        asking = .throwAway
-    }
-
-    private var isAsking: Binding<Bool> {
-        Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })
+        ask(.throwAway)
     }
 
     private var unsavedWords: String {

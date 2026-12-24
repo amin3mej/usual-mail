@@ -116,9 +116,9 @@ if (config.demo) models = demoModels(sample as SampleData);
 else if (config.devFakeAi) {
   models = new FakeModels({
     label: "development fake models",
-    defaults: { categorize: "dev-fake/categorize", summarize: "dev-fake/summarize" },
-    // On the gateway, the fake knows its two models' kinds, so choosing one for the other job fails the test in words.
-    kinds: { "dev-fake/categorize": "decision", "dev-fake/summarize": "language" },
+    defaults: { categorize: "dev-fake/categorize", summarize: "dev-fake/summarize", draft: "dev-fake/draft" },
+    // On the gateway, the fake knows its models' kinds, so choosing the wrong kind for a job fails the test in words.
+    kinds: { "dev-fake/categorize": "decision", "dev-fake/summarize": "language", "dev-fake/draft": "language" },
   });
   console.log("DEVELOPMENT ONLY: --dev-fake-ai is on. The AI answers from fake models; no AI service is called.");
 }

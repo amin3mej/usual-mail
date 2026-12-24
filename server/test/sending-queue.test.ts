@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { ServiceError, type Draft, type Inbox, type MailEvent } from "@usualmail/core";
+import { ServiceError, type Draft, type Inbox, type MailEvent, type OutgoingMessage, type SendResult } from "@usualmail/core";
 import type { MemoryMailbox } from "../src/testing/index.ts";
 import { at, DAY, HOUR, historyFromKnown, KNOWN, listen, makeServer, type TestServer } from "./helpers.ts";
 
@@ -190,6 +190,22 @@ describe("a reply to a thread on the To reply stack", () => {
     assert.deepEqual(records.map((r) => [r.actor.kind, r.reason]), [["person", "You answered it"]]);
     await t.server.undo(t.person, records[0]!.id);
     assert.equal((await t.server.thread(t.person, id)).thread.stack, "reply_later");
+  });
+
+  test("marks it done when it went out after its Undo and is back in the mailbox at once, dated later than the press", async () => {
+    const id = await answer((draft) => t.server.sendDraft(t.person, draft, { undoSeconds: 10 }));
+    // The mailbox tells of the sent copy before the server has finished sending it.
+    const send = mailbox.send.bind(mailbox);
+    mailbox.send = (async (message) => {
+      const sent = send(message);
+      await t.server.syncInbox(t.person, inbox.id);
+      return sent;
+    }) as MemoryMailbox["send"] & ((message: OutgoingMessage) => Promise<SendResult>);
+    await t.server.whenIdle();
+    await t.tick(10_000);
+    await t.server.whenIdle();
+    const { thread, messages } = await t.server.thread(t.person, id);
+    assert.deepEqual([thread.done, thread.stack, messages.length], [true, undefined, 2]);
   });
 
   test("not when mail came in after the person wrote: that is still to be read", async () => {

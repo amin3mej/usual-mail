@@ -6,12 +6,17 @@ import type { InboxRow, MessageRow } from "../db/index.ts";
 
 type SendingRow = Pick<InboxRow, "name" | "address" | "provider" | "senderName" | "signature" | "sendAliases" | "mailboxAddresses">;
 
+/** The name on mail from the inbox's own address that a person or the mailbox gave; null when only its label is known. */
+export function knownName(row: SendingRow): string | null {
+  const own = row.address.toLowerCase();
+  return row.senderName ?? (row.mailboxAddresses?.find((a) => a.email.toLowerCase() === own)?.name?.trim() || null);
+}
+
 /** How an inbox sends, as `Inbox.sending` shows it: its own address first, then the others, each once. */
 export function sendingOf(row: SendingRow): InboxSending {
   const own = row.address.toLowerCase();
   const known = row.mailboxAddresses ?? [];
-  const knownOwn = known.find((a) => a.email.toLowerCase() === own)?.name?.trim() || undefined;
-  const ownName = row.senderName ?? knownOwn ?? row.name;
+  const ownName = knownName(row) ?? row.name;
   const addresses: SendAddress[] = [{ email: own, name: ownName, source: "inbox" }];
   const add = (address: Address, source: SendAddress["source"]) => {
     const email = address.email.toLowerCase();

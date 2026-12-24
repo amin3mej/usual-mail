@@ -57,7 +57,7 @@ describe("every inbox's mail, once a key is set", () => {
     assert.ok(!heard.events.some((e: MailEvent) => e.type === "inbox.changed"));
     const settings = await t.server.aiSettings(t.person);
     assert.deepEqual(settings.connection, { kind: "direct", provider: "openai" });
-    assert.deepEqual(settings.jobs.map((job) => job.model), [null, null], "every job back on the new service's default");
+    assert.deepEqual(settings.jobs.map((job) => job.model), [null, null, null], "every job back on the new service's default");
     t.models.requests.length = 0;
     await t.receive(a, { from: KNOWN, subject: "After moving" });
     assert.deepEqual(categorized(), ["After moving"], "another service: processing carries on, with that service");
@@ -67,7 +67,7 @@ describe("every inbox's mail, once a key is set", () => {
   test("moving to another service with models in the same change keeps those models", async () => {
     await t.server.updateAiSettings(t.person, { credentials: gateway(), models: { categorize: "typesafe-ai/jev" } });
     await t.server.updateAiSettings(t.person, { credentials: openai(), models: { categorize: "gpt-6-luna" } });
-    assert.deepEqual((await t.server.aiSettings(t.person)).jobs.map((job) => job.model), ["gpt-6-luna", null]);
+    assert.deepEqual((await t.server.aiSettings(t.person)).jobs.map((job) => job.model), ["gpt-6-luna", null, null]);
   });
 
   test("removing the credentials stops all processing and keeps nothing secret", async () => {
@@ -79,7 +79,7 @@ describe("every inbox's mail, once a key is set", () => {
     assert.equal(t.models.requests.length, 0, "nothing more is sent");
     assert.equal(settings.credentialsSet, false);
     assert.equal(settings.connection, undefined);
-    assert.deepEqual(settings.jobs.map((job) => job.defaultModel), ["", ""], "no defaults without a connection");
+    assert.deepEqual(settings.jobs.map((job) => job.defaultModel), ["", "", ""], "no defaults without a connection");
   });
 });
 
@@ -93,17 +93,17 @@ describe("the words before a key is saved (GET /v1/ai/disclosure)", () => {
     assert.equal(fresh.status, 200, "no credentials are needed: it is shown before a key is saved");
     assert.deepEqual(await fresh.json(), aiDisclosure({
       connection: vercel,
-      jobs: [{ job: "categorize", model: null, defaultModel: defaults.categorize }, { job: "summarize", model: null, defaultModel: defaults.summarize }],
+      jobs: (["categorize", "summarize", "draft"] as const).map((job) => ({ job, model: null, defaultModel: defaults[job] })),
     }));
 
     // The service already set: the person's chosen models. Another service: its own defaults, never the chosen ones.
     await t.server.updateAiSettings(t.person, { credentials: gateway(), models: { summarize: "anthropic/claude-haiku-5.5" } });
     const set = await (await call("?gateway=vercel")).json() as { destination: string; history: string; service: string };
-    assert.match(set.destination, /^Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: fake\/categorize; summarize: anthropic\/claude-haiku-5\.5\)\.$/);
+    assert.match(set.destination, /^Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: fake\/categorize; summarize: anthropic\/claude-haiku-5\.5; draft: fake\/draft\)\.$/);
     assert.equal(set.history, "It processes new mail as it arrives, then every thread of each inbox's synced mail that isn't done, newest first.");
     const other = await (await call("?provider=openai")).json() as { destination: string; service: string };
     assert.equal(other.service, "OpenAI");
-    assert.match(other.destination, /out of your server to OpenAI \(categorize: fake\/categorize; summarize: fake\/summarize\)\.$/);
+    assert.match(other.destination, /out of your server to OpenAI \(categorize: fake\/categorize; summarize: fake\/summarize; draft: fake\/draft\)\.$/);
     assert.equal((await call("?provider=anthropic")).status, 200);
 
     for (const query of ["", "?gateway=example", "?provider=mistral", "?gateway=vercel&provider=openai", "?gateway="]) {
@@ -125,7 +125,7 @@ describe("the settings", () => {
     const settings = await t.server.aiSettings(t.person);
     assert.deepEqual(settings, {
       credentialsSet: false,
-      jobs: [{ job: "categorize", model: null, defaultModel: "" }, { job: "summarize", model: null, defaultModel: "" }],
+      jobs: ["categorize", "summarize", "draft"].map((job) => ({ job, model: null, defaultModel: "" })),
       services: [...AI_SERVICE_CHOICES],
       paused: false,
       version: 1,
@@ -161,7 +161,7 @@ describe("the settings", () => {
     const settings = await t.server.updateAiSettings(t.person, { credentials: gateway() });
     assert.deepEqual(settings.connection, { kind: "gateway", gateway: "vercel" });
     assert.equal(settings.credentialsSet, true);
-    assert.deepEqual(settings.jobs.map((job) => job.defaultModel), ["fake/categorize", "fake/summarize"]);
+    assert.deepEqual(settings.jobs.map((job) => job.defaultModel), ["fake/categorize", "fake/summarize", "fake/draft"]);
     assert.equal(settings.version, 2);
     assert.ok(!JSON.stringify(settings).includes(TEST_KEY));
     const events = heard.events.filter((e): e is Extract<MailEvent, { type: "ai.settings.changed" }> => e.type === "ai.settings.changed");
@@ -178,7 +178,7 @@ describe("the settings", () => {
     await t.server.updateAiSettings(t.person, { paused: false });
     assert.equal(t.models.requests.length, 0);
     await t.server.updateAiSettings(t.person, { models: { categorize: "typesafe-ai/jev-1.14.0" } });
-    assert.deepEqual(t.models.requests.map((r) => r.request.model), ["typesafe-ai/jev-1.14.0", "fake/summarize"]);
+    assert.deepEqual(t.models.requests.map((r) => r.request.model), ["typesafe-ai/jev-1.14.0", "fake/summarize", "fake/draft"]);
   });
 
   test("only a person reads or changes them, or tests", async () => {

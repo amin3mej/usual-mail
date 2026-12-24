@@ -20,7 +20,9 @@ const PROVIDERS = ["imap", "gmail", "outlook"];
 const STACKS = ["reply_later", "set_aside"];
 const TRUST = ["suggest", "act_with_undo", "act_silently"];
 const ICONS = ["person", "building", "briefcase", "house", "shop", "globe"];
-const AI_JOBS = ["categorize", "summarize"];
+const AI_JOBS = ["categorize", "summarize", "draft"];
+/** The jobs that run on mail by themselves: only they act on a thread and stop the AI's work. */
+const MAIL_JOBS = ["categorize", "summarize"];
 const AI_STATES = ["not_set_up", "paused", "working", "key_refused", "model_not_found", "out_of_credit", "unavailable"];
 const ACTIONS = [
   "categorize", "done", "not_done", "read", "unread", "stack", "unstack",
@@ -107,7 +109,7 @@ const checkActor = (actor, where) => {
   if (actor.kind === "rule") need(ruleIds.has(actor.ruleId), `${where}: no rule ${actor.ruleId}`);
   if (actor.kind === "ai") {
     sameKeys(actor, ["kind", "job", "model"], where);
-    oneOf(actor.job, AI_JOBS, `${where}.job`);
+    oneOf(actor.job, MAIL_JOBS, `${where}.job`);
     need(typeof actor.model === "string" && actor.model.length > 0, `${where}.model`);
   }
 };
@@ -673,7 +675,7 @@ oneOf(status.state, AI_STATES, "aiStatus.state");
 need((status.state === "not_set_up") === !ai.credentialsSet, "aiStatus: not_set_up exactly while no credentials are set");
 if (ai.credentialsSet) need((status.state === "paused") === ai.paused, "aiStatus: paused exactly while the settings say so");
 need((status.job !== undefined) === (status.state === "model_not_found"), "aiStatus.job: only with model_not_found");
-if (status.job !== undefined) oneOf(status.job, AI_JOBS, "aiStatus.job");
+if (status.job !== undefined) oneOf(status.job, MAIL_JOBS, "aiStatus.job");
 if (status.lastRunAt !== undefined) isTime(status.lastRunAt, "aiStatus.lastRunAt");
 isText(status.detail, "aiStatus.detail");
 isVersion(status.version, "aiStatus");

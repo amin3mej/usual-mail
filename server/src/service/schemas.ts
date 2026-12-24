@@ -2,7 +2,7 @@
 // the same answers. Valibot strips nothing silently: unknown fields in bodies are refused.
 
 import {
-  ANSWER_OWED_BY, CATEGORIES, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
+  ANSWER_OWED_BY, CATEGORIES, DRAFT_POINTS_LIMIT, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
   TASK_KINDS, TRUST_LEVELS, UNDO_SEND_MAX_SECONDS,
 } from "@usualmail/core";
 import type { TaskDue } from "@usualmail/core";
@@ -246,6 +246,13 @@ export const SearchQuerySchema = v.strictObject({
 export const SearchAskSchema = v.strictObject({
   question: v.pipe(v.string(), v.maxLength(SEARCH_ASK_MAX, `A sentence is at most ${SEARCH_ASK_MAX} characters`)),
   inboxIds: v.optional(v.pipe(v.array(id), v.maxLength(50))),
+  tz: v.optional(v.pipe(v.string(), v.maxLength(64))),
+});
+
+export const DraftAskSchema = v.strictObject({
+  threadId: id,
+  messageId: v.optional(id),
+  points: v.optional(v.pipe(v.string(), v.maxLength(DRAFT_POINTS_LIMIT, `What you want said is at most ${DRAFT_POINTS_LIMIT} characters`))),
   tz: v.optional(v.pipe(v.string(), v.maxLength(64))),
 });
 

@@ -279,7 +279,7 @@ describe("limits, who may ask, and how it is counted", () => {
     t.models.failures.push(failure("unavailable"));
     await ask(SENTENCE);
     const today = (await t.server.aiUsage(t.person, {})).periods.today;
-    assert.deepEqual(today.map((row) => row.job), ["categorize", "summarize", "ask"], "the key's test, then the asking");
+    assert.deepEqual(today.map((row) => row.job), ["categorize", "summarize", "draft", "ask"], "the key's test, then the asking");
     assert.deepEqual(today.find((row) => row.job === "ask"), {
       job: "ask", model: "fake/summarize", requests: 2, failed: 1, inputTokens: 420, outputTokens: 60, tokensPartial: true, cost: null, costPartial: false,
     });

@@ -12,6 +12,12 @@ extension APIClient {
         try await send(request(.post, "/v1/drafts", body: input))
     }
 
+    /// An answer written by the server's AI (docs/contract-drafting.md): nothing is saved or sent. Person only. At most
+    /// 20 a minute per device (`rate_limited` beyond); the server answers within about 45 seconds.
+    public func askDraft(_ input: DraftAskInput) async throws -> DraftAskResult {
+        try await send(request(.post, "/v1/drafts/ask", body: input))
+    }
+
     /// Deletes a draft; a queued one doesn't go out then.
     public func deleteDraft(id: String) async throws {
         try await sendWithoutReply(request(.delete, "/v1/drafts/\(Self.segment(id))"))

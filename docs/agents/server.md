@@ -172,6 +172,7 @@ src/avatars/         sender pictures, host-neutral: the suffix list, discovery, 
                      (server-avatars.md)
 src/alerts/          alerts for mail that matters: deciding, words, sealing, sending them to phones (server-alerts.md)
 src/answers/         answers owed: who, when, whether a mail asked something, the question to the AI (server-answers.md)
+src/drafting/        an answer the AI writes when asked: the request, the person's own mails, the checks (server-drafting.md)
 src/codes/           the newest one-time code (docs/contract-ai.md, "The newest one-time code"; 2026-11-28)
   find.ts            the code in one mail by fixed rules (no model), near a word for one, the best by following its
                      word, length, the subject, nearness; cards and amounts never; who it is from (`codeSender`: the
@@ -221,6 +222,7 @@ src/demo/seed.ts     demo mode: sample.json into the store, memory mailboxes, fa
 src/demo/pdf.ts      the sample's attachments as one-page PDFs of the sizes the sample gives
 src/demo/answers.ts  made-up people who answer a mail after eight seconds (server-alerts.md)
 src/demo/owed.ts     the sample's mail moved so that both lists of answers owed hold some on any weekday
+src/demo/drafts.ts   the answers demo mode gives when asked for a draft
 src/testing/         MemoryMailbox and MemoryProvider, ManualClock (clock and scheduler)
 src/client-address.ts  client addresses on both hosts: the keys a client counts under (IPv6 by /64 and /48), trusted
                      proxies' ranges (private, cloudflare, no /0) and the right-most-untrusted X-Forwarded-For rule
@@ -507,6 +509,7 @@ rules that let another inbox's address and a colleague at the inbox's own domain
 - **Writing and sending** (0.4.0): [server-sending.md](server-sending.md).
 - **Alerts** (0.4.0): [server-alerts.md](server-alerts.md), with what demo mode does so that one can be tried.
 - **Answers owed** (0.4.0): [server-answers.md](server-answers.md).
+- **Drafted answers** (0.4.0): [server-drafting.md](server-drafting.md).
 - **Signing in with Microsoft** (0.4.0): [server-microsoft.md](server-microsoft.md).
 - **Which stored message new mail is** (`src/sync/identity.ts`, 2026-11-18, after the pictures' third review; on IMAP
   by its bytes too since 0.2.0): `sameMessage` finds it by ref; on IMAP also by the same bytes (`messages.source_hash`,

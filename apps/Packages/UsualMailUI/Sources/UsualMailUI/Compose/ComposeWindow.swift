@@ -51,4 +51,41 @@
             }
         }
     }
+
+    /// The Mac's window for answering one by one (`ReplySession`), which `ComposeDesk` holds: the app's third scene. Taller
+    /// than a composer, as the mail stands over its answer. Closing it ends the session.
+    public struct AnswersWindow: View {
+        public static let id = "answers"
+        public static let size = CGSize(width: 680, height: 760)
+        public static let leastSize = CGSize(width: 560, height: 520)
+
+        @Environment(\.dismissWindow) private var dismissWindow
+        @Environment(\.openWindow) private var openWindow
+        private var desk: ComposeDesk { .shared }
+
+        public init() {}
+
+        public var body: some View {
+            ZStack {
+                Color.white
+                if let session = desk.session {
+                    SessionHost(session: session) {
+                        dismissWindow(id: Self.id)
+                    } compose: { target in
+                        openWindow(id: ComposeWindow.id, value: target)
+                    }
+                    .id(session.id)
+                }
+            }
+            .frame(minWidth: Self.leastSize.width, minHeight: Self.leastSize.height)
+            .ignoresSafeArea()
+            // Nothing to answer: another server, or none.
+            .onChange(of: desk.session == nil, initial: true) { _, none in
+                if none { dismissWindow(id: Self.id) }
+            }
+            .focusedSceneValue(
+                \.mailCommands,
+                MailCommands(write: { openWindow(id: ComposeWindow.id, value: ComposeTarget.new()) }))
+        }
+    }
 #endif

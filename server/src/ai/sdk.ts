@@ -48,12 +48,16 @@ globalThis.AI_SDK_LOG_WARNINGS = false;
  * uses Claude Haiku 5.5; with a provider's own key, its smallest current model does both (never tried). OpenRouter
  * (2026-12-03) reaches language models, so Claude Haiku 5.5 does both there, as with Anthropic's own key: it is on
  * OpenRouter's list with structured output, at Anthropic's own price (never tried with a real key).
+ *
+ * Drafting an answer (2026-12-24) takes each service's middle model instead: it runs once per press, its words go out
+ * under the person's name, and a draft costs about one US cent there (US$2 a million tokens in, US$10 out, on both
+ * gateways' public lists that day, structured output included). Never tried with a real key.
  */
 export const DEFAULT_MODELS: Record<AiGateway | AiProvider, Record<AiJob, string>> = {
-  vercel: { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5" },
-  openrouter: { categorize: "anthropic/claude-haiku-5.5", summarize: "anthropic/claude-haiku-5.5" },
-  openai: { categorize: "gpt-6-luna", summarize: "gpt-6-luna" },
-  anthropic: { categorize: "claude-haiku-5-5", summarize: "claude-haiku-5-5" },
+  vercel: { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5", draft: "anthropic/claude-sonnet-5.6" },
+  openrouter: { categorize: "anthropic/claude-haiku-5.5", summarize: "anthropic/claude-haiku-5.5", draft: "anthropic/claude-sonnet-5.6" },
+  openai: { categorize: "gpt-6-luna", summarize: "gpt-6-luna", draft: "gpt-6.2-sol" },
+  anthropic: { categorize: "claude-haiku-5-5", summarize: "claude-haiku-5-5", draft: "claude-sonnet-5-6" },
 };
 
 export interface SdkAccessOptions {
@@ -240,6 +244,7 @@ async function extractObject(model: LanguageModel, request: ObjectRequest, call:
     ...call,
     // A request a person waits on says how often it may be sent again: never (docs/contract-search.md).
     ...(request.retries !== undefined && { maxRetries: request.retries }),
+    ...(request.maxOutputTokens !== undefined && { maxOutputTokens: request.maxOutputTokens }),
     abortSignal,
     providerOptions,
   });

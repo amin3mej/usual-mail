@@ -39,6 +39,15 @@ describe("the screening gate's check and the readers it uses, on a 1 MB body", (
   }
 });
 
+describe("a draft: a writer's own words, the request, and the check of the answer, on a 1 MB body", () => {
+  for (const name of Object.keys(BODIES)) {
+    test(name, { timeout: 15_000 }, async () => {
+      const took = await within(10_000, "drafts", name);
+      assert.ok(took < 3_000, `${name}: ${took.toFixed(0)} ms`);
+    });
+  }
+});
+
 describe("cutting before taking addresses out", () => {
   test("an address across the limit is taken out whole, never cut and left", () => {
     const text = `${"x".repeat(195)} victim@inbox.example and more`;

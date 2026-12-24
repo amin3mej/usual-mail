@@ -34,7 +34,7 @@ describe("the home page, privacy policy and terms", () => {
     // Since Tasks (2026-12-05): labels sort without moving mail, done archives, and the corrections log stays here.
     assert.match(text, /without moving mail out of the inbox\), to archive mail its owner marks done, to move mail to the trash only when its owner asks/);
     assert.match(text, /the AI's short task line and date while the mail is kept\), never mail text, for at most 365 days, and never sent anywhere\./);
-    assert.match(text, /and to find what it asks its owner to do/);
+    assert.match(text, /To sort and summarize mail, to find what it asks its owner to do, and to see who is waiting for an answer, the server sends parts/);
     // The reviews of 24be613 and 58da52d: IMAP sorting moves mail and may make top-level folders, and what a thread whose
     // mail is gone keeps.
     assert.match(text, /Other mailboxes connect with IMAP, which keeps each message in one folder, so there sorting moves mail/);
@@ -44,7 +44,8 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /the highlights its briefs kept of it/);
     assert.match(text, /it keeps the sender's address and unsubscribe address or page until the mailbox is removed/);
     assert.doesNotMatch(text, /keeps the thread's subject/);
-    assert.match(text, /When its owner searches in a sentence, only that sentence goes to the same service\./);
+    assert.match(text, /When its owner searches in a sentence, only that sentence goes there\./);
+    assert.match(text, /When its owner asks for a draft of an answer, the server sends the same service what that conversation says, a few mails its owner sent from the same mailbox \(so the draft reads like them\), and what its owner typed\./);
     assert.match(text, /through Browser Use, which is sent only the sender's page and the inbox's address/);
   });
 

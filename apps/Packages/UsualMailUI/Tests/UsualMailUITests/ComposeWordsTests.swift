@@ -78,6 +78,8 @@ struct ComposeWordsTests {
     @Test func anEmptyPageSaysWhatGoesThere() {
         #expect(ComposeView.prompt(.new) == "Write your mail")
         #expect(ComposeView.prompt(.reply) == "Write your answer")
+        #expect(ComposeView.prompt(.reply, drafts: true) == "Write your answer, or a few words and press Draft")
+        #expect(ComposeView.prompt(.new, drafts: true) == "Write your mail")
         #expect(ComposeView.prompt(.forward) == "Add a few words, or none")
     }
 
@@ -111,5 +113,8 @@ struct ComposeWordsTests {
         #expect(opened("forward", thread: "thr_1") == .forward(threadId: "thr_1"))
         #expect(opened("reply") == nil && opened("nonsense", thread: "thr_1") == nil)
         #expect(LaunchOptions { _ in nil }.compose == nil)
+        // The mails that wait on To reply, one by one.
+        #expect(LaunchOptions { $0 == "UsualMailCompose" ? "all" : nil }.answersAll)
+        #expect(opened("all", thread: "thr_1") == nil && !LaunchOptions { _ in nil }.answersAll)
     }
 }

@@ -135,6 +135,7 @@
             .ignoresSafeArea()
             .modifier(AlertsInWindow(nav: $nav))
             .environment(\.compose, compose)
+            .environment(\.answerAll, answerAll)
             .environment(\.railWindow, windowSize)
             .focusedSceneValue(\.mailCommands, commands)
             .onGeometryChange(for: CGSize.self) {
@@ -143,8 +144,9 @@
                 windowSize = $0
             }
             .task(id: store.hasLoadedFromDisk) {
-                guard store.hasLoadedFromDisk, let target = LaunchOptions.current.compose else { return }
-                compose?(target)
+                guard store.hasLoadedFromDisk else { return }
+                if let target = LaunchOptions.current.compose { compose?(target) }
+                if LaunchOptions.current.answersAll { answerAll?(ToReplyList(store.lists, inbox: nil).mine(in: store)) }
             }
             .environment(drag)
             .background {
@@ -189,11 +191,31 @@
             }
         }
 
-        /// Opens a composer; nil where nothing can be written.
+        /// Opens a composer; nil where nothing can be written. A mail that is being answered in the window for answering
+        /// one by one, or went out from there and was taken back, shows there.
         private var compose: ComposeAction? {
             guard store.canWrite else { return nil }
             let open = openWindow
-            return ComposeAction { open(id: ComposeWindow.id, value: $0) }
+            return ComposeAction { target in
+                guard let session = ComposeDesk.shared.session else { return open(id: ComposeWindow.id, value: target) }
+                Task {
+                    if await session.take(target) {
+                        open(id: AnswersWindow.id)
+                    } else {
+                        open(id: ComposeWindow.id, value: target)
+                    }
+                }
+            }
+        }
+
+        /// Opens that window, or brings it forward.
+        private var answerAll: AnswerAllAction? {
+            guard store.canWrite else { return nil }
+            let open = openWindow
+            return AnswerAllAction { items in
+                ComposeDesk.shared.answer(items)
+                open(id: AnswersWindow.id)
+            }
         }
 
         /// What the menus do here: write from the profile showing, and answer the open mail.

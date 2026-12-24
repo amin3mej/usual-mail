@@ -34,10 +34,11 @@ describe("the AI page", () => {
     assert.match(body, /id="ai-model-categorize" name="categorize" value=""/);
     assert.match(text, /Empty uses the server's default: example\/decision-1\./);
     assert.match(body, /id="ai-model-summarize" name="summarize" value="example\/text-small-2"/);
+    assert.match(body, /<label for="ai-model-draft">Draft answers<\/label>[\s\S]*id="ai-model-draft" name="draft" value=""/);
     assert.doesNotMatch(body, /historyDays|ai-history|Older than the history/);
     assert.match(body, /type="password" id="ai-key" name="apiKey" value="" required autocomplete="off"/);
     // The key form shows what saving a key sends, and to whom, before its button: core's words, for the service shown.
-    assert.match(text, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: example\/decision-1; summarize: example\/text-small-2\)\. Vercel's AI Gateway's own terms then apply to what it receives\./);
+    assert.match(text, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: example\/decision-1; summarize: example\/text-small-2; draft: example\/text-1\)\. Vercel's AI Gateway's own terms then apply to what it receives\./);
     assert.ok(text.includes(`To categorize it: ${AI_SENT_WORDS.categorize}`), "the categorize words");
     assert.ok(text.includes(`To summarize it: ${AI_SENT_WORDS.summarize}`), "the summarize words");
     assert.ok(text.includes(`Never: ${AI_SENT_WORDS.never}`), "what is never sent");
@@ -130,6 +131,18 @@ describe("the AI page", () => {
     assert.equal(app.fake.callsTo("updateAiSettings").length, 1);
   });
 
+  test("the model for drafts: chosen like the others, and what went wrong with it stands at its field", async () => {
+    const app = setup();
+    assert.doesNotMatch((await app.page("/ai")).body, /ai-model-draft-error/);
+    await app.post("/ai/models", { categorize: "", summarize: "example/text-small-2", draft: "example/text-2" });
+    assert.deepEqual(app.fake.callsTo("updateAiSettings").map((args) => args[1]), [{ models: { draft: "example/text-2" } }]);
+    app.fake.ai.jobs[2]!.problem = "The service has no model <example/text-2>.";
+    const { body } = await app.page("/ai");
+    assert.match(body, /id="ai-model-draft"[^>]*aria-invalid="true"/);
+    assert.match(textOf(body), /State Working/, "sorting goes on");
+    assert.match(body, /<p class="field-error" id="ai-model-draft-error">It didn&#39;t answer last time\. The service has no model &lt;example\/text-2&gt;\.<\/p>/);
+  });
+
   test("the first sync's window: named with how to change it, or who sets it; the history form is gone", async () => {
     const app = setup();
     assert.equal((await app.post("/ai/history", { historyDays: "7" })).status, 404, "no history setting since 2026-11-18");
@@ -195,7 +208,7 @@ describe("choosing the service for a key", () => {
     const app = setup();
     const { body } = await app.page("/ai?service=direct:openai");
     const text = textOf(body);
-    assert.match(text, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to OpenAI \(categorize: example\/openai-default; summarize: example\/openai-default\)\. OpenAI's own terms then apply to what it receives\./);
+    assert.match(text, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to OpenAI \(categorize: example\/openai-default; summarize: example\/openai-default; draft: example\/openai-default\)\. OpenAI's own terms then apply to what it receives\./);
     assert.doesNotMatch(text, /passes it on/);
     // Word for word what the service answered (GET /v1/ai/disclosure), for the service the page shows.
     const [[, asked]] = app.fake.callsTo("aiDisclosure").slice(-1) as [[unknown, unknown]];

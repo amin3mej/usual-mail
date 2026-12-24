@@ -61,6 +61,20 @@ struct UsualMailApp: App {
         .windowResizability(.contentMinSize)
         // What was being written is a draft on the server; an old window would come back without its mail window.
         .restorationBehavior(.disabled)
+
+        // The mails that wait for an answer, one by one.
+        Window("Answer One by One", id: AnswersWindow.id) {
+            AnswersWindow()
+                .preferredColorScheme(.light)
+        }
+        .handlesExternalEvents(matching: [])
+        .windowStyle(.hiddenTitleBar)
+        .windowBackgroundDragBehavior(.enabled)
+        .defaultSize(AnswersWindow.size)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        // Only To reply's button opens it, not the Window menu.
+        .commandsRemoved()
     }
 
     /// Pairing until the Mac is paired, then the mail.

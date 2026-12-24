@@ -47,6 +47,11 @@ final class SampleServer: HTTPTransport {
         var people: [Person] = []
         /// The most a mail's files may weigh, as `GET /v1/info` says.
         var maxFilesBytes = 25_000_000
+        /// Whether `GET /v1/info` says the AI writes answers, what it was asked, and what it answers, in order; a plain
+        /// numbered answer once these run out.
+        var drafting = false
+        var draftAsks: [DraftAskInput] = []
+        var draftAnswers: [DraftAskResult] = []
         /// The bytes of the files put on drafts, by file.
         var uploads: [String: Data] = [:]
         /// The event streams the next connections to `GET /v1/events` get, in order; with none left a connection fails.
@@ -209,13 +214,14 @@ final class SampleServer: HTTPTransport {
             let (code, link) = state.withLock { ($0.recentCode, $0.recentLink) }
             return .json(RecentCodeAnswer(code: code, link: link, now: data.now))
         } else if route("GET v1/info") != nil {
-            let (owner, providers, most, alerts) = state.withLock {
-                ($0.ownerInfo, $0.providers, $0.maxFilesBytes, $0.alerts.raises)
+            let (owner, providers, most, alerts, drafting) = state.withLock {
+                ($0.ownerInfo, $0.providers, $0.maxFilesBytes, $0.alerts.raises, $0.drafting)
             }
             return .json(
                 ServerInfo(
                     name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner, providers: providers,
-                    sending: SendingInfo(maxFilesBytes: most), alerts: alerts ? true : nil))
+                    sending: SendingInfo(maxFilesBytes: most), alerts: alerts ? true : nil,
+                    drafting: drafting ? true : nil))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = sendersReply(method: method, parts: parts) {
