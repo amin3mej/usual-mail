@@ -133,6 +133,8 @@ public final class ReplySession: Identifiable {
     private func prepare(_ item: Item) async {
         let model = composer(for: item)
         await model.open()
+        // Opened before the server was heard from, as right after the app is: whether it writes answers comes with that.
+        if store.serverInfo == nil { await store.loadServerInfo() }
         guard writesByItself, model.body.isEmpty, model.canDraft, asked.insert(item.id).inserted else { return }
         model.draftAnswer()
     }

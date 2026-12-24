@@ -25,8 +25,9 @@ the composer itself is in [apps-compose.md](apps-compose.md).
   the steps back. `isAsDrafted` says whether the words are still the AI's own; only words about to be replaced are
   dimmed (`isBeingReplaced`).
 - `ReplySession` (Kit) goes through the mails: a composer for each, the shown one made ready first, then one ahead. Each
-  mail is asked about once, so an answer the person emptied stays empty. An answer nobody touched isn't saved
-  (`keepsUnchangedAnswer`); what the person changed is a draft like any other.
+  mail is asked about once, so an answer the person emptied stays empty. Opened before the server was heard from, right
+  after the app, it waits for that and asks then. An answer nobody touched isn't saved (`keepsUnchangedAnswer`); what
+  the person changed is a draft like any other.
 - A mail that was answered, trashed or settled elsewhere meanwhile is passed over.
 - **A send taken back** (Undo) opens in the session it came from: `MailWindow` and `PhoneWindow` offer a target to
   `ComposeDesk.session` first (`take`).

@@ -22,12 +22,12 @@ struct ReplySessionTests {
     }
 
     private func started(
-        _ server: SampleServer, drafting: Bool = true, change: (MailStore) -> Void = { _ in }
+        _ server: SampleServer, drafting: Bool = true, heard: Bool = true, change: (MailStore) -> Void = { _ in }
     ) async throws -> ReplySession {
         server.state.withLock { $0.drafting = drafting }
         let store = try await makeStore(server, local: try await LocalStore.sample(server.data))
         await store.loadFromDisk()
-        await store.loadServerInfo()
+        if heard { await store.loadServerInfo() }
         change(store)
         let session = ReplySession(items, store: store)
         session.makeComposer = { target, store in
@@ -71,6 +71,17 @@ struct ReplySessionTests {
         #expect(session.composer?.hasContent == false && !session.store.hasUnsavedMail)
         #expect(await session.close())
         #expect(!server.draftRequests.contains("POST /v1/drafts"))
+    }
+
+    /// Opened right after the app, before the server said what it does.
+    @Test func aSessionOpenedFirstHasItsAnswerToo() async throws {
+        let server = SampleServer(data)
+        let info = server.holdAnswer("GET /v1/info")
+        let session = try await started(server, heard: false)
+        try await waitUntil("its mail shows") { session.composer?.phase == .writing }
+        #expect(server.asks.isEmpty)
+        await info.open()
+        try await ready(session, "thr_7")
     }
 
     @Test func sendingGoesOnToTheNextAndTheLastEndsIt() async throws {
