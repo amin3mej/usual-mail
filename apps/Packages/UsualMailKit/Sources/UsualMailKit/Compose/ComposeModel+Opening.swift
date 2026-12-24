@@ -85,14 +85,14 @@ extension ComposeModel {
         phase = .writing
     }
 
-    /// The conversation and its mail to answer or pass on: the copy on this device, or the server's when that has no
-    /// messages yet.
+    /// The conversation and its mail to answer or pass on: the copy on this device, or the server's when that hasn't the
+    /// conversation's newest mail, as a list may offer to answer one that wasn't opened since.
     private func mail() async -> (ThreadDetail, Message)? {
         if let id = target.threadId {
             var detail = try? await store.local.detail(threadId: id)
-            if detail?.messages.isEmpty != false { detail = await store.detail(threadID: id) }
-            let found =
-                target.messageId.map { wanted in detail?.messages.first { $0.id == wanted } } ?? detail?.answered
+            if detail?.holdsNewest != true { detail = await store.detail(threadID: id) }
+            let usual = target.newest == true ? detail?.messages.last : detail?.answered
+            let found = target.messageId.map { wanted in detail?.messages.first { $0.id == wanted } } ?? usual
             if let detail, let found { return (detail, found) }
         }
         phase = .gone(Self.mailGone)

@@ -13,6 +13,7 @@ import {
   ServiceError,
   type ActInput,
   type ActResult,
+  type AnswersQuery,
   type AllowSenderInput,
   type BlockedSender,
   type Page,
@@ -259,6 +260,11 @@ export class FakeMailService implements MailService {
     this.enter("tasks", caller, [query]);
     const items = this.visible(caller, query).filter((t) => t.task !== undefined && !t.done && !(t.comeBackAt && t.comeBackAt > NOW));
     return page(items.sort(newestFirst), query);
+  }
+  async answers(caller: Caller, query: AnswersQuery) {
+    this.enter("answers", caller, [query]);
+    const items = this.visible(caller, query).filter((t) => t.answerOwedBy === query.owedBy && t.stack !== "reply_later" && (query.owedBy === "them" || !t.done));
+    return page(items.sort((a, b) => a.lastMessageAt.localeCompare(b.lastMessageAt) || a.id.localeCompare(b.id)), query);
   }
   async renameNotificationLabel(caller: Caller): Promise<never> {
     this.enter("renameNotificationLabel", caller, []);

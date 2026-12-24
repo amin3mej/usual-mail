@@ -1,7 +1,7 @@
-/** Reading mail: one thread in full, search, and the lists (Home, a category, a stack, waiting, screening). */
+/** Reading mail: one thread in full, search, and the lists (Home, a category, a stack, waiting, screening, Tasks, replies owed). */
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { CATEGORIES, SEARCH_KINDS, STACKS, type Category, type Inbox, type ListQuery, type Page, type Stack, type Thread } from "@usualmail/core";
+import { CATEGORIES, SEARCH_KINDS, STACKS, type AnswerOwedBy, type Category, type Inbox, type ListQuery, type Page, type Stack, type Thread } from "@usualmail/core";
 import * as z from "zod";
 import { DATA_NOTICE, toolResult } from "../boundary.ts";
 import { invalid } from "../errors.ts";
@@ -10,7 +10,9 @@ import { threadRows } from "../ui/structured.ts";
 import { THREADS_VIEW_URI } from "../ui/views.ts";
 import { cursor, guard, id, limit, READ_ONLY, type ToolContext } from "./shared.ts";
 
-const VIEWS = ["home", ...CATEGORIES, ...STACKS, "waiting", "screening", "tasks"] as const;
+/** The two lists of answers owed (docs/contract-answers.md), named for the person: "you" would read as the agent itself. */
+const OWED = { replies_owed: "you", replies_awaited: "them" } as const satisfies Record<string, AnswerOwedBy>;
+const VIEWS = ["home", ...CATEGORIES, ...STACKS, "waiting", "screening", "tasks", "replies_owed", "replies_awaited"] as const;
 type View = (typeof VIEWS)[number];
 
 const MORE = "There is more: call again with `cursor` set to the nextCursor in the last data line.";
@@ -21,6 +23,7 @@ function listOf(context: ToolContext, view: View, query: ListQuery): Promise<Pag
   if (view === "waiting") return service.waiting(caller, query);
   if (view === "screening") return service.screening(caller, query);
   if (view === "tasks") return service.tasks(caller, query);
+  if (view === "replies_owed" || view === "replies_awaited") return service.answers(caller, { ...query, owedBy: OWED[view] });
   if ((CATEGORIES as readonly string[]).includes(view)) return service.category(caller, view as Category, query);
   return service.stack(caller, view as Stack, query);
 }
@@ -131,7 +134,10 @@ export function registerThreadTools(server: McpServer, context: ToolContext): vo
         "soonest first. screening: threads from senders the person hasn't let in. tasks: threads with a task " +
         "(something to do or a date to be somewhere), not done or waiting, newest mail first; the person sees an " +
         "appointment whose date has passed back among notifications, and a to-do or request past its date as overdue " +
-        "until it is done. Every view but screening leaves " +
+        "until it is done. replies_owed: somebody wrote last, asked the person something and has waited a working day for an " +
+        "answer. replies_awaited: the person asked something, and nobody has answered for three working days; these threads " +
+        "are often done. Both list the longest waiting first, leave out what is on reply_later, and end thirty days after the " +
+        "mail; act_on_threads' no_answer takes a thread off them. Every view but screening leaves " +
         "screened threads out. Each thread carries Usual Mail's summary when its AI wrote one, and a receipt or an " +
         "invoice its payment details (party, amount in the currency's minor units, refund, state: paid, scheduled or " +
         "due, dueDate, what), and a notification its event (status, about, when: a date with an optional time " +

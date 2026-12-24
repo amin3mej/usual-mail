@@ -3,6 +3,10 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **Answers owed** (2026-12-24; [apps-answers.md](apps-answers.md)): `AnswersTests` (both lists read and kept, an older
+  server, `no_answer` at once and undone, a done thread that left its list) and `NudgeTests` (a nudge answers one's own
+  newest mail to everyone it went to; a mail not opened since its newest came is asked for first) in the Kit;
+  `ToReplyTests` in the UI (the sections, a thread once, the days, what each button opens, the menus, the count).
 - **Signing in with Microsoft** (2026-12-24; [apps-onboarding.md](apps-onboarding.md#outlook-or-microsoft-365-2026-12-24)):
   - Kit: `MicrosoftSignInTests` (with and without a registration, the ID and the directory as typed, the redirect address
     shown, what is sent, a window closed, a refusal with the administrator's link, another registration, signing in
@@ -373,7 +377,8 @@ test of its own.
   Pinned laid out in an offscreen window as tall as an iPhone show about as fast with 3,000 threads as with 300 (under
   3 times; about 1 to 1.5 now, 8 to 10 when they were built whole, which it was seen to catch). The fastest of five
   tries each, so a busy machine doesn't decide it; it passed five full runs in a row. Home holds over 450 of the 3,000 (over 500 before the sample grew to 31 threads).
-- `KeptPlaceTests` (UI, 2026-11-28, the review's kept places): the same five lists at 1,400 threads (1,200 until the
+- `KeptPlaceTests` (UI, 2026-11-28, the review's kept places; since 2026-12-24 it asks Updates only for rows the page
+  shows: it had asked for mail the Tasks tab takes too, which failed once the sample grew): the same five lists at 1,400 threads (1,200 until the
   sample grew to 31 threads on 2026-11-29, leaving Screening and Pinned under 40 rows), each laid out
   fresh with a kept row (on the first screen, a tenth of the way down, near the foot), come back with it at their top,
   as the scroll view itself says (`onScrollTargetVisibilityChange`, after a point's scroll). It caught rows that were

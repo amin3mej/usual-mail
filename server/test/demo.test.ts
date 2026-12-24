@@ -108,6 +108,18 @@ describe("demo mode", () => {
     assert.deepEqual(ids((await server.waiting(person, {})).items), ["thr_9"]);
   });
 
+  test("answers owed: what the reader owes and is owed, the longest waiting first; No reply needed takes one off", async () => {
+    const owed = async (owedBy: "you" | "them") => (await server.answers(person, { owedBy })).items;
+    const longest = (list: Thread[]) => list.sort((a, b) => a.lastMessageAt.localeCompare(b.lastMessageAt) || (a.id < b.id ? -1 : 1));
+    assert.deepEqual(await owed("you"), longest(live.filter((t) => t.answerOwedBy === "you")));
+    assert.deepEqual(await owed("them"), longest(live.filter((t) => t.answerOwedBy === "them")));
+    assert.deepEqual([ids(await owed("you")), ids(await owed("them"))], [["thr_16"], ["thr_33", "thr_32"]]);
+    const said = await server.act(person, { threadIds: ["thr_33"], action: { kind: "no_answer" } });
+    assert.deepEqual(ids(await owed("them")), ["thr_32"]);
+    await server.undo(person, said.records[0]!.id);
+    assert.deepEqual(ids(await owed("them")), ["thr_33", "thr_32"]);
+  });
+
   test("each stack is its threads, newest first", async () => {
     for (const stack of STACKS) {
       const expected = live.filter((t) => t.stack === stack && !t.screened).sort(newestFirst);

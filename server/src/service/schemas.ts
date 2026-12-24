@@ -2,7 +2,7 @@
 // the same answers. Valibot strips nothing silently: unknown fields in bodies are refused.
 
 import {
-  CATEGORIES, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
+  ANSWER_OWED_BY, CATEGORIES, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
   TASK_KINDS, TRUST_LEVELS, UNDO_SEND_MAX_SECONDS,
 } from "@usualmail/core";
 import type { TaskDue } from "@usualmail/core";
@@ -88,6 +88,7 @@ export const ActionSchema = v.variant("kind", [
   v.strictObject({ kind: v.literal("trash") }),
   v.strictObject({ kind: v.literal("task"), task: v.optional(taskInput) }),
   v.strictObject({ kind: v.literal("not_task") }),
+  v.strictObject({ kind: v.literal("no_answer") }),
 ]);
 
 export const ActInputSchema = v.strictObject({
@@ -197,6 +198,11 @@ export const ListQuerySchema = v.strictObject({
   inboxId: v.optional(id),
   cursor: v.optional(v.pipe(v.string(), v.maxLength(500))),
   limit: v.optional(v.number()),
+});
+
+export const AnswersQuerySchema = v.strictObject({
+  ...ListQuerySchema.entries,
+  owedBy: v.picklist(ANSWER_OWED_BY, "owedBy is you or them"),
 });
 
 export const SendersQuerySchema = v.strictObject({

@@ -14,6 +14,7 @@ import { failRecords, failUndo } from "../service/actions.ts";
 import { expireSentDrafts, nextSentExpiry } from "../service/drafts.ts";
 import type { Ctx, Hooks, WriteBackTask } from "../service/context.ts";
 import { nextAlertDue } from "../alerts/queue.ts";
+import { nextAnswerLook, settleAnswers } from "../answers/settle.ts";
 import { ADDRESSES_KEPT_MS, readSendAddresses } from "../sending/mailbox.ts";
 import { deliverAll, nextHeldSend, startDue } from "../sending/queue.ts";
 import { syncSince } from "../service/inboxes.ts";
@@ -544,8 +545,8 @@ export class SyncEngine {
   #armTimer(): void {
     if (!this.#started) return;
     this.#queues.track(this.#armLock.run(async () => {
-      const times = [await nextComeBack(this.#ctx), await nextHeldSend(this.#ctx), await nextSentExpiry(this.#ctx), await nextAlertDue(this.#ctx)]
-        .filter((t): t is number => t !== null);
+      const next = await Promise.all([nextComeBack, nextHeldSend, nextSentExpiry, nextAlertDue, nextAnswerLook].map((when) => when(this.#ctx)));
+      const times = next.filter((t): t is number => t !== null);
       this.#comeBackCancel?.();
       this.#comeBackCancel = null;
       if (times.length === 0 || !this.#started) return;
@@ -560,13 +561,14 @@ export class SyncEngine {
   /**
    * Announces the threads whose come-back time has passed, puts those that now show in Home back into the
    * provider's inbox, sends the held drafts that are due, removes sent drafts whose day has passed, decides the alerts
-   * that have waited long enough, then waits for the next time.
+   * that have waited long enough, works out who owes an answer where it is time, then waits for the next time.
    */
   async #fireTimer(): Promise<void> {
     const ctx = this.#ctx;
     // Read once the work runs, so everything that has passed by then is announced.
     const due = await ctx.lock.run(async () => {
       await expireSentDrafts(ctx);
+      await settleAnswers(ctx);
       return announceComeBacks(ctx, ctx.now());
     });
     const byInbox = new Map<string, string[]>();

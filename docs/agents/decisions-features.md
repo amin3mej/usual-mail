@@ -78,3 +78,19 @@ why; what a feature does is in the contract and in the parts' own notes.
   mail of a conversation costs nothing. In Outlook that would empty the person's folders into the Inbox at the first sync
   and at each new reply. So the server moves only what is in the Inbox, brings back only what it took out itself, and
   remembers the folder it took a mail from ([the contract](../contract-sync.md#a-threads-mail-in-outlooks-folders)).
+
+## Answers owed (2026-12-24)
+
+- **On the To reply page, not a page of its own.** What the person set aside to answer and what waits for an answer are one
+  question, so they are read in one place, and the rail gets no new icon.
+- **Working days, not hours.** A mail of Friday evening isn't late on Sunday. One day for the person, three for the others:
+  a nudge after a day annoys.
+- **Thirty days, then it goes.** A list that only grows is a second inbox.
+- **Silence is judged late and once.** The AI is asked about a mail only when nobody has answered it by then, so most mail
+  is never asked about, and one question costs less than a category.
+- **The person's own sent mail goes to the AI only while its thread isn't done,** as any mail. Mail they wrote themselves is
+  done from the start, so there the server reads it with plain rules. The promise about done threads is worth more than the
+  few cases the rules get wrong.
+- **When it isn't clear, nobody owes.** A missing row is noticed less than a list full of thank-yous.
+- **"No reply needed" is remembered for that mail alone.** The next mail in the conversation is looked at anew.
+- **A nudge is the person's own mail.** The app opens it, addressed and quoted, and writes nothing in it.

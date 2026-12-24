@@ -36,6 +36,8 @@ enum Icon: String, CaseIterable, Sendable {
     case addTask = "task-add-01"
     case notTask = "task-remove-01"
     case toReply = "message-circle-reply"
+    /// "No reply needed" (2026-12-24), drawn from the same free set (`MessageCircleCheckIcon`).
+    case noReply = "message-circle-check"
     case pinned = "pin"
     case snoozed = "notification-snooze-01"
     case screening = "entrance-stairs"

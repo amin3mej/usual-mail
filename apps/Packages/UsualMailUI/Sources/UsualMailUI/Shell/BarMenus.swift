@@ -55,6 +55,9 @@ struct MoreMenu: View {
                 }
             }
             Divider().padding(.vertical, 2)
+            if mail.answerOwedBy != nil {
+                MenuRow(icon: .noReply, title: OwedWords.settled) { choose(.noAnswer) }
+            }
             switch taskChoice {
             case .add: MenuRow(icon: .addTask, title: "Add to Tasks") { choose(.task()) }
             case .notTask: MenuRow(icon: .notTask, title: "Not a task") { choose(.notTask) }
@@ -180,9 +183,10 @@ struct SnoozeMenu: View {
             }
         }
 
-        /// On a server with Tasks, adding it or taking it off; moving it to the feed or the paper trail; label, not
-        /// yet.
+        /// While its answer is owed, that none is needed; on a server with Tasks, adding it or taking it off; moving it
+        /// to the feed or the paper trail; label, not yet.
         @ViewBuilder private var moves: some View {
+            if mail.answerOwedBy != nil { item(OwedWords.settled, icon: .noReply) { choose(.noAnswer) } }
             switch taskChoice {
             case .add: item("Add to Tasks", icon: .addTask) { choose(.task()) }
             case .notTask: item("Not a task", icon: .notTask) { choose(.notTask) }

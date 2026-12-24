@@ -15,6 +15,7 @@ import type { Before, ThreadState } from "../service/state.ts";
 import { memoryFactory } from "../testing/memory-adapter.ts";
 import { MemoryMailbox } from "../testing/memory-provider.ts";
 import { belongsAt } from "../sync/writeback.ts";
+import { seedAnswer } from "./owed.ts";
 import { samplePdf } from "./pdf.ts";
 
 export interface Demo {
@@ -173,7 +174,8 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
     const inbox = sample.inboxes.find((i) => i.id === thread.inboxId)!;
     const list = sample.messages.filter((m) => m.threadId === thread.id);
     const firstIncoming = list.filter((m) => !m.outgoing).sort((a, b) => a.date.localeCompare(b.date))[0];
-    const sender = firstIncoming?.from.email ?? thread.participants.find((p) => p.email !== inbox.address)?.email;
+    // None on a thread that holds only the inbox's own mail, as on a real server.
+    const sender = firstIncoming?.from.email;
     await db.insert(threads).values({
       id: thread.id,
       inboxId: thread.inboxId,
@@ -200,6 +202,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       // A task moves with the sample's days, as an event does. The AI's is its reading; a person's or an agent's is a
       // choice they made, with the device or agent the sample names.
       ...seedTask(thread, Math.round(shiftMs / 86_400_000)),
+      ...seedAnswer(sample, thread, at),
       // What the AI would still do: decide what nobody has, summarize what has no summary (never a one-time code).
       categoryDue: thread.category === "unknown" && thread.categorizedBy === undefined,
       summaryDue: thread.summary === undefined && thread.category !== "otp",

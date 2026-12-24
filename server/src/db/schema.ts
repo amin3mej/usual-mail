@@ -9,6 +9,7 @@ import type {
   Actor,
   Address,
   AlertKind,
+  AnswerOwedBy,
   Avatar,
   AvatarFit,
   AiConnection,
@@ -215,6 +216,22 @@ export const threads = sqliteTable("threads", {
    */
   task: json<Task>("task"),
   /**
+   * What is known of the newest message a person sees, when somebody may owe an answer to it (`answers/`,
+   * docs/contract-answers.md); null when nobody may, and once it is too old. Never served alone: `answerOwedBy` is.
+   */
+  answer: json<AnswerFacts>("answer"),
+  /** The message "No reply needed" (`no_answer`) was said of. Undo puts the earlier one back. */
+  noAnswerFor: text("no_answer_for"),
+  /** Who owes an answer (`Thread.answerOwedBy`), worked out from the two above whenever either changes. */
+  answerOwedBy: text("answer_owed_by").$type<AnswerOwedBy>(),
+  /**
+   * When the server looks at it next: once it has waited long enough, when the AI's hour to answer is over, or when it is
+   * too old. Null: nothing to look at, or the thread isn't where the lists would hold it (`saveThreadState` sets it again).
+   */
+  answerLookAt: integer("answer_look_at"),
+  /** The AI is asked whether that message asked something. */
+  answerAsk: bool("answer_ask").notNull().default(false),
+  /**
    * Its details, or a notification's event, are asked once more (`ai/ask-again.ts`), and the answer applies by that
    * asking-again's rule (since 2026-11-19's payment state: only facts the thread has none of; a notification's summary
    * stays). Cleared when the AI answers.
@@ -278,6 +295,7 @@ export const threads = sqliteTable("threads", {
   index("threads_sender").on(t.inboxId, t.sender),
   index("threads_come_back").on(t.comeBackAt),
   index("threads_tasks").on(t.inboxId, t.lastMessageAt).where(sql`task IS NOT NULL`),
+  index("threads_answers").on(t.answerLookAt).where(sql`answer_look_at IS NOT NULL`),
 ]);
 
 /**
@@ -311,6 +329,17 @@ export const aiCorrections = sqliteTable("ai_corrections", {
   index("ai_corrections_thread").on(t.threadId),
   index("ai_corrections_action").on(t.actionId),
 ]);
+
+/** What is known of a thread's newest message as mail that wants an answer (`threads.answer`). */
+export interface AnswerFacts {
+  messageId: string;
+  /** Who would owe the answer. */
+  owedBy: AnswerOwedBy;
+  /** When it was sent. */
+  at: number;
+  /** Whether it asked something; null until it is time to ask. */
+  asked: boolean | null;
+}
 
 /** Which Gmail label holds an inbox's notifications (`inboxes.notification_label`). */
 export type NotificationLabel = "updates" | "notifications";

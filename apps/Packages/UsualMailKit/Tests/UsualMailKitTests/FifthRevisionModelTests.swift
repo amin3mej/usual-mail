@@ -31,7 +31,9 @@ struct FifthRevisionDecodingTests {
         #expect(sample.threads.filter(\.screened).map(\.id) == ["thr_5"])
         #expect(try thread("thr_1").summary?.hasPrefix("Asks you to confirm the 2027 renewal") == true)
         #expect(
-            Set(sample.threads.filter { $0.category == .uncategorized }.map(\.id)) == ["thr_14", "thr_16", "thr_12"])
+            Set(sample.threads.filter { $0.category == .uncategorized }.map(\.id)) == [
+                "thr_14", "thr_16", "thr_12", "thr_32", "thr_33",
+            ])
     }
 
     @Test func inboxesCarryTheirIconAndPosition() {

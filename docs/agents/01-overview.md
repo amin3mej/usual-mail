@@ -74,6 +74,11 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Answers owed** (2026-12-24, for 0.4.0; [the contract](../contract-answers.md), [server-answers.md](server-answers.md),
+  [apps-answers.md](apps-answers.md)): To reply also lists the mail people wait to hear back on, and the mail nobody
+  answered, across every inbox (migration 0033). Plain rules decide who and when, the server's AI only whether a mail asked
+  something, and never for done threads. "Nudge" opens a follow-up, "No reply needed" takes a mail off. Tried in both apps
+  against the demo server; never on a real mailbox.
 - **Outlook and Microsoft 365** (2026-12-24, for 0.4.0; [the contract](../contract-sync.md#outlook),
   [mail-outlook.md](mail-outlook.md), [server-microsoft.md](server-microsoft.md),
   [apps-onboarding.md](apps-onboarding.md#outlook-or-microsoft-365-2026-12-24)): a third kind of mailbox over Microsoft

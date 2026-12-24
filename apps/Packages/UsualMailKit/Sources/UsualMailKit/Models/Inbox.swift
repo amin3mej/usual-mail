@@ -164,11 +164,14 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     public var alerts: Bool?
     /// Whether Outlook can be connected by signing in with Microsoft here. Nil from a server that can't.
     public var microsoftSignIn: MicrosoftSignInInfo?
+    /// True: this server works out who owes an answer (`MailThread.answerOwedBy`, the two lists, the `no_answer` action).
+    /// Nil from one before 0.4.0: To reply shows its stack alone there.
+    public var answers: Bool?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
         providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
-        microsoftSignIn: MicrosoftSignInInfo? = nil
+        microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -180,6 +183,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.sending = sending
         self.alerts = alerts
         self.microsoftSignIn = microsoftSignIn
+        self.answers = answers
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

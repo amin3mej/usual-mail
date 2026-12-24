@@ -102,9 +102,9 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   too, since the limit is the service's. Only six in a row count as `unavailable`, with the service's words.
 - **History goes at a pace** (since 0.2.0): the hosts pause half a second between two history threads, longer (up to
   15 seconds) after a rate limit, shrinking back as answers come; new mail never waits for that pause.
-- `pending` counts the threads that need a category or a summary and that the AI would process if it worked now:
-  while credentials are set, every synced thread that isn't done or trashed, however old (0 without credentials). It
-  is counted whatever the state, so an interface can say how much is held up.
+- `pending` counts the threads that need a category, a summary or a word on whether they wait for an answer, and that
+  the AI would process if it worked now: while credentials are set, every synced thread that isn't done or trashed,
+  however old (0 without credentials). It is counted whatever the state, so an interface can say how much is held up.
 
 ## What the AI processes, and when
 
@@ -126,6 +126,9 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   payment details** (in place of a summary) while it has none, whoever filed it, and again when incoming mail joins it.
   **A `notification` needs its event** (with its summary) while it has none, likewise. A notification's event request
   and a conversation's summary request also read its task ([tasks](#tasks)).
+- **Whether a mail waits for an answer** (since 0.4.0) is asked once for a thread's newest mail, only when nobody has
+  answered it for a working day or, when the inbox wrote it, three ([answers owed](contract-answers.md)). It is the one
+  request made about mail the person themselves sent last, and never about a done thread.
 - **The AI may process a thread** when credentials are set, the AI isn't paused or in a failure's wait, and the
   thread isn't done or trashed, in any inbox. Screened threads are processed too, so the screening list
   can say what they are about and they land where they belong once their sender is let in. **Nothing a blocked sender
@@ -225,6 +228,12 @@ answer is kept), and the answer's cost with the answer (`usage.include`); no hea
   the AI is asked what happened, about what, and when, and whether it asks you to do something or to be somewhere, and
   by when. For a conversation the same is sent, and with the summary the AI is asked whether someone asks you to do
   something, and by when (since 2026-12-05; [tasks](#tasks)).
+- **To see who owes an answer** (since 0.4.0, [answers owed](contract-answers.md#did-it-ask-something)): once for a
+  thread that isn't done and whose newest mail nobody has answered for a working day (three, when that mail is yours):
+  the subject (at most 1,000 characters), whether you or somebody else wrote that mail ("you" or "someone", never a
+  name), and its text without the mail quoted under it, cleaned and with email addresses replaced as for a summary, at
+  most 4,000 characters. The AI answers with one of two words, whether its writer waits for an answer. Asked on the
+  categorize job's model (`server/src/answers/ask.ts`, `AI_ANSWER_FIELD_WORDS`).
 
 **The day a message was sent** (2026-11-19; `sentDay` in `server/src/ai/prompt.ts`): each message's item carries
 `sent`, its weekday in English and its date as YYYY-MM-DD, `"sent": "Thursday 2026-11-19"`, between `from` and

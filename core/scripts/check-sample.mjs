@@ -25,6 +25,7 @@ const AI_STATES = ["not_set_up", "paused", "working", "key_refused", "model_not_
 const ACTIONS = [
   "categorize", "done", "not_done", "read", "unread", "stack", "unstack",
   "come_back", "cancel_come_back", "allow_sender", "block_sender", "trash", "task", "not_task",
+  "no_answer",
 ];
 const RULE_ACTIONS = ["categorize", "done", "read", "stack", "allow_sender", "block_sender", "trash", "task", "not_task"];
 // Tasks (docs/contract.md, "Tasks"): the kinds, who decides, the AI's kinds per category, the longest action.
@@ -57,6 +58,31 @@ const messagesIn = (threadId) => data.messages.filter((message) => message.threa
 const firstIncoming = (threadId) =>
   messagesIn(threadId).filter((message) => !message.outgoing).sort((a, b) => a.date.localeCompare(b.date))[0];
 const recordsOf = (threadId) => data.actions.filter((record) => record.threadId === threadId);
+
+// Answers owed: the working time that has passed since a mail was sent, Monday to Friday, and who then owes an answer.
+const ANSWER_DUE_WORKING_DAYS = { you: 1, them: 3 };
+const ANSWER_KEPT_DAYS = 30;
+const workingTimeSince = (from) => {
+  let passed = 0;
+  for (let at = from; at < Date.parse(data.now);) {
+    const midnight = at - (at % DAY) + DAY;
+    const until = Math.min(midnight, Date.parse(data.now));
+    if (![0, 6].includes(new Date(at).getUTCDay())) passed += until - at;
+    at = midnight;
+  }
+  return passed;
+};
+const answerOwedBy = (thread, messages, inbox) => {
+  const newest = [...messages].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  const own = (inbox?.sending?.addresses ?? []).map((address) => address.email);
+  const nobody = (email) => own.includes(email) || /^(no-?reply|notifications?)@/.test(email);
+  if (!newest || thread.screened || thread.trashed || newest.listId !== undefined || !/\w\?/.test(newest.text ?? "")) return undefined;
+  const owedBy = newest.outgoing ? "them" : "you";
+  if (newest.outgoing ? newest.to.every((address) => nobody(address.email)) : nobody(newest.from.email)) return undefined;
+  if (owedBy === "you" && (thread.done || !HOME_CATEGORIES.includes(thread.category))) return undefined;
+  if (Date.parse(newest.date) + ANSWER_KEPT_DAYS * DAY <= Date.parse(data.now)) return undefined;
+  return workingTimeSince(Date.parse(newest.date)) >= ANSWER_DUE_WORKING_DAYS[owedBy] * DAY ? owedBy : undefined;
+};
 
 const checkAction = (action, where) => {
   oneOf(action.kind, ACTIONS, `${where}.kind`);
@@ -360,6 +386,12 @@ for (const thread of data.threads) {
       && new Date(`${payment.dueDate}T00:00:00Z`).toISOString().startsWith(payment.dueDate)), `${where}.payment.dueDate: not a calendar date`);
     need(thread.summary === (payment.what ?? undefined), `${where}: the summary isn't payment.what`);
   }
+
+  // Who owes an answer (docs/contract-answers.md): on every thread whose newest mail asked something long enough ago, and
+  // on no other. The sample's questions have question marks; its days are UTC.
+  if (thread.answerOwedBy !== undefined) oneOf(thread.answerOwedBy, ["you", "them"], `${where}.answerOwedBy`);
+  const owedBy = answerOwedBy(thread, messages, inbox);
+  need(thread.answerOwedBy === owedBy, `${where}.answerOwedBy: ${thread.answerOwedBy}, but its newest mail says ${owedBy}`);
 
   // A task: its kind, words and date as the server keeps them; never on a screened thread; the AI's only of the kinds
   // its category allows, and only with AI credentials.
@@ -675,13 +707,21 @@ const countsOf = (threads) => {
     screened: live.filter((thread) => thread.screened && !thread.done).length,
     // The Tasks list: threads with a task that aren't screened, done or waiting, stacked ones included.
     tasks: listed.filter((thread) => thread.task !== undefined && !waiting(thread)).length,
+    // Answers owed: not on "Reply later", which interfaces show on the same page. What the inbox asked stays when done.
+    answers: {
+      you: listed.filter((thread) => thread.answerOwedBy === "you" && HOME_CATEGORIES.includes(thread.category)
+        && thread.stack !== "reply_later" && !waiting(thread)).length,
+      them: live.filter((thread) => thread.answerOwedBy === "them" && !thread.screened
+        && thread.stack !== "reply_later" && !waiting(thread)).length,
+    },
   };
 };
 const checkCounts = (given, expected, where) => {
-  const keys = ["home", "unread", "categories", "stacks", "waiting", "screened", "tasks"];
+  const keys = ["home", "unread", "categories", "stacks", "waiting", "screened", "tasks", "answers"];
   sameKeys(Object.fromEntries(Object.entries(given ?? {}).filter(([key]) => key !== "inboxId")), keys, where);
   sameKeys(given?.categories, CATEGORIES, `${where}.categories`);
   sameKeys(given?.stacks, STACKS, `${where}.stacks`);
+  sameKeys(given?.answers, ["you", "them"], `${where}.answers`);
   for (const key of keys) {
     if (typeof expected[key] === "number") {
       isCount(given?.[key], `${where}.${key}`);

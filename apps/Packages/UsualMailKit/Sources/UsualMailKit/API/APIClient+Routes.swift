@@ -177,6 +177,12 @@ extension APIClient {
         try await send(request(.get, "/v1/tasks", query: Self.listQuery(query)))
     }
 
+    /// `GET /v1/answers?owedBy=`: one of the two lists of answers owed (docs/contract-answers.md), the longest waiting
+    /// first. A server before 0.4.0 answers `not_found`.
+    public func answers(owedBy side: AnswerOwedBy, _ query: ListQuery = ListQuery()) async throws -> Page<MailThread> {
+        try await send(request(.get, "/v1/answers", query: [("owedBy", side.rawValue)] + Self.listQuery(query)))
+    }
+
     /// `GET /v1/screening`: screened threads that are not done.
     public func screening(_ query: ListQuery = ListQuery()) async throws -> Page<MailThread> {
         try await send(request(.get, "/v1/screening", query: Self.listQuery(query)))

@@ -2,8 +2,8 @@
 // length of its list. Every list leaves out trashed threads and threads gone from the mailbox; every list but search
 // and the screening list leaves out screened ones.
 
-import type { Category, Stack } from "@usualmail/core";
-import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import type { AnswerOwedBy, Category, Stack } from "@usualmail/core";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { HOME_CATEGORIES } from "@usualmail/core";
 import { threads } from "../db/index.ts";
 
@@ -66,6 +66,21 @@ export function screeningWhere(): SQL {
  */
 export function tasksWhere(now: number): SQL {
   return and(listed(), notWaiting(now), isNotNull(threads.task))!;
+}
+
+/**
+ * Answers owed (docs/contract-answers.md): threads on which this side owes one, not screened or waiting, nor on "Reply
+ * later", which interfaces show on the same page. What the reader owes leaves with done, and is mail of people; what they
+ * are owed stays, since mail the inbox wrote is done from the start.
+ */
+export function answersWhere(owedBy: AnswerOwedBy, now: number): SQL {
+  return and(
+    eq(threads.answerOwedBy, owedBy),
+    eq(threads.screened, false),
+    or(isNull(threads.stack), ne(threads.stack, "reply_later")),
+    notWaiting(now),
+    ...(owedBy === "you" ? [eq(threads.done, false), inArray(threads.category, [...HOME_CATEGORIES])] : []),
+  )!;
 }
 
 /** The triage queue's threads: undecided, nobody decided them, not done, not screened. The AI's part is the caller's. */

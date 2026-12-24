@@ -47,6 +47,8 @@ export function actionLabel(action: ActionInput): string {
       return action.task?.action ? `add to tasks: ${action.task.action}` : "add to tasks";
     case "not_task":
       return "not a task";
+    case "no_answer":
+      return "no reply needed";
     default:
       return action.kind;
   }
@@ -94,7 +96,8 @@ export function threadState(thread: Thread) {
  * checked by the server), and `event` what it read in a notification (status, about, when, and the opaque `group` it
  * shares with notifications about the same thing; checked too), and `task` what needs doing (kind, action, due, and who
  * decided it: the AI's reading, checked, or a person's, agent's or rule's choice):
- * a model's words made from untrusted text, so they are data like the mail itself.
+ * a model's words made from untrusted text, so they are data like the mail itself. `replyOwedBy` says who hasn't
+ * answered, once that has been long enough (docs/contract-answers.md).
  */
 export function threadSummary(thread: Thread) {
   return {
@@ -104,6 +107,8 @@ export function threadSummary(thread: Thread) {
     ...(thread.payment ? { payment: thread.payment } : {}),
     ...(thread.event ? { event: thread.event } : {}),
     ...(thread.task ? { task: thread.task } : {}),
+    // Who hasn't answered yet, named so an agent doesn't take "you" for itself.
+    ...(thread.answerOwedBy ? { replyOwedBy: thread.answerOwedBy === "you" ? "the person" : "the others" } : {}),
     snippet: thread.snippet,
     participants: thread.participants.slice(0, 6).map(address),
     lastMessageAt: thread.lastMessageAt,

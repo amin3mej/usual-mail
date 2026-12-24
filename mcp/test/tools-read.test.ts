@@ -208,6 +208,17 @@ describe("list_threads", () => {
     assert.match(tool.description ?? "", /an appointment whose date has passed back among notifications/);
   });
 
+  it("lists the replies the person owes and those they wait for, saying whose turn it is without the word you", async () => {
+    const owed = (await call(client, "list_threads", { view: "replies_owed" })).data.map(item);
+    assert.deepEqual(owed.map((thread) => [thread.threadId, thread.replyOwedBy]), [["thr_16", "the person"]]);
+    const awaited = (await call(client, "list_threads", { view: "replies_awaited" })).data.map(item);
+    assert.deepEqual(awaited.map((thread) => [thread.threadId, thread.replyOwedBy, thread.done]), [["thr_33", "the others", true], ["thr_32", "the others", true]]);
+    assert.deepEqual(service.callsTo("answers").map((entry) => entry.args), [[{ limit: 20, owedBy: "you" }], [{ limit: 20, owedBy: "them" }]]);
+    const tool = (await client.listTools()).tools.find((entry) => entry.name === "list_threads")!;
+    assert.match(tool.description ?? "", /replies_owed: somebody wrote last/);
+    assert.match(tool.description ?? "", /replies_awaited: the person asked something/);
+  });
+
   it("gives a receipt's and an invoice's payment details with the row, as data", async () => {
     const result = await call(client, "list_threads", { view: "invoice" });
     const invoice = result.data.map(item).find((thread) => thread.threadId === "thr_6")!;

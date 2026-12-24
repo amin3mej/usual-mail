@@ -11,8 +11,8 @@ import type { Ctx } from "../service/context.ts";
 import { check, PeopleQuerySchema } from "../service/schemas.ts";
 import { iso } from "../util.ts";
 
-/** Addresses nobody reads: never suggested. */
-const UNANSWERED = /^(?:no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon|postmaster|bounces?|notifications?|notify|newsletter|unsubscribe)(?:[+._-].*)?@/i;
+/** Addresses nobody reads: never suggested, and nobody's answer is waited for there (answers/owed.ts). */
+export const UNANSWERED = /^(?:no-?reply|do-?not-?reply|donotreply|noreply|mailer-daemon|postmaster|bounces?|notifications?|notify|newsletter|unsubscribe)(?:[+._-].*)?@/i;
 
 /**
  * People whose name or address has each typed word as a word start: those an inbox has written to first, the newest

@@ -9,6 +9,8 @@
 import { isScreeningPass, PAYMENT_CATEGORIES, SCREENING_PASS_CATEGORIES, type AiJob, type Category, type DecidedCategory, type PaymentDetails } from "@usualmail/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { messages, threads, type AiTask, type InboxRow, type MessageRow, type ThreadRow } from "../db/index.ts";
+import { acceptWaits, answerRequest } from "../answers/ask.ts";
+import { answerJudged, answerToAsk, type AskedAbout } from "../answers/settle.ts";
 import { perform } from "../service/actions.ts";
 import type { Ctx } from "../service/context.ts";
 import { blockedSenders, emitThread, getInbox, getThread, saveThreadState, senderStatus, skippedWhileUnknown, threadState } from "../service/store.ts";
@@ -117,7 +119,7 @@ interface Planned<R> {
   model: string;
 }
 
-/** Processes one thread: categorize, then summarize. "failed" when the service couldn't be used. */
+/** Processes one thread: categorize, summarize, then whether it waits for an answer. "failed" when the service couldn't be used. */
 export async function processThread(ctx: Ctx, threadId: string, open: OpenModels): Promise<Outcome> {
   const models = await open();
   if (!models) {
@@ -156,7 +158,7 @@ export async function processThread(ctx: Ctx, threadId: string, open: OpenModels
     await ctx.lock.run(() => releaseGate(ctx, threadId));
   }
   const summarize = await ctx.lock.run(() => planSummarize(ctx, threadId));
-  if (!summarize) return "done";
+  if (!summarize) return judgeAnswer(ctx, threadId, models);
   // A receipt's or an invoice's details are the summarize job too: its model, its usage, its status.
   let answer: AiAnswer | AiObjectAnswer;
   try {
@@ -172,7 +174,38 @@ export async function processThread(ctx: Ctx, threadId: string, open: OpenModels
     : summarize.kind === "event" ? applyEvent(ctx, threadId, summarize, value)
     : summarize.kind === "conversation" ? applyConversation(ctx, threadId, summarize, value)
     : applyDetails(ctx, threadId, summarize, value));
+  return judgeAnswer(ctx, threadId, models);
+}
+
+/** Whether the writer of the thread's newest mail waits for an answer, when it has gone unanswered long enough to ask (answers/). */
+async function judgeAnswer(ctx: Ctx, threadId: string, models: AiModels): Promise<Outcome> {
+  const planned = await ctx.lock.run(() => planAnswer(ctx, threadId));
+  if (!planned) return "done";
+  let answer: AiAnswer;
+  try {
+    answer = await models.choose(planned.request);
+  } catch (error) {
+    await recordUsage(ctx, "categorize", planned.request.model, { failed: true });
+    return failed(ctx, threadId, error, "categorize");
+  }
+  await recordUsage(ctx, "categorize", planned.request.model, { usage: answer.usage, generation: answer.generation ?? null });
+  await ctx.lock.run(async () => {
+    await recordAnswer(ctx, true);
+    await answerJudged(ctx, planned.about, acceptWaits(answer.value));
+  });
   return "done";
+}
+
+async function planAnswer(ctx: Ctx, threadId: string): Promise<{ request: ChoiceRequest; about: AskedAbout } | null> {
+  const about = await answerToAsk(ctx, threadId);
+  const model = about && effectiveModels(ctx, await loadState(ctx))?.categorize;
+  if (!about || !model) return null;
+  const question = {
+    subject: await subjectToSend(ctx, about.thread, await sendableMessages(ctx, about.thread)),
+    outgoing: about.message.outgoing,
+    words: about.words,
+  };
+  return { request: answerRequest(model, question, boundaryId(ctx.host.random.bytes(9))), about };
 }
 
 async function failed(ctx: Ctx, threadId: string, error: unknown, job: AiJob): Promise<Outcome> {

@@ -42,7 +42,7 @@ import {
   type ThreadState,
 } from "./state.ts";
 
-const ALL_GROUPS: readonly Group[] = ["category", "screened", "done", "stack", "comeBack", "unread", "trashed", "task"];
+const ALL_GROUPS: readonly Group[] = ["category", "screened", "done", "stack", "comeBack", "unread", "trashed", "task", "answer"];
 
 /**
  * Whether an action by this actor is applied or only proposed. A person's own action is always applied, and so is
@@ -118,11 +118,11 @@ function isNoop(change: Change, groups: readonly Group[]): boolean {
 /**
  * Who decided the category, and why. A `categorize` records who decided (also when only proposed); the AI gives no
  * reason and clears the one there was, and so does a person's own categorize without one, since the old reason was
- * someone else's. Any other action keeps who decided the category, and sets the reason when one is given. Reading
- * and marking unread decide nothing.
+ * someone else's. Any other action keeps who decided the category, and sets the reason when one is given. Reading,
+ * marking unread and "No reply needed" decide nothing about where the thread is.
  */
 function withDecision(state: ThreadState, actor: Actor, action: ActionInput, reason: string | undefined): ThreadState {
-  if (action.kind === "read" || action.kind === "unread") return state;
+  if (action.kind === "read" || action.kind === "unread" || action.kind === "no_answer") return state;
   if (action.kind !== "categorize") return reason ? { ...state, reason } : state;
   const nextReason = actor.kind === "ai" ? null : reason ?? (actor.kind === "person" ? null : state.reason);
   return { ...state, ...(decidedBy(actor) ?? {}), reason: nextReason };

@@ -4,6 +4,7 @@
  */
 import type { AiJob } from "./ai.ts";
 import type { InboxAlerts } from "./alerts.ts";
+import type { AnswerOwedBy } from "./answers.ts";
 import type { Avatar } from "./avatars.ts";
 import type { FirstSyncProgress } from "./first-sync.ts";
 import type { InboxStatusReason } from "./inbox-health.ts";
@@ -381,6 +382,13 @@ export interface Thread {
    */
   task?: Task;
   /**
+   * Who owes an answer on it (docs/contract-answers.md; since 0.4.0): `you`, when a person wrote last, asked something and
+   * has waited a working day; `them`, when the inbox wrote last, asked something and nobody answered for three. The wait
+   * began at `lastMessageAt`. Absent until then, while nothing was asked, after "No reply needed" (`no_answer`) and once 30
+   * days have passed. It says nothing of where the thread is: the lists leave out more ("Lists").
+   */
+  answerOwedBy?: AnswerOwedBy;
+  /**
    * The picture to show for `sender` instead of initials: their organisation's own icon, when the mailbox provider
    * proved the domain of their From, they are let in, the thread isn't screened and the mail is an organisation's
    * (docs/contract-avatars.md). Absent otherwise, always for a screened thread or a blocked sender. When it appears,
@@ -482,7 +490,12 @@ export type ActionInput =
    */
   | { kind: "task"; task?: TaskInput }
   /** "Not a task": the thread is no task, whatever the AI reads. */
-  | { kind: "not_task" };
+  | { kind: "not_task" }
+  /**
+   * "No reply needed": no answer is owed on the thread's newest mail, by either side (docs/contract-answers.md). It holds
+   * until newer mail joins the thread, and moves nothing.
+   */
+  | { kind: "no_answer" };
 
 export type ActionKind = ActionInput["kind"];
 
@@ -684,6 +697,8 @@ export interface ThreadCounts {
   screened: number;
   /** The Tasks list: threads with a task, past appointments included (apps leave those out by the person's date). */
   tasks: number;
+  /** Each list of answers owed (docs/contract-answers.md). */
+  answers: Record<AnswerOwedBy, number>;
 }
 
 export interface InboxCounts extends ThreadCounts {
@@ -742,6 +757,11 @@ export interface ServerInfo {
    * out is older, and an app then shows no setting for them.
    */
   alerts?: boolean;
+  /**
+   * True: this server works out who owes an answer (`Thread.answerOwedBy`, the `answers` list, the `no_answer` action;
+   * docs/contract-answers.md). Since 0.4.0; a server that leaves it out is older, and an app then shows no such lists.
+   */
+  answers?: boolean;
   /**
    * Whether Outlook can be connected by signing in with Microsoft here. Since 0.4.0; a server that leaves it out can't,
    * and an app then doesn't offer it.

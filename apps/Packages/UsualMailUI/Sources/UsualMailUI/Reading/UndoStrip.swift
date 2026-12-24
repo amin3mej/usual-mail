@@ -78,6 +78,7 @@ enum ActionWords {
         case .categorize(.notification): "Moved to Updates."
         case .task: "Added to Tasks."
         case .notTask: "Not a task."
+        case .noAnswer: "\(OwedWords.settled)."
         case .trash: "Removed."
         case .allowSender: "Let in."
         case .blockSender: "Blocked."

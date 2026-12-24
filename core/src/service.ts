@@ -6,6 +6,7 @@
 import type { AiConnection, AiSettings, AiSettingsPatch, AiStatus } from "./ai.ts";
 import type { AlertSender, AlertSenderInput, AlertsQuery, InboxAlertsPatch, MailAlert, PushRegistered, PushRegistration, PushTest } from "./alerts.ts";
 import type { AiUsage, AiUsageQuery } from "./ai-usage.ts";
+import type { AnswersQuery } from "./answers.ts";
 import type { AiDisclosure } from "./ai-words.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 import type { RecentCodeAnswer } from "./codes.ts";
@@ -307,6 +308,11 @@ export interface MailService {
    * first (docs/contract.md, "Tasks"). Past appointments are in it: an app leaves them out by the person's own date.
    */
   tasks(caller: Caller, query: ListQuery): Promise<Page<Thread>>;
+  /**
+   * The answers the reader owes (`owedBy: "you"`) or is owed (`"them"`), the longest waiting first
+   * (docs/contract-answers.md).
+   */
+  answers(caller: Caller, query: AnswersQuery): Promise<Page<Thread>>;
   /** How many threads each list holds, per inbox the caller may see and in all. */
   counts(caller: Caller): Promise<Counts>;
   /**

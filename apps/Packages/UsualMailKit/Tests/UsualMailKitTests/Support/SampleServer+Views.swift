@@ -29,6 +29,18 @@ extension SampleServer {
         }
     }
 
+    /// One list of answers owed, the longest waiting first (docs/contract-answers.md): not screened, waiting or on "Reply
+    /// later"; what the reader owes is mail of people that isn't done.
+    func answers(owedBy side: String, _ query: [String: String] = [:]) -> [MailThread] {
+        let now = data.now
+        return threads(query) { thread in
+            thread.answerOwedBy?.rawValue == side && !thread.screened && !thread.trashed && thread.stack != .replyLater
+                && !thread.isWaiting(at: now)
+                && (side == "them" || !thread.done && [.conversation, .uncategorized].contains(thread.category))
+        }
+        .sorted { ($0.lastMessageAt, $0.id) < ($1.lastMessageAt, $1.id) }
+    }
+
     func page(_ items: [MailThread], _ query: [String: String]) -> Page<MailThread> {
         paged(items, cursor: query["cursor"], limit: query["limit"].flatMap { Int($0) })
     }

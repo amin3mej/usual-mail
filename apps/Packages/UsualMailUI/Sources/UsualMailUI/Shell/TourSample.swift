@@ -30,6 +30,8 @@ extension SampleData {
         "thr_26": "The sale is over, but here is 15% off anyway.",
         "thr_27": "Asks for fifteen minutes this week to talk about your sales pipeline.",
         "thr_28": "Follows up on an offer to write a guest post for your blog.",
+        "thr_32": "You asked for a visit this week about the left grinder, and what a new one would cost.",
+        "thr_33": "You asked whether the big room is free for two days in March, and what lunch costs.",
     ]
 }
 

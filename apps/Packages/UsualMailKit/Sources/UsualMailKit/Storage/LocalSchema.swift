@@ -35,12 +35,20 @@ enum LocalSchema {
         migrator.registerMigration("v3") { db in try recreate(db) }
         migrator.registerMigration("v4") { db in try recreate(db) }
         migrator.registerMigration("v5") { db in try recreate(db) }
+        // Who owes an answer (docs/contract-answers.md). Threads already stored have none, as their server sent none.
+        migrator.registerMigration("v6") { db in
+            try db.execute(
+                sql: """
+                    ALTER TABLE thread ADD COLUMN answerOwedBy TEXT;
+                    CREATE INDEX thread_answer ON thread (answerOwedBy, lastMessageAt) WHERE answerOwedBy IS NOT NULL;
+                    """)
+        }
         return migrator
     }
 
     private static let tables = ["inbox", "thread", "message", "action", "rule", "draft", "brief", "state"]
 
-    /// Drops every table and creates the current ones, empty.
+    /// Drops every table and creates v5's, empty; later migrations add to them.
     private static func recreate(_ db: Database) throws {
         for table in tables {
             try db.execute(sql: "DROP TABLE IF EXISTS \(table)")
@@ -121,6 +129,20 @@ struct LocalReader {
         try threads(
             where: "comeBackAt > ? AND done = 0 AND screened = 0", arguments: [now.timeIntervalSince1970],
             inboxId: inboxId, order: "comeBackAt ASC, id ASC")
+    }
+
+    /// The threads on which `side` owes an answer, the longest waiting first (docs/contract-answers.md): let in, not
+    /// waiting to come back, and not on "Reply later", which To reply shows as a list of its own. What the person owes
+    /// leaves with done and is mail of people; what they are owed stays, as mail the inbox wrote is done from the start.
+    func answers(owedBy side: AnswerOwedBy, at now: Date) throws -> [MailThread] {
+        var condition = """
+            answerOwedBy = ? AND screened = 0 AND (stack IS NULL OR stack != 'reply_later')
+            AND (comeBackAt IS NULL OR comeBackAt <= ?)
+            """
+        if side != .them { condition += " AND done = 0 AND category IN ('conversation', 'unknown')" }
+        return try threads(
+            where: condition, arguments: [side.rawValue, now.timeIntervalSince1970], inboxId: nil,
+            order: "lastMessageAt ASC, id ASC")
     }
 
     /// Screened threads that aren't done.

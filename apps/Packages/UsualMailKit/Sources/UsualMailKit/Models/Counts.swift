@@ -18,10 +18,12 @@ public struct ThreadCounts: Codable, Hashable, Sendable {
     /// The Tasks list: threads with a task, past appointments included (the apps leave those out by the person's date).
     /// Nil from a server older than Tasks, which counts none.
     public var tasks: Int?
+    /// Each list of answers owed (docs/contract-answers.md). Nil from a server before 0.4.0, which has neither.
+    public var answers: [AnswerOwedBy: Int]?
 
     public init(
         home: Int = 0, unread: Int = 0, categories: [Category: Int] = [:], stacks: [Stack: Int] = [:], waiting: Int = 0,
-        screened: Int = 0, tasks: Int? = nil
+        screened: Int = 0, tasks: Int? = nil, answers: [AnswerOwedBy: Int]? = nil
     ) {
         self.home = home
         self.unread = unread
@@ -30,6 +32,7 @@ public struct ThreadCounts: Codable, Hashable, Sendable {
         self.waiting = waiting
         self.screened = screened
         self.tasks = tasks
+        self.answers = answers
     }
 
     /// The length of a category's list; 0 when the server doesn't count it.
@@ -42,6 +45,11 @@ public struct ThreadCounts: Codable, Hashable, Sendable {
         stacks[stack] ?? 0
     }
 
+    /// The length of the list of the answers this side owes; 0 when the server doesn't count it.
+    public func count(owedBy side: AnswerOwedBy) -> Int {
+        answers?[side] ?? 0
+    }
+
     /// These counts less `other`'s, list by list: what `all` holds once an inbox is gone.
     func subtracting(_ other: ThreadCounts) -> ThreadCounts {
         ThreadCounts(
@@ -49,7 +57,8 @@ public struct ThreadCounts: Codable, Hashable, Sendable {
             categories: categories.merging(other.categories.mapValues { -$0 }, uniquingKeysWith: +),
             stacks: stacks.merging(other.stacks.mapValues { -$0 }, uniquingKeysWith: +),
             waiting: waiting - other.waiting, screened: screened - other.screened,
-            tasks: tasks.map { $0 - (other.tasks ?? 0) })
+            tasks: tasks.map { $0 - (other.tasks ?? 0) },
+            answers: answers.map { $0.merging((other.answers ?? [:]).mapValues { -$0 }, uniquingKeysWith: +) })
     }
 }
 

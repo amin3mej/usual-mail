@@ -3,19 +3,21 @@
 // stale.
 
 import type { ActionInput, ActionKind, Actor, Category, CategorySource, Need, ScreeningPass, Stack } from "@usualmail/core";
-import type { AiTask, SenderStatus, TaskChoice, ThreadRow } from "../db/index.ts";
+import { servedAnswer } from "../answers/served.ts";
+import type { AiTask, AnswerFacts, SenderStatus, TaskChoice, ThreadRow } from "../db/index.ts";
 import { aiTaskFits, choiceOf, servedTask } from "./tasks.ts";
 
 /**
  * The parts of a thread (and its sender) that actions change. "category" carries the summary with it, since a
  * thread put in `otp` loses its summary and undoing that puts it back.
  */
-export type Group = "category" | "screened" | "done" | "stack" | "comeBack" | "unread" | "trashed" | "sender" | "task";
+export type Group = "category" | "screened" | "done" | "stack" | "comeBack" | "unread" | "trashed" | "sender" | "task" | "answer";
 
 /**
  * Done takes a thread off its stack and clears its come-back time; stacking, coming back and adding to Tasks clear done;
  * putting a thread in `otp` stops screening it. So those actions touch, and their undo restores, every part they may
- * change. "task" is the person's, agent's or rule's choice (`taskChoice`), never the AI's reading.
+ * change. "task" is the person's, agent's or rule's choice (`taskChoice`), never the AI's reading; "answer" is the
+ * message "No reply needed" was said of.
  */
 const GROUPS: Record<ActionKind, readonly Group[]> = {
   categorize: ["category", "screened"],
@@ -32,6 +34,7 @@ const GROUPS: Record<ActionKind, readonly Group[]> = {
   trash: ["trashed"],
   task: ["task", "done"],
   not_task: ["task"],
+  no_answer: ["answer"],
 };
 
 export function groupsOf(kind: ActionKind): readonly Group[] {
@@ -91,6 +94,10 @@ export interface ThreadState {
    * choice (`stateColumns`). Absent in a state a record kept from before Tasks.
    */
   taskAi?: AiTask | null;
+  /** The message "No reply needed" was said of (`threads.no_answer_for`). Absent in a state a record kept from before it existed. */
+  noAnswerFor?: string | null;
+  /** What is known of the newest message as mail that wants an answer (`threads.answer`): carried as `taskAi` is. */
+  answer?: AnswerFacts | null;
 }
 
 /**
@@ -176,6 +183,8 @@ export function stateOf(row: ThreadRow, messages: Array<{ id: string; unread: bo
     keptOut: row.keptOut,
     taskChoice: row.taskChoice,
     taskAi: row.taskAi,
+    noAnswerFor: row.noAnswerFor,
+    answer: row.answer,
   };
 }
 
@@ -201,6 +210,8 @@ export function sameIn(groups: readonly Group[], a: ThreadState, b: ThreadState)
         return true;
       case "task":
         return JSON.stringify(a.taskChoice ?? null) === JSON.stringify(b.taskChoice ?? null);
+      case "answer":
+        return (a.noAnswerFor ?? null) === (b.noAnswerFor ?? null);
     }
   });
 }
@@ -271,6 +282,9 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
       case "task":
         next.taskChoice = from.taskChoice ?? null;
         break;
+      case "answer":
+        next.noAnswerFor = from.noAnswerFor ?? null;
+        break;
     }
   }
   return next;
@@ -340,6 +354,10 @@ export function applyAction(
     case "not_task":
       next.taskChoice = choiceOf(action, actor);
       break;
+    case "no_answer":
+      // Nobody may owe one on it: there is nothing to say.
+      if (state.answer) next.noAnswerFor = state.answer.messageId;
+      break;
   }
   return next;
 }
@@ -376,6 +394,7 @@ export const NO_COME_BACK = { comeBackAt: null, comeBackIfNoReply: false, comeBa
 export function stateColumns(state: ThreadState): Partial<ThreadRow> {
   return {
     ...taskColumns(state),
+    ...answerColumns(state),
     category: state.category,
     categorizedBy: state.categorizedBy,
     // Only a source with an actor keeps one.
@@ -409,6 +428,13 @@ function taskColumns(state: ThreadState): Partial<ThreadRow> {
   const taskAi = aiTaskFits(state.category, state.taskAi) ? state.taskAi : null;
   const taskChoice = state.taskChoice ?? null;
   return { taskAi, taskChoice, task: servedTask(taskAi, taskChoice) };
+}
+
+/** "No reply needed" and who owes an answer as served. None for a state from before they existed, which leaves the row's own. */
+function answerColumns(state: ThreadState): Partial<ThreadRow> {
+  if (state.answer === undefined && state.noAnswerFor === undefined) return {};
+  const noAnswerFor = state.noAnswerFor ?? null;
+  return { noAnswerFor, answerOwedBy: servedAnswer(state.answer ?? null, noAnswerFor) };
 }
 
 /** How a category reads in words a person sees: "a newsletter". */

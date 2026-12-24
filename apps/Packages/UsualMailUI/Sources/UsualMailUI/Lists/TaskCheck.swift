@@ -51,8 +51,8 @@ struct TaskCheck: View {
     static var room: some View { SeenTick.room }
 }
 
-/// The ring, its tick showing under the pointer.
-private struct TaskCheckLabel: View {
+/// The ring, its tick showing under the pointer. An answer's check too (`OwedActions`).
+struct TaskCheckLabel: View {
     @Environment(\.isControlHovered) private var hovered
 
     var body: some View {

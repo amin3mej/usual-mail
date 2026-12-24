@@ -60,6 +60,7 @@ public final class LocalStore: Sendable {
                 waiting: try reader.waiting(at: now, inboxId: nil), screening: try reader.screening(inboxId: nil))
             for category in Category.known { lists.categories[category] = try reader.category(category, inboxId: nil) }
             for stack in Stack.known { lists.stacks[stack] = try reader.stack(stack, inboxId: nil) }
+            for side in AnswerOwedBy.known { lists.answers[side] = try reader.answers(owedBy: side, at: now) }
             lists.handled = try reader.handled(
                 states: states, inboxId: nil, limit: handledLimit, includeSilent: includeSilent)
             lists.includesSilent = includeSilent

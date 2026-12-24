@@ -628,6 +628,7 @@ export class FakeService implements MailService {
   waiting = notUsed("waiting");
   screening = notUsed("screening");
   tasks = notUsed("tasks");
+  answers = notUsed("answers");
   corrections = notUsed("corrections");
   renameNotificationLabel = notUsed("renameNotificationLabel");
   counts = notUsed("counts");

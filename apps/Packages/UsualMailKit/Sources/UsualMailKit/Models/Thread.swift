@@ -74,6 +74,11 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
     /// What needs doing, or when to be somewhere (`MailTask`; docs/contract.md, "Tasks"). Nil while the thread has none,
     /// after "Not a task", always while it is screened, and from a server older than Tasks. Encoded only when present.
     public var task: MailTask?
+    /// Who owes an answer to its newest mail (docs/contract-answers.md): `.you` when a person asked something and has
+    /// waited a working day, `.them` when the inbox wrote last and has heard nothing for three. The wait began at
+    /// `lastMessageAt`. Nil until then, after "No reply needed", once 30 days have passed, always while it is screened, and
+    /// from a server before 0.4.0. Encoded only when present.
+    public var answerOwedBy: AnswerOwedBy?
 
     public init(
         id: String, inboxId: String, subject: String, snippet: String = "", participants: [Address] = [],
@@ -83,7 +88,7 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
         done: Bool = false, stack: Stack? = nil, comeBackAt: Date? = nil, comeBackIfNoReply: Bool? = nil,
         trashed: Bool = false, version: Int = 1, need: Need? = nil, reason: String? = nil, summary: String? = nil,
         payment: Payment? = nil, event: NotificationEvent? = nil, avatar: SenderPicture? = nil,
-        skippedScreening: ScreeningPass? = nil, task: MailTask? = nil
+        skippedScreening: ScreeningPass? = nil, task: MailTask? = nil, answerOwedBy: AnswerOwedBy? = nil
     ) {
         self.id = id
         self.inboxId = inboxId
@@ -113,6 +118,7 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
         self.avatar = avatar
         self.skippedScreening = skippedScreening
         self.task = task
+        self.answerOwedBy = answerOwedBy
     }
 
     /// True while the thread waits to come back at `now`.

@@ -74,6 +74,8 @@ export const ROUTES = {
   screening: { method: "GET", path: "/v1/screening", auth: "any", calls: "screening" },
   /** Threads with a task, not screened, done or waiting (docs/contract.md, "Tasks"). */
   tasks: { method: "GET", path: "/v1/tasks", auth: "any", calls: "tasks" },
+  /** One list of answers owed: `owedBy` is `you` or `them` (docs/contract-answers.md). */
+  answers: { method: "GET", path: "/v1/answers", auth: "any", calls: "answers" },
   /** Person only: the corrections log, `since`, `until`, `inboxId`, `cursor`, `limit` in the query. */
   corrections: { method: "GET", path: "/v1/corrections", auth: "person", calls: "corrections" },
   /** Person only: every Gmail inbox's notifications label renamed back (`{ "use": "notifications" }`) or forward. */

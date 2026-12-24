@@ -16,6 +16,9 @@ public struct MailLists: Hashable, Sendable {
     public var stacks: [Stack: [MailThread]]
     /// Threads whose come-back time is ahead, not done and let in, soonest first.
     public var waiting: [MailThread]
+    /// The threads on which each side owes an answer, the longest waiting first (docs/contract-answers.md). What the
+    /// others owe holds done threads too, which are in no other list.
+    public var answers: [AnswerOwedBy: [MailThread]]
     /// Screened threads that aren't done.
     public var screening: [MailThread]
     /// What rules, agents and the server's AI did or propose (proposed and applied), newest first. Silent records,
@@ -38,7 +41,8 @@ public struct MailLists: Hashable, Sendable {
 
     public init(
         inboxes: [Inbox] = [], home: [MailThread] = [], categories: [Category: [MailThread]] = [:],
-        stacks: [Stack: [MailThread]] = [:], waiting: [MailThread] = [], screening: [MailThread] = [],
+        stacks: [Stack: [MailThread]] = [:], waiting: [MailThread] = [],
+        answers: [AnswerOwedBy: [MailThread]] = [:], screening: [MailThread] = [],
         handled: [HandledItem] = [], includesSilent: Bool = false, silentCount: Int = 0, attention: [HandledItem] = [],
         drafts: [Draft] = [], rules: [String: [Rule]] = [:], brief: Brief? = nil
     ) {
@@ -47,6 +51,7 @@ public struct MailLists: Hashable, Sendable {
         self.categories = categories
         self.stacks = stacks
         self.waiting = waiting
+        self.answers = answers
         self.screening = screening
         self.handled = handled
         self.includesSilent = includesSilent
@@ -63,7 +68,8 @@ public struct MailLists: Hashable, Sendable {
     public var everyThread: [MailThread] {
         var seen = Set<String>()
         var all: [MailThread] = []
-        let lists = [home, waiting, screening] + Array(categories.values) + Array(stacks.values)
+        let lists =
+            [home, waiting, screening] + Array(categories.values) + Array(stacks.values) + Array(answers.values)
         for thread in lists.joined() where seen.insert(thread.id).inserted {
             all.append(thread)
         }
@@ -107,6 +113,11 @@ public struct MailLists: Hashable, Sendable {
             .sorted { $0.lastMessageAt != $1.lastMessageAt ? $0.lastMessageAt > $1.lastMessageAt : $0.id > $1.id }
     }
 
+    /// The answers `side` owes, in one inbox or all, the longest waiting first (`GET /v1/answers`).
+    public func answers(owedBy side: AnswerOwedBy, inbox inboxId: String?) -> [MailThread] {
+        (answers[side] ?? []).filter { inboxId == nil || $0.inboxId == inboxId }
+    }
+
     /// The screening list in one inbox or all.
     public func screening(inbox inboxId: String?) -> [MailThread] {
         screening.filter { inboxId == nil || $0.inboxId == inboxId }
@@ -137,10 +148,12 @@ public struct MailLists: Hashable, Sendable {
     }
 
     /// A thread any list holds, for showing a brief's highlight or a draft's thread. Every thread that isn't done is
-    /// in a category's list or the screening list; a done or trashed one only through Handled.
+    /// in a category's list or the screening list; a done one only while its answer is owed or through Handled, a trashed
+    /// one only through Handled.
     public func thread(id: String) -> MailThread? {
         categories.values.joined().first { $0.id == id } ?? screening.first { $0.id == id }
-            ?? stacks.values.joined().first { $0.id == id } ?? handled.first { $0.thread.id == id }?.thread
+            ?? stacks.values.joined().first { $0.id == id } ?? answers.values.joined().first { $0.id == id }
+            ?? handled.first { $0.thread.id == id }?.thread
             ?? attention.first { $0.thread.id == id }?.thread
     }
 }
@@ -166,8 +179,11 @@ public struct ServerSnapshot: Sendable {
     /// Every thread that isn't done: each category's list and the screening list.
     public var openThreads: [MailThread]
     public var openThreadsComplete: Bool
-    /// Home, the stacks and waiting: threads the category lists mostly hold already, fetched as the server lists them.
+    /// Home, the stacks, waiting, Tasks and the answers owed: threads the category lists mostly hold already, fetched as
+    /// the server lists them.
     public var listedThreads: [MailThread]
+    /// Whether what the others owe was read to its end (`listedThreads` holds it): the one list with done threads.
+    public var answersComplete: Bool
     /// The newest Handled rows (proposed and applied), silent ones included: the copy filters them itself.
     public var handled: [HandledItem]
     /// Every proposal waiting for an answer.
@@ -193,8 +209,9 @@ public struct ServerSnapshot: Sendable {
 
     public init(
         inboxes: [Inbox], openThreads: [MailThread] = [], openThreadsComplete: Bool = false,
-        listedThreads: [MailThread] = [], handled: [HandledItem] = [], proposals: [HandledItem] = [],
-        proposalsComplete: Bool = false, attention: [HandledItem] = [], drafts: [Draft] = [],
+        listedThreads: [MailThread] = [], answersComplete: Bool = false, handled: [HandledItem] = [],
+        proposals: [HandledItem] = [], proposalsComplete: Bool = false, attention: [HandledItem] = [],
+        drafts: [Draft] = [],
         draftsComplete: Bool = false, rules: [String: [Rule]] = [:], brief: Brief? = nil, briefFetched: Bool = false,
         counts: Counts? = nil, aiStatus: AiStatus? = nil, aiSettings: AiSettings? = nil,
         firstSyncWindow: FirstSyncWindow? = nil
@@ -203,6 +220,7 @@ public struct ServerSnapshot: Sendable {
         self.openThreads = openThreads
         self.openThreadsComplete = openThreadsComplete
         self.listedThreads = listedThreads
+        self.answersComplete = answersComplete
         self.handled = handled
         self.proposals = proposals
         self.proposalsComplete = proposalsComplete

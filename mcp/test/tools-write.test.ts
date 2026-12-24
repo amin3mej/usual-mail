@@ -49,14 +49,16 @@ describe("sort_threads", () => {
 });
 
 describe("act_on_threads", () => {
-  it("builds task with its details, and not_task", async () => {
+  it("builds task with its details, not_task and no_answer", async () => {
     await call(client, "act_on_threads", { threadIds: ["thr_1"], action: "task", reason: "r" });
     await call(client, "act_on_threads", { threadIds: ["thr_1"], action: "task", taskKind: "todo", taskAction: "Sign it", dueDate: "2026-12-09", dueTime: "14:30", reason: "r" });
     await call(client, "act_on_threads", { threadIds: ["thr_1"], action: "not_task", reason: "r" });
+    await call(client, "act_on_threads", { threadIds: ["thr_16"], action: "no_answer", reason: "r" });
     assert.deepEqual(service.callsTo("act").map((entry) => (entry.args[0] as { action: unknown }).action), [
       { kind: "task" },
       { kind: "task", task: { kind: "todo", action: "Sign it", due: { date: "2026-12-09", time: "14:30", endTime: null } } },
       { kind: "not_task" },
+      { kind: "no_answer" },
     ]);
     const refused = await call(client, "act_on_threads", { threadIds: ["thr_1"], action: "task", dueTime: "14:30", reason: "r" });
     assert.equal(refused.isError, true, "a time needs its date");

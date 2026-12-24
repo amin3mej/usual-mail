@@ -14,6 +14,8 @@ public struct ComposeTarget: Codable, Hashable, Sendable, Identifiable {
     public var threadId: String?
     /// That mail. Nil: the one an answer to the conversation answers (`ThreadDetail.answered`).
     public var messageId: String?
+    /// True: the conversation's newest mail, whoever wrote it, instead (a nudge).
+    public var newest: Bool?
     /// The draft to go on with.
     public var draftId: String?
     /// Tells new mails apart.
@@ -22,13 +24,14 @@ public struct ComposeTarget: Codable, Hashable, Sendable, Identifiable {
     public var id: Self { self }
 
     private init(
-        kind: Kind, inboxId: String? = nil, threadId: String? = nil, messageId: String? = nil, draftId: String? = nil,
-        key: UUID? = nil
+        kind: Kind, inboxId: String? = nil, threadId: String? = nil, messageId: String? = nil, newest: Bool? = nil,
+        draftId: String? = nil, key: UUID? = nil
     ) {
         self.kind = kind
         self.inboxId = inboxId
         self.threadId = threadId
         self.messageId = messageId
+        self.newest = newest
         self.draftId = draftId
         self.key = key
     }
@@ -39,6 +42,12 @@ public struct ComposeTarget: Codable, Hashable, Sendable, Identifiable {
 
     public static func reply(threadId: String, messageId: String? = nil, all: Bool = false) -> ComposeTarget {
         ComposeTarget(kind: all ? .replyAll : .reply, threadId: threadId, messageId: messageId)
+    }
+
+    /// Asking again after an answer that hasn't come: an answer under the conversation's newest mail, the inbox's own, to
+    /// everyone that went to.
+    public static func nudge(threadId: String) -> ComposeTarget {
+        ComposeTarget(kind: .replyAll, threadId: threadId, newest: true)
     }
 
     public static func forward(threadId: String, messageId: String? = nil) -> ComposeTarget {

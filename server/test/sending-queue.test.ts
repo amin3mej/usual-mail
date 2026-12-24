@@ -139,6 +139,7 @@ describe("sending later", () => {
     const draft = await write();
     await t.server.sendDraft(t.person, draft.id, { at: at(HOUR) });
     await t.server.updateInbox(t.person, inbox.id, { paused: true });
+    await t.server.whenIdle(); // The timer is armed.
     await t.tick(HOUR);
     const [failed] = await listed();
     assert.equal(failed!.state, "failed");

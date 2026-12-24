@@ -56,6 +56,12 @@ extension ThreadDetail {
     public var answered: Message? {
         messages.last { !$0.outgoing } ?? messages.last
     }
+
+    /// Whether its messages reach the conversation's newest mail. A device learns of new mail with the thread, and gets
+    /// the message itself only when the thread is opened.
+    var holdsNewest: Bool {
+        messages.last.map { $0.date >= thread.lastMessageAt } ?? false
+    }
 }
 
 extension Message {

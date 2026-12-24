@@ -7,6 +7,8 @@ import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { inboxes, messages, threads, type InboxRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { mailArrived } from "../alerts/decide.ts";
+import { ownAddresses } from "../answers/owed.ts";
+import { answerMailChanged } from "../answers/settle.ts";
 import { sentByServer } from "../sending/queue.ts";
 import { blockedMailArrived } from "../service/senders.ts";
 import { blockedSenders, emitThread, getThread, markKnown, skippedWhileUnknown } from "../service/store.ts";
@@ -222,7 +224,14 @@ export async function ingest(
     listingDone = true;
   }
 
-  for (const id of refresh) await refreshThread(ctx, id);
+  const own = ownAddresses(ctx);
+  let answersToCome = false;
+  for (const id of refresh) {
+    await refreshThread(ctx, id);
+    // Whoever wrote last may wait for an answer: from now on, whatever was known of the mail before it.
+    if (await answerMailChanged(ctx, id, own)) answersToCome = true;
+  }
+  if (answersToCome) ctx.hooks.timersChanged();
   const ruleHits: string[] = [];
   for (const id of created) {
     const sorted = await classify(ctx, inbox, id, history, aiNow, imported);

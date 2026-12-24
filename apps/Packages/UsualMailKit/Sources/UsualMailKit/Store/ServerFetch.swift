@@ -3,8 +3,8 @@ import Foundation
 /// Fetches what a refresh needs from the server into a `ServerSnapshot`.
 ///
 /// Every thread that isn't done is in its category's list or, screened, in the screening list, so those eight lists
-/// read to their end say what is gone. Home, the stacks and waiting are read too, as the server lists them; the app
-/// works its lists out from the on-device copy. Each paged list is read up to `maxPages`; a list cut short is marked
+/// read to their end say what is gone. Home, the stacks and waiting are read too, as the server lists them, and the
+/// answers owed, since those the others owe are mostly done threads; the app works its lists out from the on-device copy. Each paged list is read up to `maxPages`; a list cut short is marked
 /// incomplete, so the copy keeps what it can't confirm is gone. Handled is its newest page only, silent records
 /// included, and so are the records that need a look (`attentionOnly`), which come from every state. The counts and
 /// the AI's status come with every refresh; the AI's settings and the first sync's window too, unless the server
@@ -47,9 +47,11 @@ struct ServerFetch: Sendable {
         let (openList, openComplete) = try await open
         let (proposalList, proposalsComplete) = try await proposals
         let (draftList, draftsComplete) = try await drafts
+        let (listedList, answersComplete) = try await listed
         return ServerSnapshot(
             inboxes: inboxList, openThreads: openList, openThreadsComplete: openComplete,
-            listedThreads: try await listed, handled: try await handled.items, proposals: proposalList,
+            listedThreads: listedList, answersComplete: answersComplete, handled: try await handled.items,
+            proposals: proposalList,
             proposalsComplete: proposalsComplete, attention: try await attention.items, drafts: draftList,
             draftsComplete: draftsComplete, rules: rules, brief: try await brief, briefFetched: true,
             counts: try await counts, aiStatus: try await aiStatus, aiSettings: await aiSettings,
@@ -74,9 +76,9 @@ struct ServerFetch: Sendable {
         return (threads + screened, complete && done)
     }
 
-    /// Home, each stack, waiting and, from a server with Tasks, the Tasks list (an older one refuses it, which leaves it
-    /// out).
-    private func listedThreads() async throws -> [MailThread] {
+    /// Home, each stack, waiting and, from a server that has them, the Tasks list and the answers owed (an older one
+    /// refuses them, which leaves them out). With it, whether what the others owe was read to its end.
+    private func listedThreads() async throws -> ([MailThread], Bool) {
         var threads = try await all { cursor in try await client.home(ListQuery(cursor: cursor, limit: pageSize)) }.0
         for stack in Stack.known {
             threads += try await all { cursor in
@@ -86,7 +88,17 @@ struct ServerFetch: Sendable {
         threads += try await all { cursor in try await client.waiting(ListQuery(cursor: cursor, limit: pageSize)) }.0
         threads +=
             (try? await all { cursor in try await client.tasks(ListQuery(cursor: cursor, limit: pageSize)) })?.0 ?? []
-        return threads
+        var answersComplete = false
+        for side in AnswerOwedBy.known {
+            guard
+                let (answers, complete) = try? await all({ cursor in
+                    try await client.answers(owedBy: side, ListQuery(cursor: cursor, limit: pageSize))
+                })
+            else { continue }
+            threads += answers
+            if side == .them { answersComplete = complete }
+        }
+        return (threads, answersComplete)
     }
 
     private func all<Item>(_ fetch: @Sendable (String?) async throws -> Page<Item>) async throws -> ([Item], Bool) {

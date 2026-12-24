@@ -47,15 +47,20 @@ export function processable(): SQL {
   return and(eq(threads.done, false), eq(threads.trashed, false), eq(threads.removed, false), hasIncoming())!;
 }
 
+/** The AI is asked whether its newest mail waits for an answer (`answers/settle.ts`), which may be the mailbox's own mail. */
+export function wantsJudgement(): SQL {
+  return and(eq(threads.answerAsk, true), eq(threads.trashed, false), eq(threads.removed, false))!;
+}
+
 /** Work the AI would do now, in every inbox: once a key is set, every inbox's mail is processed. */
 export function work(): SQL {
-  return and(processable(), or(wantsCategory(), wantsSummary()))!;
+  return or(and(processable(), or(wantsCategory(), wantsSummary())), wantsJudgement())!;
 }
 
 /**
- * `pending`: threads that need a category or a summary and that the AI would process if it worked now: every synced
- * thread that isn't done (the owner's decision of 2026-11-18: history is all synced mail). Counted whatever the AI's
- * state.
+ * `pending`: threads that need a category, a summary or a word on whether they wait for an answer, and that the AI would
+ * process if it worked now: every synced thread that isn't done (the owner's decision of 2026-11-18: history is all
+ * synced mail). Counted whatever the AI's state.
  */
 export async function pendingWork(ctx: Ctx): Promise<{ pending: number }> {
   const row = await loadState(ctx);

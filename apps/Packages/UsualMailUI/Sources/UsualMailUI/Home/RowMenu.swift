@@ -5,7 +5,7 @@ import UsualMailKit
 /// there"), on the rows of Home, Receipts, Notifications, To reply, Pinned, Snoozed and the Inbox page, and on Feed's
 /// post headers, in groups: open; read or unread; archive; reply later, pin and snooze, in the mail page's words
 /// (`BarAction`), with the way back for a mail already there; move to another category, and what its sender alerts for;
-/// then block the sender and move to the trash. Each choice is the person's own action, so the undo strip says what happened. On a notification
+/// "No reply needed" on a mail whose answer is owed; then block the sender and move to the trash. Each choice is the person's own action, so the undo strip says what happened. On a notification
 /// group's row the choices act on every thread in the group, and read or unread follows the group (`unread`).
 enum RowMenu {
     enum Item: Hashable {
@@ -61,11 +61,13 @@ enum RowMenu {
             for: thread, index: index, today: CalendarDay(now, in: calendar.timeZone), tasks: tasks)
         let task: [Item] =
             choice.map { [$0 == .add ? .act("Add to Tasks", .task()) : .act("Not a task", .notTask)] } ?? []
+        let owed: [Item] = thread.answerOwedBy == nil ? [] : [.act(OwedWords.settled, .noAnswer)]
         let groups: [[Item]] = [
             [.open],
             [read],
             [.act(archive.title, archive.input ?? .done)],
             later,
+            owed,
             task,
             [.menu("Move to", moveTo)] + (alerts.map { [.alerts($0)] } ?? []),
             last,

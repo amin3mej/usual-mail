@@ -2,6 +2,7 @@
 
 import type {
   ActionState,
+  AnswersQuery,
   Caller,
   Category,
   HandledItem,
@@ -25,9 +26,9 @@ import type { Ctx } from "./context.ts";
 import { draftsOut, keptSent } from "./drafts.ts";
 import { picturesHeldBack, withPictures } from "./pictures.ts";
 import { blockedSenders, shownIn } from "./store.ts";
-import { categoryWhere, homeOrder, homeWhere, screeningWhere, stackWhere, tasksWhere, undecidedWhere, visible, waitingWhere } from "./lists.ts";
+import { answersWhere, categoryWhere, homeOrder, homeWhere, screeningWhere, stackWhere, tasksWhere, undecidedWhere, visible, waitingWhere } from "./lists.ts";
 import { publishedSecond, toMessage, toRecord, toThread, wholeSecond } from "./rows.ts";
-import { check, HandledQuerySchema, ListQuerySchema, TriageQuerySchema } from "./schemas.ts";
+import { AnswersQuerySchema, check, HandledQuerySchema, ListQuerySchema, TriageQuerySchema } from "./schemas.ts";
 
 /**
  * A page of threads, by `order` (default `lastMessageAt`) in the whole seconds it is published in, then by id: newest
@@ -91,6 +92,12 @@ export async function waiting(ctx: Ctx, caller: Caller, input: ListQuery): Promi
 export async function tasks(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
   return threadPage(ctx, scope, tasksWhere(ctx.now()), query);
+}
+
+/** The answers one side owes, the longest waiting first, equal times by id, ascending. */
+export async function answers(ctx: Ctx, caller: Caller, input: AnswersQuery): Promise<Page<Thread>> {
+  const { owedBy, ...query } = check(AnswersQuerySchema, input, "Query");
+  return threadPage(ctx, await listScope(ctx, caller, query.inboxId), answersWhere(owedBy, ctx.now()), query, threads.lastMessageAt, true);
 }
 
 /** Screened threads that aren't done. */

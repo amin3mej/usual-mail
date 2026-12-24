@@ -145,6 +145,16 @@ export const AI_ASK_FIELD_WORDS = {
   question: "the sentence as you wrote it",
 } as const;
 
+/**
+ * The fields of the question whether the writer of a thread's newest mail waits for an answer (docs/contract-answers.md),
+ * asked on the categorize job's model.
+ */
+export const AI_ANSWER_FIELD_WORDS = {
+  subject: `the subject (at most ${thousands(SUBJECT_LIMIT)} characters)`,
+  from: `who wrote that mail, as "${OWN_SENDER}" or "${NAMELESS_SENDER}"`,
+  text: `its text without the mail quoted under it, at most ${thousands(CATEGORIZE_TEXT_LIMIT)} characters`,
+} as const;
+
 const C = AI_SENT_FIELD_WORDS.categorize;
 const S = AI_SENT_FIELD_WORDS.summarize;
 
@@ -162,6 +172,10 @@ export const AI_SENT_WORDS = {
     "For a notification the same is sent, and with the summary the AI is asked what happened, about what, and when, " +
     "and whether it asks you to do something or to be somewhere, and by when. For a conversation the same is sent, and " +
     "with the summary the AI is asked whether someone asks you to do something, and by when.",
+  answer:
+    "once for a thread whose newest mail nobody has answered for a working day (three, when that mail is yours), to ask " +
+    `whether its writer waits for an answer: ${AI_ANSWER_FIELD_WORDS.subject}; ${AI_ANSWER_FIELD_WORDS.from}; and ` +
+    `${AI_ANSWER_FIELD_WORDS.text}, with links cut and any email address replaced as for a summary.`,
   ask:
     `only when you ask search in a sentence, and only then: ${AI_ASK_FIELD_WORDS.question}, with today's date and ` +
     "weekday, to be turned into search filters. Nothing from your mail goes with it: no message, no sender's name or " +
@@ -196,7 +210,7 @@ export interface AiDisclosure {
   cost?: string;
   /** "For each thread the AI processes, the server sends:" */
   lead: string;
-  /** To categorize it, to summarize it, to search by a sentence, and never, in that order. */
+  /** To categorize it, to summarize it, to see who owes an answer, to search by a sentence, and never, in that order. */
   sent: Array<{ label: string; words: string }>;
   /** What it works through: new mail as it arrives, then all the synced mail that isn't done. */
   history: string;
@@ -232,6 +246,7 @@ export function aiDisclosure(input: { connection: AiConnection; jobs?: readonly 
     sent: [
       { label: "To categorize it", words: AI_SENT_WORDS.categorize },
       { label: "To summarize it", words: AI_SENT_WORDS.summarize },
+      { label: "To see who owes an answer", words: AI_SENT_WORDS.answer },
       { label: "To search by a sentence", words: AI_SENT_WORDS.ask },
       { label: "Never", words: AI_SENT_WORDS.never },
     ],

@@ -12,9 +12,10 @@ struct SampleDecodingTests {
         #expect(sample.inboxes.map(\.position) == [0, 1, 2])
         // Three blocked senders' threads (thr_26 to thr_28, done) and their blocks (act_19 to act_21) joined on
         // 2026-11-20, with the blocked senders themselves and the older mail only the mailbox holds. Three read
-        // newsletters (thr_29 to thr_31) joined on 2026-11-29, so the Feed has posts already seen.
-        #expect(sample.threads.count == 31)
-        #expect(sample.messages.count == 40)
+        // newsletters (thr_29 to thr_31) joined on 2026-11-29, so the Feed has posts already seen. Two mails nobody has
+        // answered (thr_32 and thr_33, done: the inbox wrote them) joined on 2026-12-24.
+        #expect(sample.threads.count == 33)
+        #expect(sample.messages.count == 42)
         #expect(sample.drafts.count == 4)
         #expect(sample.actions.count == 21)
         #expect(sample.rules.count == 4)
@@ -313,6 +314,7 @@ struct ActionInputEncodingTests {
         (.task(TaskInput(due: .some(nil))), #"{"kind":"task","task":{"due":null}}"#),
         (.task(TaskInput(kind: .todo)), #"{"kind":"task","task":{"kind":"todo"}}"#),
         (.notTask, #"{"kind":"not_task"}"#),
+        (.noAnswer, #"{"kind":"no_answer"}"#),
     ]
 
     @Test(arguments: cases)

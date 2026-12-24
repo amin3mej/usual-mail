@@ -63,7 +63,11 @@ request, with what to do and when), read by the server's AI in the one summarize
 ended by a person, an agent or a rule (`task`, `not_task`), listed in its own list (`GET /v1/tasks`) beside the category
 lists, with Gmail labels "Usual Mail/Updates" (notifications' label renamed) and "Usual Mail/Tasks"
 ([tasks](#tasks), [the server's AI](contract-ai.md#tasks), [providers](contract-sync.md#providers)); and a corrections log
-of what people changed of the AI's decisions ([the server's AI](contract-ai.md#corrections)). Which parts follow it is in
+of what people changed of the AI's decisions ([the server's AI](contract-ai.md#corrections)). **On 2026-12-23 the owner
+asked for twelve features** ("do all 12 in order"), in 0.4.0; those that changed the contract have pages of their own:
+[writing and sending](contract-sending.md), [alerts](contract-alerts.md) and [answers owed](contract-answers.md)
+(`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`), beside Outlook in
+[sync and providers](contract-sync.md). Which parts follow it is in
 [agents/01-overview.md](agents/01-overview.md); open questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
@@ -77,6 +81,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-sync.md`](contract-sync.md) | Sync (noticing new mail, Gmail's push, the first sync, spam, changes made at the provider, paused inboxes), providers (what is written to the mailbox, labels, what a provider must do), and connecting Gmail by signing in with Google and Outlook by signing in with Microsoft |
 | [`docs/contract-sending.md`](contract-sending.md) | Writing and sending: drafts, taking a send back and sending later, who a mail is from (addresses, names, signature), what goes out (replies, forwards, HTML beside text), files, whom to write to |
 | [`docs/contract-alerts.md`](contract-alerts.md) | Alerts for mail that matters: what raises one and when, each inbox's choice (people, codes, new senders, hours, chosen senders), what an alert says, how it reaches a Mac, and an iPhone through a relay that can't read it |
+| [`docs/contract-answers.md`](contract-answers.md) | Answers owed: which mail waits for an answer from the person or from the people they wrote to, when it is time, whether it asked something, the two lists, "No reply needed" |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -344,6 +349,7 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
 | Waiting (`waiting`) | Threads with a come-back time in the future that aren't done | The come-back time, soonest first, equal times by id, ascending |
 | Screening (`screening`) | Screened threads that aren't done | `lastMessageAt` |
 | Tasks (`tasks`, since 2026-12-05) | Threads with a task (`Thread.task`) that aren't screened, done or waiting to come back, stacked ones included, whatever their category; past appointments too (apps leave them out by the person's date: [tasks](#tasks)) | `lastMessageAt` |
+| Answers owed (`answers`, one for each side, since 0.4.0) | Threads where the person owes an answer, or the people the inbox wrote to do, long enough and to a mail that asked something; not screened, on "Reply later" or waiting to come back ([answers owed](contract-answers.md#the-lists)) | `lastMessageAt`, oldest first, equal times by id, ascending |
 | Handled | Records made by rules, agents and the server's AI, in the states asked for (default `proposed` and `applied`), without silent ones unless `includeSilent` is set. A record that failed or carries a note is never silent, so it is always included. With `attentionOnly`, only records that failed or carry an `error` or a `note`, whoever made them (a person's own refused write-back too), from every state unless `states` is given. Each row carries its thread, trashed or not | The record's `at` |
 | Triage queue | Threads in `unknown` that nobody has decided, that aren't done, and that the server's AI won't process: the AI's state isn't `working`, or the AI's answer for them was dropped (until incoming mail joins them). Age is no reason: the AI's history is all synced mail. Each with its newest message a person sees | `lastMessageAt`, oldest first: the default order reversed, so equal times by id, ascending |
 | Search | Threads the text and filters find ([search](contract-search.md)): full text over the subject, who wrote and who else is in it, every message's text, the summary, the AI's facts and attachment names; done, screened, waiting and blocked senders' threads included | With text, relevance first with recency a strong tie-break ([how results rank](contract-search.md#how-results-rank)); filters alone, `lastMessageAt` |
@@ -359,7 +365,8 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
   all of them. A category named twice counts once. Its count is the sum of the categories' counts.
 - **Counts.** `counts` answers, for every inbox the caller may see and for all of them together: Home, Home's unread
   threads, each category's list, each stack's list, the waiting list, the screening list and, since 2026-12-05, the
-  Tasks list (`tasks`; an older server leaves it out). Each count is the length
+  Tasks list (`tasks`), and since 0.4.0 each list of answers owed (`answers`: `{ you, them }`); an older server leaves
+  these out. Each count is the length
   of that list. The counts carry a `version`. When any count changes, the server sends `counts.changed` with the
   latest counts, at most once a second, each receiver getting the inboxes it may see.
 - **Handled keeps the records of trashed threads,** so a trash can be undone from there. A client that keeps its
@@ -574,6 +581,9 @@ token is answered `needs_person`.
     never checked against the mail; anything else is `invalid`), and clears `done`, since a task is open. `not_task`
     makes it no task whatever the AI reads. Both are recorded, undoable (undo puts back the earlier choice, and `done`
     for `task`), under the trust table for agents, and may be a rule's ([tasks](#tasks)).
+  - `no_answer` (since 0.4.0), "No reply needed", says nobody owes an answer on the thread's newest mail: it leaves its
+    list of answers owed until newer mail comes, and nothing else about it changes. Undoable, and never a rule's
+    ([answers owed](contract-answers.md#no-reply-needed)).
 - **Undo** puts the thread back exactly as the action found it: category, screened, done, stack, come-back time,
   unread and trashed. It sets the record to `undone`; it doesn't add a second record. A record stays undoable until a
   later action changes the same part of the thread, or the provider can no longer reverse it.
@@ -722,7 +732,8 @@ mail is passed to a model, and how its decisions are recorded and corrected are 
 
 ## Inboxes
 
-- An inbox's provider is `gmail` or `imap`. Its credentials are `GmailCredentials` or `ImapCredentials`.
+- An inbox's provider is `gmail`, `imap` or, since 0.4.0, `outlook`. Its credentials are `GmailCredentials`,
+  `ImapCredentials` or `OutlookCredentials`.
 - **Its `connection`** is what the server stored of its credentials that isn't secret, so a form can show it
   again: for IMAP each server's host, port, TLS (`secure`) and user name, for IMAP and SMTP, and whether a copy
   of sent mail is saved; since 0.2.0 the Sent folder named by hand (`sentFolder`) and the one its last sync read
@@ -853,6 +864,7 @@ version rises.**
 | `POST /v1/senders/allow` | `{ inboxId, address }` | `ActResult`: the `allow_sender` record, if one was made, and the threads it changed |
 | `POST /v1/threads/:id/unsubscribe` | none | `Unsubscribe`, `working`: asking the thread's sender to stop, in the background ([unsubscribing](#unsubscribing)) |
 | `GET /v1/tasks` | none (`inboxId`, `cursor`, `limit`) | `Page<Thread>`: the Tasks list ([tasks](#tasks)) |
+| `GET /v1/answers` | none (`owedBy=you` or `owedBy=them`, needed; `inboxId`, `cursor`, `limit`) | `Page<Thread>`: one list of answers owed ([answers owed](contract-answers.md)) |
 | `GET /v1/corrections` | none (`since`, `until` as ISO times; `inboxId`, `cursor`, `limit`) | `CorrectionsAnswer`: the corrections in the period, newest first, and its summary; a person only ([the server's AI](contract-ai.md#corrections)) |
 | `PUT /v1/labels/notifications` | `NotificationLabelInput` (`{ "use": "notifications" \| "updates" }`) | `NotificationLabelResult`: each inbox's outcome (`renamed`, `merged`, `taken`, `nothing`, `not_gmail`, `failed`) and messages moved; renames every Gmail inbox's notifications label back to `Usual Mail/Notifications` (before going back to 0.2.0) or forward to `Usual Mail/Updates`; a person only ([providers](contract-sync.md#providers)) |
 | `GET /v1/codes/recent` | none | `RecentCodeAnswer`: the newest one-time code whose mail arrived in the last five minutes, or `null`, the newest sign-in link's host and kind (never the link), or `null`, and the server's `now`; a person only ([the newest one-time code](contract-ai.md#the-newest-one-time-code), [the newest sign-in link](contract-ai.md#the-newest-sign-in-link-2026-12-01)) |
@@ -950,11 +962,12 @@ version rises.**
   most 2,048 bytes in all, 512 for the address, 64 for the code), fill in their pairing step, and wait for the person
   to connect: a link never pairs, signs out or disconnects by itself. The code in it is the same one-time code,
   with the same expiry; an agent's code is never shown as a link.
-- **`GET /v1/info`** also answers `providers` (since 0.2.0): the kinds of mailbox this server connects, `imap` and
-  `gmail` on Node, `gmail` alone on Cloudflare. An interface offers only those; a server that leaves it out is older
-  and takes both. And `sending` (since 0.4.0): `maxFilesBytes`, the most a mail's files may weigh together. A server
-  that leaves it out sends plain text at once from the inbox's own address only, so an interface then offers no writing
-  ([sending](contract-sending.md)).
+- **`GET /v1/info`** also answers `providers` (since 0.2.0): the kinds of mailbox this server connects, `imap`,
+  `gmail` and `outlook` on Node, `gmail` and `outlook` on Cloudflare. An interface offers only those; a server that
+  leaves it out is older and takes `imap` and `gmail`. And `sending` (since 0.4.0): `maxFilesBytes`, the most a mail's
+  files may weigh together. A server that leaves it out sends plain text at once from the inbox's own address only, so
+  an interface then offers no writing ([sending](contract-sending.md)). And `answers: true` (since 0.4.0): the server
+  works out who owes an answer ([answers owed](contract-answers.md)); without it an interface shows no such lists.
 
 ### The owner's password
 

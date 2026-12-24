@@ -3,6 +3,8 @@
 // test can see exactly what would have left the server, and can be told what to answer, to fail, or to wait.
 
 import type { AiConnection, AiCredentials, AiJob } from "@usualmail/core";
+import { SETTLED, WAITS } from "../answers/ask.ts";
+import { asksSomething } from "../answers/words.ts";
 import { guessFilters } from "./fake-ask.ts";
 import { AiServiceError, NO_USAGE, unfitWords, type AiAnswer, type AiModelAccess, type AiModels, type AiObjectAnswer, type AiUsageReport, type ChoiceRequest, type ModelKind, type ObjectRequest, type TextRequest } from "./models.ts";
 
@@ -28,9 +30,14 @@ export class FakeModels implements AiModelAccess {
   readonly #defaults: Record<AiJob, string>;
   /** Every request, oldest first. */
   readonly requests: FakeRequest[] = [];
-  /** What `choose` answers. Default: a guess from the words in the mail (for the screening gate's question, its kind). */
-  choose: (request: ChoiceRequest) => string | null | Promise<string | null> = (request) =>
-    (request.options.some((option) => option.value === "none") ? guessPass(request) : guessCategory(request));
+  /**
+   * What `choose` answers. Default: a guess from the words in the mail (for the screening gate's question, its kind; for
+   * whether its writer waits for an answer, what the server's own reading says).
+   */
+  choose: (request: ChoiceRequest) => string | null | Promise<string | null> = (request) => {
+    const offered = (value: string) => request.options.some((option) => option.value === value);
+    return offered(WAITS) ? guessWaits(request) : offered("none") ? guessPass(request) : guessCategory(request);
+  };
   /** What `write` answers. Default: the newest message's first sentence. */
   write: (request: TextRequest) => string | null | Promise<string | null> = firstSentence;
   /**
@@ -143,6 +150,11 @@ function guessCategory(request: ChoiceRequest): string {
   if (item.listId || /newsletter|\bissue \d+|unsubscribe|digest/.test(words)) return "newsletter";
   if (item.machineSent === true) return "notification";
   return "conversation";
+}
+
+/** Whether the mail's writer waits for an answer, read by the server's own rules. */
+function guessWaits(request: ChoiceRequest): string {
+  return asksSomething(String((dataItems(request.data)[0] ?? {}).text ?? "")) ? WAITS : SETTLED;
 }
 
 /** A rough guess at which kind of mail may skip Screening, among the request's own options; "none" otherwise. */

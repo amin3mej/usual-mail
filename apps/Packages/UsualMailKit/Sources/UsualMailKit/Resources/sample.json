@@ -441,7 +441,8 @@
       "screened": false,
       "done": false,
       "trashed": false,
-      "version": 2
+      "version": 2,
+      "answerOwedBy": "you"
     },
     {
       "id": "thr_6",
@@ -1148,6 +1149,58 @@
       "trashed": false,
       "version": 2,
       "summary": "Three photo walks in December: the old harbour at blue hour, the winter market and a sunrise on the pier."
+    },
+    {
+      "id": "thr_32",
+      "inboxId": "inb_harbor",
+      "subject": "Grinder on the left machine",
+      "snippet": "The grinder on the left machine slips again. Could you come by this week, and tell us what a new one would cost?",
+      "participants": [
+        {
+          "name": "Harbor & Pine",
+          "email": "founder@harborpine.example"
+        },
+        {
+          "name": "Nils Brandt",
+          "email": "nils@brandtmachines.example"
+        }
+      ],
+      "lastMessageAt": "2026-11-10T14:20:00Z",
+      "messageCount": 1,
+      "unread": false,
+      "hasAttachments": false,
+      "category": "unknown",
+      "screened": false,
+      "done": true,
+      "trashed": false,
+      "version": 2,
+      "answerOwedBy": "them"
+    },
+    {
+      "id": "thr_33",
+      "inboxId": "inb_northwind",
+      "subject": "Big room for two days in March",
+      "snippet": "We are planning two days for 18 people in the second week of March. Is the big room free then, and what would lunch cost per person?",
+      "participants": [
+        {
+          "name": "Northwind Studio",
+          "email": "hello@northwind.example"
+        },
+        {
+          "name": "Lea Moreau",
+          "email": "lea@lindenhof.example"
+        }
+      ],
+      "lastMessageAt": "2026-11-09T08:45:00Z",
+      "messageCount": 1,
+      "unread": false,
+      "hasAttachments": false,
+      "category": "unknown",
+      "screened": false,
+      "done": true,
+      "trashed": false,
+      "version": 2,
+      "answerOwedBy": "them"
     }
   ],
   "messages": [
@@ -2114,6 +2167,52 @@
       "unread": false,
       "outgoing": false,
       "listId": "members.harbourlight.example"
+    },
+    {
+      "id": "msg_32a",
+      "threadId": "thr_32",
+      "inboxId": "inb_harbor",
+      "from": {
+        "name": "Harbor & Pine",
+        "email": "founder@harborpine.example"
+      },
+      "to": [
+        {
+          "name": "Nils Brandt",
+          "email": "nils@brandtmachines.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "date": "2026-11-10T14:20:00Z",
+      "subject": "Grinder on the left machine",
+      "text": "Hi Nils,\n\nThe grinder on the left machine slips again. Could you come by this week, and tell us what a new one would cost?",
+      "attachments": [],
+      "unread": false,
+      "outgoing": true
+    },
+    {
+      "id": "msg_33a",
+      "threadId": "thr_33",
+      "inboxId": "inb_northwind",
+      "from": {
+        "name": "Northwind Studio",
+        "email": "hello@northwind.example"
+      },
+      "to": [
+        {
+          "name": "Lea Moreau",
+          "email": "lea@lindenhof.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "date": "2026-11-09T08:45:00Z",
+      "subject": "Big room for two days in March",
+      "text": "Hello Lea,\n\nWe are planning two days for 18 people in the second week of March. Is the big room free then, and what would lunch cost per person?",
+      "attachments": [],
+      "unread": false,
+      "outgoing": true
     }
   ],
   "drafts": [
@@ -2931,7 +3030,11 @@
       },
       "waiting": 1,
       "screened": 1,
-      "tasks": 4
+      "tasks": 4,
+      "answers": {
+        "you": 1,
+        "them": 2
+      }
     },
     "inboxes": [
       {
@@ -2953,7 +3056,11 @@
         },
         "waiting": 0,
         "screened": 1,
-        "tasks": 1
+        "tasks": 1,
+        "answers": {
+          "you": 1,
+          "them": 1
+        }
       },
       {
         "inboxId": "inb_harbor",
@@ -2974,7 +3081,11 @@
         },
         "waiting": 1,
         "screened": 0,
-        "tasks": 0
+        "tasks": 0,
+        "answers": {
+          "you": 0,
+          "them": 1
+        }
       },
       {
         "inboxId": "inb_personal",
@@ -2995,7 +3106,11 @@
         },
         "waiting": 0,
         "screened": 0,
-        "tasks": 3
+        "tasks": 3,
+        "answers": {
+          "you": 0,
+          "them": 0
+        }
       }
     ],
     "version": 214

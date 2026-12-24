@@ -22,7 +22,8 @@ clicked or typed, because this Mac gives the session no Accessibility.
 
 Models, the API client, the on-device copy (SQLite through GRDB), the live event stream and `MailStore`, the state
 the screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md). A mail's files: [apps-files.md](apps-files.md).
-Alerts, with the iPhone's notification extension: [apps-alerts.md](apps-alerts.md).
+Alerts, with the iPhone's notification extension: [apps-alerts.md](apps-alerts.md). To reply's lists of answers owed:
+[apps-answers.md](apps-answers.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 

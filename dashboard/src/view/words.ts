@@ -142,6 +142,8 @@ export function actionPhrase(action: ActionInput, proposed: boolean): string {
         return ["added it to Tasks", "wants to add it to Tasks"];
       case "not_task":
         return ["marked it not a task", "wants to mark it not a task"];
+      case "no_answer":
+        return ["marked that no reply is needed", "wants to mark that no reply is needed"];
     }
   })();
   return proposed ? wants : did;

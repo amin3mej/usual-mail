@@ -1,12 +1,12 @@
 // How many threads each list holds, per inbox (docs/contract.md, "Lists"). Each count uses the list's own condition
 // (lists.ts), so it is always the length of that list.
 
-import { CATEGORIES, STACKS, type Caller, type Category, type Counts, type InboxCounts, type ThreadCounts } from "@usualmail/core";
+import { ANSWER_OWED_BY, CATEGORIES, STACKS, type Caller, type Category, type Counts, type InboxCounts, type ThreadCounts } from "@usualmail/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { inboxes, threads } from "../db/index.ts";
 import { canSee } from "./access.ts";
 import type { Ctx } from "./context.ts";
-import { categoryListed, homeWhere, screeningWhere, stackWhere, tasksWhere, visible, waitingWhere } from "./lists.ts";
+import { answersWhere, categoryListed, homeWhere, screeningWhere, stackWhere, tasksWhere, visible, waitingWhere } from "./lists.ts";
 
 function zero(): ThreadCounts {
   return {
@@ -17,6 +17,7 @@ function zero(): ThreadCounts {
     waiting: 0,
     screened: 0,
     tasks: 0,
+    answers: { you: 0, them: 0 },
   };
 }
 
@@ -38,6 +39,8 @@ export async function computeCounts(ctx: Ctx): Promise<InboxCounts[]> {
     waiting: count(waitingWhere(now)),
     screened: count(screeningWhere()),
     tasks: count(tasksWhere(now)),
+    youOwe: count(answersWhere("you", now)),
+    theyOwe: count(answersWhere("them", now)),
   }).from(threads).where(visible()).groupBy(threads.inboxId, threads.category);
   const byInbox = new Map(order.map((row) => [row.id, { inboxId: row.id, ...zero() } as InboxCounts]));
   for (const row of rows) {
@@ -51,6 +54,8 @@ export async function computeCounts(ctx: Ctx): Promise<InboxCounts[]> {
     counts.waiting += row.waiting;
     counts.screened += row.screened;
     counts.tasks += row.tasks;
+    counts.answers.you += row.youOwe;
+    counts.answers.them += row.theyOwe;
   }
   return [...byInbox.values()];
 }
@@ -71,6 +76,7 @@ export function totalCounts(inboxCounts: InboxCounts[], version: number): Counts
     all.waiting += entry.waiting;
     all.screened += entry.screened;
     all.tasks += entry.tasks;
+    for (const side of ANSWER_OWED_BY) all.answers[side] += entry.answers[side];
   }
   return { all, inboxes: structuredClone(inboxCounts), version };
 }

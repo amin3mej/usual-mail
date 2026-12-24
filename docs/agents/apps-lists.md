@@ -254,6 +254,8 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   since the server gives a notification group's AI task to its newest thread only (`5b865a4`), the check-up's first
   confirmation (thr_20) has no task of its own: four open tasks, one a row, though it still shows in the move's row. Not
   yet run against a real server with Tasks.
+- **To reply since 0.4.0** has two more sections, the mail people wait to hear back on and the mail nobody answered:
+  [apps-answers.md](apps-answers.md). What follows is the page on an older server, and Pinned and Snoozed.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

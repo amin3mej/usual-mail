@@ -18,6 +18,8 @@ the software. Private planning stays in the parent workspace.
     a provider must do).
   - [docs/contract-alerts.md](docs/contract-alerts.md): alerts for mail that matters (what raises one and when, each
     inbox's choice, what it says, the Mac, and the iPhone through a relay that can't read it).
+  - [docs/contract-answers.md](docs/contract-answers.md): answers owed (which mail waits for an answer from the person
+    or from the people they wrote to, when, the two lists, "No reply needed").
   - [docs/contract-sending.md](docs/contract-sending.md): writing and sending (drafts, taking a send back and sending
     later, who a mail is from, replies and forwards, files, whom to write to).
   - [docs/contract-pictures.md](docs/contract-pictures.md): pictures from the web (shown through the server,
@@ -66,7 +68,8 @@ the software. Private planning stays in the parent workspace.
   skips Screening and senders let in without the AI, `server-tasks.md`, Tasks (the task on a thread, the AI's reading
   and its checks, the corrections log, the Updates and Tasks labels, the offline evaluation), `server-unsubscribe.md`, unsubscribing from a sender (one click,
   email, or a page, by Browser Use when a key is set), `server-sending.md`, writing and sending (held sends, the mail's
-  words, files, addresses), `server-alerts.md`, alerts (deciding, waiting for the AI, sealing and sending them), `server-microsoft.md`, signing in
+  words, files, addresses), `server-alerts.md`, alerts (deciding, waiting for the AI, sealing and sending them),
+  `server-answers.md`, answers owed (who, when, whether a mail asked something), `server-microsoft.md`, signing in
   with Microsoft for Outlook, and `server-cloudflare.md`, the
   Cloudflare side: all seven build steps built and tested in local workerd, deployed once to a real account (the Worker, its Durable Object, the root
   `wrangler.jsonc` and `package.json`, the workerd tests; `server-cloudflare-limits.md`: the host's limits, start-up,
@@ -76,7 +79,7 @@ the software. Private planning stays in the parent workspace.
   provider's folders, cursor, sync, sending, watching and connections, `mail-outlook.md`, the Outlook provider over
   Microsoft Graph, and `mail-gmail-large.md`, Gmail's
   large messages and bounded memory: the size check, the full form, attachments, the shared gate), `design.md`,
-  `apps.md` (with `apps-kit.md`, the data layer, `apps-alerts.md`, alerts and the iPhone's notification extension, `apps-compose.md`, writing and sending mail, `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`, the iPhone app, `apps-runs.md`, what was seen when the Mac app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
+  `apps.md` (with `apps-kit.md`, the data layer, `apps-alerts.md`, alerts and the iPhone's notification extension, `apps-answers.md`, To reply's lists of answers owed, `apps-compose.md`, writing and sending mail, `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`, the iPhone app, `apps-runs.md`, what was seen when the Mac app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
   `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run one is in
   [relay/README.md](relay/README.md)), `site.md` (the static website for mail.usual.dev: landing page, privacy policy,
   terms). The overview says which parts exist.

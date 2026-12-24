@@ -29,8 +29,9 @@ struct KeptPlaceTests {
                     list, TitledRows([(title: "New", rows: receipts.new), (title: "Seen", rows: receipts.seen)]).ids,
                     store)
             case .notifications:
+                // What the page shows: without the mail the Tasks tab takes, which has no row to come back to.
                 let sections = NotificationSections(
-                    store.lists, inbox: nil, today: CalendarDay(now, in: .current), now: now)
+                    store.lists, inbox: nil, today: CalendarDay(now, in: .current), now: now, tasks: store.hasTasks)
                 try await check(list, TitledRows(sections.parts.map { (title: $0.title, rows: $0.rows) }).ids, store)
             case .screening:
                 try await check(list, ScreeningList(store.lists, inbox: nil).groups.map(\.rowID), store)

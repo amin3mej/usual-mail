@@ -14,7 +14,7 @@ import type { Group } from "../service/state.ts";
 import { forgetThread } from "./forget.ts";
 
 /** Every part of a thread a record may put back (allows and blocks stay undoable: `retireUndo`). */
-const EVERY_PART: readonly Group[] = ["category", "screened", "done", "stack", "comeBack", "unread", "trashed", "task"];
+const EVERY_PART: readonly Group[] = ["category", "screened", "done", "stack", "comeBack", "unread", "trashed", "task", "answer"];
 
 export async function findByRef(ctx: Ctx, inboxId: string, ref: string): Promise<MessageRow | undefined> {
   return ctx.db.select().from(messages).where(and(eq(messages.inboxId, inboxId), eq(messages.ref, ref))).get();
@@ -55,6 +55,11 @@ function freshColumns(ctx: Ctx, first: ProviderMessage) {
     taskAi: null,
     taskChoice: null,
     task: null,
+    answer: null,
+    noAnswerFor: null,
+    answerOwedBy: null,
+    answerLookAt: null,
+    answerAsk: false,
     avatar: null,
     categoryDue: false,
     categoryAskAgain: false,

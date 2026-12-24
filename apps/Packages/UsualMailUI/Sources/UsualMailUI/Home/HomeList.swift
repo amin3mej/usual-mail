@@ -44,10 +44,10 @@ struct ShownSender: Equatable {
 
 /// The words on a Home item.
 enum HomeWords {
-    /// Who the conversation is with: the first participant who isn't the inbox itself.
+    /// Who the conversation is with: the first participant who isn't the inbox itself, under any of its addresses.
     static func sender(of thread: MailThread, inbox: Inbox?) -> Address? {
-        let own = inbox?.address.lowercased()
-        return thread.participants.first { $0.email.lowercased() != own } ?? thread.participants.first
+        let own = Set((inbox?.sendAddresses.map(\.email) ?? []) + [inbox?.address].compactMap { $0?.lowercased() })
+        return thread.participants.first { !own.contains($0.email.lowercased()) } ?? thread.participants.first
     }
 
     /// Who a row on Home, Receipts, Notifications or the Feed names, and the avatar beside it. With a sender picture

@@ -289,6 +289,9 @@ final class SampleServer: HTTPTransport {
                 $0.task != nil && !$0.screened && !$0.done && !$0.trashed && !$0.isWaiting(at: data.now)
             }
             return .json(page(listed(tasks), query))
+        } else if route("GET v1/answers") != nil, data.counts.all.answers != nil {
+            // Only a server that counts them; an older one answers `not_found`.
+            return .json(page(answers(owedBy: query["owedBy"] ?? "", query), query))
         } else if route("GET v1/screening") != nil {
             return .json(page(listed(threads(query) { $0.screened && !$0.done }), query))
         } else if route("GET v1/counts") != nil {

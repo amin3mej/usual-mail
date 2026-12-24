@@ -34,10 +34,10 @@ struct SampleSearchTests {
         #expect(from.items.map(\.id) == ["thr_1"] && from.people == nil && from.items[0].match == nil)
         // Archived mail, which only search finds; in one inbox.
         let done = try await store.search(SearchQuery(filters: SearchFilters(kinds: [.done])))
-        #expect(done.items.map(\.id) == ["thr_3", "thr_26", "thr_28", "thr_13", "thr_27"])
+        #expect(done.items.map(\.id) == ["thr_3", "thr_26", "thr_28", "thr_13", "thr_32", "thr_27", "thr_33"])
         let harbor = try await store.search(
             SearchQuery(filters: SearchFilters(inboxIds: ["inb_harbor"], kinds: [.done])))
-        #expect(harbor.items.map(\.id) == ["thr_28"])
+        #expect(harbor.items.map(\.id) == ["thr_28", "thr_32"])
         // Pages.
         let first = try await store.search(SearchQuery(filters: SearchFilters(kinds: [.done]), limit: 2))
         let second = try await store.search(

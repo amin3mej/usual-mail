@@ -59,21 +59,21 @@ public struct LocalWriter {
             try db.execute(
                 sql: """
                     INSERT INTO thread (
-                        id, inboxId, category, screened, done, stack, comeBackAt, lastMessageAt, trashed, version,
-                        json)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        id, inboxId, category, screened, done, stack, comeBackAt, lastMessageAt, trashed, answerOwedBy,
+                        version, json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT (id) DO UPDATE SET
                         inboxId = excluded.inboxId, category = excluded.category, screened = excluded.screened,
                         done = excluded.done, stack = excluded.stack, comeBackAt = excluded.comeBackAt,
                         lastMessageAt = excluded.lastMessageAt, trashed = excluded.trashed,
-                        version = excluded.version, json = excluded.json
+                        answerOwedBy = excluded.answerOwedBy, version = excluded.version, json = excluded.json
                     WHERE excluded.version >= thread.version
                     """,
                 arguments: [
                     thread.id, thread.inboxId, thread.category.listed.rawValue, thread.screened, thread.done,
                     thread.stack?.rawValue, thread.comeBackAt?.timeIntervalSince1970,
-                    thread.lastMessageAt.timeIntervalSince1970, thread.trashed, thread.version,
-                    try StoredJSON.encode(thread),
+                    thread.lastMessageAt.timeIntervalSince1970, thread.trashed, thread.answerOwedBy?.rawValue,
+                    thread.version, try StoredJSON.encode(thread),
                 ])
         }
     }
@@ -265,6 +265,22 @@ public struct LocalWriter {
 
     // MARK: Refresh
 
+    /// A done thread that waits for the others' answer is in that list alone, so one the list lacks (`listed` holds every
+    /// thread the refresh saw) was answered or dismissed while this device heard nothing. It stays, as done threads do,
+    /// and waits for nobody. Threads that aren't done come with their own list, and their own word on it.
+    private func settleAnswers(listed: Set<String>) throws {
+        let stored = try String.fetchAll(
+            db, sql: "SELECT id FROM thread WHERE done = 1 AND trashed = 0 AND answerOwedBy = 'them'")
+        for id in stored where !listed.contains(id) {
+            guard let data = try Data.fetchOne(db, sql: "SELECT json FROM thread WHERE id = ?", arguments: [id]) else {
+                continue
+            }
+            var thread: MailThread = try StoredJSON.decode(data)
+            thread.answerOwedBy = nil
+            try upsert(threads: [thread])
+        }
+    }
+
     /// Brings the copy in line with what a refresh fetched.
     ///
     /// Everything with a version is written by version, so a newer copy from an event or an answer survives.
@@ -294,6 +310,9 @@ public struct LocalWriter {
             for id in candidates where !seen.contains(id) {
                 try deleteThread(id: id)
             }
+        }
+        if snapshot.answersComplete {
+            try settleAnswers(listed: Set(fetched.map(\.id)).union(keeping.threads))
         }
         let storedThreads = Set(try String.fetchAll(db, sql: "SELECT id FROM thread"))
         try upsert(threads: fetched.filter { !keeping.threads.contains($0.id) || storedThreads.contains($0.id) })

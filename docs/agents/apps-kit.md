@@ -10,6 +10,9 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   `Store/MicrosoftSignInFlow.swift` (what the screen shows: checking, no registration, ready, signing in, finishing,
   connected, failed; the window that opens Microsoft's page is given to it, so tests use a stand-in).
   `ProviderKind.outlook`, `Connection.outlook`.
+- **Answers owed** (0.4.0; [apps-answers.md](apps-answers.md)): `Models/Answers.swift` (`AnswerOwedBy`), the lists read
+  with a refresh (`ServerFetch`, `MailLists.answers(owedBy:inbox:)`), the copy's column (migration `v6`),
+  `MailStore.hasAnswers`, `ActionInput.noAnswer`, and the composer's nudge (`ComposeTarget.nudge`, `newest`).
 - **Alerts** (0.4.0; [apps-alerts.md](apps-alerts.md)): the module `UsualMailAlerts` (what an alert says, opening a sealed
   one, the iPhone's key and ticket), `Models/Alerts.swift`, `Alerts/PhonePush.swift`, `Store/MailStore+Alerts.swift` (the
   chosen senders, alerts missed while cut off, which shown ones have nothing left to tell) and `Store/AlertsForm.swift`.

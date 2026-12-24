@@ -1,12 +1,13 @@
 // Store helpers shared by the service and the sync engine. Callers hold `ctx.lock` when they write.
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { PAYMENT_CATEGORIES, type Address, type Category } from "@usualmail/core";
 import type { SenderStatus } from "../db/index.ts";
 import { actions, inboxes, messages, senders, threads, type ActionRow, type InboxRow, type ThreadRow } from "../db/index.ts";
 import { inList, insertChunks } from "../db/params.ts";
 import type { Ctx } from "./context.ts";
+import { answersSince } from "../answers/due.ts";
 import { settleSenders, settleThreadAvatars } from "../avatars/settle.ts";
 import { retireUndo } from "./records.ts";
 import { toThread } from "./rows.ts";
@@ -100,6 +101,9 @@ export async function saveThreadState(ctx: Ctx, threadId: string, state: ThreadS
   // is due), none when it enters.
   const leavingNotice = row.category === "notification" && state.category !== "notification";
   const enteringNotice = state.category === "notification" && row.category !== "notification";
+  // Mail nobody answered, whose thread wasn't where the lists of answers would hold it when its time came, or of which
+  // "No reply needed" was said, is looked at again once that changes (answers/settle.ts).
+  const answerAgain = row.answer?.asked === null && row.answerLookAt === null && (moved || row.noAnswerFor !== (state.noAnswerFor ?? null));
   // A thread becoming a conversation is summarized again, so its task is asked (docs/contract.md, "Tasks").
   const enteringConversation = state.category === "conversation" && row.category !== "conversation";
   await runBatch(ctx, [
@@ -111,6 +115,7 @@ export async function saveThreadState(ctx: Ctx, threadId: string, state: ThreadS
       ...((leavingNotice || enteringNotice) && { event: null, eventKey: null }),
       ...((leaving || leavingNotice || enteringConversation) && { summaryDue: true }),
       ...(state.category === "otp" && { summaryDue: false }),
+      ...(answerAgain && { answerLookAt: ctx.now() }),
       version: sql`${threads.version} + 1`,
       ...(moved && { revision: sql`${threads.revision} + 1` }),
     }).where(eq(threads.id, threadId)),
@@ -127,6 +132,7 @@ export async function saveThreadState(ctx: Ctx, threadId: string, state: ThreadS
   if (JSON.stringify(row.task ?? null) !== JSON.stringify("task" in columns ? columns.task ?? null : row.task ?? null)) {
     ctx.hooks.writeBack({ inboxId: row.inboxId, threadIds: [threadId], recordIds: [] });
   }
+  if (answerAgain) ctx.hooks.timersChanged();
   // The AI's own categorize is summarized in the same pass (ai/process.ts): waking the queue for it would skip history's
   // pace (ai/runner.ts), so only someone else's decision wakes it.
   if ((leaving || entering || leavingNotice || enteringNotice || enteringConversation) && state.categorizedBy !== "ai") ctx.aiQueue.wake();
@@ -184,6 +190,7 @@ export async function senderRow(ctx: Ctx, inboxId: string, email: string): Promi
 
 /** Sets a sender's standing; null makes them unknown again. Returns the sender's new mark (null when unknown). */
 export async function setSenderStatus(ctx: Ctx, inboxId: string, email: string, status: SenderStatus | null): Promise<string | null> {
+  if ((await senderStatus(ctx, inboxId, email) === "blocked") !== (status === "blocked")) await answersAnew(ctx, inboxId, email);
   if (status === null) {
     await ctx.db.delete(senders).where(and(eq(senders.inboxId, inboxId), eq(senders.email, email)));
     await settleSenders(ctx, inboxId, [email]);
@@ -195,6 +202,20 @@ export async function setSenderStatus(ctx: Ctx, inboxId: string, email: string, 
   // A sender let in may now show their picture, a blocked one never does.
   await settleSenders(ctx, inboxId, [email]);
   return mark;
+}
+
+/**
+ * Nobody waits for the answer of somebody they blocked, nor owes them one, until the block ends: who owes whom is worked
+ * out anew (answers/settle.ts) on every recent thread they wrote in or were written to in.
+ */
+async function answersAnew(ctx: Ctx, inboxId: string, email: string): Promise<void> {
+  const found = await ctx.db.update(threads).set({ answerLookAt: ctx.now() }).where(and(
+    eq(threads.inboxId, inboxId),
+    gt(threads.lastMessageAt, answersSince(ctx.now())),
+    sql`EXISTS (SELECT 1 FROM ${messages} WHERE ${messages.threadId} = ${threads.id} AND (lower(json_extract(${messages.from}, '$.email')) = ${email}
+      OR EXISTS (SELECT 1 FROM json_each(${messages.to}) WHERE lower(json_extract(value, '$.email')) = ${email})))`,
+  )).returning({ id: threads.id });
+  if (found.length) ctx.hooks.timersChanged();
 }
 
 /**

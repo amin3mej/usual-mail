@@ -89,6 +89,9 @@ public enum ActionInput: Codable, Hashable, Sendable {
     case task(TaskInput? = nil)
     /// "Not a task": the thread is no task, whatever the AI reads.
     case notTask
+    /// "No reply needed": nobody owes an answer to the thread's newest mail (docs/contract-answers.md). Newer mail in the
+    /// thread is looked at anew.
+    case noAnswer
     /// A kind a newer server sends. Kept whole so it encodes back unchanged.
     case unknown(kind: String, payload: JSONValue)
 
@@ -113,6 +116,7 @@ public enum ActionInput: Codable, Hashable, Sendable {
         case .trash: "trash"
         case .task: "task"
         case .notTask: "not_task"
+        case .noAnswer: "no_answer"
         case .unknown(let kind, _): kind
         }
     }
@@ -146,6 +150,7 @@ public enum ActionInput: Codable, Hashable, Sendable {
         case "trash": self = .trash
         case "task": self = .task(try container.decodeIfPresent(TaskInput.self, forKey: .task))
         case "not_task": self = .notTask
+        case "no_answer": self = .noAnswer
         default: self = .unknown(kind: kind, payload: try JSONValue(from: decoder))
         }
     }
@@ -222,7 +227,7 @@ public struct ActionRecord: Codable, Hashable, Sendable, Identifiable, Versioned
 }
 
 /// The part of a thread that actions change and undo puts back: category, screened, done, stack, come-back time,
-/// unread, trashed and, since Tasks, the task (docs/contract.md, "Actions and undo").
+/// unread, trashed, the task and who owes an answer (docs/contract.md, "Actions and undo").
 public struct ThreadPlacement: Hashable, Sendable {
     public var category: Category
     public var screened: Bool
@@ -233,6 +238,7 @@ public struct ThreadPlacement: Hashable, Sendable {
     public var unread: Bool
     public var trashed: Bool
     public var task: MailTask? = nil
+    public var answerOwedBy: AnswerOwedBy? = nil
 
     /// What the thread is expected to look like once the server has applied `action`, as the contract describes
     /// each action. The app shows this straight away; the server's own copy of the thread replaces it.
@@ -251,6 +257,8 @@ public struct ThreadPlacement: Hashable, Sendable {
             next.stack = nil
             next.comeBackAt = nil
             next.comeBackIfNoReply = nil
+            // Nobody owes a blocked sender anything, nor is anything owed by one.
+            if case .blockSender = action { next.answerOwedBy = nil }
         case .notDone: next.done = false
         case .read: next.unread = false
         case .unread: next.unread = true
@@ -274,6 +282,7 @@ public struct ThreadPlacement: Hashable, Sendable {
                 kind: details?.kind ?? task?.kind ?? .todo, action: details?.action ?? task?.action,
                 due: details?.due ?? task?.due, source: .person)
         case .notTask: next.task = nil
+        case .noAnswer: next.answerOwedBy = nil
         case .unknown: break
         }
         return next
@@ -285,7 +294,8 @@ extension MailThread {
         get {
             ThreadPlacement(
                 category: category, screened: screened, done: done, stack: stack, comeBackAt: comeBackAt,
-                comeBackIfNoReply: comeBackIfNoReply, unread: unread, trashed: trashed, task: task)
+                comeBackIfNoReply: comeBackIfNoReply, unread: unread, trashed: trashed, task: task,
+                answerOwedBy: answerOwedBy)
         }
         set {
             category = newValue.category
@@ -297,6 +307,7 @@ extension MailThread {
             unread = newValue.unread
             trashed = newValue.trashed
             task = newValue.task
+            answerOwedBy = newValue.answerOwedBy
         }
     }
 

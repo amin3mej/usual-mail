@@ -29,6 +29,10 @@ async function listLengths(caller: Caller, inboxId?: string): Promise<ThreadCoun
     waiting: (await t.server.waiting(caller, scope)).items.length,
     screened: (await t.server.screening(caller, scope)).items.length,
     tasks: (await t.server.tasks(caller, scope)).items.length,
+    answers: {
+      you: (await t.server.answers(caller, { ...scope, owedBy: "you" })).items.length,
+      them: (await t.server.answers(caller, { ...scope, owedBy: "them" })).items.length,
+    },
   };
 }
 

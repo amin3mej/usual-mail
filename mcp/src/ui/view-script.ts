@@ -23,7 +23,8 @@ export const VIEW_SCRIPT = String.raw`
   var VIEWS = {
     home: "Home", conversation: "Conversations", newsletter: "Newsletters", invoice: "Invoices", receipt: "Receipts",
     notification: "Notifications", otp: "One-time codes", unknown: "Not sorted yet", reply_later: "Reply later",
-    set_aside: "Set aside", waiting: "Waiting", screening: "Screening", tasks: "Tasks"
+    set_aside: "Set aside", waiting: "Waiting", screening: "Screening", tasks: "Tasks",
+    replies_owed: "You owe a reply", replies_awaited: "They owe you a reply"
   };
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var nextId = 1;
