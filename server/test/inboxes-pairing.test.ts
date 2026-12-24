@@ -138,6 +138,7 @@ describe("removing an inbox", () => {
     assert.deepEqual([inbox.position, otherBefore.position], [0, 1]);
     const heard = listen(t, agent.caller);
     await t.server.removeInbox(t.person, inbox.id);
+    await t.server.whenIdle();
     heard.stop();
     // The other inbox moves up: its position closes the gap, with a new version and inbox.changed.
     assert.deepEqual(heard.events.map((e) => e.type), ["inbox.changed", "inbox.removed"]);
@@ -150,6 +151,18 @@ describe("removing an inbox", () => {
     assert.deepEqual((await t.server.listDrafts(t.person, {})).items, []);
     assert.deepEqual((await t.server.latestBrief(t.person))!.sections.map((s) => s.inboxId), [other.id]);
     await assert.rejects(t.server.listRules(t.person, inbox.id), (e) => code(e) === "not_found");
+  });
+
+  test("a brief about that inbox alone stays for a person, with nothing in it, and for no agent", async () => {
+    const { inbox } = await t.connect({ address: "me@acme.example", agentAccess: true, history: [historyFromKnown] });
+    const other = (await t.connect({ address: "other@acme.example", agentAccess: true, history: [historyFromKnown] })).inbox;
+    const agent = await t.agent([inbox.id, other.id]);
+    const brief = await t.server.writeBrief(agent.caller, { from: at(-DAY), to: at(HOUR), sections: [{ inboxId: inbox.id, highlights: [] }] });
+    await t.server.removeInbox(t.person, inbox.id);
+    assert.deepEqual((await t.server.brief(t.person, brief.id)).sections, []);
+    assert.equal((await t.server.latestBrief(t.person))!.id, brief.id);
+    await assert.rejects(t.server.brief(agent.caller, brief.id), (e) => code(e) === "not_found");
+    assert.equal(await t.server.latestBrief(agent.caller), null);
   });
 });
 

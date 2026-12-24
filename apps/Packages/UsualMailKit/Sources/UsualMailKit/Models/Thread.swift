@@ -79,6 +79,10 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
     /// `lastMessageAt`. Nil until then, after "No reply needed", once 30 days have passed, always while it is screened, and
     /// from a server before 0.4.0. Encoded only when present.
     public var answerOwedBy: AnswerOwedBy?
+    /// True when no agent sees it, whatever it was given, since its mail can let whoever reads it into an account: a
+    /// one-time code, a sign-in link, a link that confirms an address, a password reset (docs/contract-agents.md). Nil
+    /// otherwise, and from a server before 0.4.0. Encoded only when present.
+    public var keptFromAgents: Bool?
 
     public init(
         id: String, inboxId: String, subject: String, snippet: String = "", participants: [Address] = [],
@@ -88,7 +92,8 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
         done: Bool = false, stack: Stack? = nil, comeBackAt: Date? = nil, comeBackIfNoReply: Bool? = nil,
         trashed: Bool = false, version: Int = 1, need: Need? = nil, reason: String? = nil, summary: String? = nil,
         payment: Payment? = nil, event: NotificationEvent? = nil, avatar: SenderPicture? = nil,
-        skippedScreening: ScreeningPass? = nil, task: MailTask? = nil, answerOwedBy: AnswerOwedBy? = nil
+        skippedScreening: ScreeningPass? = nil, task: MailTask? = nil, answerOwedBy: AnswerOwedBy? = nil,
+        keptFromAgents: Bool? = nil
     ) {
         self.id = id
         self.inboxId = inboxId
@@ -119,6 +124,7 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
         self.skippedScreening = skippedScreening
         self.task = task
         self.answerOwedBy = answerOwedBy
+        self.keptFromAgents = keptFromAgents
     }
 
     /// True while the thread waits to come back at `now`.

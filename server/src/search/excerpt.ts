@@ -4,7 +4,8 @@
 // matches the text.
 
 import type { SearchField, SearchMatch, SearchPerson, SearchRun } from "@usualmail/core";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
+import { threads } from "../db/index.ts";
 import { contains } from "../db/match.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
@@ -91,19 +92,20 @@ export function runsOf(marked: string, limit: number): SearchRun[] {
 /**
  * Senders whose name or address has each of the text's words as a word start (folded: case, accents, ß), in the
  * inboxes searched, with how many of their threads aren't trashed or gone and their newest mail's time; the inboxes' own
- * addresses left out. Most threads first, then newest. Up to five.
+ * addresses left out. Only threads the caller may see count (`seen`, `seenBy`). Most threads first, then newest. Up to
+ * five.
  */
-export async function peopleOf(ctx: Ctx, scope: string[], text: string): Promise<SearchPerson[]> {
+export async function peopleOf(ctx: Ctx, scope: string[], text: string, seen: SQL | undefined): Promise<SearchPerson[]> {
   const words = fold(text).trim().split(" ").filter(Boolean).slice(0, 6);
   if (!words.length || !scope.length) return [];
   const inScope = inList(sql`p.inbox_id`, scope);
-  const rows = await ctx.db.all<{ email: string; threads: number; last: number }>(sql`
-    SELECT p.email AS email, count(DISTINCT p.thread_id) AS threads, max(p.last_at) AS last
-    FROM search_people AS p JOIN threads AS t ON t.id = p.thread_id
-    WHERE p.role = 'from' AND ${inScope} AND t.trashed = 0 AND t.removed = 0
+  const rows = await ctx.db.all<{ email: string; count: number; last: number }>(sql`
+    SELECT p.email AS email, count(DISTINCT p.thread_id) AS count, max(p.last_at) AS last
+    FROM search_people AS p JOIN ${threads} ON ${threads.id} = p.thread_id
+    WHERE p.role = 'from' AND ${inScope} AND ${threads.trashed} = 0 AND ${threads.removed} = 0 AND ${seen ?? sql`1`}
       AND p.email NOT IN (SELECT lower(address) FROM inboxes)
       AND ${sql.join(words.map((word) => contains(sql`p.folded`, ` ${word}`)), sql` AND `)}
-    GROUP BY p.email ORDER BY threads DESC, last DESC, email ASC LIMIT 5`);
+    GROUP BY p.email ORDER BY count DESC, last DESC, email ASC LIMIT 5`);
   if (!rows.length) return [];
   const names = await ctx.db.all<{ email: string; name: string }>(sql`
     SELECT email, name FROM search_people AS p
@@ -112,6 +114,6 @@ export async function peopleOf(ctx: Ctx, scope: string[], text: string): Promise
     ORDER BY p.last_at DESC`);
   return rows.map((row) => {
     const name = names.find((n) => n.email === row.email)?.name;
-    return { email: row.email, ...(name && { name }), threads: Number(row.threads), lastMessageAt: isoTime(Number(row.last)) };
+    return { email: row.email, ...(name && { name }), threads: Number(row.count), lastMessageAt: isoTime(Number(row.last)) };
   });
 }

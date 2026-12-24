@@ -65,6 +65,13 @@ export const list = (values: Values, key: string): string[] => {
 
 export const flag = (values: Values, key: string): boolean => values[key] === true;
 
+/** A flag that takes one of a few words; undefined when it isn't given. */
+export function oneOf<T extends string>(values: Values, key: string, words: readonly T[]): T | undefined {
+  const value = text(values, key);
+  if (value === undefined || (words as readonly string[]).includes(value)) return value as T | undefined;
+  throw new UsageError(`--${key} takes ${words.slice(0, -1).join(", ")} or ${words.at(-1)}, not "${value}".`);
+}
+
 /** A port number from a flag, or the fallback. */
 export function portFrom(value: string | undefined, fallback: number): number {
   if (value === undefined) return fallback;

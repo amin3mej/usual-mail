@@ -170,6 +170,9 @@ launch options.
   out. What was seen is under "Checked" in [apps-bulk.md](apps-bulk.md).
 - **Rules against the demo server (2026-12-24):** the iPhone app on the same Simulator, driven by touch, and the Mac's
   preview copy opened with `-UsualMailRule`. What was seen is under "Checked" in [apps-rules.md](apps-rules.md).
+- **Agents against the demo server (2026-12-24):** the iPhone app on the same Simulator, driven by touch, and the Mac's
+  preview copy opened with `-UsualMailAgent`, against a server told a public address and against one without. What was
+  seen is under "Checked" in [apps-agents.md](apps-agents.md).
 
 ## Not verified
 

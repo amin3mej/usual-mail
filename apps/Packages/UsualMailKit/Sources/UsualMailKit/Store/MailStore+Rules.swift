@@ -26,7 +26,8 @@ extension MailStore {
         await asked { try await $0.remove(rule: rule) }
     }
 
-    private func asked(_ change: (MailStore) async throws -> Void) async -> String? {
+    /// Does what the person asked for; a refusal is reported, and its words returned.
+    func asked(_ change: (MailStore) async throws -> Void) async -> String? {
         do {
             try await change(self)
             return nil

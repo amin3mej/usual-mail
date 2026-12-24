@@ -6,7 +6,7 @@ import { ServiceError, type Caller, type Rule, type RuleDraft, type RuleSource }
 import { and, asc, eq, sql } from "drizzle-orm";
 import { messages, rules, type ActionRow, type InboxRow, type MessageRow, type RuleRow, type ThreadRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
-import { isPerson, requireInbox } from "./access.ts";
+import { isPerson, requireInbox, requireLevel } from "./access.ts";
 import { perform } from "./actions.ts";
 import type { Ctx } from "./context.ts";
 import { toRule } from "./rows.ts";
@@ -84,7 +84,7 @@ export async function listRules(ctx: Ctx, caller: Caller, inboxId: string): Prom
  */
 export async function createRule(ctx: Ctx, caller: Caller, input: RuleDraft, source?: RuleSource): Promise<Rule> {
   const draft = check(RuleDraftSchema, input, "Rule");
-  await requireInbox(ctx, caller, draft.inboxId);
+  requireLevel(caller, await requireInbox(ctx, caller, draft.inboxId), "act", "make this rule");
   const person = isPerson(caller);
   const row: RuleRow = {
     id: ctx.id("rul"),
@@ -108,11 +108,10 @@ export async function createRule(ctx: Ctx, caller: Caller, input: RuleDraft, sou
 export async function requireRule(ctx: Ctx, caller: Caller, id: string): Promise<RuleRow> {
   const row = await ctx.db.select().from(rules).where(eq(rules.id, id)).get();
   if (!row) throw new ServiceError("not_found", "No such rule");
-  try {
-    await requireInbox(ctx, caller, row.inboxId);
-  } catch {
+  const inbox = await requireInbox(ctx, caller, row.inboxId).catch(() => {
     throw new ServiceError("not_found", "No such rule");
-  }
+  });
+  requireLevel(caller, inbox, "act", "change its rules");
   if (!isPerson(caller) && row.source !== "agent") {
     throw new ServiceError("needs_person", "Only a person can change or delete a rule a person taught");
   }
@@ -152,8 +151,10 @@ export async function updateRule(
   return rule;
 }
 
-export async function deleteRule(ctx: Ctx, caller: Caller, id: string): Promise<void> {
+/** Deletes a rule, and answers with what it was. */
+export async function deleteRule(ctx: Ctx, caller: Caller, id: string): Promise<RuleRow> {
   const row = await requireRule(ctx, caller, id);
   await ctx.db.delete(rules).where(eq(rules.id, id));
   ctx.emit({ type: "rule.removed", ruleId: id, inboxId: row.inboxId });
+  return row;
 }

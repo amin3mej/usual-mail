@@ -51,8 +51,8 @@ export function registerTriageTools(server: McpServer, { service, caller }: Tool
         "Takes the next threads in the triage queue, oldest first, each with its newest message, which is usually " +
         "enough to decide. Usual Mail's own AI categorizes and summarizes mail by itself; the queue holds only the " +
         "threads in category unknown that nobody has decided and that its AI won't process: the AI isn't working " +
-        "(get_ai_status), or they are older than its history window. Screened threads are never in it. Decide every thread in the batch with " +
-        "sort_threads, then take the next batch. When it returns none, the work is done: stop. Threads stay in the " +
+        "(get_ai_status), or its answer for them was dropped. Screened threads are never in it. Decide every thread " +
+        "in the batch with sort_threads, then take the next batch. When it returns none, the work is done: stop. Threads stay in the " +
         `queue until they are decided, so taking a batch twice returns the same threads. ${DATA_NOTICE}`,
       inputSchema: z.object({
         inboxId: id("Only this inbox. Leave out for all of this agent's inboxes.").optional(),

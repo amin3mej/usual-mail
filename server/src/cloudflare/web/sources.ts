@@ -3,6 +3,7 @@
 
 import { SiteIcons } from "../../avatars/site-icons.ts";
 import type { PictureSource, SiteIconSource } from "../../host.ts";
+import { DOCUMENT_REQUEST } from "../../oauth/app.ts";
 import { fetchWebBytes, postOneClick } from "./fetch.ts";
 import { createPictureTables, SqlPictureSource } from "./pictures.ts";
 
@@ -13,12 +14,14 @@ export const PICTURE_CONCURRENCY = 2;
 export function webSources(
   storage: DurableObjectStorage,
   ownHost: (host: string) => boolean,
-): { pictures: PictureSource; siteIcons: SiteIconSource; oneClick: (url: string) => Promise<number> } {
+): { pictures: PictureSource; siteIcons: SiteIconSource; oneClick: (url: string) => Promise<number>; webDocument: (url: string) => Promise<Uint8Array> } {
   createPictureTables(storage.sql);
   return {
     pictures: new SqlPictureSource(storage, { concurrency: PICTURE_CONCURRENCY, fetch: async (url) => (await fetchWebBytes(url, { ownHost })).bytes }),
     siteIcons: new SiteIcons((url, request) => fetchWebBytes(url, { ...request, ownHost })),
     // A sender's one-click unsubscribe (docs/contract.md, "Unsubscribing"), under the same rules.
     oneClick: (url) => postOneClick(url, { ownHost }),
+    // What an assistant's maker publishes about it (docs/contract-agents.md, "Connecting an assistant").
+    webDocument: async (url) => (await fetchWebBytes(url, { ...DOCUMENT_REQUEST, ownHost })).bytes,
   };
 }

@@ -14,9 +14,9 @@ import { connect, setup } from "./helpers.ts";
 const UI = "io.modelcontextprotocol/ui";
 const ALLOWED_TAGS = new Set(["article", "header", "h2", "p", "section", "ul", "li", "a", "div", "span", "button", "svg", "use"]);
 
-async function agent(): Promise<Client> {
+async function agent(token = "umt_agent"): Promise<Client> {
   const { handler } = setup(hostileService());
-  return connect(handler, "umt_agent", { capabilities: { extensions: { [UI]: { mimeTypes: [RESOURCE_MIME_TYPE] } } } });
+  return connect(handler, token, { capabilities: { extensions: { [UI]: { mimeTypes: [RESOURCE_MIME_TYPE] } } } });
 }
 
 /** A host that answers ui/initialize and forwards tools/call to the real connector, as a chat app would. */
@@ -197,6 +197,23 @@ describe("the thread list", () => {
     assert.equal(toolCalls(page)[1]!.name, "undo_action");
     assert.match(String(toolCalls(page)[1]!.arguments.actionId), /^act_/);
     assert.equal(text(actions), "Undone.");
+  });
+
+  it("offers no Done and no Reply later where the agent may not act", async () => {
+    const buttons = async (token: string) => {
+      const client = await agent(token);
+      const page = mount("threads", client);
+      await show(page, client, "list_threads", { view: "conversation" });
+      const named = page.root.byClass("row").map((row) => [text(row.byClass("hat-label")[0]), row.byClass("button").length] as const);
+      return Object.fromEntries(named);
+    };
+    // Each inbox's last row stands for it: a thread with a stack has only Done.
+    const all = await buttons("umt_agent");
+    assert.ok(Object.values(all).every((count) => count > 0) && Object.keys(all).length === 2, JSON.stringify(all));
+    const mixed = await buttons("umt_mixed");
+    assert.equal(mixed["Northwind Studio"], 0);
+    assert.ok(mixed["Harbor & Pine"]! > 0);
+    assert.ok(Object.values(await buttons("umt_reader")).every((count) => count === 0));
   });
 
   it("shows a proposal in a suggest inbox and puts a thread on Reply later", async () => {

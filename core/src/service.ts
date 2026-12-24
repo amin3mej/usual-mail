@@ -44,6 +44,7 @@ import type {
   TriageItem,
   TrustLevel,
 } from "./domain.ts";
+import type { AgentLevels, AgentLogEntry, AgentLogQuery, AgentSignIn, AgentSignInAnswer, AgentSignInDone, AgentSignInRequest, DevicePatch } from "./agents.ts";
 import type { Owner, OwnerClaimInput, OwnerClaimStart, OwnerPasswordInput, OwnerSignInInput, RecoveryCodeAnswer } from "./owner.ts";
 import type { MailEvent } from "./events.ts";
 import type { FirstSyncWindow, FirstSyncWindowPatch } from "./first-sync.ts";
@@ -61,6 +62,8 @@ export interface Caller {
   actor: Actor;
   /** Undefined means every inbox (a person). An agent sees only these, and only where agentAccess is on. */
   inboxIds?: Id[];
+  /** An agent's level in each of them (docs/contract-agents.md); one without may `act`, as before 0.4.0. */
+  levels?: AgentLevels;
 }
 
 /**
@@ -174,6 +177,8 @@ export interface PairingCodeInput {
   kind: DeviceKind;
   /** Agents only. */
   inboxIds?: Id[];
+  /** Agents only, since 0.4.0: what it may do in each of `inboxIds`; one left out may `act`. */
+  levels?: AgentLevels;
 }
 
 export interface PairingCode {
@@ -237,6 +242,12 @@ export interface InterfaceDeps {
    * and everything under `/v1` always stay with REST, so no interface is mounted there.
    */
   basePath: string;
+  /**
+   * For the chat connector: the address of the document that says where an assistant signs in (RFC 9728), to name in the
+   * answer to a request without a good token; null where this server's address isn't one to sign in at. Absent: the
+   * interface isn't one assistants sign in for.
+   */
+  signInDocument?: () => string | null;
 }
 
 /** A standard web request handler. The server mounts it under `basePath`. */
@@ -538,12 +549,27 @@ export interface MailService {
   /** The device the caller's token belongs to, a person's or an agent's. */
   me(caller: Caller): Promise<Device>;
   listDevices(caller: Caller): Promise<Device[]>;
-  /** A code of kind "agent", for chosen inboxes, is the only way to make an agent's token. */
+  /** A code of kind "agent", for chosen inboxes, makes an agent with a token of its own. The other way is signing in, below. */
   createPairingCode(caller: Caller, input: PairingCodeInput): Promise<PairingCode>;
   /** A wrong, used or expired code is `unauthorized`. Too many tries is `rate_limited`, with `retryAfter`. */
   pair(input: PairInput): Promise<PairResult>;
   /** A person may revoke any device. Any caller may revoke itself, which ends its own token. */
   revokeDevice(caller: Caller, id: Id): Promise<void>;
+
+  // Agents' limits (docs/contract-agents.md). Person only.
+  /** Changes what an agent may do in each inbox, at once. A person's device has nothing to change: `invalid`. */
+  updateDevice(caller: Caller, id: Id, patch: DevicePatch): Promise<Device>;
+  /** What an agent read and did in the last 90 days, newest first; also of one that was removed. */
+  agentLog(caller: Caller, id: Id, query: AgentLogQuery): Promise<Page<AgentLogEntry>>;
+  /**
+   * An assistant asks to be connected: checks its request and reads its published document, for the page where the person
+   * decides. No REST route: the dashboard's page is the only caller. A request that can't be trusted to say where the
+   * answer goes is `invalid`, in words for that page; one that can, but asks for what this server doesn't do, answers
+   * `AgentSignInDone` with `refused`.
+   */
+  agentSignIn(caller: Caller, request: AgentSignInRequest): Promise<AgentSignIn | AgentSignInDone>;
+  /** The person's answer to it, checked again from the start. No REST route either. */
+  answerAgentSignIn(caller: Caller, request: AgentSignInRequest, answer: AgentSignInAnswer): Promise<AgentSignInDone>;
 
   /** Calls back for every event the caller may see. Returns a function that stops it. */
   subscribe(caller: Caller, onEvent: (event: MailEvent) => void): () => void;

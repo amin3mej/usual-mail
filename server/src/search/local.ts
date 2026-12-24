@@ -16,7 +16,7 @@ import { threads } from "../db/index.ts";
 import { contains, endsWith } from "../db/match.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
-import { listScope } from "../service/access.ts";
+import { listScope, seenBy } from "../service/access.ts";
 import { visible } from "../service/lists.ts";
 import { publishedSecond, toThread } from "../service/rows.ts";
 import { check, SearchQuerySchema } from "../service/schemas.ts";
@@ -82,7 +82,8 @@ export async function searchLocal(ctx: Ctx, caller: Caller, input: SearchQuery, 
   if (scope.length === 0) return result;
   await index.fresh();
   const expr = matchExpression(parsed);
-  const where = filtersWhere(parsed, scope);
+  const seen = seenBy(caller);
+  const where = and(filtersWhere(parsed, scope), seen)!;
   const limit = pageLimit(query.limit);
   const page = expr
     ? await ranked(ctx, expr, where, limit, query.cursor)
@@ -101,7 +102,7 @@ export async function searchLocal(ctx: Ctx, caller: Caller, input: SearchQuery, 
   if (page.next) result.nextCursor = page.next;
   const words = [...parsed.words, ...parsed.phrases];
   if (!query.cursor && words.length) {
-    const people = await peopleOf(ctx, scope, words.join(" "));
+    const people = await peopleOf(ctx, scope, words.join(" "), seen);
     if (people.length) result.people = people;
   }
   return result;

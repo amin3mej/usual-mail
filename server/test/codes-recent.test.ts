@@ -236,7 +236,8 @@ describe("code.changed", () => {
     assert.deepEqual(codeEvents(person.events), ["482 913", null]);
     assert.deepEqual(codeEvents(agents.events), []);
     assert.ok(person.events.every((event) => event.type !== "code.changed" || event.now === "2026-11-16T09:30:01Z" || event.now === "2026-11-16T09:30:02Z"), "with the server's time");
-    assert.ok(agents.events.some((event) => event.type === "thread.changed"), "the agent hears the thread itself");
+    assert.ok(person.events.some((event) => event.type === "thread.changed"));
+    assert.ok(agents.events.every((event) => !JSON.stringify(event).includes(thread.id) || event.type === "thread.removed"), "nor of the thread that holds one");
     person.stop();
     agents.stop();
   });

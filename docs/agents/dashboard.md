@@ -118,7 +118,9 @@ app.all("*", (c) => dashboard(c.req.raw));        // last
 | `/inboxes/:id/remove` | Says exactly what removing deletes and what it leaves alone, then removes |
 | `/inboxes/:id/rules` | What the inbox learned, in the order the server checks rules: each rule's text, who made it (from `createdBy`: "You made it", "You taught it by correcting", or the agent by name, "Claude Code suggested it"; a rule from an older server that says `system` falls back to its source's words), how often it fired, its conditions and actions ("Put in Receipts, Mark done"), Turn on or off, Delete. Agents' suggestions first, with Accept and Dismiss. A form to add a rule, whose "Put it in" offers the six categories a person can choose (never "not sorted yet") |
 | `/account` | The owner: email, when the password was set, and setting a first or new one (2026-11-24) |
-| `/devices` | "Your server's address" first (2026-12-01); then apps and browsers, and agents with the inboxes each may see, side by side. Marks this browser. Remove each. A code for a new app, and a code for a new agent with the inboxes it may see: the answer shows the code beside the server's address, as steps 1 and 2 in the app's own words ("Server address", "Pairing code"); since 0.2.0 for an app also step 3, "Or open it in the app": the pairing link as a QR code (inline SVG drawn from `uqr`'s matrix, `view/qr.ts`, with the address a phone reaches: the shared one, else Tailscale's, else the network's; none when no other device reaches the server) and "Open in the Usual Mail app on this Mac" (the shared address, else this machine's); for an agent, the server's address and its connector's (`/mcp`), never a link |
+| `/devices` | "Your server's address" first (2026-12-01); then apps and browsers, and agents with what each may do in every inbox (0.4.0), side by side. Marks this browser. Remove each. "Connect Claude or ChatGPT" with the address to paste (0.4.0). A code for a new app, and a code for a new agent with what it may do: the answer shows the code beside the server's address, as steps 1 and 2 in the app's own words ("Server address", "Pairing code"); since 0.2.0 for an app also step 3, "Or open it in the app": the pairing link as a QR code (inline SVG drawn from `uqr`'s matrix, `view/qr.ts`, with the address a phone reaches: the shared one, else Tailscale's, else the network's; none when no other device reaches the server) and "Open in the Usual Mail app on this Mac" (the shared address, else this machine's); for an agent, the server's address and its connector's (`/mcp`), never a link |
+| `/devices/:id` | One agent (0.4.0, `pages/agent.ts`): what it may do in each inbox, saved as a whole; what it read and did, 50 entries at a time; removing it. The page of one that was removed stays for as long as its log does |
+| `/oauth/authorize` | An assistant asks to be connected, and the person answers (0.4.0, `pages/assistant.ts`): below |
 | `/handled` | Proposals waiting (all of them, up to 200) with Approve, Reject, and Approve all or Reject all; then history (applied, undone, rejected, failed) of rules, agents and the server's AI, 50 at a time, with Undo where the record is undoable. Filter by inbox with hat chips. `?silent=1` also lists silent records, which include every category the server's AI set ("Usual Mail's AI put it in Invoices, using example/decision-1") |
 | `/ai` | The server's AI: its state and why there are no summaries when it isn't working, the service's own words, the last run, what waits (`pending`) and what it works through (all synced mail; the first sync's days), Test now and Pause or Resume; the connection with a key form (service and key; the key field is never filled; since 0.2.0 the services are core's `AI_SERVICE_CHOICES`, OpenRouter among them, with "Get a key from …" linking the service's key page, and the server's rough cost estimate under its words); each job's model with the server's default (empty means the default), and under "Draft answers" why it doesn't work, when it alone doesn't |
 
@@ -246,6 +248,28 @@ shows each address in a monospace box (its scheme quieter) with a Copy button:
 - Removing the last app or browser (this one or another) explains that the server then makes a new owner's code
   at once, prints it in its log and writes it to `owner-pairing-code` in its data folder.
 
+#### Agents, and connecting an assistant (0.4.0)
+
+What each may do and what is kept from all of them is in [the contract](../contract-agents.md).
+
+- **`/devices/:id`** starts its form from what holds now (`agentLevelsNow`): saving a stored level for an inbox that was
+  closed since would open it again.
+- **`/oauth/authorize`** says who asks: the name the app gives itself, the host that proves it, and where the answer
+  goes. It warns about a host it doesn't know and about an app on this computer. Then the inboxes, each Nothing, Read,
+  or Read and draft; what holds whatever is chosen; a name; and whether to end an earlier connection of the same app.
+- **Nothing is chosen for the person,** so one click, or one that another site aimed at the button, lets nothing in.
+- **Only a yes goes back to the app by itself.** A no, or a request this server refuses, offers the way back as a link:
+  anybody can send a person to this page with an address of their own.
+- **The way there and back is pages, not redirects.** Another site sent the person, so their browser kept back the
+  `SameSite=Strict` cookie: `arrivingPage` goes on by itself (`<meta http-equiv="refresh">`) to this site's own sign-in,
+  which has the cookie. The answer goes back the same way, since `form-action 'self'` stops a form whose answer
+  redirects elsewhere. Both have a link too.
+- **These pages answer `Cross-Origin-Opener-Policy: unsafe-none`** (`forAssistant`), and so does the sign-in on the way
+  to them: the assistant's page may have opened them in a window it waits for.
+- **The request is read twice,** for the question and for the answer. The form carries it, and the server checks it from
+  the start each time. A parameter that is there twice is refused.
+- `test/fake-agents.ts` is the fake's side of it. Every page and form is in the page-wide checks of `security.test.ts`.
+
 #### Everywhere
 
 - Form posts redirect back with `?done=<key>`. Only a fixed list of messages can be shown that way (`NOTICES` in
@@ -344,13 +368,13 @@ src/html.ts          the escaping template tag
 src/hats.ts          the twelve hats and nearest-hat matching (OKLab), as design/scripts/lib does it
 src/http/            session cookie and form tokens, security headers and assets, form and error helpers; address.ts
                      the address to type into the apps
-src/routes/          one file per section: home (and Handled), inboxes, rules, ai, devices; credentials.ts reads
-                     connection details for connecting and reconnecting
+src/routes/          one file per section: home (and Handled), inboxes, rules, ai, devices (and one agent), assistant;
+                     credentials.ts reads connection details for connecting and reconnecting
 src/pages/           one file per page family; returns HTML. connect.ts also holds the shared IMAP and Gmail fields;
                      inbox-ai.ts the inbox's icon and place; google.ts the Sign in with Google pieces;
                      google-setup.ts the Google client's guided set-up; legal.ts the three public pages
 src/view/            the page shell, shared pieces, the reason line, words; ai.ts the AI's words and what is sent;
-                     address.ts the server's address with its copy buttons
+                     address.ts the server's address with its copy buttons; levels.ts what an agent may do, as choices
 src/generated/       assets.ts, written by scripts/embed.mjs
 assets/dashboard.css the dashboard's own styles
 assets/copy.js       the copy buttons' script, the only one
@@ -404,6 +428,19 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
   there; it asks `handled` with `attentionOnly`, so an older note or one on an undone record is found too.
 
 ## Checks (2026-11-17, this Mac, Node 22.23.2)
+
+- **Agents, and connecting an assistant (2026-12-24, 0.4.0):** `npm run check`: assets current, both type checks clean,
+  266 tests in 52 suites. New: `agents.test.ts` (the list, one agent, its log's pages, one that was removed) and
+  `assistant.test.ts` (who asks, every answer, what comes back refused, the way there without a cookie, the headers). In
+  workerd a test signs an assistant in through these pages (`server/test/cloudflare/agents.test.ts`). **Seen in headless
+  Chrome 159** against the demo server: Devices and agents, an agent's page and the question at 1440 and 390 pixels, the
+  question dark and light, none scrolling sideways. **And the whole way of an assistant's window,** opened by a stand-in
+  for claude.ai's page that Chrome was given instead of the web: to the sign-in first, then the question with nothing
+  chosen; allowing nothing refused on the same page; allowed, it went back by itself with the code, `state` and `iss`,
+  and the page there still had the window that opened it; a second one went straight to the question; a no stayed until
+  its link was pressed. In another site's frame the page doesn't show. The real Claude Code signed in through it too
+  ([server-agents.md](server-agents.md)). What looking found: the lists in the cards were set in for bullets that didn't
+  show, here and on the AI page (`.sent`, now with them).
 
 - **After the reviews of the redesign (2026-12-01):** `npm run check`: assets current, both type checks clean, 199
   tests after the first review (`b942f09`, `77fffb8`: the menu in the page's flow, only addresses the app takes over
@@ -509,6 +546,7 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
 
 ## Not done or not verified
 
+- The window an assistant opens in Safari and Firefox, and one opened by claude.ai or chatgpt.com themselves: not tried.
 - Screen readers and a real phone: the look was seen only in headless Chrome (2026-12-01), every page at 200% zoom
   too; keyboard use only for Tab past the open menu. The open menu in Safari and Firefox: not tried.
 - The copy button on plain http from another computer (the selection's way) and in Safari and Firefox: not tried.

@@ -7,6 +7,12 @@ import {
   STACKS,
   type ActInput,
   type ActResult,
+  type AgentLogEntry,
+  type AgentLogQuery,
+  type AgentSignIn,
+  type AgentSignInAnswer,
+  type AgentSignInDone,
+  type AgentSignInRequest,
   type CorrectionsAnswer,
   type CorrectionsQuery,
   type NotificationLabelInput,
@@ -42,6 +48,7 @@ import {
   type ConnectInboxInput,
   type Counts,
   type Device,
+  type DevicePatch,
   type Draft,
   type DraftAskInput,
   type DraftAskResult,
@@ -131,6 +138,8 @@ import { upgradeStore } from "../db/upgrade.ts";
 import type { Host, ServedPicture, WebPicture } from "../host.ts";
 import type { MicrosoftOptions } from "../microsoft/oauth.ts";
 import * as microsoft from "../microsoft/sign-in.ts";
+import * as signIn from "../oauth/sign-in.ts";
+import * as tokens from "../oauth/tokens.ts";
 import type { ProviderRegistry } from "../providers.ts";
 import { SyncEngine } from "../sync/engine.ts";
 import { askDraft } from "../drafting/ask.ts";
@@ -142,7 +151,9 @@ import { people } from "../sending/people.ts";
 import * as sending from "../sending/queue.ts";
 import { errorMessage, iso } from "../util.ts";
 import * as acting from "./act.ts";
-import { canSee, isPerson, loadAccessCache, mayRead, requirePerson } from "./access.ts";
+import { loadAccessCache, mayOpen, mayRead, requirePerson } from "./access.ts";
+import * as noted from "./agent-log.ts";
+import * as agents from "./agents.ts";
 import * as briefs from "./briefs.ts";
 import { ChangeNotifier } from "./changes.ts";
 import { Ctx, type ServiceOptions } from "./context.ts";
@@ -159,7 +170,8 @@ import { actOnSender, senderMail, senderThreads } from "./sender-mail.ts";
 import { listSenders } from "./senders.ts";
 import { Unsubscribes } from "../unsubscribe/queue.ts";
 import { requestUnsubscribe } from "../unsubscribe/requests.ts";
-import { getInbox } from "./store.ts";
+import { hear } from "./hearing.ts";
+import { getInbox, getThread } from "./store.ts";
 import { answerTeach } from "./teach.ts";
 import * as views from "./views.ts";
 
@@ -259,6 +271,8 @@ export class MailServer implements MailService {
       // What an older version (0.2.0) left of tasks while it ran on this store (the review of 24be613).
       await settleTasksAtStart(this.#ctx);
       await answersAtStart(this.#ctx);
+      await noted.pruneAgentLog(this.#ctx);
+      await tokens.endLapsed(this.#ctx);
     });
     await this.#changes.start();
     if (signal?.aborted) return;
@@ -308,6 +322,26 @@ export class MailServer implements MailService {
     return devices.authenticate(this.#ctx, token);
   }
 
+  /** The same for the chat connector, which also takes the tokens of assistants that signed in; nothing else does. */
+  async authenticateConnector(token: string): Promise<Caller | null> {
+    return token.startsWith(tokens.ACCESS_PREFIX) ? tokens.authenticateAccess(this.#ctx, token) : this.authenticate(token);
+  }
+
+  /** Where assistants sign in, as the request being answered reached the server; null where they can't (`oauth/`). */
+  signInOrigin(): string | null {
+    return signIn.signInOrigin(this.#ctx);
+  }
+
+  /** `POST /oauth/token`: an assistant's code or refresh token for its next tokens. A `TokenRefused` says why not. */
+  tradeAgentToken(form: URLSearchParams): Promise<tokens.TokenAnswer> {
+    return this.#ctx.lock.run(() => tokens.tradeToken(this.#ctx, form));
+  }
+
+  /** `POST /oauth/revoke`. */
+  revokeAgentToken(form: URLSearchParams): Promise<void> {
+    return this.#ctx.lock.run(() => tokens.revokeToken(this.#ctx, form));
+  }
+
   /**
    * A new pairing code for the owner, or null once a person's device is paired. Earlier owner codes stop working,
    * so only the newest one printed works. Tests use it; a host uses `keepOwnerCode`.
@@ -332,18 +366,17 @@ export class MailServer implements MailService {
     const ctx = this.#ctx;
     const message = await ctx.db.select().from(messages).where(eq(messages.id, messageId)).get();
     const inbox = message && await getInbox(ctx, message.inboxId);
-    if (!message || !inbox || !mayRead(caller, inbox)) throw new ServiceError("not_found", "No such message");
+    const thread = message && await getThread(ctx, message.threadId);
+    if (!message || !inbox || !thread || !mayRead(caller, inbox) || !mayOpen(caller, thread)) throw new ServiceError("not_found", "No such message");
     inboxes.assertNotPaused(inbox, "fetch attachments from its mailbox");
     const file = await ctx.db.select().from(attachments)
       .where(and(eq(attachments.messageId, messageId), eq(attachments.id, attachmentId))).get();
     if (!file) throw new ServiceError("not_found", "No such attachment");
-    try {
-      const provider = await ctx.hooks.provider(inbox.id);
-      const data = await provider.fetchAttachment(message.ref, file.providerId);
-      return { data, filename: file.filename, mimeType: file.mimeType, inline: file.inline };
-    } catch (error) {
+    const data = await ctx.hooks.provider(inbox.id).then((provider) => provider.fetchAttachment(message.ref, file.providerId)).catch((error) => {
       throw new ServiceError("provider_error", `The mailbox didn't hand over the attachment: ${errorMessage(error)}`);
-    }
+    });
+    await noted.note(ctx, caller, { kind: "file", words: file.filename, inboxId: inbox.id, threadId: thread.id });
+    return { data, filename: file.filename, mimeType: file.mimeType, inline: file.inline };
   }
 
   /** A picture from the web a message shows, for a person's device (docs/contract.md, "Pictures from the web"). */
@@ -373,6 +406,7 @@ export class MailServer implements MailService {
       ruleMatches: true,
       sending: { maxFilesBytes: ctx.limits.draftFileBytes },
       alerts: true,
+      agents: signIn.agentsInfo(ctx),
       ...(microsoftSignIn && { microsoftSignIn }),
     };
   }
@@ -387,8 +421,11 @@ export class MailServer implements MailService {
     return inboxes.connectInbox(this.#ctx, caller, input);
   }
 
-  updateInbox(caller: Caller, id: Id, patch: InboxPatch): Promise<Inbox> {
-    return inboxes.updateInbox(this.#ctx, caller, id, patch);
+  async updateInbox(caller: Caller, id: Id, patch: InboxPatch): Promise<Inbox> {
+    const inbox = await inboxes.updateInbox(this.#ctx, caller, id, patch);
+    // All an agent may change of an inbox.
+    await noted.note(this.#ctx, caller, { kind: "guide", inboxId: id });
+    return inbox;
   }
 
   removeInbox(caller: Caller, id: Id): Promise<void> {
@@ -437,7 +474,7 @@ export class MailServer implements MailService {
   // --- Views ---------------------------------------------------------------------------------------------
 
   home(caller: Caller, query: ListQuery): Promise<Page<Thread>> {
-    return views.home(this.#ctx, caller, query);
+    return noted.listed(this.#ctx, caller, "home", query, views.home(this.#ctx, caller, query));
   }
 
   /** One category's list, or several merged into one in the normal order, with cursors that run across them. */
@@ -447,28 +484,29 @@ export class MailServer implements MailService {
     for (const name of names) {
       if (!(CATEGORIES as readonly string[]).includes(name)) throw new ServiceError("invalid", `No category called ${String(name).slice(0, 40)}`);
     }
-    return views.category(this.#ctx, caller, [...new Set(names)] as Category[], query);
+    const once = [...new Set(names)] as Category[];
+    return noted.listed(this.#ctx, caller, `category:${once.join(",")}`, query, views.category(this.#ctx, caller, once, query));
   }
 
   async stack(caller: Caller, stack: Stack, query: ListQuery): Promise<Page<Thread>> {
     if (!(STACKS as readonly string[]).includes(stack)) throw new ServiceError("invalid", `No stack called ${stack}`);
-    return views.stack(this.#ctx, caller, stack, query);
+    return noted.listed(this.#ctx, caller, `stack:${stack}`, query, views.stack(this.#ctx, caller, stack, query));
   }
 
   waiting(caller: Caller, query: ListQuery): Promise<Page<Thread>> {
-    return views.waiting(this.#ctx, caller, query);
+    return noted.listed(this.#ctx, caller, "waiting", query, views.waiting(this.#ctx, caller, query));
   }
 
   screening(caller: Caller, query: ListQuery): Promise<Page<Thread>> {
-    return views.screening(this.#ctx, caller, query);
+    return noted.listed(this.#ctx, caller, "screening", query, views.screening(this.#ctx, caller, query));
   }
 
   answers(caller: Caller, query: AnswersQuery): Promise<Page<Thread>> {
-    return views.answers(this.#ctx, caller, query);
+    return noted.listed(this.#ctx, caller, "answers", query, views.answers(this.#ctx, caller, query));
   }
 
   tasks(caller: Caller, query: ListQuery): Promise<Page<Thread>> {
-    return views.tasks(this.#ctx, caller, query);
+    return noted.listed(this.#ctx, caller, "tasks", query, views.tasks(this.#ctx, caller, query));
   }
 
   corrections(caller: Caller, query: CorrectionsQuery = {}): Promise<CorrectionsAnswer> {
@@ -486,20 +524,22 @@ export class MailServer implements MailService {
 
   /** Every count of every inbox the caller may see, at the counts' latest version. */
   async counts(caller: Caller): Promise<Counts> {
-    const { inboxes: all, version } = await this.#ctx.lock.run(() => this.#changes.counts());
-    return countsFor(this.#ctx, caller, all, version);
+    const { counts, version } = await this.#ctx.lock.run(() => this.#changes.counts());
+    return countsFor(this.#ctx, caller, counts, version);
   }
 
   handled(caller: Caller, query: HandledQuery): Promise<Page<HandledItem>> {
-    return views.handled(this.#ctx, caller, query);
+    return noted.listed(this.#ctx, caller, "handled", query, views.handled(this.#ctx, caller, query));
   }
 
-  thread(caller: Caller, id: Id): Promise<ThreadDetail> {
-    return views.threadDetail(this.#ctx, caller, id);
+  async thread(caller: Caller, id: Id): Promise<ThreadDetail> {
+    const detail = await views.threadDetail(this.#ctx, caller, id);
+    await noted.note(this.#ctx, caller, { kind: "opened", inboxId: detail.thread.inboxId, threadId: id });
+    return detail;
   }
 
   search(caller: Caller, query: SearchQuery): Promise<SearchResult> {
-    return searchLocal(this.#ctx, caller, query, this.#search);
+    return noted.searched(this.#ctx, caller, query, searchLocal(this.#ctx, caller, query, this.#search));
   }
 
   searchRemote(caller: Caller, query: SearchQuery): Promise<RemoteSearchResult> {
@@ -545,15 +585,17 @@ export class MailServer implements MailService {
   }
 
   act(caller: Caller, input: ActInput): Promise<ActResult> {
-    return acting.act(this.#ctx, caller, input);
+    return noted.acted(this.#ctx, caller, noted.deedOf(input?.action), acting.act(this.#ctx, caller, input));
   }
 
-  undo(caller: Caller, actionId: Id): Promise<ActResult> {
-    return acting.undo(this.#ctx, caller, actionId);
+  async undo(caller: Caller, actionId: Id): Promise<ActResult> {
+    const result = await acting.undo(this.#ctx, caller, actionId);
+    for (const { action, inboxId, threadId } of result.records) await noted.note(this.#ctx, caller, { kind: "undid", words: noted.deedOf(action), inboxId, threadId });
+    return result;
   }
 
   undoBatch(caller: Caller, batch: Id): Promise<UndoBatchResult> {
-    return acting.undoBatch(this.#ctx, caller, batch);
+    return noted.undidBatch(this.#ctx, caller, batch, acting.undoBatch(this.#ctx, caller, batch));
   }
 
   approve(caller: Caller, actionIds: Id[]): Promise<ActResult> {
@@ -570,16 +612,21 @@ export class MailServer implements MailService {
     return rules.listRules(this.#ctx, caller, inboxId);
   }
 
-  createRule(caller: Caller, draft: RuleDraft, source?: RuleSource): Promise<Rule> {
-    return this.#ctx.lock.run(() => rules.createRule(this.#ctx, caller, draft, source));
+  async createRule(caller: Caller, draft: RuleDraft, source?: RuleSource): Promise<Rule> {
+    const rule = await this.#ctx.lock.run(() => rules.createRule(this.#ctx, caller, draft, source));
+    await noted.note(this.#ctx, caller, { kind: "rule", words: rule.text, inboxId: rule.inboxId });
+    return rule;
   }
 
-  updateRule(caller: Caller, id: Id, patch: Partial<Pick<Rule, "text" | "match" | "then" | "enabled">>): Promise<Rule> {
-    return this.#ctx.lock.run(() => rules.updateRule(this.#ctx, caller, id, patch));
+  async updateRule(caller: Caller, id: Id, patch: Partial<Pick<Rule, "text" | "match" | "then" | "enabled">>): Promise<Rule> {
+    const rule = await this.#ctx.lock.run(() => rules.updateRule(this.#ctx, caller, id, patch));
+    await noted.note(this.#ctx, caller, { kind: "rule", words: rule.text, inboxId: rule.inboxId });
+    return rule;
   }
 
-  deleteRule(caller: Caller, id: Id): Promise<void> {
-    return this.#ctx.lock.run(() => rules.deleteRule(this.#ctx, caller, id));
+  async deleteRule(caller: Caller, id: Id): Promise<void> {
+    const gone = await this.#ctx.lock.run(() => rules.deleteRule(this.#ctx, caller, id));
+    await noted.note(this.#ctx, caller, { kind: "rule", words: gone.text, inboxId: gone.inboxId });
   }
 
   ruleMatches(caller: Caller, input: RuleMatchesInput): Promise<RuleMatches> {
@@ -598,29 +645,39 @@ export class MailServer implements MailService {
 
   async triageQueue(caller: Caller, query: { inboxId?: Id; limit?: number }): Promise<TriageItem[]> {
     const status = await this.aiStatus(caller);
-    return views.triageQueue(this.#ctx, caller, query, status.state === "working");
+    const items = await views.triageQueue(this.#ctx, caller, query, status.state === "working");
+    await noted.note(this.#ctx, caller, { kind: "listed", words: "triage", inboxId: query.inboxId, count: items.length, fresh: true });
+    return items;
   }
 
   decide(caller: Caller, decisions: TriageDecision[]): Promise<ActResult> {
-    return acting.decide(this.#ctx, caller, decisions);
+    return noted.acted(this.#ctx, caller, "decide", acting.decide(this.#ctx, caller, decisions), "threads");
   }
 
   // --- Drafts --------------------------------------------------------------------------------------------
 
   listDrafts(caller: Caller, query: ListQuery): Promise<Page<Draft>> {
-    return drafts.listDrafts(this.#ctx, caller, query);
+    return noted.listed(this.#ctx, caller, "drafts", query, drafts.listDrafts(this.#ctx, caller, query));
   }
 
   saveDraft(caller: Caller, input: DraftInput): Promise<Draft> {
-    return this.#ctx.lock.run(() => drafts.saveDraft(this.#ctx, caller, input));
+    return this.#drafted(caller, () => drafts.saveDraft(this.#ctx, caller, input));
+  }
+
+  /** A draft written or changed, under the lock, and noted when an agent did it. */
+  async #drafted(caller: Caller, work: () => Promise<Draft>): Promise<Draft> {
+    const draft = await this.#ctx.lock.run(work);
+    await noted.note(this.#ctx, caller, { kind: "drafted", words: draft.subject, inboxId: draft.inboxId, threadId: draft.threadId });
+    return draft;
   }
 
   askDraft(caller: Caller, input: DraftAskInput): Promise<DraftAskResult> {
     return askDraft(this.#ctx, caller, input);
   }
 
-  deleteDraft(caller: Caller, id: Id): Promise<void> {
-    return this.#ctx.lock.run(() => drafts.deleteDraft(this.#ctx, caller, id));
+  async deleteDraft(caller: Caller, id: Id): Promise<void> {
+    const gone = await this.#ctx.lock.run(() => drafts.deleteDraft(this.#ctx, caller, id));
+    await noted.note(this.#ctx, caller, { kind: "undrafted", words: gone.subject, inboxId: gone.inboxId, threadId: gone.threadId });
   }
 
   sendDraft(caller: Caller, id: Id, input?: SendInput): Promise<Draft> {
@@ -632,15 +689,17 @@ export class MailServer implements MailService {
   }
 
   addDraftFile(caller: Caller, id: Id, file: DraftFileInput): Promise<Draft> {
-    return this.#ctx.lock.run(() => drafts.addDraftFile(this.#ctx, caller, id, file));
+    return this.#drafted(caller, () => drafts.addDraftFile(this.#ctx, caller, id, file));
   }
 
   removeDraftFile(caller: Caller, id: Id, fileId: Id): Promise<Draft> {
-    return this.#ctx.lock.run(() => drafts.removeDraftFile(this.#ctx, caller, id, fileId));
+    return this.#drafted(caller, () => drafts.removeDraftFile(this.#ctx, caller, id, fileId));
   }
 
-  draftFile(caller: Caller, id: Id, fileId: Id): Promise<{ file: DraftFile; content: Uint8Array }> {
-    return drafts.draftFile(this.#ctx, caller, id, fileId);
+  async draftFile(caller: Caller, id: Id, fileId: Id): Promise<{ file: DraftFile; content: Uint8Array }> {
+    const { draft, ...found } = await drafts.draftFile(this.#ctx, caller, id, fileId);
+    await noted.note(this.#ctx, caller, { kind: "file", words: found.file.filename, inboxId: draft.inboxId, threadId: draft.threadId });
+    return found;
   }
 
   people(caller: Caller, query: PeopleQuery): Promise<Person[]> {
@@ -687,15 +746,18 @@ export class MailServer implements MailService {
   // --- Briefs --------------------------------------------------------------------------------------------
 
   latestBrief(caller: Caller): Promise<Brief | null> {
-    return briefs.latestBrief(this.#ctx, caller);
+    return noted.readBrief(this.#ctx, caller, briefs.latestBrief(this.#ctx, caller));
   }
 
   brief(caller: Caller, id: Id): Promise<Brief> {
-    return briefs.brief(this.#ctx, caller, id);
+    return noted.readBrief(this.#ctx, caller, briefs.brief(this.#ctx, caller, id));
   }
 
-  writeBrief(caller: Caller, input: BriefInput): Promise<Brief> {
-    return this.#ctx.lock.run(() => briefs.writeBrief(this.#ctx, caller, input));
+  async writeBrief(caller: Caller, input: BriefInput): Promise<Brief> {
+    const brief = await this.#ctx.lock.run(() => briefs.writeBrief(this.#ctx, caller, input));
+    const [only, another] = brief.sections;
+    await noted.note(this.#ctx, caller, { kind: "brief", inboxId: another ? null : only?.inboxId });
+    return brief;
   }
 
   // --- Devices -------------------------------------------------------------------------------------------
@@ -724,6 +786,22 @@ export class MailServer implements MailService {
 
   revokeDevice(caller: Caller, id: Id): Promise<void> {
     return this.#ctx.lock.run(() => devices.revokeDevice(this.#ctx, caller, id));
+  }
+
+  updateDevice(caller: Caller, id: Id, patch: DevicePatch): Promise<Device> {
+    return agents.updateDevice(this.#ctx, caller, id, patch);
+  }
+
+  agentLog(caller: Caller, id: Id, query: AgentLogQuery): Promise<Page<AgentLogEntry>> {
+    return noted.readAgentLog(this.#ctx, caller, id, query);
+  }
+
+  agentSignIn(caller: Caller, request: AgentSignInRequest): Promise<AgentSignIn | AgentSignInDone> {
+    return signIn.agentSignIn(this.#ctx, caller, request);
+  }
+
+  answerAgentSignIn(caller: Caller, request: AgentSignInRequest, answer: AgentSignInAnswer): Promise<AgentSignInDone> {
+    return signIn.answerAgentSignIn(this.#ctx, caller, request, answer);
   }
 
   // --- The owner's password (owner.ts) ---------------------------------------------------------------------
@@ -791,49 +869,6 @@ export class MailServer implements MailService {
   // --- Events --------------------------------------------------------------------------------------------
 
   subscribe(caller: Caller, onEvent: (event: MailEvent) => void): () => void {
-    return this.#ctx.host.events.subscribe((event) => {
-      if (!this.#mayHear(caller, event)) return;
-      // Counts go out for every inbox; each receiver gets only the inboxes it may see, and their sum.
-      if (event.type === "counts.changed") onEvent({ type: "counts.changed", counts: countsFor(this.#ctx, caller, event.counts.inboxes, event.counts.version) });
-      else onEvent(event);
-    });
-  }
-
-  #mayHear(caller: Caller, event: MailEvent): boolean {
-    const ctx = this.#ctx;
-    switch (event.type) {
-      case "counts.changed":
-      case "ai.status.changed":
-        return true;
-      case "ai.settings.changed":
-      case "code.changed":
-        return isPerson(caller);
-      case "alert.raised":
-        return isPerson(caller) && canSee(ctx, caller, event.alert.inboxId);
-      case "alert.sender.changed":
-      case "sender.changed":
-        return isPerson(caller) && canSee(ctx, caller, event.inboxId);
-      case "unsubscribe.changed":
-        return isPerson(caller) && canSee(ctx, caller, event.unsubscribe.inboxId);
-      case "inbox.changed":
-        return canSee(ctx, caller, event.inbox.id);
-      case "inbox.removed":
-        return isPerson(caller) || (caller.inboxIds?.includes(event.inboxId) ?? false);
-      case "thread.changed":
-        return canSee(ctx, caller, event.thread.inboxId);
-      case "action.recorded":
-        return canSee(ctx, caller, event.record.inboxId);
-      case "draft.changed":
-        return canSee(ctx, caller, event.draft.inboxId);
-      case "rule.changed":
-        return canSee(ctx, caller, event.rule.inboxId);
-      case "thread.removed":
-      case "draft.removed":
-      case "rule.removed":
-      case "triage.pending":
-        return canSee(ctx, caller, event.inboxId);
-      case "brief.ready":
-        return isPerson(caller) || (ctx.briefInboxes.get(event.briefId)?.some((id) => canSee(ctx, caller, id)) ?? false);
-    }
+    return hear(this.#ctx, caller, this.#changes, onEvent);
   }
 }

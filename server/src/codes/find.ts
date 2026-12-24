@@ -141,6 +141,11 @@ function better(a: Ranked, b: Ranked): boolean {
   return a.distance < b.distance;
 }
 
+/** Whether a text names a one-time code at all, whatever stands near it: "Your code", not "Your discount code". */
+export function namesCode(text: string): boolean {
+  return codeWords(text).length > 0;
+}
+
 /** The words for a code in the reading, in order, without the codes that name no one-time code. */
 function codeWords(reading: string): Span[] {
   const words: Span[] = [];

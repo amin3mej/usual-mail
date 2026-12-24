@@ -4,6 +4,7 @@
 import {
   RECOVERY_CODE_TTL_MS,
   ServiceError,
+  type AgentLevels,
   type Caller,
   type Device,
   type PairingCode,
@@ -13,13 +14,16 @@ import {
   type RecoveryCodeAnswer,
 } from "@usualmail/core";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { devices, inboxes, pairingCodes, type DeviceRow } from "../db/index.ts";
+import { devices, pairingCodes, type DeviceRow } from "../db/index.ts";
 import { iso, makePairingCode, makeToken, normalizePairingCode, sha256, TOKEN_PREFIX, unique } from "../util.ts";
 import { requirePerson } from "./access.ts";
+import { assertInboxes, callerOf, noteSeen } from "./agents.ts";
 import type { Counted } from "./attempts.ts";
 import type { Ctx } from "./context.ts";
+import { endLapsed, endStatements } from "../oauth/tokens.ts";
 import { toDevice } from "./rows.ts";
 import { check, PairingCodeInputSchema, PairInputSchema } from "./schemas.ts";
+import { runBatch } from "./store.ts";
 
 /** The id of the device the caller's token belongs to, or null for the system. */
 function deviceIdOf(caller: Caller): string | null {
@@ -36,17 +40,25 @@ export async function me(ctx: Ctx, caller: Caller): Promise<Device> {
 
 export async function listDevices(ctx: Ctx, caller: Caller): Promise<Device[]> {
   requirePerson(caller, "see devices");
+  await endLapsed(ctx);
   const rows = await ctx.db.select().from(devices).where(isNull(devices.revokedAt)).orderBy(devices.createdAt);
   return rows.map(toDevice);
 }
 
-async function issueCode(ctx: Ctx, kind: "person" | "agent", inboxIds: string[] | null, ttlMs: number): Promise<PairingCode> {
+/** An agent's inboxes with a level for those it was given one for. */
+interface AgentAccess {
+  inboxIds: string[];
+  levels: AgentLevels | null;
+}
+
+async function issueCode(ctx: Ctx, kind: "person" | "agent", agent: AgentAccess | null, ttlMs: number): Promise<PairingCode> {
   const code = makePairingCode(ctx.host.random);
   const expiresAt = ctx.now() + ttlMs;
   await ctx.db.insert(pairingCodes).values({
     codeHash: await sha256(code),
     kind,
-    inboxIds,
+    inboxIds: agent?.inboxIds ?? null,
+    levels: agent?.levels ?? null,
     createdAt: ctx.now(),
     expiresAt,
     usedAt: null,
@@ -58,15 +70,15 @@ export async function createPairingCode(ctx: Ctx, caller: Caller, input: Pairing
   requirePerson(caller, "add a device or an agent");
   const data = check(PairingCodeInputSchema, input, "Pairing code");
   if (data.kind === "person") {
-    if (data.inboxIds !== undefined) throw new ServiceError("invalid", "inboxIds is for agents only");
+    if (data.inboxIds !== undefined || data.levels !== undefined) throw new ServiceError("invalid", "inboxIds and levels are for agents only");
     return issueCode(ctx, "person", null, ctx.options.pairingCodeTtlMs);
   }
   const ids = unique(data.inboxIds ?? []);
   if (ids.length === 0) throw new ServiceError("invalid", "An agent needs at least one inbox in inboxIds");
-  const known = new Set((await ctx.db.select({ id: inboxes.id }).from(inboxes)).map((row) => row.id));
-  const unknown = ids.filter((id) => !known.has(id));
-  if (unknown.length) throw new ServiceError("invalid", `No such inbox: ${unknown.join(", ")}`);
-  return issueCode(ctx, "agent", ids, ctx.options.pairingCodeTtlMs);
+  const stray = Object.keys(data.levels ?? {}).filter((id) => !ids.includes(id));
+  if (stray.length) throw new ServiceError("invalid", `levels names an inbox that isn't in inboxIds: ${stray.join(", ")}`);
+  await assertInboxes(ctx, ids);
+  return issueCode(ctx, "agent", { inboxIds: ids, levels: data.levels ?? null }, ctx.options.pairingCodeTtlMs);
 }
 
 /**
@@ -90,7 +102,7 @@ export function countPairingFailure(ctx: Ctx, client: Counted): void {
 /** A new device and its token, shown once; only the token's hash is kept. `extra` is written in the same batch. */
 export async function addDevice(
   ctx: Ctx,
-  device: { name: string; kind: Device["kind"]; inboxIds: string[] | null },
+  device: { name: string; kind: Device["kind"]; inboxIds: string[] | null; levels?: AgentLevels | null },
   extra: Parameters<Ctx["db"]["batch"]>[0][number][] = [],
 ): Promise<PairResult> {
   const token = makeToken(ctx.host.random);
@@ -99,6 +111,8 @@ export async function addDevice(
     name: device.name,
     kind: device.kind,
     inboxIds: device.kind === "agent" ? device.inboxIds ?? [] : null,
+    levels: device.kind === "agent" ? device.levels ?? null : null,
+    app: null,
     tokenHash: await sha256(token),
     createdAt: ctx.now(),
     lastSeenAt: null,
@@ -127,7 +141,7 @@ export async function pair(ctx: Ctx, input: PairInput, client: Counted): Promise
     countPairingFailure(ctx, client);
     throw new ServiceError("unauthorized", "That pairing code is wrong, used or expired");
   }
-  const paired = await addDevice(ctx, { name: data.name, kind: code.kind, inboxIds: code.inboxIds }, [
+  const paired = await addDevice(ctx, { name: data.name, kind: code.kind, inboxIds: code.inboxIds, levels: code.levels }, [
     ctx.db.update(pairingCodes).set({ usedAt: ctx.now() }).where(eq(pairingCodes.codeHash, codeHash)),
   ]);
   // A person's device: the owner's code, if one was waiting, is done with, and so is a recovery code if this was it.
@@ -143,8 +157,9 @@ export async function revokeDevice(ctx: Ctx, caller: Caller, id: string): Promis
   if (id !== deviceIdOf(caller)) requirePerson(caller, "remove another device");
   const row = await ctx.db.select().from(devices).where(and(eq(devices.id, id), isNull(devices.revokedAt))).get();
   if (!row) throw new ServiceError("not_found", "No such device");
+  if (row.kind === "agent") return runBatch(ctx, endStatements(ctx, id));
   await ctx.db.update(devices).set({ revokedAt: ctx.now(), push: null }).where(eq(devices.id, id));
-  if (row.kind === "person") await keepOwnerCodeCurrent(ctx);
+  await keepOwnerCodeCurrent(ctx);
 }
 
 /** The caller behind a token, or null when it is unknown or revoked. */
@@ -153,13 +168,8 @@ export async function authenticate(ctx: Ctx, token: string): Promise<Caller | nu
   const row = await ctx.db.select().from(devices)
     .where(and(eq(devices.tokenHash, await sha256(token)), isNull(devices.revokedAt))).get();
   if (!row) return null;
-  // Note use at most once a minute, to keep writes down.
-  if (row.lastSeenAt === null || ctx.now() - row.lastSeenAt > 60_000) {
-    await ctx.db.update(devices).set({ lastSeenAt: ctx.now() }).where(eq(devices.id, row.id));
-  }
-  return row.kind === "person"
-    ? { actor: { kind: "person", deviceId: row.id } }
-    : { actor: { kind: "agent", agentId: row.id, name: row.name }, inboxIds: row.inboxIds ?? [] };
+  await noteSeen(ctx, row);
+  return callerOf(row);
 }
 
 export async function personPaired(ctx: Ctx): Promise<boolean> {

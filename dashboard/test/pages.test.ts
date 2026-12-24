@@ -1,17 +1,7 @@
 // Each page renders the sample's content.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { setup } from "./helpers.ts";
-
-/** The page's text with tags removed and entities decoded enough to read. */
-const textOf = (body: string) =>
-  body
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/\s+/g, " ")
-    .replace(/ ([:,.])/g, "$1");
+import { setup, textOf } from "./helpers.ts";
 
 describe("Home", () => {
   test("says what needs the person: a broken inbox, a proposal and a suggested rule", async () => {
@@ -86,7 +76,7 @@ describe("Inboxes", () => {
     assert.match(body, /value="act_with_undo" checked/);
     assert.match(body, /id="agent-access" name="agentAccess" value="on" checked/);
     assert.match(body, /Clients come first\. Anything about contracts/);
-    assert.match(textOf(body), /Agents paired with it: Claude Code\./);
+    assert.match(textOf(body), /Given to: Claude Code \(Read, draft and act\)\./);
     assert.equal((body.match(/name="color"/g) ?? []).length, 12, "only the twelve hat colours are offered");
   });
 
@@ -177,7 +167,7 @@ describe("Rules", () => {
 });
 
 describe("Devices and agents", () => {
-  test("lists apps and agents, marks this browser, and shows what each agent may see", async () => {
+  test("lists apps and agents, marks this browser, and says which inboxes are closed to agents", async () => {
     const app = setup();
     app.fake.inboxes.find((inbox) => inbox.id === "inb_personal")!.agentAccess = false;
     const { body } = await app.page("/devices");
@@ -185,10 +175,8 @@ describe("Devices and agents", () => {
     assert.match(text, /Studio Mac/);
     assert.match(text, /iPhone/);
     assert.match(text, /Web dashboard This browser/);
-    assert.match(text, /Claude Code Agent · paired/);
     assert.match(text, /Agent · paired 2 Oct 2026, 08:30 UTC · last seen 16 Nov 2026, 09:01 UTC/);
     assert.match(text, /Agent access is off for Personal, so it can't read that inbox yet\./);
-    assert.match(body, /name="inboxIds" value="inb_northwind"/);
     assert.match(body, /action="\/devices\/pair-app"/);
     assert.match(body, /action="\/devices\/dev_agent_1\/revoke"/);
     assert.match(text, /Sign out and remove…/);

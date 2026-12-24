@@ -8,6 +8,8 @@ import type {
   ActionState,
   Actor,
   Address,
+  AgentLevels,
+  AgentLogKind,
   AlertKind,
   AnswerOwedBy,
   Avatar,
@@ -232,6 +234,11 @@ export const threads = sqliteTable("threads", {
   /** The AI is asked whether that message asked something. */
   answerAsk: bool("answer_ask").notNull().default(false),
   /**
+   * How much its mail shows of a way into an account: the most any message somebody sent shows (`messages.letsIn`). With
+   * the category it says whether agents may see the thread (`service/kept.ts`; docs/contract-agents.md, "Kept from agents").
+   */
+  letsIn: integer("lets_in").notNull().default(0),
+  /**
    * Its details, or a notification's event, are asked once more (`ai/ask-again.ts`), and the answer applies by that
    * asking-again's rule (since 2026-11-19's payment state: only facts the thread has none of; a notification's summary
    * stays). Cleared when the AI answers.
@@ -411,6 +418,13 @@ export const messages = sqliteTable("messages", {
   signedUnsubscribe: json<Array<"list-unsubscribe" | "list-unsubscribe-post">>("signed_unsubscribe"),
   automated: bool("automated").notNull(),
   /**
+   * How much an incoming message shows of a way into an account (`codes/lets-in.ts`): 0 nothing, 1 it may hold a code or
+   * such a link, 2 it does as far as fixed rules can tell. Kept with the message, so a thread's can be worked out
+   * without reading its mail again. Null until looked at: stored before 0.4.0, or by an older version run on this store
+   * since; a start looks at the last days' (db/upgrade.ts).
+   */
+  letsIn: integer("lets_in"),
+  /**
    * What the provider's own checker proved about the From domain (`ProviderMessage.fromCheck`): null until the server
    * asked (mail stored before it did, an IMAP inbox, a server without the Public Suffix List).
    */
@@ -461,6 +475,8 @@ export const messages = sqliteTable("messages", {
   // Partial: Gmail's rows have neither, and cost these indexes nothing.
   index("messages_source_hash").on(t.inboxId, t.sourceHash).where(sql`source_hash IS NOT NULL`),
   index("messages_fingerprint").on(t.inboxId, t.fingerprint).where(sql`fingerprint IS NOT NULL`),
+  // Partial: only what was stored without it, so a start finds the last days' at once.
+  index("messages_lets_in").on(t.date).where(sql`lets_in IS NULL`),
 ]);
 
 /**
@@ -695,6 +711,11 @@ export const devices = sqliteTable("devices", {
   kind: text("kind").$type<DeviceKind>().notNull(),
   /** Agents only. */
   inboxIds: json<string[]>("inbox_ids"),
+  /** Agents only: what it may do in each of them (`Device.levels`); one of `inboxIds` that isn't here may `act`. */
+  levels: json<AgentLevels>("levels"),
+  /** Agents only: the assistant that signed in (`AgentApp.id`); null for an agent with a token of its own. */
+  app: text("app"),
+  /** For an assistant that signed in, whose tokens are in `agentTokens`, a value no token hashes to. */
   tokenHash: text("token_hash").notNull().unique(),
   createdAt: integer("created_at").notNull(),
   lastSeenAt: integer("last_seen_at"),
@@ -742,10 +763,67 @@ export const pairingCodes = sqliteTable("pairing_codes", {
   codeHash: text("code_hash").primaryKey(),
   kind: text("kind").$type<DeviceKind>().notNull(),
   inboxIds: json<string[]>("inbox_ids"),
+  levels: json<AgentLevels>("levels"),
   createdAt: integer("created_at").notNull(),
   expiresAt: integer("expires_at").notNull(),
   usedAt: integer("used_at"),
 });
+
+/**
+ * What each agent read and did (docs/contract-agents.md, "What it read and did"): an entry a call, or for the same call
+ * made again within the hour. Kept 90 days, also after the agent is removed; gone with its inbox. A thread is named by
+ * its id alone: its subject is looked up when a person reads the log.
+ */
+export const agentLog = sqliteTable("agent_log", {
+  id: text("id").primaryKey(),
+  agentId: text("agent_id").notNull(),
+  at: integer("at").notNull(),
+  kind: text("kind").$type<AgentLogKind>().notNull(),
+  /** Null for a list or a search across several inboxes. */
+  inboxId: text("inbox_id").references(() => inboxes.id, { onDelete: "cascade" }),
+  threadId: text("thread_id"),
+  words: text("words"),
+  count: integer("count").notNull(),
+}, (t) => [
+  index("agent_log_agent").on(t.agentId, t.at),
+  index("agent_log_inbox").on(t.inboxId).where(sql`inbox_id IS NOT NULL`),
+]);
+
+/**
+ * An assistant's sign-in once a person allowed it (docs/contract-agents.md, "Connecting an assistant"): what they chose,
+ * until the app trades its code for tokens. Only a SHA-256 hash of the code. A used one stays until it expires, so a
+ * second use is seen for what it is.
+ */
+export const agentCodes = sqliteTable("agent_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  /** The app's `client_id`. */
+  app: text("app").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  /** PKCE's challenge (S256). */
+  challenge: text("challenge").notNull(),
+  /** The connector's address it was asked for. */
+  resource: text("resource").notNull(),
+  name: text("name").notNull(),
+  levels: json<AgentLevels>("levels").notNull(),
+  /** The agent it replaces, which ends as this one begins. */
+  replaces: text("replaces"),
+  expiresAt: integer("expires_at").notNull(),
+  /** The agent it became, once used. */
+  agentId: text("agent_id"),
+});
+
+/** A signed-in assistant's tokens, each only as its SHA-256 hash: an hour's access, and the refresh token for the next. */
+export const agentTokens = sqliteTable("agent_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  agentId: text("agent_id").notNull(),
+  kind: text("kind").$type<"access" | "refresh">().notNull(),
+  /** The refresh token it was traded for, by hash; null for the first pair. */
+  parent: text("parent"),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+  /** A refresh token's: when a later one was used, which ended this one. Using it again ends the connection. */
+  endedAt: integer("ended_at"),
+}, (t) => [index("agent_tokens_agent").on(t.agentId)]);
 
 /**
  * The server's owner (docs/contract.md, "The owner's password"): one row, id 1, once the server is claimed or its

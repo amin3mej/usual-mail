@@ -42,8 +42,10 @@ All commands run in `cli/` after `npm install`.
 | `pair` | Makes a pairing code for a new app and shows it with the server's address and expiry |
 | `corrections` | The corrections log (2026-12-05, [server-tasks.md](server-tasks.md)): what people changed of the AI's decisions in a period (`--since`, `--until`: a day or an ISO time; 30 days by default; a day is read in the machine's time zone where the command runs, `--since` from its start and `--until` to its end, the whole day, since the review of 1972de6), every page as `--json`, or the counts by kind, by kind and who corrected it (person, agent, mailbox), category pair and sender domain (`--summary` asks one page only). A person's token |
 | `labels rename-back`, `labels rename-forward` | Which Gmail label holds notifications (the review of 1972de6, [server-tasks.md](server-tasks.md), contract-sync.md "Providers"): `rename-back` renames every Gmail inbox's `Usual Mail/Updates` back to `Usual Mail/Notifications` (in place, or moved onto an old-named label an older server made again), to run while the Tasks build still runs, before going back to 0.2.0; `rename-forward` renames it to `Usual Mail/Updates` again. A table of each inbox's outcome, or `--json`; exits with an error when an inbox failed. A person's token (`PUT /v1/labels/notifications`) |
-| `agent add` | Gives an agent chosen inboxes, turns their agent access on, and shows once the connector's address (`<server>/mcp`) and the agent's token |
-| `agent list` | Lists agents and their inboxes, marking inboxes whose agent access is off |
+| `agent add` | Gives an agent chosen inboxes, with what it may do in them (`--level read`, `draft` or `act`; since 0.4.0), turns their agent access on, and shows once the connector's address (`<server>/mcp`) and the agent's token |
+| `agent list` | Lists agents with what each may do in which inbox, `closed` where the inbox's agent access is off, and beside an assistant that signed in the site it is from |
+| `agent access` | (0.4.0) Shows what an agent may do in each inbox, or changes it: `--inbox` or `--all` with `--level` (`none` takes the inbox away); the others stay as they are |
+| `agent log` | (0.4.0) What an agent read and did, the newest first (`--limit`, default 50), in core's words; for one that was removed, by its id |
 | `agent remove` | Revokes an agent, and offers to turn agent access off for its inboxes that no other agent uses (`--access-off`, `--keep-access`) |
 | `devices` | Lists paired apps and agents, marking the device the token in use belongs to (`GET /v1/me`) |
 | `devices revoke` | Revokes a device; asks first when it is the one in use. Revoking the last person's device says the server made a new owner's code |
@@ -71,14 +73,14 @@ their ids.
 
 ### Everywhere
 
-- **`--json`** on `init`, `status`, `doctor`, `pair`, `agent add`, `agent list`, `agent remove`, `devices`, `inbox
-  add`, `inbox list`, `inbox reconnect`, `inbox icon`, `inbox move`, `inbox pause`, `inbox resume`, and
-  every `ai` command. Output is the server's own shapes where there is one: `ai status` prints `{ status, settings }`
-  (`settings` null for an agent's token), `ai set`, `models`, `history`, `pause`, `resume` and `remove` print
-  `{ settings, status }`, `ai test` the status, the inbox commands the inbox. Words that must be shown before a yes
-  (what leaves the server, what raising history adds, what removing the key does) go to standard error with `--json`. **With `--json` nothing is asked,** even in a terminal: an answer that would need a question fails
-  with exit 2, code `not_a_terminal` and a message that starts "With --json nothing is asked" and names every flag
-  needed. So standard output holds only JSON.
+- **`--json`** on `init`, `status`, `doctor`, `pair`, every `agent` command, `devices`, `inbox add`, `inbox list`,
+  `inbox reconnect`, `inbox icon`, `inbox move`, `inbox pause`, `inbox resume`, and every `ai` command. Output is the
+  server's own shapes where there is one: `ai status` prints `{ status, settings }` (`settings` null for an agent's
+  token), `ai set`, `models`, `history`, `pause`, `resume` and `remove` print `{ settings, status }`, `ai test` the
+  status, the inbox commands the inbox. Words that must be shown before a yes (what leaves the server, what raising
+  history adds, what removing the key does) go to standard error with `--json`. **With `--json` nothing is asked,** even
+  in a terminal: an answer that would need a question fails with exit 2, code `not_a_terminal` and a message that starts
+  "With --json nothing is asked" and names every flag needed. So standard output holds only JSON.
 - **Errors** go to standard error as one or two sentences that say what to do next, one per contract error code
   (`src/errors.ts`). With `--json` they are `{ "error": { "code", "message" } }`, plus `retryAfter` (seconds) on
   `rate_limited` when the server sent `Retry-After`. `code` is the contract's code or one of the command's own:
@@ -297,6 +299,17 @@ SIGKILL even if the process is still there; both are in [known-issues.md](known-
   `invalid` (another address) the server's; nothing changes either way. On success it says the inbox keeps its
   rules and history and syncs again, or stays paused.
 
+## Agents' limits
+
+- **`agent add` lets an agent `act` unless `--level` says otherwise,** as it did before there were levels, so scripts
+  keep working. In a terminal, when it asks for the name or the inboxes, it asks for the level too, with Read first.
+- **`agent access` starts from what the agent may do at this moment** (core's `agentLevelsNow`): an inbox closed to
+  agents counts as not given, since sending a level for it would open it. Choosing such an inbox opens it for this agent
+  alone (the server takes it from the others), and the command says so.
+- **`agent log` prints mail's own words** (subjects, file names), so `plain` takes the control characters out first.
+- **A server older than 0.4.0** has no `ServerInfo.agents`: `agent add` leaves the levels out and turns access on with
+  `updateInbox`; a level other than `act`, a change and the log fail with what to do. Tests: `agent-limits.test.ts`.
+
 ## `agent remove`
 
 - Finds the agent's inboxes whose agent access is on and that no other agent was given. In a terminal it asks
@@ -353,7 +366,8 @@ SIGKILL even if the process is still there; both are in [known-issues.md](known-
 - **Routes from core.** Paths and methods come from `ROUTES`; nothing is written by hand.
 - **Agents through pairing.** There is no route that makes an agent's token directly, so `agent add` makes an
   agent pairing code with the chosen inboxes (`POST /v1/pairing-codes`) and pairs it at once (`POST /v1/pair`).
-  It turns on `agentAccess` for those inboxes first, because an agent sees an inbox only when both hold.
+  Then it opens those that were closed to agents by choosing them for this agent (`PATCH /v1/devices/:id`), so no other
+  agent that had once been given them gets in too.
 - **`agent remove` asks before it changes anything,** and needs a flag without a terminal, as `inbox remove` needs
   `--yes`: removing an agent shouldn't leave inboxes open to agents by accident, and a script should say which.
 - **Who the command is comes from the server.** `GET /v1/me` names the device of the token in use, so a token

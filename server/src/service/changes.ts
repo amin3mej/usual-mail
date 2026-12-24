@@ -5,13 +5,13 @@
 // the one sent last. It carries no version: an app takes the event over the answer of a fetch it overtook. A code that
 // ages out sends nothing; the apps hide it themselves.
 
-import type { AiStatus, InboxCounts } from "@usualmail/core";
+import type { AiStatus } from "@usualmail/core";
 import { loadState, saveState } from "../ai/state.ts";
 import { currentStatus } from "../ai/status.ts";
 import { recentFinds } from "../codes/recent.ts";
 import { iso } from "../util.ts";
 import type { Changes, Ctx } from "./context.ts";
-import { computeCounts, totalCounts } from "./counts.ts";
+import { computeCounts, totalCounts, type AllCounts } from "./counts.ts";
 import { triageCounts } from "./views.ts";
 
 const AT_MOST_EVERY_MS = 1_000;
@@ -28,7 +28,7 @@ export class ChangeNotifier implements Changes {
   #started = false;
   #timer: (() => void) | null = null;
   #lastSentAt = Number.NEGATIVE_INFINITY;
-  #counts: Snapshot<InboxCounts[]> | null = null;
+  #counts: Snapshot<AllCounts> | null = null;
   #status: Snapshot<Omit<AiStatus, "version">> | null = null;
   #sentCounts = 0;
   #sentStatus = 0;
@@ -71,7 +71,7 @@ export class ChangeNotifier implements Changes {
   }
 
   /** Every inbox's counts as they are now, at a version that rose if they changed. Under the lock. */
-  async counts(): Promise<{ inboxes: InboxCounts[]; version: number }> {
+  async counts(): Promise<{ counts: AllCounts; version: number }> {
     const value = await computeCounts(this.#ctx);
     const json = JSON.stringify(value);
     // Before `start`, the counts as they are now are the ones the stored version was given out for.
@@ -82,7 +82,12 @@ export class ChangeNotifier implements Changes {
       this.#counts = { value, json, version };
       this.touch();
     }
-    return { inboxes: this.#counts.value, version: this.#counts.version };
+    return { counts: this.#counts.value, version: this.#counts.version };
+  }
+
+  /** The counts as they were last worked out: what the latest `counts.changed` was about, or something newer. */
+  lastCounts(): { counts: AllCounts; version: number } | null {
+    return this.#counts && { counts: this.#counts.value, version: this.#counts.version };
   }
 
   /** The AI's status as it is now, at a version that rose if it changed. Under the lock. */
@@ -111,8 +116,8 @@ export class ChangeNotifier implements Changes {
     let sent = false;
     if (counts.version !== this.#sentCounts) {
       this.#sentCounts = counts.version;
-      // Every inbox here; each receiver hears only the inboxes it may see (`MailServer.subscribe` filters it).
-      ctx.emit({ type: "counts.changed", counts: totalCounts(counts.inboxes, counts.version) });
+      // Every inbox here; each receiver hears only the inboxes it may see (`service/hearing.ts` filters it).
+      ctx.emit({ type: "counts.changed", counts: totalCounts(counts.counts.people, counts.version) });
       sent = true;
     }
     if (status.version !== this.#sentStatus) {

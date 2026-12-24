@@ -2,7 +2,7 @@
 
 [The short path](get-started.md) takes you from nothing to your first inbox; with your own agent,
 [copy the starter prompt](../README.md#run-your-server). This page is the reference: sections 1–3 run the server with
-the `usual-mail` command from a copy of the repository, sections 4–8 hold for every server, and Cloudflare has
+the `usual-mail` command from a copy of the repository, sections 4–9 hold for every server, and Cloudflare has
 [its own part](#on-cloudflare). Most people start with [Docker Compose](deploy.md) instead of sections 1–3.
 
 **Usual Mail is early.** Everything below is built; what has run outside this project's own tests: the Docker image
@@ -281,7 +281,70 @@ trash. One-time codes are never summed up. The whole list is in the contract's
 [what leaves the server](contract-ai.md#what-leaves-the-server). `usual-mail ai status` says how the AI is doing;
 `usual-mail ai pause` stops sending for a while; `usual-mail ai remove` removes the key, and nothing more is sent.
 
-## 8. When something goes wrong
+## 8. Connect Claude or ChatGPT
+
+New in 0.4.0, and not needed for anything else here. Claude, ChatGPT and other assistants that speak the Model Context
+Protocol (MCP) can look things up in your mail, and leave you drafts, in the inboxes you choose. You give the assistant
+your server's address; it brings you to a page of your server, and there you choose, inbox by inbox, between nothing,
+**Read**, and **Read and draft**. No password or token is copied.
+
+**Not tried with Claude or ChatGPT itself yet.** It follows their documentation as read on 2026-12-24. Claude Code has
+signed in to it and out again.
+
+**Before you do:**
+
+- **What an assistant reads leaves your server.** It goes to the company that runs it, under that company's terms. Give
+  it only the inboxes it needs.
+- **What it never does:** send mail, or see one-time codes, sign-in links and password resets. Letting it sort mail and
+  mark it done is a third choice, **Read, draft and act**, given later, if at all, where the assistant is listed.
+- **You can look up what it did.** In the apps under **Settings**, **AI**, **Agents**, and on the dashboard under
+  **Devices and agents**: what it listed, searched, opened and wrote in the last 90 days. There you also change what it
+  may do, or remove it, which locks it out at once.
+- **Google's rules bind you.** The server reaches Gmail through Google's API with a Google client of your own. Google's
+  [user data policy](https://developers.google.com/terms/api-services-user-data-policy) limits whom such an app may hand
+  mail to, and from 2027-02-01 [an addendum](https://workspace.google.com/terms/ai-tools) adds rules for tools that work
+  with AI models and agents. Read both before you let an assistant at a Gmail inbox.
+
+**The address.** The apps and the dashboard show it in the places above: your server's address with `/mcp` after it.
+Claude and ChatGPT come to your server from the internet, so it needs a public `https` address on the usual port (443),
+and must know it: that is `USUAL_MAIL_PUBLIC_URL` ([what any host must give it](deploy.md#what-any-host-must-give-it)).
+A server on Cloudflare has one already. An address only your own devices reach, such as Tailscale's, isn't enough for
+them, but it is for an agent that runs on one of those devices, such as Claude Code. On the server's own computer,
+Claude Code can use `http://localhost:8484/mcp`.
+
+**Claude:**
+
+1. Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add custom
+   connector**, paste the address and go on. Keep the sign-in settings it finds by itself (**Detected**).
+2. Choose **Connect**. Your browser opens your server's page: sign in if it asks, choose what Claude may do in each
+   inbox, and press **Allow**.
+
+On a Team or Enterprise plan an Owner adds the connector first, under **Organization settings**, **Connectors**; then
+each person connects it from their own list. The Free plan has room for one custom connector.
+
+**ChatGPT, on the web:**
+
+1. Open [chatgpt.com/plugins](https://chatgpt.com/plugins), press the plus and choose **Add custom MCP server**. Give it
+   a name, the address as **Server URL**, and **OAuth** as the way to sign in. If it asks how ChatGPT should introduce
+   itself, choose **CIMD** (a client id metadata document): your server registers no apps.
+2. Read its warning, choose **Create as a plugin**, and install the plugin. Your server's page opens as above.
+3. In a conversation, type `@` and pick it.
+
+**Claude Code,** in a terminal, then `/mcp` inside it to sign in:
+
+```
+claude mcp add --transport http usual-mail <the address>
+```
+
+An agent that takes a token instead gets one from `usual-mail agent add` or the dashboard:
+[letting your agent work on your mail](../mcp/AGENT-GUIDE.md).
+
+**When it doesn't work.** Your server's page says what is wrong when the sign-in gets that far. If the assistant says it
+can't reach the server, open the address without `/mcp` on a phone with Wi-Fi off: when that shows no Usual Mail page,
+the address isn't public. A protection against bots in front of the server can also turn the assistant away while your
+browser gets in.
+
+## 9. When something goes wrong
 
 Start with:
 

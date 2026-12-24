@@ -1,7 +1,8 @@
 /**
  * The script inside both chat views. It speaks the MCP Apps postMessage protocol (2026-01-26) by hand, as the
  * extension allows, so the views need no bundle: ui/initialize, then ui/notifications/initialized, then it draws
- * each ui/notifications/tool-result. It only calls act_on_threads and undo_action, which an agent may call.
+ * each ui/notifications/tool-result. It only calls act_on_threads and undo_action, for a row whose inbox the agent may
+ * act in (mayAct).
  *
  * Every value from a result reaches the page through textContent; the script never writes markup from data.
  * Kept free of backticks and dollar-brace so it can live in this template string.
@@ -247,7 +248,7 @@ export const VIEW_SCRIPT = String.raw`
       tags.appendChild(clip);
     }
     if (tags.childNodes.length) main.appendChild(tags);
-    if (!item.done) {
+    if (!item.done && item.mayAct) {
       var actions = el("div", "actions");
       actions.appendChild(button("Done", "done", function () {
         act(actions, item, "done", {}, "Marked done.", "Marked done from a Usual Mail list in a chat app");

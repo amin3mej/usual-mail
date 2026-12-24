@@ -51,6 +51,10 @@ and the two header names), `address.ts`, `google.ts`, `pairing.ts`, `settings.ts
   start or an alarm, has no address; the set-up's `noAddress` then ends with the host's words (`ADDRESS_FIX`: connect at
   the workers.dev address, or set the variable in the Worker's settings). Timers started inside a request inherit its
   address; harmless, since only an allowed origin is ever kept.
+- **Signing an assistant in** (0.4.0, [server-agents.md](server-agents.md)): `Host.requestOrigin` is the same address,
+  `Host.publicOrigin` is `USUAL_MAIL_PUBLIC_URL`'s origin (so the apps show that one however they came), and
+  `Host.webDocument` reads an app's document through the pictures' fetcher (`web/sources.ts`). To the front Worker
+  `/oauth/token` is a POST outside `/v1` and `/mcp`, so it needs a Content-Length.
 - **The Google client** (`google.ts`, all of `GoogleOptions`): `saveClient` seals the file's text with the server's
   `Secrets` (context `google-client-file`) into the object's KV as `usual-mail-google-client`; `client()` and
   `savedClient()` open it each time (none, usable with its id, or refused when the key can't open it: "the server can't
@@ -138,6 +142,11 @@ fixed in the test the same day ([server-cloudflare-limits.md](server-cloudflare-
   and `/v1/%70air` and the Google callback reach it, and a token of the server's shape is checked by the object.
   `pairing.test.ts` also counts five wrong codes sent to `/v1/%70air`, `/v1/pai%72` and `/v1/%70%61%69%72` as the
   host's, so another address still reaches the service.
+
+- `agents.test.ts` (2026-12-24, five tests): the documents at each address of the server's own and at no other; an
+  assistant signed in through the dashboard's page by the protocol's client library, the object started again while the
+  person thinks; the inbox it was given, never a code; its token at `/v1` and on the dashboard; still connected after
+  another start, and out once removed.
 
 Also: `npx wrangler deploy --dry-run` 5,443.86 KiB, 1,237.71 KiB gzipped (with steps 4–5's work in progress); the
 server's Node suite and both tsc configs, core's and the dashboard's checks green.

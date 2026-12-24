@@ -452,6 +452,10 @@ for (const thread of data.threads) {
     need(thread.summary === undefined, `${where}: a one-time code with a summary`);
     if (!["mailbox", "ai"].includes(thread.categorizedBy)) need(!thread.screened, `${where}: a one-time code held back by screening`);
   }
+  // Mail that lets whoever reads it into an account is kept from agents (docs/contract-agents.md), and says so. The rules
+  // that find such mail by its words are the server's; no other thread of the sample holds any.
+  const waysIn = thread.category === "otp" || ["code", "sign_in", "email_confirmation", "account"].includes(thread.skippedScreening);
+  need(thread.keptFromAgents === (waysIn || undefined), `${where}.keptFromAgents is ${thread.keptFromAgents}`);
 
   // The thread's sender: the sender of its oldest message someone else sent, lower case; absent when it holds only the
   // mailbox's own mail.

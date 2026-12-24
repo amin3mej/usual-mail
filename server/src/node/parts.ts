@@ -11,6 +11,7 @@
 // Joined: the IMAP, Gmail and Outlook providers from `mail/`, the connector at /mcp and the dashboard at the root. The
 // dashboard is told where the server is (`where.ts`), for the address it offers to type into the apps.
 
+import { AGENT_SIGN_IN_PATHS } from "@usualmail/core";
 import { createDashboard, type ServerWhere } from "@usualmail/dashboard";
 import { providers } from "@usualmail/mail";
 import { createMcp } from "@usualmail/mcp";
@@ -24,7 +25,7 @@ export function nodeParts(where: ServerWhere = {}): Parts {
       outlook: (credentials, options) => providers.outlook(credentials, options),
     },
     interfaces: [
-      { basePath: "/mcp", create: createMcp },
+      { basePath: AGENT_SIGN_IN_PATHS.connector, create: createMcp },
       { basePath: "", create: (deps) => createDashboard(deps, { where }) },
     ],
   };

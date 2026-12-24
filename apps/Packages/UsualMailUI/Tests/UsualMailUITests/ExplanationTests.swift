@@ -109,6 +109,23 @@ struct ExplanationTests {
         #expect(WhyWords.title(for: other) == WhyWords.line(for: other))
     }
 
+    /// One the person's agents never see says so, in an inbox that is open to them (docs/contract-agents.md).
+    @Test func whatTheirAgentsNeverSee() throws {
+        let code = try #require(sample.threads.first { $0.id == "thr_15" })
+        var inbox = try #require(sample.inboxes.first { $0.id == code.inboxId })
+        #expect(WhyWords.kept(code, in: inbox) == "Kept from your agents")
+        #expect(
+            WhyWords.title(for: code, in: inbox) == """
+                One-time code, sorted by the AI
+                Kept from your agents
+                Skipped Screening: a one-time code
+                """)
+        let other = try #require(sample.threads.first { $0.inboxId == code.inboxId && $0.id != code.id })
+        #expect(WhyWords.kept(other, in: inbox) == nil)
+        inbox.agentAccess = false
+        #expect(WhyWords.kept(code, in: inbox) == nil && WhyWords.kept(code, in: nil) == nil)
+    }
+
     /// Under the skipped line, the sender's choices: let in and block; block only once a sender picture shows (the
     /// server gives one only for a sender let in); none without a sender, as the row menu's block needs one.
     @Test func theSendersChoicesUnderTheSkippedLine() throws {

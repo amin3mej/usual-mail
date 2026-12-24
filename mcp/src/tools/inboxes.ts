@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { DATA_NOTICE, toolResult } from "../boundary.ts";
 import { inboxItem } from "../format.ts";
+import { levelIn } from "../levels.ts";
 import { guard, id, READ_ONLY, WRITES, type ToolContext } from "./shared.ts";
 
 /** What each trust level means for what an agent does, as the contract's trust table says. Constant text. */
@@ -12,32 +13,37 @@ export const TRUST_NOTE =
   "are recorded as silent: the person sees them only when they ask, still with undo, and anything that goes wrong " +
   "is always shown.";
 
-export function registerInboxTools(server: McpServer, { service, caller }: ToolContext): void {
+export function registerInboxTools(server: McpServer, { service, caller, may }: ToolContext): void {
   server.registerTool(
     "list_inboxes",
     {
       title: "List inboxes",
       description:
-        "Start here. Lists the inboxes this agent was given, each with its trust level and its guide. Read every " +
-        "guide before sorting: it is the person's own notes on how mail in that inbox should be handled. An inbox " +
+        "Start here. Lists the inboxes this agent was given, each with its access (what you may do there: read, " +
+        "draft or act), its trust level and its guide. Read every guide before sorting or answering: it is the " +
+        "person's own notes on how mail in that inbox should be handled. An inbox " +
         "whose first sync is still running says how far it has got (firstSync: messages fetched of the total), so " +
         "more of its older mail is still to come. One that needs attention says why (statusDetail, and statusReason: " +
         "needs_sign_in for the person to sign in again, host_setup for the server's host, provider_error or " +
         "not_syncing when its mail may be behind), so tell the person rather than act on stale mail. " +
-        `${TRUST_NOTE} ${DATA_NOTICE}`,
+        `${may.act ? `${TRUST_NOTE} ` : ""}${DATA_NOTICE}`,
       annotations: READ_ONLY,
     },
     guard(async () => {
       const inboxes = await service.listInboxes(caller);
       return toolResult({
         lead: `${inboxes.length} inbox${inboxes.length === 1 ? "" : "es"} this agent may see.`,
-        data: inboxes.map(inboxItem),
-        next: inboxes.length
-          ? "Next: take_triage_batch to get threads nobody has sorted yet."
-          : "No inboxes: a person has to give this agent an inbox and turn on its agent access.",
+        data: inboxes.map((inbox) => inboxItem(inbox, levelIn(caller, inbox.id))),
+        next: !inboxes.length
+          ? "No inboxes: a person has to give this agent an inbox and turn on its agent access."
+          : may.act
+            ? "Next: take_triage_batch to get threads nobody has sorted yet."
+            : "Next: list_threads for what is waiting, or search_threads to find mail.",
       });
     }),
   );
+
+  if (!may.act) return;
 
   server.registerTool(
     "update_guide",

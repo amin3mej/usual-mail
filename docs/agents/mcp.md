@@ -1,15 +1,17 @@
 # MCP connector
 
-`mcp/` is the package `@usualmail/mcp`: the connector a person's own agent uses to work on their mail, over the
-Model Context Protocol. It has no behaviour of its own beyond the limits below: every tool calls `MailService` with
-the agent's own `Caller`, so the server's limits apply. It exports one function,
-`createMcp(deps: InterfaceDeps): FetchHandler`. It follows the contract's fifth revision (2026-11-17, as amended):
-categories, Home and the new lists, `categorize`, summaries, the server's own AI as an actor, and the triage queue
-as the `unknown` threads the server's AI won't process.
+`mcp/` is the package `@usualmail/mcp`: the connector a person's own agent uses to work on their mail, over the Model
+Context Protocol. It has no behaviour of its own beyond the limits below: every tool calls `MailService` with the
+agent's own `Caller`, so the server's limits apply. It exports one function, `createMcp(deps: InterfaceDeps):
+FetchHandler`. It follows the contract's fifth revision (2026-11-17, as amended): categories, Home and the new lists,
+`categorize`, summaries, the server's own AI as an actor, and the triage queue as the `unknown` threads the server's AI
+won't process. Since 0.4.0 what an agent may do in each inbox decides which tools it is offered, and Claude and ChatGPT
+can sign in ([agents and their limits](../contract-agents.md); the server's side is
+[server-agents.md](server-agents.md)).
 
-The guide for people (giving an agent access, connecting Claude Code, Codex or another client, stopping it) is
-[`mcp/AGENT-GUIDE.md`](../../mcp/AGENT-GUIDE.md). It says the server categorizes and summarizes mail itself with the
-person's key, and that an agent sorts what the server's AI doesn't.
+The guide for people (giving an agent access, connecting Claude, ChatGPT, Claude Code, Codex or another client, stopping
+it) is [`mcp/AGENT-GUIDE.md`](../../mcp/AGENT-GUIDE.md). It says the server categorizes and summarizes mail itself with
+the person's key, and that an agent sorts what the server's AI doesn't.
 
 ## Run and check
 
@@ -21,11 +23,9 @@ All commands run in `mcp/` after `npm install`.
 | `npm test` | The tests only |
 | `npm run build:design` | Rewrites `src/ui/design.generated.ts` from `design/dist/web` (tokens.css, six icons, the hat fills) |
 
-Checked on 2026-11-23 on this Mac (Node 22.23.2), after first-sync progress: `npm run check` passes, 134 tests in 32
-suites (new in `test/tools-read.test.ts`: `list_inboxes` gives `firstSync` only while it runs; failed first). Before,
-on 2026-11-17, for the fifth revision: 129 tests in 32 suites. A bundle of
-`src/index.ts` for the `workerd` condition was last checked in the second round (no `node:` import); it has not
-run in workerd or on Cloudflare.
+Checked on 2026-12-24 on this Mac (Node 22.23.2), after levels and signing in: `npm run check` passes, 153 tests in 36
+suites. In workerd it answers an assistant that signed in (`server/test/cloudflare/agents.test.ts`); it hasn't run on
+Cloudflare itself.
 
 ## Mounting it
 
@@ -52,14 +52,19 @@ app.all("/mcp/", (c) => mcp(c.req.raw));
 src/index.ts          the one export
 src/handler.ts        endpoint path, Origin, bearer sign-in, refusing person tokens, the SDK's HTTP handler
 src/server.ts         one McpServer per request: instructions, tools, view resources
-src/instructions.ts   the server's instructions: the server's own AI and the categories, the workflow, the limits, why person tokens are refused, mail and summaries are untrusted
+src/levels.ts         what this agent may do in at least one of its inboxes (`May`), which decides the two above
+src/instructions.ts   the server's instructions, by what the agent may do: the server's own AI and the categories, the
+                      workflow, the limits, the mail kept from it, why person tokens are refused, mail and summaries
+                      are untrusted
 src/boundary.ts       the marked data block and the result helpers
 src/errors.ts         ServiceError codes to tool errors with a next step (the wait from retryAfter on rate_limited)
 src/format.ts         short shapes of core's types, HTML to text, times, cursors
 src/tools/            inboxes.ts, rules.ts, triage.ts, ai.ts, threads.ts, actions.ts, drafts.ts, briefs.ts, shared.ts
 src/ui/               views.ts (HTML, CSS, resources), view-script.ts, structured.ts, hats.ts, design.generated.ts
 scripts/build-design.mjs   writes src/ui/design.generated.ts
-test/                 fake-service.ts (in-memory MailService) and fake-data.ts (its callers, sample and paging), helpers.ts (real MCP client), fake-dom.ts, *.test.ts
+test/                 fake-service.ts (in-memory MailService) and fake-data.ts (its callers, sample and paging),
+                      helpers.ts (real MCP client), chat-app.ts (a chat app that signs in, with the SDK's own client;
+                      the server's tests use it too), fake-dom.ts, *.test.ts
 ```
 
 ## What is implemented
@@ -69,10 +74,11 @@ test/                 fake-service.ts (in-memory MailService) and fake-data.ts (
 - MCP Streamable HTTP, protocol revision **2026-07-28**, stateless, from `createMcpHandler` in
   `@modelcontextprotocol/server` 2.4.0. Its default legacy mode also serves **2025-era clients** that open with
   `initialize`, each request on a fresh server with no sessions. `GET` and `DELETE` answer `405`.
-- `Authorization: Bearer <token>` on every request, turned into a `Caller` by `deps.authenticate` each time, so a
-  revoked token fails on its next request.
-  - No token or a malformed header: `401` with `WWW-Authenticate: Bearer realm="usual-mail"`.
-  - Unknown or revoked token: `401` with `error="invalid_token"`.
+- `Authorization: Bearer <token>` on every request, an agent's own or the access token of an assistant that signed in,
+  turned into a `Caller` by `deps.authenticate` each time, so a revoked token fails on its next request.
+  - No token or a malformed header: `401` with `WWW-Authenticate: Bearer realm="usual-mail"`, and `resource_metadata`
+    with the address of the server's document about signing in, where one can sign in (`deps.signInDocument`).
+  - Unknown, run out or revoked token: the same with `error="invalid_token"`.
   - **A person's token: `403`**, as the contract says: an AI acting with it would count as the person, so no trust
     check would apply and trash and block_sender would happen at once. The server's instructions say the same.
   - `authenticate` throwing: `500` with no detail.
@@ -82,11 +88,20 @@ test/                 fake-service.ts (in-memory MailService) and fake-data.ts (
 
 ### Tools
 
-Registered in this order, the same for every agent token. Nothing that needs a person is registered.
+Registered in this order. Nothing that needs a person is registered, and nothing the agent's levels don't allow in at
+least one of its inboxes (0.4.0):
+
+- **Everybody:** `list_inboxes`, `list_rules`, `get_ai_status`, `read_thread`, `search_threads`, `list_threads`,
+  `list_handled`, `list_drafts`, `get_brief`.
+- **With `draft` somewhere:** `write_draft` and `delete_draft` too.
+- **With `act` somewhere:** all of them.
+
+The instructions and descriptions follow: none names a tool the agent isn't offered. In an inbox whose level is lower
+the server refuses, and the tool says that a person has to do it.
 
 | Tool | Calls | Notes |
 |---|---|---|
-| `list_inboxes` | `listInboxes` | Name, address, trust, status, guide, and while a first sync runs `firstSync` (`fetched`, `total`; 2026-11-23, said in the description: more older mail is still to come); with `needs_attention`, `statusDetail` and `statusReason` (0.1.2, the description says what each means); never the connection (no `aiProcessing` since the per-inbox switch was removed, 2026-11-17). The description explains the three trust levels as the contract's table does |
+| `list_inboxes` | `listInboxes` | Name, address, `access` (the agent's level there, 0.4.0), trust, status, guide, and while a first sync runs `firstSync` (`fetched`, `total`; 2026-11-23, said in the description: more older mail is still to come); with `needs_attention`, `statusDetail` and `statusReason` (0.1.2, the description says what each means); never the connection (no `aiProcessing` since the per-inbox switch was removed, 2026-11-17). The description explains the three trust levels as the contract's table does |
 | `update_guide` | `updateInbox(id, { guide })` | Only `guide` is ever sent |
 | `list_rules` | `listRules` | Each rule with who made it (`createdBy`: `person`, `agent <name>`, or `Usual Mail` for a rule from an older server), so an agent can tell its own suggestions |
 | `suggest_rule` | `createRule(draft)`; with `listFromThread`, `thread` first | `then` steps may `categorize` (with `category`). No source passed; the server makes it `agent` and off. `listFromThread` (a thread id) sets `match.listId` from the newest incoming message's `listId` and the inbox from the thread, so the agent copies nothing out of mail. Refused before the service: a thread without a List-Id, a thread in another inbox than `inboxId`, a `match.listId` that differs, no inbox, an empty match |
@@ -166,7 +181,8 @@ Registered in this order, the same for every agent token. Nothing that needs a p
   data in the page only through `textContent`.
 - The brief card's counts are by category, then done and trash ("Newsletters 1 · Receipts 1 · Done 1"); a section
   with none has no counts line. The list's label names its view (Home, Newsletters, Waiting, Screening, …).
-- Actions in the views: rows offer Done and Reply later (`act_on_threads`), then Undo (`undo_action`) when the
+- Actions in the views: rows of an inbox the agent may act in (`mayAct`) offer Done and Reply later
+  (`act_on_threads`), then Undo (`undo_action`) when the
   record is undoable; a proposal shows "Proposed: waiting for your yes in Usual Mail". A brief highlight asks the
   host, with `ui/message`, to open the thread by id, when the host supports messages. The brief card's subject
   line under each highlight is the one the brief carries.
@@ -209,8 +225,10 @@ Registered in this order, the same for every agent token. Nothing that needs a p
 - **Required reasons** for `sort_threads` and `act_on_threads`, so every line in Handled says why.
 - **Small pages** (triage 10, lists 20, thread messages 5, text cut at 2000 and 4000 characters) to keep an
   agent's context small; it can page or read the whole thread.
-- **The tool list is the same for every client.** The 2026-07-28 revision doesn't vary lists per connection, and the
-  extension asks for text that works without it, so view tools always answer in text too.
+- **The tool list depends on whose token asks, and on nothing else.** The 2026-07-28 revision forbids varying it by
+  connection and allows it by the authorization presented; the SDK marks the list private, so nobody caches one agent's
+  for another. A tool that would only be refused costs an agent a call and invites it to try again.
+- **View tools always answer in text too,** as the extension asks.
 - **The SDK's stateless legacy mode** rather than sessions: nothing to keep between requests, which suits
   Cloudflare. A 2025 client that needs a GET stream gets `405`.
 - **Hand-written view script, no bundle:** the extension allows it, the views stay two small strings, and the
@@ -231,6 +249,10 @@ Registered in this order, the same for every agent token. Nothing that needs a p
 
 ## Checks (2026-11-17, this Mac, Node 22.23.2)
 
+- **Levels, mail kept from agents, and signing in (2026-12-24, 0.4.0):** `npm run check` passes, 153 tests in 36 suites.
+  New: `levels.test.ts` (the tools and every word offered at each level, in both eras; what isn't offered can't be
+  called by name; rows without Done and Reply later), the challenge in `signin.test.ts`, and `chat-app.ts`, with which
+  the server's own tests sign in and call tools. The fake service has the levels, the log and the sample's kept thread.
 - **Blocked senders (2026-11-20):** nothing for agents: the list and the unblock by address are a person's, so no
   tool names them; the fake service answers both `needs_person`. The sample's new agent block (approved) is a fifth
   row in `list_handled`'s default list. 133 tests pass.
@@ -302,13 +324,8 @@ Registered in this order, the same for every agent token. Nothing that needs a p
 
 ## Not done
 
-- **Sign-in for chat apps (OAuth).** Claude and ChatGPT in a browser connect only with OAuth, so they can't use the
-  connector yet, and the views have only been run in tests. It would need: the protected resource metadata document
-  (RFC 9728) and a `resource_metadata` link in the `401` challenge; an authorization server (authorization code
-  with PKCE, client registration by Client ID Metadata Documents, which 2026-07-28 prefers, with dynamic
-  registration as a fallback); a consent page where a person picks the inboxes, which creates an agent device; and
-  access tokens that `authenticate` turns into that agent's `Caller`. The connector itself would only add the
-  metadata link; `createMcp` already checks every token through `authenticate`.
+- **Claude and ChatGPT themselves.** They can sign in since 0.4.0, but need a server at a public address, so neither has
+  been tried, and the views have only been run in tests.
 - Waking an agent when mail arrives; the connector never pushes. A `subscriptions/listen` stream (served by the SDK)
   receives nothing.
 - Attachment contents: agents see names, types and sizes only.
@@ -317,8 +334,10 @@ Registered in this order, the same for every agent token. Nothing that needs a p
   open (`needs_person`); nothing in the connector changed.
 - Draft notes reach an agent only through `read_thread`, for the day the server keeps a sent draft with a note;
   `list_drafts` lists only unsent, waiting and failed drafts, as the contract says.
-- **Not verified:** a real Claude Code, Codex or other client against this endpoint (only the SDK's own client, in
-  both eras); the views in a real MCP Apps host or any browser (only a fake DOM in Node); a run on Cloudflare.
+- **Not verified:** a real Claude, ChatGPT, Codex or other client against this endpoint (the SDK's own client, in both
+  eras; the real Claude Code signed in and found it healthy on 2026-12-24, but called no tool,
+  [server-agents.md](server-agents.md)); the views in a real MCP Apps host or any browser (only a fake DOM in Node); a
+  run on Cloudflare itself.
 
 ## For the contract, core and design
 

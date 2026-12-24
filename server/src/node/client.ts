@@ -2,8 +2,9 @@
 // is a reverse proxy named in USUAL_MAIL_TRUSTED_PROXIES, the client its X-Forwarded-For names (client-address.ts).
 // Without that setting X-Forwarded-For is ignored, so a client can't pick the address its wrong passwords count against.
 // And whether the request was opened on this machine (`Host.requestLocal`, since 0.2.0), which decides whether a new
-// server's first visitor may claim it without the set-up code. Kept for each request's whole run, the REST routes and
-// every interface mounted beside them alike.
+// server's first visitor may claim it without the set-up code. And the server's own address as the request reached it
+// (`Host.requestOrigin`), where an assistant can sign in. Kept for each request's whole run, the REST routes and every
+// interface mounted beside them alike.
 
 import { readFileSync } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -13,6 +14,7 @@ import { forwardedClient, parseAddress, type AddressRange } from "../client-addr
 interface RequestWho {
   client: string | null;
   local: boolean;
+  origin: string | null;
 }
 
 const current = new AsyncLocalStorage<RequestWho>();
@@ -25,6 +27,22 @@ export function requestClient(): string | null {
 /** Whether the request being answered was opened on this machine; false outside one. */
 export function requestLocal(): boolean {
   return current.getStore()?.local ?? false;
+}
+
+/** The server's own address as the request being answered reached it (`Host.requestOrigin`); null outside one. */
+export function requestOrigin(): string | null {
+  return current.getStore()?.origin ?? null;
+}
+
+/**
+ * The server's own address for a request: this machine's when the request names it and came through no proxy, which may
+ * pass on any name; otherwise the public one, when it is https. Null when there is neither, as over plain http from
+ * another computer.
+ */
+export function originFor(headers: Headers, publicUrl: string | null): string | null {
+  const host = headers.get("host");
+  if (host && isLoopbackHost(host) && !throughProxy(headers)) return new URL(`http://${host}`).origin;
+  return publicUrl?.startsWith("https://") ? publicUrl : null;
 }
 
 /** A Host header's name: `localhost`, `*.localhost`, 127.0.0.0/8 or ::1, with or without a port. */
@@ -116,16 +134,17 @@ export function isLocalRequest(request: { host: string | null; peer: string | nu
 /** Node's request handler, as `serve` calls it: the request, and the connection it came on. */
 type NodeFetch<E> = (request: Request, env: E) => Response | Promise<Response>;
 
-/** `fetch`, run with each request's client address known (`requestClient`) and whether it is this machine's. */
+/** `fetch`, run with each request's client address known (`requestClient`), whether it is this machine's, and its origin. */
 export function withRequestClient<E extends { incoming?: Pick<IncomingMessage, "socket"> }>(
   trusted: readonly AddressRange[],
   fetch: NodeFetch<E>,
   rule: LocalRule = { allowed: false, gateway: null },
+  publicUrl: string | null = null,
 ): NodeFetch<E> {
   return (request, env) => {
     const peer = env?.incoming?.socket?.remoteAddress ?? null;
     const client = forwardedClient(peer, request.headers.get("x-forwarded-for"), trusted);
     const local = isLocalRequest({ host: request.headers.get("host"), peer, headers: request.headers }, rule);
-    return current.run({ client, local }, () => fetch(request, env));
+    return current.run({ client, local, origin: originFor(request.headers, publicUrl) }, () => fetch(request, env));
   };
 }

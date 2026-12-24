@@ -10,6 +10,7 @@ import { mailArrived } from "../alerts/decide.ts";
 import { ownAddresses } from "../answers/owed.ts";
 import { answerMailChanged } from "../answers/settle.ts";
 import { sentByServer } from "../sending/queue.ts";
+import { markOf } from "../service/kept.ts";
 import { blockedMailArrived } from "../service/senders.ts";
 import { blockedSenders, emitThread, getThread, markKnown, skippedWhileUnknown } from "../service/store.ts";
 import { settleThreadAvatars } from "../avatars/settle.ts";
@@ -118,11 +119,14 @@ export async function ingest(
           ...((existing.text ?? undefined) !== incoming.text && { text: incoming.text ?? null }),
           ...((existing.html ?? undefined) !== incoming.html && { html: incoming.html ?? null }),
         };
+        // Other words may show something else of a way into an account.
+        const thread = Object.keys(content).length ? await getThread(ctx, existing.threadId) : undefined;
+        const mark = thread && { letsIn: markOf(thread, { ...incoming, outgoing: existing.outgoing }) };
         const bytes = {
           ...(fingerprint !== null && existing.fingerprint !== fingerprint && { fingerprint }),
           ...(incoming.sourceHash !== undefined && existing.sourceHash !== incoming.sourceHash && { sourceHash: incoming.sourceHash }),
         };
-        if (await takeProviderState(ctx, existing, incoming, listed, { ...content, ...bytes })) refresh.add(existing.threadId);
+        if (await takeProviderState(ctx, existing, incoming, listed, { ...content, ...mark, ...bytes })) refresh.add(existing.threadId);
       } else if (incoming.outgoing) {
         // Its Sent copy, for a message first stored from another copy: it is the inbox's own. The stored copy stays
         // the one placed; the Sent copy is held, so the message stays when the stored copy goes.

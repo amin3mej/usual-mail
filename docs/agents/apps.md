@@ -26,7 +26,8 @@ mail's files: [apps-files.md](apps-files.md). Alerts, with the iPhone's notifica
 [apps-alerts.md](apps-alerts.md). To reply's lists of answers owed: [apps-answers.md](apps-answers.md). Answers the AI
 writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Going through mail by key, on the Mac:
 [apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md). "Always do this
-for this sender", and Settings' page of rules: [apps-rules.md](apps-rules.md).
+for this sender", and Settings' page of rules: [apps-rules.md](apps-rules.md). The person's agents, and connecting
+Claude or ChatGPT: [apps-agents.md](apps-agents.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 
@@ -145,37 +146,37 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   rests on the rail (`Shell/RailPointer.swift` reads it from the window, rechecked every 100 ms until a hover reports).
   Over the card in a narrow window the open rail takes no drops; only its column up to the card's edge does. Rows have
   no text selection. The real gesture is covered only by tests (no pointer).
-- **The mail page** (`Reading/`, Figma frame "MacBook Pro 14" - 9", node 8:961, the owner's direction of
-  2026-11-17): clicking an item opens it in the card, and the row above the card (`TopBar`) changes as the owner set out
-  on 2026-11-17: the chosen tab stays where it is and becomes the back button, its name kept and only its icon turning
-  to the arrow in a blur (Esc too); the tabs that share an action's icon (To reply, Pinned, Snoozed) slide to the right
-  on the spring and become reply later (`reply_later`), pin (`set_aside`) and snooze, their glass turning frosted as
+- **The mail page** (`Reading/`, Figma frame "MacBook Pro 14" - 9", node 8:961, the owner's direction of 2026-11-17):
+  clicking an item opens it in the card, and the row above the card (`TopBar`) changes as the owner set out on
+  2026-11-17: the chosen tab stays where it is and becomes the back button, its name kept and only its icon turning to
+  the arrow in a blur (Esc too); the tabs that share an action's icon (To reply, Pinned, Snoozed) slide to the right on
+  the spring and become reply later (`reply_later`), pin (`set_aside`) and snooze, their glass turning frosted as
   buttons are; archive (`done`) and more (`…`), which no tab stands for, pop in as glass from small to full size
   (`glassEffectTransition(.materialize)` and `glassPop`, no blur), and Reads, Receipts and the screening queue pop out
   the same way. Each capsule keeps its glass (`glassEffectID`) while it stays. From a tab that is itself an action's
-  (Pinned), that action's button pops in on its own. Snooze and more open glass popovers
-  (`Shell/BarMenus.swift`) whose rows each carry an icon (the system menus showed none): snooze offers later today
-  18:00, tomorrow 08:00, Saturday 09:00, next Monday 08:00 and tomorrow if nobody has answered (`SnoozeChoice`; the
-  menu is at least 260 pt and as wide as its longest choice, which a fixed 260 cut by a point, 2026-11-29); more
-  starts with "why it's here" (for a mail that skipped Screening, `Thread.skippedScreening`, a second line in core's
-  words, "Skipped Screening: a one-time code" (`WhyWords.skipped`), and "Let in" and "Block sender" for its sender, as
-  a screened mail offers, when it has one (`WhyWords.senderChoices`; Let in left out once a sender picture shows,
-  known-issues.md: docs/contract.md, "Skipped Screening"; the sample's thr_15 has it), then "Move to feed" (`categorize`
-  newsletter), "Move to paper trail", which opens to "As an invoice" and "As a receipt", "Forward" and "Label" (both
-  disabled: forwarding comes with writing mail, and the contract has no labels), and "Remove" (`trash`). Each action
-  takes the mail out of Home, so the card goes back to Home, and an undo strip (`UndoStrip`) at the card's foot says
-  what happened ("Archived.", "Moved to the feed.") with Undo for six seconds; when the server returns the teach
-  question, the strip asks it with Yes and No instead. In the card (`MailPage`): the subject (Geist Medium 16) with when
-  on the right, the sender as "Name (address)" with initials (owner's choice of 2026-11-20), the summary as "Sender -
-  summary" in a white box with a #E5E5EA edge (only when there is one), then the mail as its sender wrote it: HTML set
-  in Geist 12 at 75% black with underlined links (the fonts travel in the page as `data:`, which the policy allows,
-  since the web view's process can't see the app's fonts), or text with its web and mail addresses as links. Pictures
-  from the web show at once, through the person's server (below); a quiet 10-point line in the time colour above the
-  mail says "2 trackers removed" (hover: "From HubSpot and Mailchimp"), "Pictures show once you let this sender in." or
-  "Pictures from blocked senders aren't shown." (`Reading/PictureWords.swift`), joined with " · " (only the last keeps
-  its full stop). When the server left out HTML over 1,000,000 characters (`Message.htmlTooLarge`), the text shows with
-  "This message is too long to show as designed" first in that line. Earlier messages of a thread are folded to a line
-  (who, first words, when) that opens on a click; the newest is open.
+  (Pinned), that action's button pops in on its own. Snooze and more open glass popovers (`Shell/BarMenus.swift`) whose
+  rows each carry an icon (the system menus showed none): snooze offers later today 18:00, tomorrow 08:00, Saturday
+  09:00, next Monday 08:00 and tomorrow if nobody has answered (`SnoozeChoice`; the menu is at least 260 pt and as wide
+  as its longest choice, which a fixed 260 cut by a point, 2026-11-29); more starts with "why it's here" (for a mail
+  that skipped Screening, `Thread.skippedScreening`, a second line in core's words, "Skipped Screening: a one-time code"
+  (`WhyWords.skipped`), and "Let in" and "Block sender" for its sender, as a screened mail offers, when it has one
+  (`WhyWords.senderChoices`; Let in left out once a sender picture shows, known-issues.md: docs/contract.md, "Skipped
+  Screening"; the sample's thr_15 has it; since 0.4.0 also "Kept from your agents", `WhyWords.kept`, in an inbox agents
+  may see), then "Move to feed" (`categorize` newsletter), "Move to paper trail", which opens to "As an invoice" and "As
+  a receipt", "Forward" and "Label" (both disabled: forwarding comes with writing mail, and the contract has no labels),
+  and "Remove" (`trash`). Each action takes the mail out of Home, so the card goes back to Home, and an undo strip
+  (`UndoStrip`) at the card's foot says what happened ("Archived.", "Moved to the feed.") with Undo for six seconds;
+  when the server returns the teach question, the strip asks it with Yes and No instead. In the card (`MailPage`): the
+  subject (Geist Medium 16) with when on the right, the sender as "Name (address)" with initials (owner's choice of
+  2026-11-20), the summary as "Sender - summary" in a white box with a #E5E5EA edge (only when there is one), then the
+  mail as its sender wrote it: HTML set in Geist 12 at 75% black with underlined links (the fonts travel in the page as
+  `data:`, which the policy allows, since the web view's process can't see the app's fonts), or text with its web and
+  mail addresses as links. Pictures from the web show at once, through the person's server (below); a quiet 10-point
+  line in the time colour above the mail says "2 trackers removed" (hover: "From HubSpot and Mailchimp"), "Pictures show
+  once you let this sender in." or "Pictures from blocked senders aren't shown." (`Reading/PictureWords.swift`), joined
+  with " · " (only the last keeps its full stop). When the server left out HTML over 1,000,000 characters
+  (`Message.htmlTooLarge`), the text shows with "This message is too long to show as designed" first in that line.
+  Earlier messages of a thread are folded to a line (who, first words, when) that opens on a click; the newest is open.
   Since 2026-12-05 (the owner's request: "sometimes I want to know to which email address this has been sent. Or to see
   other CCs") the sender line ends in the design's grey chevron, and pressing the line or the chevron opens that
   message's details under it as an accordion (`Reading/MessageDetails.swift`, `MessageDetailsWords`), on the page's
@@ -194,14 +195,16 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   folds it, so there its chevron alone opens the details; the newest's line opens them itself. An earlier message's
   chevron is 44 points to press and named for whose message ("Details of Maya Kim's message", "Details of your
   message"). Another mail starts closed, also one opened in place (`Navigation.open`, the code pill), and a newer
-  message that folds the newest closes the newest's details (`MailPage.ownDetails` says which lines have their own). VoiceOver hears the line, "Expanded" or "Collapsed", and a hint; the Mac's tooltip says "Show details" or
-  "Hide details". The header's line is a button now, so its words no longer select. The details' Date, Inbox and List
-  words select on the Mac, where a click on "and N more" beside them still lands (`MessageDetailsHostedTests`, through
+  message that folds the newest closes the newest's details (`MailPage.ownDetails` says which lines have their own).
+  VoiceOver hears the line, "Expanded" or "Collapsed", and a hint; the Mac's tooltip says "Show details" or "Hide
+  details". The header's line is a button now, so its words no longer select. The details' Date, Inbox and List words
+  select on the Mac, where a click on "and N more" beside them still lands (`MessageDetailsHostedTests`, through
   AppKit's hit-testing); not on the iPhone, where selection took that button's taps (known-issues.md), so there the
-  Inbox and List lines copy from their menus. Copy Address is on every person's line. "Reply to"
-  shows when answers go somewhere other than the sender (since 0.4.0). Tried on an iPhone 18 Pro simulator and the Mac with the sample (`-UsualMailRecipients YES` sends
-  thr_16 to two people and copies it to five): opening, "and 2 more", Copy Address (the simulator's pasteboard held the
-  address), closing, VoiceOver's value; not with VoiceOver itself, a real trackpad or a phone.
+  Inbox and List lines copy from their menus. Copy Address is on every person's line. "Reply to" shows when answers go
+  somewhere other than the sender (since 0.4.0). Tried on an iPhone 18 Pro simulator and the Mac with the sample
+  (`-UsualMailRecipients YES` sends thr_16 to two people and copies it to five): opening, "and 2 more", Copy Address
+  (the simulator's pasteboard held the address), closing, VoiceOver's value; not with VoiceOver itself, a real trackpad
+  or a phone.
 - **Reading, before the mail page** (replaced): clicking an item turned the card into the email: a glass "Home" button
   (Esc too), the subject, the summary (plain text), "why it's here" (`WhyWords`: the category and who decided it, with
   a rule's or agent's reason: "Invoice, sorted by the AI", "Receipt, as your mailbox files it", "Not sorted yet"),

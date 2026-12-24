@@ -1,7 +1,9 @@
 /**
  * The connector as a standard request handler: MCP's Streamable HTTP transport at `basePath`, signed in with an
- * agent's bearer token. It serves protocol revision 2026-07-28 statelessly and, through the SDK's fallback,
- * 2025-era clients that open with `initialize`, one request at a time with no sessions.
+ * agent's bearer token, its own or one an assistant such as Claude or ChatGPT got by signing in
+ * (docs/contract-agents.md). A request without a good one is told where that is. It serves protocol revision 2026-07-28
+ * statelessly and, through the SDK's fallback, 2025-era clients that open with `initialize`, one request at a time with
+ * no sessions.
  */
 import { createMcpHandler, originValidationResponse, type AuthInfo } from "@modelcontextprotocol/server";
 import type { Caller, FetchHandler, InterfaceDeps } from "@usualmail/core";
@@ -17,7 +19,12 @@ function httpError(status: number, code: number, message: string, headers: Recor
   });
 }
 
-const CHALLENGE = 'Bearer realm="usual-mail"';
+/** Where to sign in (RFC 9728, 5.1): the server's document for this connector, when its address allows signing in. */
+function challenge(deps: InterfaceDeps, refused = false): Record<string, string> {
+  const document = deps.signInDocument?.();
+  const parts = ['Bearer realm="usual-mail"', ...(document ? [`resource_metadata="${document}"`] : []), ...(refused ? ['error="invalid_token"'] : [])];
+  return { "www-authenticate": parts.join(", ") };
+}
 
 function bearerToken(request: Request): string | undefined {
   const header = request.headers.get("authorization");
@@ -53,8 +60,9 @@ export function createMcp(deps: InterfaceDeps): FetchHandler {
       return httpError(
         401,
         -32001,
-        "Sign-in needed: send this agent's token as Authorization: Bearer <token>. A person creates an agent token in Usual Mail.",
-        { "www-authenticate": CHALLENGE },
+        "Sign-in needed: sign in where the WWW-Authenticate header says, if it names a document, or send this agent's " +
+          "token as Authorization: Bearer <token>. A person creates an agent token in Usual Mail.",
+        challenge(deps),
       );
     }
     let caller: Caller | null;
@@ -64,9 +72,12 @@ export function createMcp(deps: InterfaceDeps): FetchHandler {
       return httpError(500, -32603, "Usual Mail couldn't check the token. Try again later.");
     }
     if (!caller) {
-      return httpError(401, -32001, "This token is unknown or was revoked. A person can give this agent a new one.", {
-        "www-authenticate": `${CHALLENGE}, error="invalid_token"`,
-      });
+      return httpError(
+        401,
+        -32001,
+        "This token is unknown, has run out or was revoked. Sign in again, or ask the person for a new one.",
+        challenge(deps, true),
+      );
     }
     if (caller.actor.kind !== "agent") {
       return httpError(

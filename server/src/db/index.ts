@@ -31,3 +31,6 @@ export type ServerStateRow = typeof schema.serverState.$inferSelect;
 export type AvatarSiteRow = typeof schema.avatarSites.$inferSelect;
 export type UnsubscribeRow = typeof schema.unsubscribes.$inferSelect;
 export type CorrectionRow = typeof schema.aiCorrections.$inferSelect;
+export type AgentLogRow = typeof schema.agentLog.$inferSelect;
+export type AgentCodeRow = typeof schema.agentCodes.$inferSelect;
+export type AgentTokenRow = typeof schema.agentTokens.$inferSelect;

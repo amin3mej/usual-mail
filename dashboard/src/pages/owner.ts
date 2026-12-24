@@ -6,6 +6,7 @@ import { html, type Html } from "../html.ts";
 import { alert, href, notice, ownerCodeWhere, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { hidden, textField } from "../view/parts.ts";
 import { fullTime } from "../view/words.ts";
+import { ASSISTANT_WAITS } from "./sign-in.ts";
 
 /** A form before any session: its own token (double submit), not a session's. */
 function openForm(view: View, action: string, formToken: string, body: Html): Html {
@@ -139,6 +140,7 @@ export interface PasswordSignInOptions {
   error?: string;
   done?: string;
   insecure?: boolean;
+  forAssistant?: boolean;
 }
 
 /** Signing in with the owner's password, with the ways round it. */
@@ -148,7 +150,7 @@ export function passwordSignInPage(view: View, o: PasswordSignInOptions): Html {
     title: "Sign in",
     signedIn: false,
     narrow: true,
-    body: html`${pageHead(view, { title: "Sign in", lede: "Sign in to your Usual Mail server with its owner's password." })}
+    body: html`${pageHead(view, { title: "Sign in", lede: o.forAssistant ? ASSISTANT_WAITS : "Sign in to your Usual Mail server with its owner's password." })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
 ${o.insecure ? insecureNote(view) : ""}

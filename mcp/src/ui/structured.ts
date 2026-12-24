@@ -13,7 +13,8 @@ function senderOf(thread: Thread, inbox: Inbox | undefined): string {
   return other ? other.name || other.email : "";
 }
 
-export function threadRows(view: string, page: Page<Thread>, inboxes: Map<string, Inbox>, singleInbox: boolean) {
+/** `mayAct` says whether this agent may act in an inbox: a row of another offers no Done and no Reply later. */
+export function threadRows(view: string, page: Page<Thread>, inboxes: Map<string, Inbox>, singleInbox: boolean, mayAct: (inboxId: string) => boolean) {
   return {
     kind: "threads",
     view,
@@ -40,6 +41,7 @@ export function threadRows(view: string, page: Page<Thread>, inboxes: Map<string
         comeBackAt: thread.comeBackAt ?? null,
         comeBackIfNoReply: thread.comeBackIfNoReply === true,
         hasAttachments: thread.hasAttachments,
+        mayAct: mayAct(thread.inboxId),
       };
     }),
     ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),

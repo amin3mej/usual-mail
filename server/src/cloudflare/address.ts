@@ -79,9 +79,14 @@ export function withRequest<T>(place: RequestPlace, handle: () => T): T {
   return current.run(place, handle);
 }
 
+/** The server's own address, as the request being answered reached it (`Host.requestOrigin`): https, or null. */
+export function requestOrigin(): string | null {
+  return current.getStore()?.origin ?? null;
+}
+
 /** `GoogleOptions.redirectUri` on Cloudflare: under the address of the request being answered, or null. */
 export function requestRedirectUri(): string | null {
-  const origin = current.getStore()?.origin ?? null;
+  const origin = requestOrigin();
   return origin === null ? null : `${origin}${CALLBACK_PATH}`;
 }
 

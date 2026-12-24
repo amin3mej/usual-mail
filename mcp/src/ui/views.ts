@@ -129,7 +129,7 @@ export const VIEW_RESOURCE_META = { ui: { csp: {}, prefersBorder: false } } as c
 export function registerViews(server: McpServer): void {
   const views: Array<[ViewName, string, string]> = [
     ["brief", BRIEF_VIEW_URI, "The brief card: per inbox, what happened and what needs the person."],
-    ["threads", THREADS_VIEW_URI, "A list of threads as rows, with Done and Reply later."],
+    ["threads", THREADS_VIEW_URI, "A list of threads as rows, with Done and Reply later where the agent may act."],
   ];
   for (const [view, uri, description] of views) {
     registerAppResource(server, view === "brief" ? "Brief card" : "Thread list", uri, { description, _meta: VIEW_RESOURCE_META }, async () => ({

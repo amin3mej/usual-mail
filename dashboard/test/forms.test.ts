@@ -284,22 +284,39 @@ describe("devices and agents", () => {
     assert.deepEqual(app.fake.callsTo("createPairingCode").map((args) => args[1]), [{ kind: "person" }]);
   });
 
-  test("a code for an agent names the inboxes it may see and warns where agent access is off", async () => {
+  test("a code for an agent says what it may do in each inbox and warns where agent access is off", async () => {
     const app = setup();
     app.fake.inboxes.find((inbox) => inbox.id === "inb_personal")!.agentAccess = false;
-    const res = await app.post("/devices/pair-agent", { inboxIds: ["inb_northwind", "inb_personal", "inb_unknown"] });
+    const res = await app.post("/devices/pair-agent", { "level-inb_northwind": "draft", "level-inb_harbor": "none", "level-inb_personal": "act", "level-inb_unknown": "act" });
     assert.equal(res.status, 200);
     const body = await res.text();
-    assert.deepEqual(app.fake.callsTo("createPairingCode").map((args) => args[1]), [{ kind: "agent", inboxIds: ["inb_northwind", "inb_personal"] }]);
+    assert.deepEqual(app.fake.callsTo("createPairingCode").map((args) => args[1]), [
+      { kind: "agent", inboxIds: ["inb_northwind", "inb_personal"], levels: { inb_northwind: "draft", inb_personal: "act" } },
+    ]);
+    assert.match(body, /Northwind Studio<\/span><\/span><span class="meta">Read and draft<\/span>/);
+    assert.match(body, /Personal<\/span><\/span><span class="meta">Read, draft and act<\/span>/);
+    assert.doesNotMatch(body, /Harbor/, "an inbox left at nothing isn't named");
     assert.match(body, /Agent access is off for Personal/);
   });
 
-  test("an agent with no inboxes is not paired", async () => {
+  test("an agent that may do nothing anywhere is not paired", async () => {
     const app = setup();
-    const res = await app.post("/devices/pair-agent", {});
-    assert.equal(res.status, 400);
-    assert.match(await res.text(), /Choose at least one inbox/);
+    for (const fields of [{}, { "level-inb_northwind": "none" }, { "level-inb_northwind": "everything" }] as Array<Record<string, string>>) {
+      const res = await app.post("/devices/pair-agent", fields);
+      assert.equal(res.status, 400);
+      assert.match(await res.text(), /Choose what the agent may do in at least one inbox/);
+    }
     assert.deepEqual(app.fake.callsTo("createPairingCode"), []);
+  });
+
+  test("a code the server refuses to make leaves the choices as they were", async () => {
+    const app = setup();
+    app.fake.failNext("createPairingCode", new ServiceError("conflict", "Not now"));
+    const res = await app.post("/devices/pair-agent", { "level-inb_northwind": "draft" });
+    assert.equal(res.status, 409);
+    const body = await res.text();
+    assert.match(body, /Not now/);
+    assert.deepEqual([...body.matchAll(/name="level-(\w+)" value="(\w+)" checked/g)].map((m) => [m[1], m[2]]), [["inb_northwind", "draft"], ["inb_harbor", "none"], ["inb_personal", "none"]]);
   });
 
   test("removing another device revokes it; removing this browser signs out", async () => {

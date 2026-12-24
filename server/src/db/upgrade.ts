@@ -7,16 +7,26 @@
 //   a rule left with no action is switched off.
 // - Migration 0025: IMAP mail stored before 0.2.0 gets its `fingerprint` (sync/identity.ts), worked out from what each
 //   row stores, since SQL can't hash. Gmail's rows keep none: Gmail matches by ref alone.
+// - Migration 0036: what the last days' mail shows of a way into an account (codes/lets-in.ts), so no agent sees a code or
+//   a sign-in link that was stored before the server looked for them.
 
 import type { ActionInput, Category, CategorySource } from "@usualmail/core";
-import { and, asc, eq, gt, isNull, like, ne, sql } from "drizzle-orm";
-import { actions, inboxes, messages, rules, teachPrompts } from "./index.ts";
+import { and, asc, desc, eq, gt, gte, isNull, like, ne, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import { HTML_READ, letsIn, TEXT_READ, type LetsIn } from "../codes/lets-in.ts";
+import { actions, inboxes, messages, rules, teachPrompts, threads } from "./index.ts";
 import type { Ctx } from "../service/context.ts";
 import type { Before, ThreadState } from "../service/state.ts";
+import { runBatch } from "../service/store.ts";
 import { fillFingerprints } from "../sync/identity.ts";
 
 /** Rows given their fingerprint at once at a start. */
 const FILL_CHUNK = 500;
+
+/** How far back a start looks for ways into an account: older codes have run out, and sign-in and reset links too. */
+const WAYS_IN_MS = 7 * 24 * 60 * 60_000;
+/** Messages read at once for it, each cut to what is read of it. */
+const WAYS_IN_CHUNK = 20;
 
 const PILE_CATEGORY: Record<string, Category> = { people: "conversation", reads: "newsletter", receipts: "receipt", screening: "unknown" };
 const TRIAGE_SOURCE: Record<string, CategorySource | null> = { by_rule: "rule", by_agent: "agent", by_person: "person", pending: null };
@@ -77,8 +87,44 @@ export async function fillStoredFingerprints(ctx: Ctx): Promise<void> {
   }
 }
 
+/**
+ * The last days' mail that was stored without what it shows of a way into an account: before 0.4.0, or by an older
+ * version that ran on this store since. The newest first, a chunk at a time, each written at once, so a start that is cut
+ * off goes on where it was. Older mail stays as it is: its category and how it skipped Screening still count.
+ */
+export async function lookForWaysIn(ctx: Ctx): Promise<void> {
+  for (;;) {
+    const rows = await ctx.db.select({
+      id: messages.id,
+      threadId: messages.threadId,
+      outgoing: messages.outgoing,
+      automated: messages.automated,
+      listId: messages.listId,
+      subject: messages.subject,
+      text: sql<string | null>`substr(${messages.text}, 1, ${TEXT_READ})`,
+      html: sql<string | null>`substr(${messages.html}, 1, ${HTML_READ})`,
+    }).from(messages)
+      .where(and(isNull(messages.letsIn), gte(messages.date, ctx.now() - WAYS_IN_MS)))
+      .orderBy(desc(messages.date)).limit(WAYS_IN_CHUNK);
+    if (rows.length === 0) return;
+    const statements: BatchItem<"sqlite">[] = [];
+    const most = new Map<string, LetsIn>();
+    for (const row of rows) {
+      const found = row.outgoing ? 0 : letsIn(row);
+      statements.push(ctx.db.update(messages).set({ letsIn: found }).where(eq(messages.id, row.id)));
+      if (found > (most.get(row.threadId) ?? 0)) most.set(row.threadId, found);
+    }
+    for (const [id, found] of most) {
+      statements.push(ctx.db.update(threads).set({ letsIn: found, version: sql`${threads.version} + 1` })
+        .where(and(eq(threads.id, id), sql`${threads.letsIn} < ${found}`)));
+    }
+    await runBatch(ctx, statements);
+  }
+}
+
 export async function upgradeStore(ctx: Ctx): Promise<void> {
   await fillStoredFingerprints(ctx);
+  await lookForWaysIn(ctx);
   const old = await ctx.db.select({ id: actions.id, before: actions.before }).from(actions).where(like(sql`${actions.before}`, '%"pile"%'));
   for (const row of old) {
     const before: Before = {

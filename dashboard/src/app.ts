@@ -20,11 +20,13 @@ import {
   signInToken,
   writeSession,
 } from "./http/session.ts";
+import { arrivingPage } from "./pages/assistant.ts";
 import { errorPage, formRefusedPage, notFoundPage } from "./pages/errors.ts";
 import { aboutPage, LEGAL_PATHS, privacyPage, termsPage } from "./pages/legal.ts";
 import { passwordSignInPage } from "./pages/owner.ts";
 import { agentRefusedPage, signInPage } from "./pages/sign-in.ts";
 import { aiRoutes } from "./routes/ai.ts";
+import { assistantRoutes, isAssistantPage } from "./routes/assistant.ts";
 import { checkRoutes } from "./routes/check.ts";
 import { deviceRoutes } from "./routes/devices.ts";
 import { homeRoutes } from "./routes/home.ts";
@@ -112,6 +114,8 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
   app.get("/sign-in", async (c) => {
     const scope = cookieScope(c.req.raw, base);
     const next = safePath(c.req.query("next") ?? "/", "/");
+    const forAssistant = isAssistantPage(next);
+    c.set("forAssistant", forAssistant);
     const token = readSession(c, scope);
     const caller = token ? await deps.authenticate(token) : null;
     if (caller?.actor.kind === "person") return c.redirect(`${base}${next}`, 303);
@@ -122,8 +126,8 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
     if (owner.claimable && !withCode) return c.redirect(`${base}/claim`, 303);
     const formTokenValue = signInToken(c, scope);
     const done = c.req.query("done");
-    if (owner.password && !withCode) return render(c, passwordSignInPage(bareView(), { formToken: formTokenValue, next, insecure, done }));
-    return render(c, signInPage(bareView(), { formToken: formTokenValue, next, insecure, done, password: owner.password }));
+    if (owner.password && !withCode) return render(c, passwordSignInPage(bareView(), { formToken: formTokenValue, next, insecure, done, forAssistant }));
+    return render(c, signInPage(bareView(), { formToken: formTokenValue, next, insecure, done, password: owner.password, forAssistant }));
   });
 
   app.post("/sign-in", async (c) => {
@@ -131,14 +135,16 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
     if (!cameFromThisSite(c.req.raw)) return render(c, formRefusedPage(bareView(), false), 403);
     const form = await c.req.parseBody({ all: true });
     const next = safePath(text(form, "next"), "/");
+    const forAssistant = isAssistantPage(next);
+    c.set("forAssistant", forAssistant);
     const name = text(form, "name").trim().slice(0, 80) || "Web dashboard";
     const expected = readSignInToken(c, scope);
     // The password form sends `password`; the code form `code`.
     const withPassword = "password" in form;
     const again = (status: Parameters<typeof render>[2], error: string) =>
       render(c, withPassword
-        ? passwordSignInPage(bareView(), { formToken: signInToken(c, scope), next, name, error })
-        : signInPage(bareView(), { formToken: signInToken(c, scope), next, name, error }), status);
+        ? passwordSignInPage(bareView(), { formToken: signInToken(c, scope), next, name, error, forAssistant })
+        : signInPage(bareView(), { formToken: signInToken(c, scope), next, name, error, forAssistant }), status);
 
     if (!expected || !sameToken(expected, text(form, "_csrf"))) {
       return again(403, `This sign-in form had expired. Type the ${withPassword ? "password" : "code"} again.`);
@@ -180,7 +186,9 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
     const token = readSession(c, scope);
     const isPost = c.req.method === "POST";
     const back = isPost ? "/" : safePath(c.req.path + new URL(c.req.url).search, "/");
-    if (!token) return c.redirect(signInPath(back), 303);
+    const forAssistant = isAssistantPage(c.req.path);
+    c.set("forAssistant", forAssistant);
+    if (!token) return forAssistant && !isPost ? render(c as Ctx, arrivingPage(bareView(), back)) : c.redirect(signInPath(back), 303);
     const caller = await deps.authenticate(token);
     if (!caller) {
       clearSession(c, scope);
@@ -214,6 +222,7 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
   ruleRoutes(app, deps);
   aiRoutes(app, deps);
   deviceRoutes(app, deps);
+  assistantRoutes(app, deps);
   accountRoutes(app, deps);
   checkRoutes(app, deps);
 

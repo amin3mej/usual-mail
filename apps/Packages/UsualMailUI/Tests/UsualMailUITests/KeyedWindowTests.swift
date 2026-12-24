@@ -317,7 +317,8 @@ import UsualMailKit
             let last = try #require(window.nav.reading)
             #expect(last > there)
             try await window.type("u")
-            try await window.settle(.seconds(1))
+            try await waitUntil("the Feed is back at it") { top(window) == last }
+            try await window.settle()
             #expect(top(window) == last)
         }
 

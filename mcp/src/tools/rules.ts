@@ -61,7 +61,7 @@ const isResult = (value: ActionInput[] | CallToolResult): value is CallToolResul
 
 const stateLead = (rule: Rule) => (rule.enabled ? "It is on." : "It is off until a person turns it on.");
 
-export function registerRuleTools(server: McpServer, { service, caller }: ToolContext): void {
+export function registerRuleTools(server: McpServer, { service, caller, may }: ToolContext): void {
   server.registerTool(
     "list_rules",
     {
@@ -78,6 +78,8 @@ export function registerRuleTools(server: McpServer, { service, caller }: ToolCo
       return toolResult({ lead: `${rules.length} rule${rules.length === 1 ? "" : "s"}.`, data: rules.map(ruleItem) });
     }),
   );
+
+  if (!may.act) return;
 
   server.registerTool(
     "suggest_rule",

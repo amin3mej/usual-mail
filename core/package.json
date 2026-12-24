@@ -7,11 +7,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./fixtures/sample.json": "./fixtures/sample.json"
+    "./fixtures/sample.json": "./fixtures/sample.json",
+    "./fixtures/agent-log.json": "./fixtures/agent-log.json"
   },
   "types": "./src/index.ts",
   "scripts": {
-    "check": "tsc --noEmit && node scripts/check-sample.mjs && node scripts/check-google-prompt.mjs"
+    "check": "tsc --noEmit && node scripts/check-sample.mjs && node scripts/check-google-prompt.mjs && node scripts/check-agent-words.mjs"
   },
   "devDependencies": {
     "typescript": "7.0.2"

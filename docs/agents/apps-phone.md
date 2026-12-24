@@ -250,6 +250,7 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
 - **Rules** (2026-12-24; [apps-rules.md](apps-rules.md)): the same sheet as on the Mac, at full height, its sentence and
   Save above the keyboard. Settings has seven tabs since, whose row has no room for a name: the page begins with it, and
   on a 375-point screen the icons stand closer (`BarFit.spacing`).
+- **Agents** (2026-12-24; [apps-agents.md](apps-agents.md)): the same section and sheets as on the Mac, at full height.
 - **Pulling a list down checks for new mail** (owner's words of 2026-11-26, "Add pull down to reload on iphone"):
   Home, Screening, Feed, Notifications, Receipts, the Inbox page, To reply, Pinned and Snoozed (`checksForMail` in
   `Pages`, a `refreshable`; not a mail, search or Settings). It asks the server to sync the profile's inbox, or every

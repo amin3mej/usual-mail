@@ -321,6 +321,14 @@ public enum Onboarding {
     /// The Microsoft app registration's guide, under its steps.
     public static var microsoftSetupGuide: URL? { guide(.microsoftSetup, in: publishedDocs) }
 
+    /// Connecting Claude or ChatGPT: a section of the guide to one's own server, which must first be reachable at a
+    /// public address.
+    public static var assistantGuide: URL? {
+        guide(.selfHosting, in: publishedDocs).flatMap {
+            URL(string: "\($0.absoluteString)#8-connect-claude-or-chatgpt")
+        }
+    }
+
     /// The `docs` folder of the repository at `sourceCode`, or nil without one.
     static func docs(in sourceCode: URL?) -> URL? {
         sourceCode?.appending(path: "blob/main/docs")

@@ -19,7 +19,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { actions, threads, type ActionRow, type InboxRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { iso, parseTime, unique } from "../util.ts";
-import { isPerson, mayRead, requireInbox, requirePerson, requireThreads } from "./access.ts";
+import { isPerson, mayOpen, mayRead, requireInbox, requireLevel, requirePerson, requireThreads } from "./access.ts";
 import { approveRecord, assertActionable, assertFresh, assertMayUndo, outOfReach, perform, performAll, rejectRecord, undoRecord, undoRecords } from "./actions.ts";
 import type { Ctx } from "./context.ts";
 import { toRecord, toThread } from "./rows.ts";
@@ -36,6 +36,7 @@ export async function act(ctx: Ctx, caller: Caller, input: ActInput): Promise<Ac
   return ctx.lock.run(async () => {
     const ids = unique(data.threadIds);
     const named = await requireThreads(ctx, caller, ids);
+    for (const { inbox } of named) requireLevel(caller, inbox, "act", "do this");
     // Among several, one that went to the trash or left the mailbox meanwhile stays as it is: the rest is still wanted.
     const targets = named.filter(({ thread }) => !outOfReach(thread, action.kind));
     if (!targets.length) assertActionable(named[0]!.thread, action.kind);
@@ -96,6 +97,7 @@ async function decideSender(ctx: Ctx, caller: Caller, input: SenderRef, kind: "a
 export async function undo(ctx: Ctx, caller: Caller, actionId: Id): Promise<ActResult> {
   return ctx.lock.run(async () => {
     const { record, inbox } = await visibleRecord(ctx, caller, actionId);
+    requireLevel(caller, inbox, "act", "undo this");
     assertMayUndo(caller, record, inbox);
     const categoryBefore = (await getThread(ctx, record.threadId))?.category;
     const undone = await undoRecord(ctx, caller, record);
@@ -113,17 +115,21 @@ export async function undo(ctx: Ctx, caller: Caller, actionId: Id): Promise<ActR
 
 /**
  * Takes back what one call did to several threads: each of its actions that can still be undone, the newest first. An
- * action that never applied, failed or was undone already has nothing to take back.
+ * action that never applied, failed or was undone already has nothing to take back, nor has an agent where the thread is
+ * kept from it.
  */
 export async function undoBatch(ctx: Ctx, caller: Caller, input: Id): Promise<UndoBatchResult> {
   const batch = check(IdSchema, input, "batch");
   const all = await ctx.lock.run(async () => {
-    const records = await ctx.db.select({ id: actions.id, inboxId: actions.inboxId, kind: actions.kind }).from(actions)
+    const every = await ctx.db.select({ id: actions.id, threadId: actions.threadId, inboxId: actions.inboxId, kind: actions.kind }).from(actions)
       .where(eq(actions.batch, batch)).orderBy(desc(actions.id));
+    const about = isPerson(caller) ? undefined : await getThreads(ctx, every.map((record) => record.threadId));
+    const records = every.filter((record) => !about || mayOpen(caller, about.get(record.threadId)!));
     // Every record is checked before any is undone, so a refusal changes nothing.
     const theirs = new Map<string, InboxRow | undefined>();
     for (const { inboxId } of records) if (!theirs.has(inboxId)) theirs.set(inboxId, await getInbox(ctx, inboxId));
     if (!records.length || [...theirs.values()].some((inbox) => !inbox || !mayRead(caller, inbox))) throw new ServiceError("not_found", "No such batch");
+    for (const inbox of theirs.values()) requireLevel(caller, inbox!, "act", "undo this");
     for (const record of records) assertMayUndo(caller, record, theirs.get(record.inboxId)!);
     return records.map(({ id }) => id);
   });
@@ -181,6 +187,7 @@ export async function decide(ctx: Ctx, caller: Caller, decisions: TriageDecision
   if (unique(list.map((d) => d.threadId)).length !== list.length) throw new ServiceError("invalid", "One decision per thread");
   return ctx.lock.run(async () => {
     const targets = (await requireThreads(ctx, caller, list.map((decision) => decision.threadId))).map((target, i) => ({ decision: list[i]!, ...target }));
+    for (const { inbox } of targets) requireLevel(caller, inbox, "act", "sort this mail");
     for (const { thread } of targets) assertActionable(thread, "categorize");
     const records: ActionRow[] = [];
     for (const { decision, inbox, thread: loaded } of targets) {
@@ -212,7 +219,8 @@ export async function decide(ctx: Ctx, caller: Caller, decisions: TriageDecision
 async function visibleRecord(ctx: Ctx, caller: Caller, id: Id): Promise<{ record: ActionRow; inbox: InboxRow }> {
   const record = await getRecord(ctx, id);
   const inbox = record && await getInbox(ctx, record.inboxId);
-  if (!record || !inbox || !mayRead(caller, inbox)) throw new ServiceError("not_found", "No such action");
+  const thread = record && await getThread(ctx, record.threadId);
+  if (!record || !inbox || !mayRead(caller, inbox) || (thread && !mayOpen(caller, thread))) throw new ServiceError("not_found", "No such action");
   return { record, inbox };
 }
 

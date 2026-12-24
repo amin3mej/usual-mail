@@ -1,7 +1,7 @@
 // The shape of the parts a host joins to the server: mail providers by kind, and interfaces (the dashboard,
 // the chat connector) mounted under a base path. `src/node/parts.ts` is the one list the Node server uses.
 
-import type { FetchHandler, InterfaceDeps, ProviderFactory, ProviderKind } from "@usualmail/core";
+import { AGENT_SIGN_IN_PATHS, type FetchHandler, type InterfaceDeps, type ProviderFactory, type ProviderKind } from "@usualmail/core";
 import { ProviderRegistry } from "./providers.ts";
 
 /** An interface the server mounts: its base path and the function its package exports. */
@@ -16,8 +16,8 @@ export interface Parts {
   interfaces: MountedInterface[];
 }
 
-/** Paths the REST surface owns. An interface may not be mounted on or under them. */
-const RESERVED = ["/v1", "/healthz"];
+/** Paths the REST surface owns, and where assistants sign in. An interface may not be mounted on or under them. */
+const RESERVED = ["/v1", "/healthz", AGENT_SIGN_IN_PATHS.resource, AGENT_SIGN_IN_PATHS.server, AGENT_SIGN_IN_PATHS.token, AGENT_SIGN_IN_PATHS.revoke];
 
 /** Throws with a readable message when two interfaces share a base path or one sits on a REST path. */
 export function checkInterfaces(interfaces: readonly MountedInterface[]): void {

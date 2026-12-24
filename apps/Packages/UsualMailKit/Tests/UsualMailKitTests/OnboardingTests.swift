@@ -265,6 +265,10 @@ struct OnboardingStepTests {
         #expect(
             Onboarding.googleSetupGuide?.absoluteString
                 == "https://github.com/usual-labs/usual-mail/blob/main/docs/google-setup.md")
+        #expect(
+            Onboarding.assistantGuide?.absoluteString
+                == "https://github.com/usual-labs/usual-mail/blob/main/docs/self-hosting.md#8-connect-claude-or-chatgpt"
+        )
         #expect(Onboarding.docs(in: ProjectLinks.sourceCode(published: false)) == nil)
         // "Get a key from Vercel's AI Gateway": the AI Gateway's API keys in the person's Vercel dashboard.
         let keys = try #require(AiServiceChoice.olderServer.first?.keyPage)

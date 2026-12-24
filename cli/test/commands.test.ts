@@ -58,18 +58,20 @@ describe("agent", () => {
     const ran = await run(["agent", "add", "Claude Code", "--inbox", "Acme", "--inbox", "ana@home.example"], options);
     assert.equal(ran.code, 0, ran.stderr);
 
-    const updates = server.calls("updateInbox");
-    assert.equal(updates.length, 1);
-    assert.equal(updates[0]!.path, `/v1/inboxes/${acme.id}`);
-    assert.deepEqual(updates[0]!.body, { agentAccess: true });
-    assert.deepEqual(server.calls("createPairingCode")[0]!.body, { kind: "agent", inboxIds: [acme.id, home2.id] });
+    // Without --level it may act, as before there were levels.
+    const levels = { [acme.id]: "act", [home2.id]: "act" };
+    assert.deepEqual(server.calls("createPairingCode")[0]!.body, { kind: "agent", inboxIds: [acme.id, home2.id], levels });
     const pairBody = server.calls("pair")[0]!;
     assert.equal(pairBody.authorization, undefined);
     assert.equal((pairBody.body as { name: string }).name, "Claude Code");
 
     const agent = server.devices.find((device) => device.kind === "agent")!;
     assert.deepEqual(agent.inboxIds, [acme.id, home2.id]);
-    assert.match(ran.stdout, /Added the agent "Claude Code"\. It may see: Acme, Personal\./);
+    // The closed inbox is opened by choosing it for this agent, so nobody else gets in with it.
+    assert.deepEqual(server.calls("updateDevice").map((request) => [request.path, request.body]), [[`/v1/devices/${agent.id}`, { levels }]]);
+    assert.equal(server.calls("updateInbox").length, 0);
+    assert.equal(server.inboxes.find((inbox) => inbox.id === acme.id)!.agentAccess, true);
+    assert.match(ran.stdout, /Added the agent "Claude Code"\. It may read, draft and act in: Acme, Personal\./);
     assert.match(ran.stdout, /Turned on agent access for: Acme\./);
     assert.match(ran.stdout, new RegExp(`Connector  ${server.url}/mcp`));
     assert.match(ran.stdout, new RegExp(`Token      ${agent.token}`));
@@ -86,7 +88,7 @@ describe("agent", () => {
     assert.equal(printed.connector, `${server.url}/mcp`);
     assert.deepEqual(printed.agent.inboxIds, [a.id]);
     assert.deepEqual(printed.agentAccessTurnedOn, []);
-    assert.equal(server.calls("updateInbox").length, 0);
+    assert.equal(server.calls("updateDevice").length + server.calls("updateInbox").length, 0, "nothing was closed");
   });
 
   test("add without inboxes on the server says to connect one first", async () => {
@@ -95,16 +97,19 @@ describe("agent", () => {
     assert.match(ran.stderr, /no inboxes to give yet.*usual-mail inbox add/);
   });
 
-  test("list shows agents with their inboxes, marking where agent access is off", async () => {
+  test("list shows agents with what each may do in which inbox, marking where agent access is off", async () => {
     const a = server.addInbox({ name: "Acme", address: "ana@acme.example", agentAccess: true });
     const b = server.addInbox({ name: "Personal", address: "ana@home.example", agentAccess: false });
     const agent = server.addDevice("agent", "Claude Code", [a.id, b.id]);
+    const from = { levels: { [a.id]: "read" as const }, app: "https://claude.ai/oauth/client.json" };
+    const assistant = server.addDevice("agent", "Claude", [a.id], from);
     const plain = await run(["agent", "list"], options);
     assert.equal(plain.code, 0, plain.stderr);
     assert.match(plain.stdout, /NAME\s+INBOXES\s+LAST SEEN\s+ID/);
-    assert.match(plain.stdout, new RegExp(`Claude Code\\s+Acme, Personal \\(agent access off\\)\\s+never\\s+${agent.device.id}`));
+    assert.match(plain.stdout, new RegExp(`Claude Code\\s+Acme \\(act\\), Personal \\(closed\\)\\s+never\\s+${agent.device.id}`));
+    assert.match(plain.stdout, new RegExp(`Claude \\(claude\\.ai\\)\\s+Acme \\(read\\)\\s+never\\s+${assistant.device.id}`));
     const json = JSON.parse((await run(["agent", "list", "--json"], options)).stdout);
-    assert.deepEqual(json.map((d: { id: string }) => d.id), [agent.device.id]);
+    assert.deepEqual(json.map((d: { id: string }) => d.id), [agent.device.id, assistant.device.id]);
     assert.equal((await run(["agent"], options)).stdout, plain.stdout, "`usual-mail agent` lists them too");
   });
 
@@ -116,6 +121,7 @@ describe("agent", () => {
     assert.equal(request!.method, "DELETE");
     assert.equal(request!.path, `/v1/devices/${agent.device.id}`);
     assert.match(ran.stdout, /Removed the agent "Claude Code"\. Its token no longer works\./);
+    assert.match(ran.stdout, new RegExp(`stays for 90 days: \`usual-mail agent log ${agent.device.id}\``));
     assert.ok(!server.devices.some((device) => device.id === agent.device.id));
   });
 

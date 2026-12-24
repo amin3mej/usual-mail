@@ -6,6 +6,7 @@ import * as z from "zod";
 import { DATA_NOTICE, toolResult } from "../boundary.ts";
 import { invalid } from "../errors.ts";
 import { draftItem, messageItem, offsetCursor, TEXT_LIMITS, threadSummary } from "../format.ts";
+import { levelIn } from "../levels.ts";
 import { threadRows } from "../ui/structured.ts";
 import { THREADS_VIEW_URI } from "../ui/views.ts";
 import { cursor, guard, id, limit, READ_ONLY, type ToolContext } from "./shared.ts";
@@ -33,7 +34,7 @@ function pageData<T>(items: T[], nextCursor: string | undefined): unknown[] {
 }
 
 export function registerThreadTools(server: McpServer, context: ToolContext): void {
-  const { service, caller } = context;
+  const { service, caller, may } = context;
 
   server.registerTool(
     "read_thread",
@@ -137,7 +138,7 @@ export function registerThreadTools(server: McpServer, context: ToolContext): vo
         "until it is done. replies_owed: somebody wrote last, asked the person something and has waited a working day for an " +
         "answer. replies_awaited: the person asked something, and nobody has answered for three working days; these threads " +
         "are often done. Both list the longest waiting first, leave out what is on reply_later, and end thirty days after the " +
-        "mail; act_on_threads' no_answer takes a thread off them. Every view but screening leaves " +
+        `mail${may.act ? "; act_on_threads' no_answer takes a thread off them" : ""}. Every view but screening leaves ` +
         "screened threads out. Each thread carries Usual Mail's summary when its AI wrote one, and a receipt or an " +
         "invoice its payment details (party, amount in the currency's minor units, refund, state: paid, scheduled or " +
         "due, dueDate, what), and a notification its event (status, about, when: a date with an optional time " +
@@ -146,8 +147,8 @@ export function registerThreadTools(server: McpServer, context: ToolContext): vo
         "thread with a task its task (kind: todo, appointment or request; action; due: a date with optional times, the " +
         "mail's local reading; source: ai, person, agent or rule), each " +
         "checked by Usual Mail against the mail. Use it to see what " +
-        "is waiting before writing a brief. In chat apps that show interfaces, the list appears as rows the person " +
-        `can mark done or put on Reply later. ${DATA_NOTICE}`,
+        `is waiting${may.act ? " before writing a brief" : ""}. In chat apps that show interfaces, the list appears as rows` +
+        `${may.act ? " the person can mark done or put on Reply later" : ""}. ${DATA_NOTICE}`,
       inputSchema: z.object({
         view: z.enum(VIEWS).optional().describe("Which list. Default home."),
         inboxId: id("Only this inbox. Leave out for all of this agent's inboxes.").optional(),
@@ -171,7 +172,7 @@ export function registerThreadTools(server: McpServer, context: ToolContext): vo
           page.nextCursor,
         ),
         ...(page.nextCursor ? { next: MORE } : {}),
-        structured: threadRows(which, page, byId, inboxId !== undefined || inboxes.length === 1),
+        structured: threadRows(which, page, byId, inboxId !== undefined || inboxes.length === 1, (id) => levelIn(caller, id) === "act"),
       });
     }),
   );

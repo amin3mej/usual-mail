@@ -21,10 +21,11 @@ import { messageAvatars } from "../avatars/settle.ts";
 import { actions, attachments, drafts, messages, threads, type ThreadRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { decodeCursor, encodeCursor, pageLimit } from "../util.ts";
-import { listScope, requireThread } from "./access.ts";
+import { listScope, requireThread, seenBy } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import { draftsOut, keptSent } from "./drafts.ts";
 import { picturesHeldBack, withPictures } from "./pictures.ts";
+import { agentsMaySee } from "./kept.ts";
 import { blockedSenders, shownIn } from "./store.ts";
 import { answersWhere, categoryWhere, homeOrder, homeWhere, screeningWhere, stackWhere, tasksWhere, undecidedWhere, visible, waitingWhere } from "./lists.ts";
 import { publishedSecond, toMessage, toRecord, toThread, wholeSecond } from "./rows.ts";
@@ -32,10 +33,12 @@ import { AnswersQuerySchema, check, HandledQuerySchema, ListQuerySchema, TriageQ
 
 /**
  * A page of threads, by `order` (default `lastMessageAt`) in the whole seconds it is published in, then by id: newest
- * first (both descending) unless `ascending`. Trashed threads and threads gone from the mailbox are never listed.
+ * first (both descending) unless `ascending`. Trashed threads and threads gone from the mailbox are never listed, nor,
+ * to an agent, ones kept from agents.
  */
 export async function threadPage(
   ctx: Ctx,
+  caller: Caller,
   scope: string[],
   where: SQL | undefined,
   query: ListQuery,
@@ -51,7 +54,7 @@ export async function threadPage(
     : after && sql`(${second} < ${after.at} OR (${second} = ${after.at} AND ${threads.id} < ${String(after.tie)}))`;
   const direction = ascending ? asc : desc;
   const rows = await ctx.db.select({ thread: threads, at: second }).from(threads)
-    .where(and(inList(threads.inboxId, scope), visible(), where, past))
+    .where(and(inList(threads.inboxId, scope), visible(), seenBy(caller), where, past))
     .orderBy(direction(second), direction(threads.id)).limit(limit + 1);
   const items = rows.slice(0, limit);
   const last = items.at(-1);
@@ -68,42 +71,43 @@ async function scoped(ctx: Ctx, caller: Caller, input: ListQuery): Promise<{ que
 /** Conversations and undecided threads that aren't screened, done, stacked or waiting. */
 export async function home(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
-  return threadPage(ctx, scope, homeWhere(ctx.now()), query, homeOrder);
+  return threadPage(ctx, caller, scope, homeWhere(ctx.now()), query, homeOrder);
 }
 
 /** The threads of one or more categories that aren't screened, done or waiting, stacked ones included, merged. */
 export async function category(ctx: Ctx, caller: Caller, names: Category[], input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
-  return threadPage(ctx, scope, categoryWhere(names, ctx.now()), query);
+  return threadPage(ctx, caller, scope, categoryWhere(names, ctx.now()), query);
 }
 
 export async function stack(ctx: Ctx, caller: Caller, name: Stack, input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
-  return threadPage(ctx, scope, stackWhere(name), query);
+  return threadPage(ctx, caller, scope, stackWhere(name), query);
 }
 
 /** Threads whose come-back time is ahead, soonest first, equal times by id, ascending. */
 export async function waiting(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
-  return threadPage(ctx, scope, waitingWhere(ctx.now()), query, threads.comeBackAt, true);
+  return threadPage(ctx, caller, scope, waitingWhere(ctx.now()), query, threads.comeBackAt, true);
 }
 
 /** Threads with a task that aren't screened, done or waiting, stacked ones included, newest mail first. */
 export async function tasks(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
-  return threadPage(ctx, scope, tasksWhere(ctx.now()), query);
+  return threadPage(ctx, caller, scope, tasksWhere(ctx.now()), query);
 }
 
 /** The answers one side owes, the longest waiting first, equal times by id, ascending. */
 export async function answers(ctx: Ctx, caller: Caller, input: AnswersQuery): Promise<Page<Thread>> {
   const { owedBy, ...query } = check(AnswersQuerySchema, input, "Query");
-  return threadPage(ctx, await listScope(ctx, caller, query.inboxId), answersWhere(owedBy, ctx.now()), query, threads.lastMessageAt, true);
+  const scope = await listScope(ctx, caller, query.inboxId);
+  return threadPage(ctx, caller, scope, answersWhere(owedBy, ctx.now()), query, threads.lastMessageAt, true);
 }
 
 /** Screened threads that aren't done. */
 export async function screening(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
-  return threadPage(ctx, scope, screeningWhere(), query);
+  return threadPage(ctx, caller, scope, screeningWhere(), query);
 }
 
 /**
@@ -133,6 +137,7 @@ export async function handled(ctx: Ctx, caller: Caller, input: HandledQuery): Pr
       query.includeSilent === true ? undefined : eq(actions.silent, false),
       attention ? or(eq(actions.state, "failed"), isNotNull(actions.error), isNotNull(actions.note)) : undefined,
       eq(threads.removed, false),
+      seenBy(caller),
       after && sql`(${second} < ${after.at} OR (${second} = ${after.at} AND ${actions.id} < ${String(after.tie)}))`,
     )).orderBy(desc(second), desc(actions.id)).limit(limit + 1);
   const page = rows.slice(0, limit);
@@ -184,11 +189,13 @@ export async function threadDetail(ctx: Ctx, caller: Caller, id: string): Promis
 /**
  * The triage queue's condition: undecided threads nobody has decided, not done or screened, with mail, that the
  * server's AI won't process: the AI isn't working, or the AI's answer was dropped and no mail joined since (history
- * reaches all synced mail, so age is no reason). `working` is whether the AI's state is `working`.
+ * reaches all synced mail, so age is no reason). `working` is whether the AI's state is `working`. Outside agents work
+ * the queue, so what is kept from agents is in it for nobody.
  */
 export async function triageWhere(ctx: Ctx, working: boolean): Promise<SQL> {
   return and(
     visible(),
+    agentsMaySee(),
     undecidedWhere(),
     exists(ctx.db.select({ one: sql`1` }).from(messages).where(eq(messages.threadId, threads.id))),
     aiWontDecide(working),

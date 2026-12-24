@@ -2,6 +2,7 @@
 import { COPY_SCRIPT } from "../src/generated/assets.ts";
 import { createDashboard, type ServerWhere } from "../src/index.ts";
 import { formToken } from "../src/http/session.ts";
+import { CLAUDE } from "./fake-agents.ts";
 import { FakeService, PERSON_TOKEN, SAMPLE } from "./fake-service.ts";
 
 export const ORIGIN = "http://localhost:8484";
@@ -103,6 +104,29 @@ export function hiddenValue(body: string, name: string): string | undefined {
   return new RegExp(`<input type="hidden" name="${name}" value="([^"]*)"`).exec(body)?.[1];
 }
 
+/** A page's text with tags removed and entities decoded enough to read. */
+export const textOf = (body: string): string =>
+  body
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, " ")
+    .replace(/ ([:,.])/g, "$1");
+
+/** What Claude's sign-in asks, as the query it sends a person here with, some parameters changed. */
+export const asks = (rest: Record<string, string> = {}): string =>
+  new URLSearchParams({
+    response_type: "code",
+    client_id: CLAUDE.id,
+    redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+    state: "state-1",
+    code_challenge: "c".repeat(43),
+    code_challenge_method: "S256",
+    resource: "http://localhost:8484/mcp",
+    ...rest,
+  }).toString();
+
 /** Every path a signed-in person can open with GET, from the sample's ids. */
 export const PAGES = [
   "/",
@@ -116,6 +140,8 @@ export const PAGES = [
   "/inboxes/inb_northwind/rules",
   "/inboxes/inb_personal/rules",
   "/devices",
+  "/devices/dev_agent_1",
+  `/oauth/authorize?${asks()}`,
   "/handled",
   "/handled?inbox=inb_harbor",
   "/handled?silent=1",

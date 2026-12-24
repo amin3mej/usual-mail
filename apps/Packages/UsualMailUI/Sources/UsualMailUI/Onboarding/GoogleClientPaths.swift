@@ -103,9 +103,9 @@ private struct SetupStepRow: View {
 }
 
 /// One step of a set-up done by hand elsewhere: its number, its title with a link to the page it happens on, and what
-/// to do there.
+/// to do there. Without a number it is one of several ways to do the same.
 struct NumberedStep<Content: View>: View {
-    let number: Int
+    var number: Int?
     let title: String
     var page: URL?
     /// Whose page it is, for VoiceOver.
@@ -116,12 +116,14 @@ struct NumberedStep<Content: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(verbatim: "\(number)")
-                .font(Theme.sans(10, weight: .semibold))
-                .foregroundStyle(Theme.secondary)
-                .frame(width: 18, height: 18)
-                .background(Color.white.opacity(0.7), in: Circle())
-                .overlay { Circle().strokeBorder(Theme.hairline) }
+            if let number {
+                Text(verbatim: "\(number)")
+                    .font(Theme.sans(10, weight: .semibold))
+                    .foregroundStyle(Theme.secondary)
+                    .frame(width: 18, height: 18)
+                    .background(Color.white.opacity(0.7), in: Circle())
+                    .overlay { Circle().strokeBorder(Theme.hairline) }
+            }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: title)

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addressKey, clientKey, CLOUDFLARE_RANGES, forwardedClient, inRanges, parseAddress, parseRanges } from "../src/client-address.ts";
-import { requestClient, withRequestClient } from "../src/node/client.ts";
+import { originFor, requestClient, requestOrigin, withRequestClient } from "../src/node/client.ts";
 import { readConfig } from "../src/node/config.ts";
 
 test("an address counts as itself, an IPv6 address by its /64, a mapped IPv4 address as IPv4", () => {
@@ -122,4 +122,45 @@ test("Node runs each request with its client known, from the connection or its t
   await withRequestClient(parseRanges("private"), handler)(request, env("203.0.113.9"));
   assert.deepEqual(seen, ["203.0.113.5", "198.51.100.1", "203.0.113.9"]);
   assert.equal(requestClient(), null, "outside a request there is none");
+});
+
+test("the server's own address for a request: this machine's when the request names it, else the public one over https", () => {
+  const at = (host: string | null, publicUrl: string | null, headers: Record<string, string> = {}) => originFor(new Headers({ ...(host && { host }), ...headers }), publicUrl);
+  const url = "https://mail.example";
+  for (const [host, origin] of [
+    ["localhost:8787", "http://localhost:8787"], ["127.0.0.1:8787", "http://127.0.0.1:8787"], ["[::1]:8787", "http://[::1]:8787"], ["LOCALHOST", "http://localhost"],
+  ] as const) {
+    assert.equal(at(host, null), origin, host);
+    assert.equal(at(host, url), origin, `${host}, beside a public address`);
+  }
+  // Never what a Host header merely claims, and never plain http from another computer.
+  assert.equal(at("mail.example", url), url);
+  assert.equal(at("evil.example", url), url);
+  assert.equal(at("evil.example", null), null);
+  assert.equal(at("192.168.1.20:8787", null), null);
+  assert.equal(at("192.168.1.20:8787", "http://localhost:8787"), null);
+  assert.equal(at("localhost.evil.example", null), null);
+  assert.equal(at(null, url), url);
+  assert.equal(at(null, null), null);
+  // Through a proxy a loopback name is the proxy's own way here, not where the client is.
+  for (const header of ["x-forwarded-for", "forwarded", "via", "cf-connecting-ip", "tailscale-user-login"]) {
+    assert.equal(at("localhost:8787", url, { [header]: "198.51.100.1" }), url, header);
+    assert.equal(at("localhost:8787", null, { [header]: "198.51.100.1" }), null, header);
+  }
+});
+
+test("Node runs each request with the server's own address known, and only while it is answered", async () => {
+  const seen: Array<string | null> = [];
+  const handler = async () => {
+    await Promise.resolve();
+    seen.push(requestOrigin());
+    return new Response("ok");
+  };
+  const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } } as never;
+  const request = (host: string) => new Request("http://127.0.0.1/", { headers: { host } });
+  const serve = withRequestClient([], handler, { allowed: false, gateway: null }, "https://mail.example");
+  await Promise.all([serve(request("localhost:8787"), env), serve(request("mail.example"), env)]);
+  await withRequestClient([], handler)(request("mail.example"), env);
+  assert.deepEqual(seen, ["http://localhost:8787", "https://mail.example", null]);
+  assert.equal(requestOrigin(), null);
 });

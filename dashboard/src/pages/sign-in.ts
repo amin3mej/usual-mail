@@ -14,7 +14,12 @@ export interface SignInOptions {
   insecure?: boolean;
   /** The server has the owner's password: link back to signing in with it. */
   password?: boolean;
+  /** Signing in is on the way to letting an assistant in. */
+  forAssistant?: boolean;
 }
+
+/** Why the person is asked to sign in, when an assistant's page sent them. */
+export const ASSISTANT_WAITS = "An assistant asks to read your mail. Sign in to your Usual Mail server to see which one, and to decide.";
 
 export function signInPage(view: View, o: SignInOptions): Html {
   return page(view, {
@@ -23,7 +28,7 @@ export function signInPage(view: View, o: SignInOptions): Html {
     narrow: true,
     body: html`${pageHead(view, {
       title: "Sign in",
-      lede: "Type a pairing code to use this browser with your Usual Mail server.",
+      lede: o.forAssistant ? ASSISTANT_WAITS : "Type a pairing code to use this browser with your Usual Mail server.",
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}

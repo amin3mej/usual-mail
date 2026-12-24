@@ -419,7 +419,8 @@
       "done": false,
       "trashed": false,
       "version": 3,
-      "skippedScreening": "code"
+      "skippedScreening": "code",
+      "keptFromAgents": true
     },
     {
       "id": "thr_16",

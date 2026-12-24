@@ -29,6 +29,10 @@ export const ROUTES = {
   listDevices: { method: "GET", path: "/v1/devices", auth: "person", calls: "listDevices" },
   createPairingCode: { method: "POST", path: "/v1/pairing-codes", auth: "person", calls: "createPairingCode" },
   revokeDevice: { method: "DELETE", path: "/v1/devices/:id", auth: "any", calls: "revokeDevice" },
+  /** Person only: `{ levels }`, what an agent may do in each inbox, whole (docs/contract-agents.md). */
+  updateDevice: { method: "PATCH", path: "/v1/devices/:id", auth: "person", calls: "updateDevice" },
+  /** Person only: what an agent read and did, newest first: `?cursor=`, `?limit=`. */
+  agentLog: { method: "GET", path: "/v1/devices/:id/log", auth: "person", calls: "agentLog" },
 
   /** No token: an unclaimed server's first visitor (or, with an owner email, Google's proof) becomes its owner. */
   claimOwner: { method: "POST", path: "/v1/owner/claim", auth: "none", calls: "claimOwner" },
@@ -217,6 +221,23 @@ export const DASHBOARD_PATHS = {
    * Google proved the host's owner email (docs/contract.md, "The owner's password").
    */
   claim: "/claim",
+} as const;
+
+/**
+ * What an assistant signs in with (OAuth 2.1 for the chat connector; docs/contract-agents.md), under the server's root and
+ * outside `/v1`, since the standards name some of them: the two documents, the page where the person decides (the
+ * dashboard's), and where codes and refresh tokens are traded.
+ */
+export const AGENT_SIGN_IN_PATHS = {
+  /** The chat connector itself, which the tokens are for. */
+  connector: "/mcp",
+  /** RFC 9728's document for the connector, with its path after it; the same is answered without. */
+  resource: "/.well-known/oauth-protected-resource",
+  /** RFC 8414's document. */
+  server: "/.well-known/oauth-authorization-server",
+  authorize: "/oauth/authorize",
+  token: "/oauth/token",
+  revoke: "/oauth/revoke",
 } as const;
 
 /** Every error response has this body. A `rate_limited` answer also has a `Retry-After` header in seconds. */

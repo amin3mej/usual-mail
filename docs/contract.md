@@ -68,8 +68,10 @@ asked for twelve features** ("do all 12 in order"), in 0.4.0; those that changed
 [writing and sending](contract-sending.md), [alerts](contract-alerts.md), [answers owed](contract-answers.md)
 (`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`), [drafted answers](contract-drafting.md)
 (`askDraft`, the AI's third job), [one sender's mail](contract-senders.md) (with `ActionRecord.batch`, what one call did
-to many threads undone at once) and [rules and the mail already here](contract-rules.md) (a rule now also sorts mail that
-joins a thread), beside Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
+to many threads undone at once), [rules and the mail already here](contract-rules.md) (a rule now also sorts mail that
+joins a thread) and [agents and their limits](contract-agents.md) (`Device.levels`, what an agent may do in each inbox;
+mail no agent sees; a log of what each read and did; connecting an assistant such as Claude by signing in), beside
+Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
 [agents/01-overview.md](agents/01-overview.md); open questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
@@ -87,6 +89,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-drafting.md`](contract-drafting.md) | Drafted answers: an answer the server's AI writes when a person asks, what it is given, how it learns the way they write in that inbox, what the server checks, what an app does with it |
 | [`docs/contract-senders.md`](contract-senders.md) | One sender's mail: which threads are a sender's, how much it is, and one action for all of it |
 | [`docs/contract-rules.md`](contract-rules.md) | Rules and threads that already exist: which mail is a rule's, mail that joins a thread, what a person sorted by hand, how much of an inbox's mail a rule fits, and sorting that too |
+| [`docs/contract-agents.md`](contract-agents.md) | Agents and their limits: what an agent may do in each inbox, the mail kept from every agent, the log of what each read and did, connecting an assistant such as Claude or ChatGPT by signing in, and what none of this protects |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -211,6 +214,12 @@ The contract is split by subject. This page is the entry point.
 - **Silent:** a record of what a rule or an agent applied alone and cleanly in an `act_silently` inbox, or of what
   the server's AI applied cleanly. It can be undone, but Handled shows it only when asked.
 - **Let in:** what a sender is once their mail is no longer screened (see [Rules and learning](#rules-and-learning)).
+- **Level** (`Device.levels`, since 0.4.0): what an agent may do in one inbox, `read`, `draft` or `act`, each including
+  the one before ([agents and their limits](contract-agents.md#what-it-may-do-in-each-inbox)).
+- **Kept from agents** (`Thread.keptFromAgents`, since 0.4.0): a thread whose mail may let whoever reads it into an
+  account, such as a one-time code or a password reset. No agent sees it, whatever its level; a person always does, and
+  an interface may say so where it says why the mail is here
+  ([kept from agents](contract-agents.md#kept-from-agents)).
 - **Guide:** an inbox's plain-language notes, which people and agents read and edit.
 - **The server's AI:** the models the server calls itself, with the AI account the person set up, to categorize and
   summarize mail (see [the server's AI](contract-ai.md)). An **outside agent** is the person's own agent connected
@@ -282,8 +291,10 @@ The contract is split by subject. This page is the entry point.
 A token belongs to a person's device or to an agent.
 
 - **A person** may do everything.
-- **An agent** sees an inbox only if the token lists it and the inbox's `agentAccess` is on. Everything else
-  answers as if it didn't exist (`not_found`).
+- **An agent** sees an inbox only if it was given it and the inbox's `agentAccess` is on. Everything else answers as if
+  it didn't exist (`not_found`), and so does a thread [kept from agents](contract-agents.md#kept-from-agents). In each
+  inbox it does what its [level](contract-agents.md#what-it-may-do-in-each-inbox) there allows, since 0.4.0; more
+  answers `needs_person`.
 - **Person only:** connecting and removing inboxes (signing in with Google or Microsoft included), giving the server its
   Google client and reading its set-up, changing any inbox field except `guide` (credentials, `icon`,
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
@@ -293,11 +304,13 @@ A token belongs to a person's device or to an agent.
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
   ([search](contract-search.md#asking-in-a-sentence)), listing the blocked senders and letting one in by address
-  ([blocked senders](#blocked-senders)), and everything about other devices. An agent that tries gets `needs_person`.
-- **An agent may:** read what it can see (counts and the AI's status included), act and decide under the trust
-  table, write drafts, change or delete drafts an agent wrote, write briefs, change an inbox's `guide`, create rules
-  (they start disabled, with source `agent`), change or delete rules an agent made, ask which device it is (`me`),
-  and revoke its own token. Changing or deleting a draft a person wrote answers `needs_person`.
+  ([blocked senders](#blocked-senders)), and everything about other devices, connecting an assistant, changing an
+  agent's levels and reading its log included. An agent that tries gets `needs_person`.
+- **An agent may,** by its level in the inbox: with any, read what it can see (counts and the AI's status included);
+  with `draft`, write drafts, and change or delete drafts an agent wrote; with `act`, act and decide under the trust
+  table, write briefs, change the inbox's `guide`, create rules (they start disabled, with source `agent`), and change
+  or delete rules an agent made. Whatever its levels it may ask which device it is (`me`) and revoke its own token.
+  Changing or deleting a draft a person wrote answers `needs_person`.
 - **Undo by an agent:** only where it could have applied the opposite itself, so not in a `suggest` inbox and
   never for `trash` or `block_sender`. Otherwise `needs_person`.
 - **The chat connector (`mcp/`) accepts agents' tokens only.** It refuses a person's token with `403`, because an
@@ -356,7 +369,7 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
 | Tasks (`tasks`, since 2026-12-05) | Threads with a task (`Thread.task`) that aren't screened, done or waiting to come back, stacked ones included, whatever their category; past appointments too (apps leave them out by the person's date: [tasks](#tasks)) | `lastMessageAt` |
 | Answers owed (`answers`, one for each side, since 0.4.0) | Threads where the person owes an answer, or the people the inbox wrote to do, long enough and to a mail that asked something; not screened, on "Reply later" or waiting to come back ([answers owed](contract-answers.md#the-lists)) | `lastMessageAt`, oldest first, equal times by id, ascending |
 | Handled | Records made by rules, agents and the server's AI, in the states asked for (default `proposed` and `applied`), without silent ones unless `includeSilent` is set. A record that failed or carries a note is never silent, so it is always included. With `attentionOnly`, only records that failed or carry an `error` or a `note`, whoever made them (a person's own refused write-back too), from every state unless `states` is given. Each row carries its thread, trashed or not | The record's `at` |
-| Triage queue | Threads in `unknown` that nobody has decided, that aren't done, and that the server's AI won't process: the AI's state isn't `working`, or the AI's answer for them was dropped (until incoming mail joins them). Age is no reason: the AI's history is all synced mail. Each with its newest message a person sees | `lastMessageAt`, oldest first: the default order reversed, so equal times by id, ascending |
+| Triage queue | Threads in `unknown` that nobody has decided, that aren't done, and that the server's AI won't process: the AI's state isn't `working`, or the AI's answer for them was dropped (until incoming mail joins them). Age is no reason: the AI's history is all synced mail. None that is [kept from agents](contract-agents.md#kept-from-agents), whoever asks. Each with its newest message a person sees | `lastMessageAt`, oldest first: the default order reversed, so equal times by id, ascending |
 | Search | Threads the text and filters find ([search](contract-search.md)): full text over the subject, who wrote and who else is in it, every message's text, the summary, the AI's facts and attachment names; done, screened, waiting and blocked senders' threads included | With text, relevance first with recency a strong tie-break ([how results rank](contract-search.md#how-results-rank)); filters alone, `lastMessageAt` |
 | Drafts (`listDrafts`) | Drafts in state `draft`, `queued` or `failed` | `updatedAt` |
 | Inboxes | The inboxes the caller may see | `position` |
@@ -373,7 +386,8 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
   Tasks list (`tasks`), and since 0.4.0 each list of answers owed (`answers`: `{ you, them }`); an older server leaves
   these out. Each count is the length
   of that list. The counts carry a `version`. When any count changes, the server sends `counts.changed` with the
-  latest counts, at most once a second, each receiver getting the inboxes it may see.
+  latest counts, at most once a second, each receiver getting the inboxes it may see. An agent's leave out the threads
+  kept from agents, as its lists do.
 - **Handled keeps the records of trashed threads,** so a trash can be undone from there. A client that keeps its
   own copy keeps a trashed thread while it holds a record for it. Records of a thread that is removed
   (`thread.removed`) leave Handled.
@@ -899,6 +913,8 @@ version rises.**
 | `GET /v1/alerts/senders`, `PUT /v1/alerts/senders` | none; `AlertSenderInput` (`{ inboxId, address, alerts: "always" \| "never" \| "default" }`) | `AlertSender[]`; the `AlertSender`, or `null` for `default` |
 | `PUT /v1/devices/me/push` | `PushRegistration` (`{ relay, ticket, key }`) | `PushRegistered` (`{ kept }`): whether the server had this very one already ([reaching an iPhone](contract-alerts.md#reaching-an-iphone)) |
 | `POST /v1/devices/me/push/test` | none | `PushTest`: how handing one alert to the relay went |
+| `PATCH /v1/devices/:id` | `DevicePatch` (`{ levels }`, the whole map) | `Device`: an agent, with what it may do in each inbox from now on ([its level](contract-agents.md#what-it-may-do-in-each-inbox)) |
+| `GET /v1/devices/:id/log` | none (`cursor`, `limit`) | `Page<AgentLogEntry>`: what an agent read and did, newest first, also of one that was removed ([its log](contract-agents.md#what-it-read-and-did)) |
 | `GET /healthz` | none | `{ "ok": true }` |
 | `POST /v1/google/sign-ins` | `GoogleSignInInput` | `GoogleSignInStart` |
 | `GET /v1/google/sign-ins/:id` | none | `GoogleSignIn` |
@@ -946,12 +962,17 @@ version rises.**
   interfaces may link to them: an inbox's page, `/inboxes/<id>` under the server's root (`DASHBOARD_PATHS.inbox` in
   `core/src/api.ts`), and setting up an unclaimed server, `/claim` (`DASHBOARD_PATHS.claim`), where the server's
   Google callback sends a proven owner. Every other dashboard path may change.
+- **For assistants that sign in** the root also holds `/oauth/authorize` (a dashboard page), `/oauth/token`,
+  `/oauth/revoke` and the documents under `/.well-known/` (`AGENT_SIGN_IN_PATHS` in `core/src/api.ts`), all as OAuth
+  has them, not as `/v1` does: form fields in, and OAuth's own errors out
+  ([connecting an assistant](contract-agents.md#connecting-an-assistant)).
 
 ## Pairing and sign-in
 
 - Every route but `/healthz`, `/v1/info`, `/v1/pair`, `/v1/google/callback`, and the owner's `/v1/owner/claim`,
   `/v1/owner/claim/google`, `/v1/owner/sign-in` and `/v1/owner/recovery-code` needs `Authorization: Bearer <token>`. A token belongs
-  to one device: a person's app or browser, or an agent. `GET /v1/me` returns the device the token belongs to.
+  to one device: a person's app or browser, or an agent. `GET /v1/me` returns the device the token belongs to. The
+  tokens of an assistant that signed in are for the chat connector alone: here they are `unauthorized`.
 - **Those that take a body and no token** (pairing, claiming, signing in, a recovery code) take no request a browser
   sends from another site (since 0.2.0): `forbidden` when `Sec-Fetch-Site` is anything but `same-origin` or `none`,
   or, without it, when an `Origin` names another host (`null` included); `invalid` when `Content-Type` is anything but
@@ -966,8 +987,10 @@ version rises.**
     (addresses, ranges, `private` and `cloudflare`; a /0 range is refused at start), the right-most address in
     `X-Forwarded-For` that isn't one of those proxies. The counts are kept in memory; a restart forgets them. Cloudflare's door also answers 429 itself after
     five from one address.
-- **An agent's token** is made by a person creating a pairing code of kind `agent` for chosen inboxes and
-  pairing with it. There is no other way.
+- **An agent's token** is made by a person creating a pairing code of kind `agent` for chosen inboxes, with a level in
+  each if they choose, and pairing with it. An assistant that signs in gets its own at the end of that
+  ([connecting an assistant](contract-agents.md#connecting-an-assistant), since 0.4.0). There is no other way: both take
+  a signed-in person.
 - **The owner's code.** Whenever no person's device is paired (at a start, after the last one signs out or is
   removed, or when the owner's code expires unused), the server makes a pairing code of kind `person` for the
   owner at once and prints it, once, when it is made. A new owner code ends the one before it. So the owner is never
@@ -995,7 +1018,10 @@ version rises.**
   files may weigh together. A server that leaves it out sends plain text at once from the inbox's own address only, so
   an interface then offers no writing ([sending](contract-sending.md)). And `answers: true` (since 0.4.0): the server
   works out who owes an answer ([answers owed](contract-answers.md)); without it an interface shows no such lists. And
-  `drafting: true` (since 0.4.0): its AI writes an answer when asked ([drafted answers](contract-drafting.md)).
+  `drafting: true` (since 0.4.0): its AI writes an answer when asked ([drafted answers](contract-drafting.md)). And
+  `agents` (since 0.4.0): what the server can do for agents, with the address to give an assistant that signs in
+  (`connect`, when it has one); without `agents` an interface shows neither levels nor logs
+  ([agents and their limits](contract-agents.md)).
 
 ### The owner's password
 

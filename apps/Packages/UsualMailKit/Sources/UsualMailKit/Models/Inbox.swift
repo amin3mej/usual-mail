@@ -126,16 +126,24 @@ public struct Device: Codable, Hashable, Sendable, Identifiable {
     public var kind: DeviceKind
     /// Agents only: the inboxes this agent was given.
     public var inboxIds: [String]?
+    /// Agents only: what it may do in each of `inboxIds`. Nil from a server before 0.4.0, where an agent may act in all
+    /// of them.
+    public var levels: [String: AgentLevel]?
+    /// Set for an assistant that connected by signing in: the https address of the document it is known by.
+    public var app: String?
     public var createdAt: Date
     public var lastSeenAt: Date?
 
     public init(
-        id: String, name: String, kind: DeviceKind, inboxIds: [String]? = nil, createdAt: Date, lastSeenAt: Date? = nil
+        id: String, name: String, kind: DeviceKind, inboxIds: [String]? = nil, levels: [String: AgentLevel]? = nil,
+        app: String? = nil, createdAt: Date, lastSeenAt: Date? = nil
     ) {
         self.id = id
         self.name = name
         self.kind = kind
         self.inboxIds = inboxIds
+        self.levels = levels
+        self.app = app
         self.createdAt = createdAt
         self.lastSeenAt = lastSeenAt
     }
@@ -176,12 +184,16 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// True: this server says how much mail a rule fits and sorts it by the rule (docs/contract-rules.md). Nil from one
     /// before 0.4.0: the apps list and change its rules, and make none.
     public var ruleMatches: Bool?
+    /// What this server can do for the person's own agents (docs/contract-agents.md): what each may do in every inbox,
+    /// a log of what it read and did, and signing one in. Nil from one before 0.4.0: the apps show nothing of agents
+    /// there.
+    public var agents: AgentsInfo?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
         providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
         microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil, drafting: Bool? = nil,
-        senderMail: Bool? = nil, ruleMatches: Bool? = nil
+        senderMail: Bool? = nil, ruleMatches: Bool? = nil, agents: AgentsInfo? = nil
     ) {
         self.name = name
         self.version = version
@@ -197,6 +209,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.drafting = drafting
         self.senderMail = senderMail
         self.ruleMatches = ruleMatches
+        self.agents = agents
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

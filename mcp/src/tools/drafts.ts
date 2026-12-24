@@ -33,7 +33,13 @@ export function replyRecipients(message: Message, own: readonly string[], replyA
 
 export const replySubject = (subject: string) => (/^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`);
 
-export function registerDraftTools(server: McpServer, { service, caller }: ToolContext): void {
+export function registerDraftTools(server: McpServer, context: ToolContext): void {
+  if (context.may.draft) registerWriting(server, context);
+  registerDraftList(server, context);
+  if (context.may.draft) registerDeleting(server, context);
+}
+
+function registerWriting(server: McpServer, { service, caller }: ToolContext): void {
   server.registerTool(
     "write_draft",
     {
@@ -100,7 +106,9 @@ export function registerDraftTools(server: McpServer, { service, caller }: ToolC
       });
     }),
   );
+}
 
+function registerDraftList(server: McpServer, { service, caller }: ToolContext): void {
   server.registerTool(
     "list_drafts",
     {
@@ -131,6 +139,9 @@ export function registerDraftTools(server: McpServer, { service, caller }: ToolC
     }),
   );
 
+}
+
+function registerDeleting(server: McpServer, { service, caller }: ToolContext): void {
   server.registerTool(
     "delete_draft",
     {

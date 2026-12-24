@@ -3,15 +3,16 @@
 // for a day so the note can be shown; one without a note is removed once sent.
 
 import { ServiceError, type Caller, type Draft, type DraftFile, type DraftFileInput, type DraftInput, type ListQuery, type Page } from "@usualmail/core";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
-import { attachments, draftFiles, drafts, messages, type DraftRow, type MessageRow } from "../db/index.ts";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notExists, or, sql, type SQL } from "drizzle-orm";
+import { attachments, draftFiles, drafts, messages, threads, type DraftRow, type MessageRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { assertFits, fileDeletions, filesOf, mailboxContent, storedContent, storeFile, toDraftFile } from "../sending/files.ts";
 import { replyFrom, sendAddress } from "../sending/names.ts";
 import { decodeCursor, encodeCursor, errorMessage, pageLimit, withoutNul } from "../util.ts";
-import { isPerson, listScope, mayRead, requireInbox } from "./access.ts";
+import { isPerson, listScope, mayOpen, mayRead, requireInbox, requireLevel } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import { assertNotPaused } from "./inboxes.ts";
+import { keptWhere } from "./kept.ts";
 import { publishedSecond, toDraft, wholeSecond } from "./rows.ts";
 import { check, DraftInputSchema, ListQuerySchema } from "./schemas.ts";
 import { getInbox, getThread, runBatch } from "./store.ts";
@@ -32,6 +33,16 @@ export async function announce(ctx: Ctx, row: DraftRow): Promise<Draft> {
   return draft!;
 }
 
+/** Not an answer to mail kept from agents, nor such mail passed on: what an agent sees of drafts. Nothing to add for a person. */
+function draftSeenBy(ctx: Ctx, caller: Caller): SQL | undefined {
+  if (isPerson(caller)) return undefined;
+  const one = { one: sql`1` };
+  return and(
+    notExists(ctx.db.select(one).from(threads).where(and(eq(threads.id, drafts.threadId), keptWhere()))),
+    notExists(ctx.db.select(one).from(messages).innerJoin(threads, eq(threads.id, messages.threadId)).where(and(eq(messages.id, drafts.forwardOf), keptWhere()))),
+  );
+}
+
 /** Drafts, held sends and failed ones, newest first by the whole second of `updatedAt`, equal times by id, descending. */
 export async function listDrafts(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Draft>> {
   const query = check(ListQuerySchema, input, "Query");
@@ -43,6 +54,7 @@ export async function listDrafts(ctx: Ctx, caller: Caller, input: ListQuery): Pr
   const rows = await ctx.db.select().from(drafts).where(and(
     inList(drafts.inboxId, scope),
     inArray(drafts.state, ["draft", "queued", "failed"]),
+    draftSeenBy(ctx, caller),
     after && sql`(${second} < ${after.at} OR (${second} = ${after.at} AND ${drafts.id} < ${String(after.tie)}))`,
   )).orderBy(desc(second), desc(drafts.id)).limit(limit + 1);
   const items = rows.slice(0, limit);
@@ -54,16 +66,17 @@ export async function listDrafts(ctx: Ctx, caller: Caller, input: ListQuery): Pr
 }
 
 export async function requireDraft(ctx: Ctx, caller: Caller, id: string): Promise<DraftRow> {
-  const row = await ctx.db.select().from(drafts).where(eq(drafts.id, id)).get();
+  const row = await ctx.db.select().from(drafts).where(and(eq(drafts.id, id), draftSeenBy(ctx, caller))).get();
   const inbox = row && await getInbox(ctx, row.inboxId);
   if (!row || !inbox || !mayRead(caller, inbox)) throw new ServiceError("not_found", "No such draft");
   return row;
 }
 
-/** An agent may change or delete only a draft an agent wrote; a person any. */
-function assertMayChange(caller: Caller, row: DraftRow, doing: string): void {
-  if (isPerson(caller) || row.createdBy.kind === "agent") return;
-  throw new ServiceError("needs_person", `Only a person can ${doing} a draft a person wrote`);
+/** An agent may change or delete only a draft an agent wrote, where it may write drafts; a person any. */
+async function assertMayChange(ctx: Ctx, caller: Caller, row: DraftRow, doing: string): Promise<void> {
+  if (isPerson(caller)) return;
+  requireLevel(caller, await requireInbox(ctx, caller, row.inboxId), "draft", `${doing} this draft`);
+  if (row.createdBy.kind !== "agent") throw new ServiceError("needs_person", `Only a person can ${doing} a draft a person wrote`);
 }
 
 /** A draft being sent, or held for sending, stays as it is. */
@@ -72,16 +85,17 @@ function assertOpen(row: DraftRow): void {
   if (row.state === "sending" || row.state === "sent") throw new ServiceError("conflict", `This draft is ${row.state} and can't be changed`);
 }
 
-/** The message a draft answers or passes on, checked to be where the draft says. */
-async function related(ctx: Ctx, data: DraftInput): Promise<{ answered?: MessageRow }> {
+/** The message a draft answers or passes on, checked to be where the draft says and for the caller to see. */
+async function related(ctx: Ctx, caller: Caller, data: DraftInput): Promise<{ answered?: MessageRow }> {
   if (data.threadId) {
     const thread = await getThread(ctx, data.threadId);
-    if (!thread || thread.inboxId !== data.inboxId) throw new ServiceError("invalid", "threadId isn't a thread in this inbox");
+    if (!thread || thread.inboxId !== data.inboxId || !mayOpen(caller, thread)) throw new ServiceError("invalid", "threadId isn't a thread in this inbox");
   }
   if (data.forwardOf) {
     if (data.threadId || data.inReplyToMessageId) throw new ServiceError("invalid", "A forward starts its own conversation: leave threadId and inReplyToMessageId out");
-    const original = await ctx.db.select({ inboxId: messages.inboxId }).from(messages).where(eq(messages.id, data.forwardOf)).get();
-    if (original?.inboxId !== data.inboxId) throw new ServiceError("invalid", "forwardOf isn't a message in this inbox");
+    const original = await ctx.db.select({ inboxId: messages.inboxId, threadId: messages.threadId }).from(messages).where(eq(messages.id, data.forwardOf)).get();
+    const thread = original?.inboxId === data.inboxId ? await getThread(ctx, original.threadId) : undefined;
+    if (!thread || !mayOpen(caller, thread)) throw new ServiceError("invalid", "forwardOf isn't a message in this inbox");
   }
   if (!data.inReplyToMessageId) return {};
   const answered = await ctx.db.select().from(messages).where(eq(messages.id, data.inReplyToMessageId)).get();
@@ -92,10 +106,11 @@ async function related(ctx: Ctx, data: DraftInput): Promise<{ answered?: Message
 export async function saveDraft(ctx: Ctx, caller: Caller, input: DraftInput): Promise<Draft> {
   const data = check(DraftInputSchema, input, "Draft");
   const inbox = await requireInbox(ctx, caller, data.inboxId);
-  const { answered } = await related(ctx, data);
+  requireLevel(caller, inbox, "draft", "write this draft");
+  const { answered } = await related(ctx, caller, data);
   const existing = data.id ? await requireDraft(ctx, caller, data.id) : undefined;
   if (existing) {
-    assertMayChange(caller, existing, "change");
+    await assertMayChange(ctx, caller, existing, "change");
     assertOpen(existing);
     if (existing.inboxId !== data.inboxId && (existing.threadId || existing.forwardOf || data.threadId || data.forwardOf)) {
       throw new ServiceError("invalid", "A reply or a forward can't move to another inbox");
@@ -140,15 +155,16 @@ export async function saveDraft(ctx: Ctx, caller: Caller, input: DraftInput): Pr
   return announce(ctx, row);
 }
 
-/** Deletes a draft with its files. A person deleting a held one cancels its send. */
-export async function deleteDraft(ctx: Ctx, caller: Caller, id: string): Promise<void> {
+/** Deletes a draft with its files, and answers with what it was. A person deleting a held one cancels its send. */
+export async function deleteDraft(ctx: Ctx, caller: Caller, id: string): Promise<DraftRow> {
   const row = await requireDraft(ctx, caller, id);
-  assertMayChange(caller, row, "delete");
+  await assertMayChange(ctx, caller, row, "delete");
   if (row.state === "sending") throw new ServiceError("conflict", "This draft is being sent");
   if (row.state === "queued" && !isPerson(caller)) throw new ServiceError("conflict", "A person sent this draft; it is waiting to go out");
   await runBatch(ctx, draftDeletions(ctx, [id]));
   ctx.emit({ type: "draft.removed", draftId: id, inboxId: row.inboxId });
   if (row.state === "queued") ctx.hooks.timersChanged();
+  return row;
 }
 
 /** Statements that delete drafts with their files. */
@@ -159,7 +175,7 @@ export function draftDeletions(ctx: Ctx, ids: readonly string[]) {
 /** Adds a file to a draft (docs/contract-sending.md, "Files"). Under the lock. */
 export async function addDraftFile(ctx: Ctx, caller: Caller, id: string, file: DraftFileInput): Promise<Draft> {
   const row = await requireDraft(ctx, caller, id);
-  assertMayChange(caller, row, "change");
+  await assertMayChange(ctx, caller, row, "change");
   assertOpen(row);
   assertFits(ctx, [...(await filesOf(ctx, [row])).get(id)!, { size: file.content.byteLength }]);
   await storeFile(ctx, id, file);
@@ -169,7 +185,7 @@ export async function addDraftFile(ctx: Ctx, caller: Caller, id: string, file: D
 /** Takes a file off a draft: an added one is deleted, a forwarded mail's is left behind. Under the lock. */
 export async function removeDraftFile(ctx: Ctx, caller: Caller, id: string, fileId: string): Promise<Draft> {
   const row = await requireDraft(ctx, caller, id);
-  assertMayChange(caller, row, "change");
+  await assertMayChange(ctx, caller, row, "change");
   assertOpen(row);
   const file = (await filesOf(ctx, [row])).get(id)!.find((f) => f.id === fileId);
   if (!file) throw new ServiceError("not_found", "No such file on this draft");
@@ -185,18 +201,18 @@ async function changed(ctx: Ctx, row: DraftRow, patch: Partial<DraftRow>): Promi
   return announce(ctx, { ...row, ...fields });
 }
 
-/** A draft file's bytes. Outside the lock: a forwarded mail's file comes from the mailbox. */
-export async function draftFile(ctx: Ctx, caller: Caller, id: string, fileId: string): Promise<{ file: DraftFile; content: Uint8Array }> {
+/** A draft file's bytes, with the draft it is on. Outside the lock: a forwarded mail's file comes from the mailbox. */
+export async function draftFile(ctx: Ctx, caller: Caller, id: string, fileId: string): Promise<{ file: DraftFile; content: Uint8Array; draft: DraftRow }> {
   const row = await requireDraft(ctx, caller, id);
   const added = await ctx.db.select().from(draftFiles).where(and(eq(draftFiles.id, fileId), eq(draftFiles.draftId, id))).get();
-  if (added) return { file: toDraftFile(added), content: await storedContent(ctx, added) };
+  if (added) return { file: toDraftFile(added), content: await storedContent(ctx, added), draft: row };
   const original = row.forwardOf && !row.droppedFiles.includes(fileId)
     ? await ctx.db.select().from(attachments).where(and(eq(attachments.id, fileId), eq(attachments.messageId, row.forwardOf))).get()
     : undefined;
   if (!original) throw new ServiceError("not_found", "No such file on this draft");
   assertNotPaused(await requireInbox(ctx, caller, row.inboxId), "fetch files from its mailbox");
   try {
-    return { file: toDraftFile(original), content: await mailboxContent(ctx, original) };
+    return { file: toDraftFile(original), content: await mailboxContent(ctx, original), draft: row };
   } catch (error) {
     throw new ServiceError("provider_error", errorMessage(error));
   }

@@ -151,6 +151,20 @@ private struct EdgeFade: View {
     }
 }
 
+extension View {
+    /// What scrolls on under a sheet's buttons fades out above them. A form's last row has its own margin under it, so
+    /// scrolled to the end nothing is faded.
+    func fadesAtTheFoot() -> some View {
+        mask {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: FittedScrollMetrics.fade)
+            }
+        }
+    }
+}
+
 /// Whether each `FittedScroll` inside fits its content, for a screen (or a test) that wants to know.
 struct FittedScrollFits: PreferenceKey {
     static let defaultValue: [Bool] = []

@@ -2,6 +2,7 @@
 
 import type {
   ActionRecord,
+  AgentLevels,
   AttachmentMeta,
   Brief,
   Device,
@@ -32,6 +33,7 @@ import { servedPayment } from "../ai/payment.ts";
 import { alertsOf } from "../alerts/settings.ts";
 import { sendingOf } from "../sending/names.ts";
 import { iso, isoOrUndefined } from "../util.ts";
+import { isKept } from "./kept.ts";
 import { normalizeListId } from "./match.ts";
 
 /**
@@ -129,6 +131,7 @@ export function toThread(row: ThreadRow): Thread {
   if (row.answerOwedBy && !row.screened) thread.answerOwedBy = row.answerOwedBy;
   // Kept on the row with its version (`avatars/settle.ts`); never on a screened thread, whatever the row holds.
   if (row.avatar && !row.screened) thread.avatar = row.avatar;
+  if (isKept(row)) thread.keptFromAgents = true;
   return thread;
 }
 
@@ -246,9 +249,18 @@ export function toBrief(row: BriefRow): Brief {
   };
 }
 
+/** What an agent may do in each of its inboxes: one it was given without a level acts there. */
+export function levelsOf(row: Pick<DeviceRow, "inboxIds" | "levels">): AgentLevels {
+  return Object.fromEntries((row.inboxIds ?? []).map((id) => [id, row.levels?.[id] ?? "act"]));
+}
+
 export function toDevice(row: DeviceRow): Device {
   const device: Device = { id: row.id, name: row.name, kind: row.kind, createdAt: iso(row.createdAt) };
-  if (row.kind === "agent") device.inboxIds = row.inboxIds ?? [];
+  if (row.kind === "agent") {
+    device.inboxIds = row.inboxIds ?? [];
+    device.levels = levelsOf(row);
+    if (row.app) device.app = row.app;
+  }
   const lastSeen = isoOrUndefined(row.lastSeenAt);
   if (lastSeen) device.lastSeenAt = lastSeen;
   return device;

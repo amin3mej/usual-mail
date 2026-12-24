@@ -1,10 +1,11 @@
 // The Inboxes section: every inbox with its hat and state, one inbox's settings, and removing one.
-import { NO_SENT_FOLDER_WORDS, type Device, type Inbox } from "@usualmail/core";
+import { AGENT_LEVEL_WORDS, NO_SENT_FOLDER_WORDS, type Device, type Inbox } from "@usualmail/core";
 import { html, type Html } from "../html.ts";
 import { alert, href, icon, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { checkbox, colourPicker, hatLabel, textArea, textField, trustChoices } from "../view/parts.ts";
 import { hatFor } from "../hats.ts";
 import { fullTime, PROVIDER_NAMES, statusName, TRUST } from "../view/words.ts";
+import { agentPath } from "./agent.ts";
 import { DEFAULT_CREDENTIAL_VALUES, gmailFields, imapFields, type CredentialValues, type FieldErrors } from "./connect.ts";
 import { googleReconnectForm } from "./google.ts";
 import { placeSection } from "./inbox-ai.ts";
@@ -212,7 +213,6 @@ export function inboxPage(view: View, inbox: Inbox, data: InboxPageData, o: Inbo
   const { agents } = data;
   const paused = inbox.status === "paused";
   const values = o.values ?? {};
-  const agentNames = agents.map((agent) => agent.name).join(", ");
   const toc = html`<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul class="toc-list">${INBOX_PARTS.map(
     ([id, words]) => html`<li><a href="#${id}">${words}</a></li>`,
   )}<li><a href="${href(view, inboxPath(inbox, "/rules"))}">Rules</a></li></ul></nav>`;
@@ -279,9 +279,9 @@ ${postForm(
   html`<h2 id="agents-title">Agents</h2>
 <input type="hidden" name="agentAccess" value="off">
 ${checkbox({ id: "agent-access", name: "agentAccess", label: "Agents may read this inbox", checked: inbox.agentAccess })}
-<p class="hint">An agent also needs this inbox in its pairing. ${agents.length
-    ? html`Agents paired with it: ${agentNames}.`
-    : html`No agent is paired with it. <a href="${href(view, "/devices")}">Connect an agent</a>.`}</p>
+<p class="hint">An agent also needs to be given this inbox. ${agents.length
+    ? html`Given to: ${agents.map((agent, i) => html`${i ? ", " : ""}<a href="${href(view, agentPath(agent.id))}">${agent.name}</a> (${AGENT_LEVEL_WORDS[agent.levels?.[inbox.id] ?? "act"].name})`)}.`
+    : html`No agent was. <a href="${href(view, "/devices")}">Connect an agent</a>.`}</p>
 <div class="actions"><button class="button primary" type="submit">Save agent access</button></div>`,
   "card form",
 )}

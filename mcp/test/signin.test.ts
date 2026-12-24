@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { extractWWWAuthenticateParams } from "@modelcontextprotocol/client";
 import { createMcp } from "../src/index.ts";
-import { AGENT, FakeMailService, TOKENS } from "./fake-service.ts";
+import { AGENT, authenticate, FakeMailService, TOKENS } from "./fake-service.ts";
 import { connect, ENDPOINT, INITIALIZE, MODERN, rawPost, setup } from "./helpers.ts";
 
 async function errorBody(response: Response): Promise<{ code: number; message: string }> {
@@ -17,7 +18,7 @@ describe("sign-in", () => {
     assert.equal(response.status, 401);
     assert.equal(response.headers.get("www-authenticate"), 'Bearer realm="usual-mail"');
     const error = await errorBody(response);
-    assert.match(error.message, /Authorization: Bearer <token>/);
+    assert.match(error.message, /Authorization: Bearer <token>\. A person creates an agent token in Usual Mail\.$/);
     assert.equal(service.calls.length, 0, "the service is never called");
   });
 
@@ -32,9 +33,25 @@ describe("sign-in", () => {
     const response = await rawPost(handler, INITIALIZE, { authorization: "Bearer umt_wrong" });
     assert.equal(response.status, 401);
     assert.match(response.headers.get("www-authenticate") ?? "", /error="invalid_token"/);
-    assert.match((await errorBody(response)).message, /unknown or was revoked/);
+    assert.match((await errorBody(response)).message, /unknown, has run out or was revoked/);
     assert.equal(service.calls.length, 0);
     await assert.rejects(connect(handler, "umt_wrong"));
+  });
+
+  it("names where an assistant signs in, without a token and with a wrong one, when this address allows it", async () => {
+    const at = "https://mail.example/.well-known/oauth-protected-resource/mcp";
+    let document: string | null = at;
+    const service = new FakeMailService();
+    const handler = createMcp({ service, authenticate, basePath: "/mcp", signInDocument: () => document });
+    const ask = async (headers: Record<string, string> = {}) => (await rawPost(handler, INITIALIZE, headers)).headers.get("www-authenticate");
+    assert.equal(await ask(), `Bearer realm="usual-mail", resource_metadata="${at}"`);
+    assert.equal(await ask({ authorization: "Bearer uma_old" }), `Bearer realm="usual-mail", resource_metadata="${at}", error="invalid_token"`);
+    // The SDK's client reads it as the standard says.
+    const answer = await rawPost(handler, INITIALIZE);
+    assert.equal(extractWWWAuthenticateParams(answer).resourceMetadataUrl?.href, at);
+    // At an address nobody signs in at, as before.
+    document = null;
+    assert.equal(await ask(), 'Bearer realm="usual-mail"');
   });
 
   it("refuses a malformed Authorization header", async () => {

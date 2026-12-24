@@ -71,7 +71,7 @@ export async function takeProviderState(
   existing: MessageRow,
   reported: { seen: boolean; placement: ProviderPlacement },
   listed: number | null,
-  content: Partial<Pick<MessageRow, "ref" | "subject" | "text" | "html" | "sourceHash" | "fingerprint">> = {},
+  content: Partial<Pick<MessageRow, "ref" | "subject" | "text" | "html" | "letsIn" | "sourceHash" | "fingerprint">> = {},
 ): Promise<boolean> {
   const patch: Partial<MessageRow> = { ...content };
   if (listed !== null && existing.listed !== listed) patch.listed = listed;

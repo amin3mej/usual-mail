@@ -225,7 +225,7 @@ describe("where the dashboard shows it", () => {
 
   test("the code for an agent comes with the server's address and its connector's", async () => {
     const app = setup({ where: PUBLIC });
-    const body = await (await app.post("/devices/pair-agent", { inboxIds: "inb_northwind" })).text();
+    const body = await (await app.post("/devices/pair-agent", { "level-inb_northwind": "act" })).text();
     assert.match(body, /data-copy="https:\/\/mail\.example\.org"/);
     assert.match(body, /data-copy="https:\/\/mail\.example\.org\/mcp"/);
     assert.doesNotMatch(body, /usualmail:\/\/|<svg class="qr"/, "an agent's code is never an app link");

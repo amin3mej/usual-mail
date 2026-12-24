@@ -64,7 +64,13 @@ import {
   type OwnerClaimInput,
   type OwnerSignInInput,
   type OwnerPasswordInput,
+  type AgentLevels,
+  type AgentLogQuery,
+  type AgentSignInAnswer,
+  type AgentSignInRequest,
+  type DevicePatch,
 } from "@usualmail/core";
+import { FakeAgents } from "./fake-agents.ts";
 import { AGENT_CODE, AGENT_TOKEN, connectionOf, GOOD_CODE, notUsed, PERSON_DEVICE, PERSON_TOKEN, SAMPLE, type Call } from "./fake-data.ts";
 import { FakeOwner } from "./fake-owner.ts";
 
@@ -428,11 +434,11 @@ export class FakeService implements MailService {
     const made = this.codes.get(input.code);
     if (!made) throw new ServiceError("unauthorized", "Unknown or expired pairing code");
     this.codes.delete(input.code);
-    return this.#addDevice(input.name, made.kind, made.inboxIds);
+    return this.#addDevice(input.name, made.kind, made.inboxIds, made.levels);
   }
 
-  #addDevice(name: string, kind: Device["kind"], inboxIds?: Id[]): PairResult {
-    const device: Device = { id: this.#id("dev"), name, kind, ...(kind === "agent" ? { inboxIds: inboxIds ?? [] } : {}), createdAt: this.#time() };
+  #addDevice(name: string, kind: Device["kind"], inboxIds?: Id[], levels?: AgentLevels): PairResult {
+    const device: Device = { id: this.#id("dev"), name, kind, ...(kind === "agent" && { inboxIds: inboxIds ?? [], levels: levels ?? {} }), createdAt: this.#time() };
     this.devices.push(device);
     const token = `umt_issued_${device.id}_secret`;
     this.tokens.set(token, device.id);
@@ -452,6 +458,18 @@ export class FakeService implements MailService {
   owner = (caller: Caller) => this.ownerFake.owner(caller);
   setOwnerPassword = (caller: Caller, input: OwnerPasswordInput) => this.ownerFake.setOwnerPassword(caller, input);
   requestRecoveryCode = () => this.ownerFake.requestRecoveryCode();
+
+  // --- Agents' limits (fake-agents.ts) --------------------------------------------------------------------
+  readonly agents = new FakeAgents({
+    call: (method, args) => this.#call(method, args),
+    person: (caller, what) => this.#person(caller, what),
+    devices: () => this.devices,
+    inboxes: () => this.inboxes,
+  });
+  updateDevice = (caller: Caller, id: Id, patch: DevicePatch) => this.agents.updateDevice(caller, id, patch);
+  agentLog = (caller: Caller, id: Id, query: AgentLogQuery) => this.agents.agentLog(caller, id, query);
+  agentSignIn = (caller: Caller, request: AgentSignInRequest) => this.agents.agentSignIn(caller, request);
+  answerAgentSignIn = (caller: Caller, request: AgentSignInRequest, answer: AgentSignInAnswer) => this.agents.answerAgentSignIn(caller, request, answer);
 
   async revokeDevice(caller: Caller, id: Id): Promise<void> {
     this.#call("revokeDevice", [caller, id]);
@@ -569,7 +587,7 @@ export class FakeService implements MailService {
 
   async info(): Promise<ServerInfo> {
     this.#call("info", []);
-    return { name: "usual-mail", version: "0.0.0", apiVersion: 1, googleSignIn: structuredClone(this.googleInfo), owner: this.ownerFake.info(), providers: [...this.providerKinds], ...(this.microsoftInfo && { microsoftSignIn: this.microsoftInfo }) };
+    return { name: "usual-mail", version: "0.0.0", apiVersion: 1, googleSignIn: structuredClone(this.googleInfo), owner: this.ownerFake.info(), providers: [...this.providerKinds], ...(this.microsoftInfo && { microsoftSignIn: this.microsoftInfo }), agents: { ...(this.agents.connect && { connect: this.agents.connect }) } };
   }
 
   /** As the server does: core's set-up for the fake's sign-in info and client. */

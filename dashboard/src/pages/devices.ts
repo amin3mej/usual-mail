@@ -1,53 +1,92 @@
-// Devices and agents: what holds a token for this server, pairing codes for a new app or agent, and removing one.
-import { pairingLink, type Device, type Inbox, type PairingCode } from "@usualmail/core";
+// Devices and agents: what can reach the mail on this server, connecting an assistant that signs in, pairing codes for a
+// new app or agent, and removing one. What a single agent may do and did is on its own page (agent.ts).
+import { AGENT_LEVEL_WORDS, AGENT_LEVELS, agentLevelsNow, pairingLink, type AgentLevels, type Device, type Inbox, type PairingCode } from "@usualmail/core";
 import type { ServerAddress } from "../http/address.ts";
 import { html, type Html } from "../html.ts";
-import { addressBody, addressCard, copyable } from "../view/address.ts";
+import { addressBody, addressCard, ASSISTANT_GUIDE, copyable } from "../view/address.ts";
 import { alert, href, icon, notice, ownerCodeWhere, page, pageHead, postForm, type View } from "../view/layout.ts";
-import { checkbox, confirmStep, hatLabel } from "../view/parts.ts";
+import { levelChoices, levelList } from "../view/levels.ts";
+import { confirmStep, hatLabel } from "../view/parts.ts";
 import { qrCode } from "../view/qr.ts";
 import { clockTime, fullTime } from "../view/words.ts";
+import { agentFacts, agentPath, removeAgent } from "./agent.ts";
 
-/** `lastPerson` is true when this is the only app or browser paired: removing it makes the server a new owner's code. */
-function deviceCard(view: View, device: Device, inboxes: Map<string, Inbox>, ownId: string, lastPerson: boolean): Html {
+/** `last` is true when this is the only app or browser paired: removing it makes the server a new owner's code. */
+function appCard(view: View, device: Device, ownId: string, last: boolean): Html {
   const own = device.id === ownId;
-  const isAgent = device.kind === "agent";
-  const given = (device.inboxIds ?? []).map((id) => inboxes.get(id)).filter((inbox): inbox is Inbox => Boolean(inbox));
-  const blocked = given.filter((inbox) => !inbox.agentAccess);
   return html`<li class="card">
-<p class="device-name">${icon(view, isAgent ? "agent" : "person")}${device.name}${own ? html` <span class="badge">This browser</span>` : ""}</p>
-<p class="meta">${isAgent ? "Agent" : "App"} · paired ${fullTime(device.createdAt)}${device.lastSeenAt ? html` · last seen ${fullTime(device.lastSeenAt)}` : ""}</p>
-${isAgent
-  ? html`<div class="chips">${given.length ? given.map((inbox) => hatLabel(inbox, "small")) : html`<span class="meta">No inboxes</span>`}</div>
-${blocked.length
-  ? html`<p class="hint">Agent access is off for ${blocked.map((inbox) => inbox.name).join(", ")}, so it can't read ${blocked.length === 1 ? "that inbox" : "those inboxes"} yet.</p>`
-  : ""}`
-  : ""}
+<p class="device-name">${icon(view, "person")}${device.name}${own ? html` <span class="badge">This browser</span>` : ""}</p>
+<p class="meta">App · paired ${fullTime(device.createdAt)}${device.lastSeenAt ? html` · last seen ${fullTime(device.lastSeenAt)}` : ""}</p>
 ${confirmStep(view, {
   open: own ? "Sign out and remove…" : "Remove…",
-  explain: lastPerson
+  explain: last
     ? `${own ? "This browser's token stops working at once and you are signed out." : "Its token stops working at once."} No app or browser will be left paired, so the server makes a new owner's code at once: it ${ownerCodeWhere(view)}. Sign in with that code.`
     : own
       ? "This browser's token stops working at once and you are signed out. To use it again, sign in with a new code."
-      : `Its token stops working at once. To use ${isAgent ? "this agent" : "this app"} again, pair it with a new code.`,
+      : "Its token stops working at once. To use this app again, pair it with a new code.",
   action: `/devices/${encodeURIComponent(device.id)}/revoke`,
   confirm: own ? "Sign out and remove" : `Remove ${device.name}`,
 })}
 </li>`;
 }
 
+function agentCard(view: View, agent: Device, inboxes: Inbox[]): Html {
+  const levels = agentLevelsNow(agent, inboxes);
+  const open = inboxes.filter((inbox) => levels[inbox.id]);
+  const closed = inboxes.filter((inbox) => agent.inboxIds?.includes(inbox.id) && !inbox.agentAccess);
+  return html`<li class="card">
+<p class="device-name">${icon(view, "agent")}${agent.name}</p>
+<p class="meta">${agentFacts(agent)}</p>
+${open.length ? givenLevels(open, levels) : html`<p class="meta">It sees no inbox.</p>`}
+${closed.length
+  ? html`<p class="hint">Agent access is off for ${closed.map((inbox) => inbox.name).join(", ")}, so it can't read ${closed.length === 1 ? "that inbox" : "those inboxes"} yet.</p>`
+  : ""}
+<div class="actions"><a class="button" href="${href(view, agentPath(agent.id))}">What it may do and what it did</a></div>
+${removeAgent(view, agent)}
+</li>`;
+}
+
+/** Each of these inboxes with what the agent may do in it. */
+const givenLevels = (inboxes: Inbox[], levels: AgentLevels): Html =>
+  html`<ul class="given">${inboxes.map((inbox) => html`<li>${hatLabel(inbox)}<span class="meta">${AGENT_LEVEL_WORDS[levels[inbox.id]!].name}</span></li>`)}</ul>`;
+
+/**
+ * Connecting an assistant that signs in: the address to give it, `connect` (`AgentsInfo`), with `https` for any assistant,
+ * with `http` only for an app on this computer, and absent when the server has no address one can sign in at.
+ */
+function assistantCard(connect: string | undefined): Html {
+  const everywhere = connect?.startsWith("https://") ?? false;
+  const publicAddress = html`Claude and ChatGPT come from the internet, so they need your server at a public https address: <a href="${ASSISTANT_GUIDE}">what it takes</a>.`;
+  const inClaudeCode = connect
+    ? html`<p class="note">In Claude Code on ${everywhere ? "any" : "this"} computer, run this, then type <code>/mcp</code> there to sign in:</p>
+<p>${copyable(`claude mcp add --transport http usual-mail ${connect}`, "assistant-command", "the command")}</p>`
+    : "";
+  return html`<section class="card" aria-labelledby="assistant-title">
+<h2 id="assistant-title">Connect Claude or ChatGPT</h2>
+${everywhere
+  ? html`<p class="note">Give the assistant this address: in Claude as a custom connector, in ChatGPT as a custom MCP server. It sends you back to a page here, where you choose which inboxes it may read, and in which it may also leave drafts. No password or code leaves this server.</p>
+<p class="address-lone">${copyable(connect!, "assistant-address", "the assistant's address")}</p>
+${inClaudeCode}
+<p class="note"><a href="${ASSISTANT_GUIDE}">The guide</a> has the steps and what to know first.</p>`
+  : html`<p class="note">${publicAddress}</p>
+${connect ? inClaudeCode : html`<p class="note">An app on the server's own computer, such as Claude Code, can sign in without one: open this page on that computer.</p>`}`}
+</section>`;
+}
+
+/** What the page needs besides who may do what: `connect` is `AgentsInfo.connect`; `chosen` what the refused form had. */
+export interface DevicesPageOptions {
+  done?: string;
+  error?: string;
+  chosen?: AgentLevels;
+}
+
 export function devicesPage(
   view: View,
-  devices: Device[],
-  inboxes: Inbox[],
-  ownId: string,
-  address: ServerAddress,
-  o: { done?: string; error?: string; chosen?: string[] } = {},
+  { devices, inboxes, ownId, address, connect }: { devices: Device[]; inboxes: Inbox[]; ownId: string; address: ServerAddress; connect: string | undefined },
+  o: DevicesPageOptions = {},
 ): Html {
-  const byId = new Map(inboxes.map((inbox) => [inbox.id, inbox]));
   const apps = devices.filter((device) => device.kind === "person");
   const agents = devices.filter((device) => device.kind === "agent");
-  const chosen = new Set(o.chosen ?? []);
   return page(view, {
     title: "Devices and agents",
     section: "devices",
@@ -68,29 +107,24 @@ ${postForm(
   html`<div class="card-head"><h2>Pair an app</h2></div><p class="note">Make a code, then type it into the Usual Mail app on your Mac or iPhone with the address above, or on this dashboard's sign-in page in another browser.</p><div class="actions"><button class="button primary" type="submit">Make a code for an app</button></div>`,
   "card form",
 )}
-${apps.length ? html`<ul class="list">${apps.map((device) => deviceCard(view, device, byId, ownId, apps.length === 1))}</ul>` : html`<p class="meta">None.</p>`}
+${apps.length ? html`<ul class="list">${apps.map((device) => appCard(view, device, ownId, apps.length === 1))}</ul>` : html`<p class="meta">None.</p>`}
 </section>
 <section class="block" aria-labelledby="agents-title"><h2 id="agents-title">Agents</h2>
+<p class="note">An agent sees only the inboxes you give it, and never one-time codes, sign-in links and password resets. It can't send mail, approve its own proposals, connect or remove inboxes, or change settings other than the guide.</p>
+${agents.length ? html`<ul class="list">${agents.map((agent) => agentCard(view, agent, inboxes))}</ul>` : html`<p class="meta">No agents yet.</p>`}
+${assistantCard(connect)}
 ${postForm(
   view,
   "/devices/pair-agent",
-  html`<div class="card-head"><h2>Connect an agent</h2></div>
-<p class="note">An agent sees only the inboxes you give it here, and only while their agent access is on. It can propose and act under each inbox's trust; it can't connect or remove inboxes, change settings other than the guide, approve its own proposals or send mail.</p>
+  html`<div class="card-head"><h2>Connect an agent with a code</h2></div>
+<p class="note">For one that takes a token instead of signing in, such as an agent you run yourself.</p>
 ${inboxes.length
-  ? html`<fieldset><legend>Inboxes it may see</legend>${inboxes.map((inbox, index) =>
-      checkbox({
-        id: `agent-inbox-${index}`,
-        name: "inboxIds",
-        value: inbox.id,
-        checked: chosen.has(inbox.id),
-        label: html`${hatLabel(inbox)}${inbox.agentAccess ? "" : html` <span class="meta">(agent access is off)</span>`}`,
-      }),
-    )}</fieldset>
+  ? html`${levelList(AGENT_LEVELS)}
+${levelChoices(inboxes, AGENT_LEVELS, o.chosen ?? {}, "(agent access is off)")}
 <div class="actions"><button class="button primary" type="submit">Make a code for an agent</button></div>`
   : html`<p class="empty">Connect an inbox first.</p>`}`,
   "card form",
 )}
-${agents.length ? html`<ul class="list">${agents.map((device) => deviceCard(view, device, byId, ownId, false))}</ul>` : html`<p class="meta">No agents yet.</p>`}
 </section>
 </div>`,
   });
@@ -118,12 +152,12 @@ ${mac ? html`<p><a class="button" href="${pairingLink(mac, code.code)}">Open in 
 
 /**
  * A new code, shown once, beside the server's address: the two things the app's "Connect to your server" asks for, in
- * its order and with its words, and for an app the same as a link and a QR code. An agent gets the address of the
- * server and of its connector.
+ * its order and with its words, and for an app the same as a link and a QR code. An agent (`agent`: the inboxes it was
+ * given, with its level in each) gets the address of the server and of its connector.
  */
-export function pairingCodePage(view: View, code: PairingCode, kind: "person" | "agent", inboxes: Inbox[], address: ServerAddress): Html {
-  const forAgent = kind === "agent";
-  const blocked = inboxes.filter((inbox) => !inbox.agentAccess);
+export function pairingCodePage(view: View, code: PairingCode, address: ServerAddress, agent?: { inboxes: Inbox[]; levels: AgentLevels }): Html {
+  const forAgent = agent !== undefined;
+  const blocked = agent?.inboxes.filter((inbox) => !inbox.agentAccess) ?? [];
   // An agent most often runs on the server's own computer, so its address does when there is no other.
   const agentServer = address.shared ?? address.here;
   const addressStep = forAgent
@@ -158,8 +192,9 @@ ${addressStep}
 <h2 class="step-label" id="code-step-title"><span class="step-n" aria-hidden="true">2</span>Pairing code</h2>
 <p class="code">${code.code}</p>
 <p>It works once and expires at ${clockTime(code.expiresAt)}.${forAgent ? "" : " You can also type it on the sign-in page of another browser."}</p>
-${forAgent
-  ? html`<p>It will see ${inboxes.map((inbox, i) => html`${i ? (i === inboxes.length - 1 ? " and " : ", ") : ""}${hatLabel(inbox)}`)}.</p>
+${agent
+  ? html`<p>With it, the agent may do this:</p>
+${givenLevels(agent.inboxes, agent.levels)}
 ${blocked.length ? alert(view, "attention", html`Agent access is off for ${blocked.map((inbox) => inbox.name).join(", ")}. Turn it on in the inbox's settings, or the agent can't read it.`) : ""}`
   : ""}
 <p class="meta">This page shows the code once. Leave it and it isn't shown again; make a new one if you need it.</p>

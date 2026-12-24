@@ -28,7 +28,7 @@ export async function senderThreads(ctx: Ctx, caller: Caller, input: SenderThrea
   requirePerson(caller, "see all of a sender's mail");
   const { inboxId, address, ...query } = check(SenderThreadsQuerySchema, input, "Query");
   const inbox = await requireInbox(ctx, caller, inboxId);
-  return threadPage(ctx, [inbox.id], eq(threads.sender, senderAddress(address)), query);
+  return threadPage(ctx, caller, [inbox.id], eq(threads.sender, senderAddress(address)), query);
 }
 
 /** Only the threads there are when it starts, and only those the action would change; it goes on if the caller is gone. */

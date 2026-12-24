@@ -157,6 +157,9 @@ src/service/         MailServer and the service logic, one file per area
   sender-mail.ts     one sender's mail: how much, its threads, one action for all of it
   rules.ts           making, changing and deleting rules, teach prompts, one rule on one thread; rule-mail.ts: which
                      mail is a rule's, how much a match fits, sorting the mail that is here (server-rules.md)
+  access.ts          who may see an inbox and a thread, and what an agent may do there; agents.ts: whom a token stands
+                     for, an agent's levels; kept.ts: the threads kept from agents; agent-log.ts: what each read and
+                     did; hearing.ts: which events reach whom (all in server-agents.md)
   records.ts         adding and changing action records (versions, events, retiring undo, notes)
   first-sync.ts      the first sync's window: GET and PATCH /v1/first-sync
   state.ts           ThreadState, which parts each action touches, pure state changes
@@ -178,6 +181,8 @@ src/avatars/         sender pictures, host-neutral: the suffix list, discovery, 
 src/alerts/          alerts for mail that matters: deciding, words, sealing, sending them to phones (server-alerts.md)
 src/answers/         answers owed: who, when, whether a mail asked something, the question to the AI (server-answers.md)
 src/drafting/        an answer the AI writes when asked: the request, the person's own mails, the checks (server-drafting.md)
+src/oauth/           signing in an assistant such as Claude or ChatGPT: its request, its own document, codes and tokens,
+                     the routes outside /v1 (server-agents.md)
 src/codes/           the newest one-time code (docs/contract-ai.md, "The newest one-time code"; 2026-11-28)
   find.ts            the code in one mail by fixed rules (no model), near a word for one, the best by following its
                      word, length, the subject, nearness; cards and amounts never; who it is from (`codeSender`: the
@@ -187,6 +192,7 @@ src/codes/           the newest one-time code (docs/contract-ai.md, "The newest 
                      `threads_lists`, messages through `messages_thread`, light columns, one row per thread by a window
                      function, 20 threads at most, each body read once while recent (`forgetFoundCode` when a newer
                      reading changes it, sync/placement.ts)
+  lets-in.ts         whether a mail can let its reader into an account, for what no agent sees (server-agents.md)
 src/pictures/        pictures from the web, host-neutral
   present.ts         one message's plan: trackers (the list, tiny or hidden) taken out, the rest pointed at the
                      route (at most 100) or held back; `Message.remotePictures`; a picture id (SHA-256 of the address,
@@ -230,6 +236,7 @@ src/demo/answers.ts  made-up people who answer a mail after eight seconds (serve
 src/demo/owed.ts     the sample's mail moved so that both lists of answers owed hold some on any weekday
 src/demo/drafts.ts   the answers demo mode gives when asked for a draft
 src/demo/issues.ts   a newsletter's 90 earlier issues, so one sender has a long history to act on at once
+src/demo/agents.ts   three agents with what each may do, read and did
 src/testing/         MemoryMailbox and MemoryProvider, ManualClock (clock and scheduler)
 src/client-address.ts  client addresses on both hosts: the keys a client counts under (IPv6 by /64 and /48), trusted
                      proxies' ranges (private, cloudflare, no /0) and the right-most-untrusted X-Forwarded-For rule
@@ -282,12 +289,13 @@ Workers' and Node's types (from the root's `npm run check:cloudflare`).
 ## Joining parts: `src/node/parts.ts`
 
 `src/node/parts.ts` registers mail's IMAP, Gmail and Outlook providers (`@usualmail/mail`), mounts the connector
-(`@usualmail/mcp`) at `/mcp` and the dashboard (`@usualmail/dashboard`) at the root. All three are `file:`
-dependencies. `nodeParts(where)` gives the dashboard `serverWhere(config, env)` (`src/node/where.ts`, 2026-12-01): the
-public URL and who else reaches the server, for the address it offers to type into the apps; `parts` is the same with
-nothing known, for tests. `src/node/main.ts` picks the AI access: `sdkModelAccess()` normally, `demoModels(sample)` in demo mode,
-`FakeModels` with `--dev-fake-ai`. Base paths are `""` or like `"/mcp"`, never `/v1` or `/healthz`; the server checks
-this at start. REST routes come first; an interface at the root gets every other path.
+(`@usualmail/mcp`) at `/mcp` and the dashboard (`@usualmail/dashboard`) at the root. All three are `file:` dependencies.
+`nodeParts(where)` gives the dashboard `serverWhere(config, env)` (`src/node/where.ts`, 2026-12-01): the public URL and
+who else reaches the server, for the address it offers to type into the apps; `parts` is the same with nothing known,
+for tests. `src/node/main.ts` picks the AI access: `sdkModelAccess()` normally, `demoModels(sample)` in demo mode,
+`FakeModels` with `--dev-fake-ai`. Base paths are `""` or like `"/mcp"`, never `/v1`, `/healthz` or where assistants
+sign in; the server checks this at start. What is mounted at `/mcp` alone takes the tokens of an assistant that signed
+in (`rest/mount.ts`). REST routes come first; an interface at the root gets every other path.
 
 ## The server's AI
 
@@ -518,6 +526,7 @@ rules that let another inbox's address and a colleague at the inbox's own domain
 - **Answers owed** (0.4.0): [server-answers.md](server-answers.md).
 - **Many mails at once, and one sender's mail** (0.4.0): [server-bulk.md](server-bulk.md), with how writing back works.
 - **Drafted answers** (0.4.0): [server-drafting.md](server-drafting.md).
+- **Agents and their limits,** and signing an assistant in (0.4.0): [server-agents.md](server-agents.md).
 - **Signing in with Microsoft** (0.4.0): [server-microsoft.md](server-microsoft.md).
 - **Which stored message new mail is** (`src/sync/identity.ts`, 2026-11-18, after the pictures' third review; on IMAP
   by its bytes too since 0.2.0): `sameMessage` finds it by ref; on IMAP also by the same bytes (`messages.source_hash`,

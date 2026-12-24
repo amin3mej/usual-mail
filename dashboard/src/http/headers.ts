@@ -1,6 +1,7 @@
 // Strict headers on every response, and the embedded assets served with long caching.
 import type { Context, MiddlewareHandler } from "hono";
 import { ASSETS, COPY_SCRIPT_HASH } from "../generated/assets.ts";
+import type { Env } from "./context.ts";
 
 /**
  * One script only, the copy buttons' (assets/copy.js), allowed by its hash: no other script runs, inline or from
@@ -34,9 +35,15 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 
-export const securityHeaders: MiddlewareHandler = async (c, next) => {
+/**
+ * On every response. An assistant's page may have opened its sign-in here in a window of its own, and waits for that very
+ * window to come back: `same-origin` would cut the two apart for good, so the pages on that way go without. What they show
+ * stays closed to the other site; it can tell when the window goes away.
+ */
+export const securityHeaders: MiddlewareHandler<Env> = async (c, next) => {
   await next();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.res.headers.set(name, value);
+  if (c.get("forAssistant")) c.res.headers.set("Cross-Origin-Opener-Policy", "unsafe-none");
   if (!c.res.headers.has("Cache-Control")) c.res.headers.set("Cache-Control", "no-store");
 };
 

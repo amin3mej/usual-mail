@@ -19,7 +19,7 @@ import { aesGcmSecrets } from "../secrets.ts";
 import { MailServer } from "../service/server.ts";
 import { migrateStore, openDatabase } from "./database.ts";
 import type { Env } from "./env.ts";
-import { OwnHosts, readPublicUrl, requestClient, requestRedirectUri } from "./address.ts";
+import { OwnHosts, readPublicUrl, requestClient, requestOrigin, requestRedirectUri } from "./address.ts";
 import { cloudflareGoogle, googleStartWords } from "./google.ts";
 import { createOwnerCodeTable, keepOwnerCodeInTable, SpentOwnerCodes } from "./owner-code.ts";
 import { AddressCounter } from "./pairing.ts";
@@ -110,6 +110,11 @@ export class UsualMailServer extends DurableObject<Env> {
       pictures: web.pictures,
       siteIcons: web.siteIcons,
       oneClick: web.oneClick,
+      // Connecting an assistant by signing in: at the address the request came to, what its maker says it is, and the
+      // address offered for it (USUAL_MAIL_PUBLIC_URL's, else the one the request came to).
+      webDocument: web.webDocument,
+      requestOrigin,
+      publicOrigin: publicUrl.origin,
       // Smaller batches, plans and stored messages than Node's, and search's catch-up in the background (limits.ts).
       limits: options.limits ?? CLOUDFLARE_LIMITS,
       // CF-Connecting-IP of the request being answered, as the front Worker passed it on (the door keeps it; a client's

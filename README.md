@@ -15,8 +15,9 @@ to Home, and gives the rest of your mail a place of its own.
 - **Choose who gets through.** First mail from new senders waits in Screening for you to let them in or block them.
 - **Make room for later.** Pin a conversation, set it aside for a reply, or snooze it. Search your synced mail and,
   when you choose, older mail in Gmail and Outlook too.
-- **Keep control.** You host the server and bring your own AI key; your own agent can connect too. In Gmail and Outlook,
-  sorting only adds labels: mail leaves your inbox only when you mark it done.
+- **Keep control.** You host the server and bring your own AI key. Your own agent can connect too, or Claude and
+  ChatGPT: you choose what each may do in every inbox, and see what it read. In Gmail and Outlook, sorting only adds
+  labels: mail leaves your inbox only when you mark it done.
 
 | Home | Feed | Screening |
 |---|---|---|

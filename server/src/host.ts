@@ -151,6 +151,20 @@ export interface Host {
    */
   oneClick?: (url: string) => Promise<number>;
   /**
+   * Reads what an assistant's maker publishes about it, a small JSON document whose address the assistant gives
+   * (docs/contract-agents.md, "Connecting an assistant"): under the pictures' rules for where the server connects, https
+   * only, following no redirect. Rejects with a `PictureRefused` saying why it couldn't. Absent (most tests): no
+   * assistant can sign in.
+   */
+  webDocument?: (url: string) => Promise<Uint8Array>;
+  /**
+   * The server's own address as the request being answered reached it, where an assistant can sign in: an https origin, or
+   * http on the server's own machine. Null at any other address and outside a request. Absent: no assistant can sign in.
+   */
+  requestOrigin?: () => string | null;
+  /** The https origin people reach the server at from anywhere, where the host's settings name one. */
+  publicOrigin?: string | null;
+  /**
    * The server's own time zone, an IANA name ("Europe/Berlin"): the day each message was sent, as AI requests state it,
    * and the date the server gives a time said "today" (docs/contract-ai.md). Absent, or not a zone: UTC.
    */

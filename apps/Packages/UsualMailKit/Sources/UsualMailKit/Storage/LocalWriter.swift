@@ -28,6 +28,13 @@ public struct LocalWriter {
         }
     }
 
+    /// Updates those of `inboxes` that are stored, as `upsert` does. Another was removed while they were on their way, or
+    /// comes with an event.
+    public func update(inboxes: [Inbox]) throws {
+        let stored = Set(try String.fetchAll(db, sql: "SELECT id FROM inbox"))
+        try upsert(inboxes: inboxes.filter { stored.contains($0.id) })
+    }
+
     /// Makes the stored inboxes `inboxes`, removing the others and their mail. A stored copy with a higher version
     /// stays. Ids in `keeping` changed while the list was on its way: a stored one isn't removed for being missing,
     /// and one no longer stored was removed meanwhile and isn't brought back.

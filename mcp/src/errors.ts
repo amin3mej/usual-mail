@@ -8,8 +8,8 @@ const EXPLAIN: Record<ErrorCode, { lead: string; next: string }> = {
   not_found: {
     lead: "Not found.",
     next:
-      "It doesn't exist, or it is in an inbox this agent wasn't given (or whose agent access is off). " +
-      "Use ids from list_inboxes, take_triage_batch, list_threads or search_threads.",
+      "It doesn't exist, it is in an inbox this agent wasn't given (or whose agent access is off), or it is kept from " +
+      "agents, as mail with codes and sign-in links is. Use ids from Usual Mail's own results.",
   },
   needs_person: {
     lead: "Needs a person. Nothing was changed.",

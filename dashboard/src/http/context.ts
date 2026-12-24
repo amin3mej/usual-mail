@@ -13,6 +13,8 @@ export interface Env {
     deviceId: string;
     view: View;
     form: Form;
+    /** The page is on an assistant's way through signing in (http/headers.ts, `securityHeaders`). */
+    forAssistant?: boolean;
   };
 }
 

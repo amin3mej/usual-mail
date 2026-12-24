@@ -8,6 +8,7 @@ import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
 import { normalizeListId } from "../service/match.ts";
 import { snippetText } from "../ai/text.ts";
+import { markOf } from "../service/kept.ts";
 import { blockedSenders, getThread, runBatch, shownIn } from "../service/store.ts";
 import { retireUndo } from "../service/records.ts";
 import type { Group } from "../service/state.ts";
@@ -60,6 +61,7 @@ function freshColumns(ctx: Ctx, first: ProviderMessage) {
     answerOwedBy: null,
     answerLookAt: null,
     answerAsk: false,
+    letsIn: 0,
     avatar: null,
     categoryDue: false,
     categoryAskAgain: false,
@@ -135,6 +137,8 @@ export async function insertMessage(
       // Whether that address takes a one-click POST, as sent (docs/contract.md, "Unsubscribing").
       listUnsubscribePost: m.listUnsubscribePost ?? null,
       automated: m.automated,
+      // What it shows of a way into an account, for what no agent sees.
+      letsIn: markOf(thread, m),
       // What the provider's own checker proved about the From domain, when the server asked (sender pictures).
       fromCheck: m.fromCheck?.result ?? null,
       fromVerified: m.fromCheck?.result === "verified" ? m.fromCheck.domain : null,
@@ -210,6 +214,7 @@ export async function refreshThread(ctx: Ctx, threadId: string): Promise<void> {
     messageCount: shown.length,
     unread: shown.some((m) => m.unread),
     hasAttachments: files.some((file) => !file.inline),
+    letsIn: shown.reduce((most, m) => (m.outgoing ? most : Math.max(most, m.letsIn ?? 0)), 0),
     sender,
     removed: false,
   };

@@ -74,6 +74,14 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Agents and their limits** (2026-12-24, for 0.4.0; [the contract](../contract-agents.md),
+  [server-agents.md](server-agents.md), [apps-agents.md](apps-agents.md)): what a person's own agent may do in each
+  inbox (read, read and draft, or act too); one-time codes, sign-in links and password resets kept from every agent;
+  what each one read and did, for the person to look up; and Claude or ChatGPT connected by signing in on the server's
+  own page instead of by a copied token (migration 0036). On the dashboard, in the command and in both apps. Tried by
+  hand in the iPhone app, looked at on the Mac, the whole way of the sign-in gone in headless Chrome, and the real
+  Claude Code signed in to the demo server and out again. Never tried with Claude or ChatGPT themselves, which need a
+  server at a public address.
 - **Rules in the apps** (2026-12-24, for 0.4.0; [the contract](../contract-rules.md),
   [server-rules.md](server-rules.md), [apps-rules.md](apps-rules.md)): "Always do this for this sender…" on any mail, a
   sheet that says the rule as a sentence and how much of the mail here it fits, and a Rules page in Settings with what
@@ -232,10 +240,11 @@ the guided Google set-up of 2026-11-21):**
   resume|remove` (`ai set` prints what leaves the server and to whom, in core's words, and asks before saving a key);
   the key is read unseen or from standard input, never from the command line, and never stored or printed. Output cut short (`| head`) exits quietly. **The Docker image was built and run on this Mac on 2026-11-23** (arm64
   and amd64) after Docker Desktop was updated ([cli.md](cli.md)).
-- **`mcp/`** (see [mcp.md](mcp.md)): the connector for a person's own agent over MCP (2026-07-28, TypeScript SDK
-  2.4.0; no Google sign-in for agents): twenty tools, among them `get_ai_status` (never `detail` or the settings) and `take_triage_batch` (the
-  undecided threads the server's AI won't process); summaries and everything else from the store inside one marked
-  data block; agents' tokens only; two interface pieces for chat apps. No sign-in for chat apps (OAuth).
+- **`mcp/`** (see [mcp.md](mcp.md)): the connector for a person's own agent over MCP (2026-07-28, TypeScript SDK 2.4.0;
+  no Google sign-in for agents): twenty tools, fewer for an agent that may only read or draft, among them
+  `get_ai_status` (never `detail` or the settings) and `take_triage_batch` (the undecided threads the server's AI won't
+  process); summaries and everything else from the store inside one marked data block; agents' tokens only; two
+  interface pieces for chat apps, which sign in since 0.4.0 (OAuth, [server-agents.md](server-agents.md)).
 - **`dashboard/`** (see [dashboard.md](dashboard.md)): server-rendered pages that work without scripts: sign-in,
   "what needs you" (the AI among it when it needs a person), inboxes with icon and place, "Sign in with Google" to
   connect or reconnect Gmail, the AI page (core's words of what is sent and to whom above the key field, the consent
@@ -432,17 +441,18 @@ write-backs, the owner's code and the pairing limit all passed; its findings wer
   app's screens tapped through and one pin with its undo ([apps-phone.md](apps-phone.md)).
 - **Built, unproven:** OpenAI's and Anthropic's own keys (no key, no request: their default models, structured output
   and real error bodies); the gateway's real error bodies, and whether the cost it reports is right (its cost lookup
-  answered for both jobs on the owner's server, [apps-runs.md](apps-runs.md)); Gmail beyond the owner's mailbox
-  (every test uses `FakeGmail`; the full form for large messages has never met real Gmail); the server on Cloudflare
-  itself (deployed once on 2026-11-23 and answering over HTTPS, but no sign-in, sync or AI there yet); a real IMAP provider's server (the provider passes against hoodiecrow, and since
-  2026-12-03 against GreenMail and Dovecot in Docker); the image on any host but this Mac's Docker
-  Desktop; any page in a browser; a real agent or chat app. **In the apps, these have not been
-  tried by hand in a recorded run** (tests and captures only; the owner's recorded use is clicking through the rebuilt
-  app on 2026-11-17 and scrolling a mail on 2026-11-18, [apps.md](apps.md)): dragging onto the rail,
-  hover (tooltips, the rail opening, a row's time), Ask, Unblock, the background picker, typing in search; the first
-  run as built now with a real account (the owner typed the pairing and pressed Sign in with Google on its first
-  version, 2026-11-17); the guided Google set-up beyond seeing it at rest. The iPhone app on a device: build 0.1.0 was
-  uploaded to TestFlight on 2026-11-20 and not yet seen on an iPhone ([apps-phone.md](apps-phone.md)).
+  answered for both jobs on the owner's server, [apps-runs.md](apps-runs.md)); Gmail beyond the owner's mailbox (every
+  test uses `FakeGmail`; the full form for large messages has never met real Gmail); the server on Cloudflare itself
+  (deployed once on 2026-11-23 and answering over HTTPS, but no sign-in, sync or AI there yet); a real IMAP provider's
+  server (the provider passes against hoodiecrow, and since 2026-12-03 against GreenMail and Dovecot in Docker); the
+  image on any host but this Mac's Docker Desktop; a real agent or chat app reading mail (Claude Code has signed in, no
+  more). **In the apps, these have not been tried by hand in a recorded run** (tests and captures only; the owner's
+  recorded use is clicking through the rebuilt app on 2026-11-17 and scrolling a mail on 2026-11-18,
+  [apps.md](apps.md)): dragging onto the rail, hover (tooltips, the rail opening, a row's time), Ask, Unblock, the
+  background picker, typing in search; the first run as built now with a real account (the owner typed the pairing and
+  pressed Sign in with Google on its first version, 2026-11-17); the guided Google set-up beyond seeing it at rest. The
+  iPhone app on a device: build 0.1.0 was uploaded to TestFlight on 2026-11-20 and not yet seen on an iPhone
+  ([apps-phone.md](apps-phone.md)).
 - **Not built:** in the apps, proposals to approve, Handled, and inbox settings beyond sending, alerts and new
   credentials; `UsualMailKit` already has approving, Handled's list and credentials. Also not built: labels of one's
   own, changing the AI key or models after the first run, offline and problem messages, a hardware keyboard's keys on
@@ -469,11 +479,10 @@ write-backs, the owner's code and the pairing limit all passed; its findings wer
 
 ## Not started
 
-On Cloudflare: IMAP mailboxes, a backup or export, a warning before the object's 10 GB fill, and moving a
-server between hosts (the host itself is built: "Implemented today"). Also a hosted service (Google's verification and security assessment first), binding a
-Google sign-in to the browser (question 66), waking agents when mail arrives, sign-in for chat apps (OAuth),
-Gmail's push (Pub/Sub), signing in with an AI provider instead of a key, the AI jobs planned after
-categorize and summarize (extracting fields, drafting replies), an iPad layout.
+On Cloudflare: IMAP mailboxes, a backup or export, a warning before the object's 10 GB fill, and moving a server between
+hosts (the host itself is built: "Implemented today"). Also a hosted service (Google's verification and security
+assessment first), binding a Google sign-in to the browser (question 66), waking agents when mail arrives, Gmail's push
+(Pub/Sub), signing in with an AI provider instead of a key, an iPad layout.
 
 ## History
 

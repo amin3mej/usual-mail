@@ -3,21 +3,21 @@ import Synchronization
 
 @testable import UsualMailKit
 
-/// A small stand-in for the server, holding the sample's state and answering the routes a `MailStore` and
-/// pairing use, following docs/contract.md (fifth revision): every change to an inbox, a thread, a record, a draft or a
-/// rule raises its version; the lists are Home, the categories, stacks, waiting and screening, none with a trashed
-/// thread and none but screening with a screened one; actions answer with the threads they named; `categorize` sets
-/// who decided, and its undo makes the person the decider; `allow_sender` lets in every screened thread of the sender
-/// in that inbox; Handled holds rules', agents' and the AI's records, carries trashed threads and leaves silent records
-/// out unless asked (and with `attentionOnly` gives what needs a look); a sent draft without a note isn't kept; a
-/// paused inbox answers `conflict` to sending, files and syncs; drafts, held sends and their files are in
-/// `SampleServer+Sending`; actions are in `SampleServer+Actions`; new credentials make an inbox `connecting`; a wrong
-/// pairing code is `unauthorized`; the sample's sender pictures are drawn PNGs (`SampleServer+Avatars`); `block_sender`
-/// adds the sender to the blocked senders, and unsubscribing answers a request (`SampleServer+Senders`); rules are in
-/// `SampleServer+Rules`. The counts and the AI's status are the state's own (tests change them); a settings
-/// patch is kept, and its key never comes back. Tests can make one route fail once, hold every answer back until a
-/// gate opens, hand out a teach prompt, make sending fail or carry a note, or make the provider refuse new
-/// credentials.
+/// A small stand-in for the server, holding the sample's state and answering the routes a `MailStore` and pairing use,
+/// following docs/contract.md (fifth revision): every change to an inbox, a thread, a record, a draft or a rule raises
+/// its version; the lists are Home, the categories, stacks, waiting and screening, none with a trashed thread and none
+/// but screening with a screened one; actions answer with the threads they named; `categorize` sets who decided, and
+/// its undo makes the person the decider; `allow_sender` lets in every screened thread of the sender in that inbox;
+/// Handled holds rules', agents' and the AI's records, carries trashed threads and leaves silent records out unless
+/// asked (and with `attentionOnly` gives what needs a look); a sent draft without a note isn't kept; a paused inbox
+/// answers `conflict` to sending, files and syncs; drafts, held sends and their files are in `SampleServer+Sending`;
+/// actions are in `SampleServer+Actions`; new credentials make an inbox `connecting`; a wrong pairing code is
+/// `unauthorized`; the sample's sender pictures are drawn PNGs (`SampleServer+Avatars`); `block_sender` adds the sender
+/// to the blocked senders, and unsubscribing answers a request (`SampleServer+Senders`); rules are in
+/// `SampleServer+Rules`, the person's agents in `SampleServer+Agents`. The counts and the AI's status are the state's
+/// own (tests change them); a settings patch is kept, and its key never comes back. Tests can make one route fail once,
+/// hold every answer back until a gate opens, hand out a teach prompt, make sending fail or carry a note, or make the
+/// provider refuse new credentials.
 final class SampleServer: HTTPTransport {
     struct State {
         var data: SampleData
@@ -95,6 +95,8 @@ final class SampleServer: HTTPTransport {
         var recentLink: RecentLink?
         /// Alerts and this phone's registration (`SampleServer+Alerts`).
         var alerts = AlertState()
+        /// The person's agents (`SampleServer+Agents`).
+        var agents = AgentState()
     }
 
     let state: Mutex<State>
@@ -232,19 +234,24 @@ final class SampleServer: HTTPTransport {
         }
 
         if let reply = try sendingReply(method: method, parts: parts, query: query, request: request) { return reply }
+        if let reply = try agentsReply(method: method, parts: parts, query: query, body: body) { return reply }
         if route("GET v1/codes/recent") != nil {
             let (code, link) = state.withLock { ($0.recentCode, $0.recentLink) }
             return .json(RecentCodeAnswer(code: code, link: link, now: data.now))
         } else if route("GET v1/info") != nil {
-            let (owner, providers, most, alerts, drafting, bulk) = state.withLock {
-                ($0.ownerInfo, $0.providers, $0.maxFilesBytes, $0.alerts.raises, $0.drafting, $0.bulk)
+            let (owner, providers, most, alerts, drafting, bulk, agents) = state.withLock {
+                (
+                    $0.ownerInfo, $0.providers, $0.maxFilesBytes, $0.alerts.raises, $0.drafting, $0.bulk,
+                    $0.agents.info
+                )
             }
             return .json(
                 ServerInfo(
                     name: "usual-mail", version: bulk ? "0.4.0" : "0.1.0", apiVersion: 1, owner: owner,
                     providers: providers,
                     sending: SendingInfo(maxFilesBytes: most), alerts: alerts ? true : nil,
-                    drafting: drafting ? true : nil, senderMail: bulk ? true : nil, ruleMatches: bulk ? true : nil))
+                    drafting: drafting ? true : nil, senderMail: bulk ? true : nil, ruleMatches: bulk ? true : nil,
+                    agents: agents))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = try sendersReply(method: method, parts: parts, query: query, body: body) {

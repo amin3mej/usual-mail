@@ -64,6 +64,8 @@ export interface PageOptions {
    * with buttons and without this keeps them hidden; a test checks every page has the script exactly when it has them.
    */
   copy?: boolean;
+  /** An address the browser goes on to by itself, at once. The page still links there, for a browser that doesn't. */
+  refresh?: string;
   body: Child;
 }
 
@@ -99,7 +101,8 @@ export function page(view: View, options: PageOptions): Html {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="referrer" content="same-origin">
+<meta name="referrer" content="same-origin">${options.refresh ? html`
+<meta http-equiv="refresh" content="0; url=${options.refresh}">` : ""}
 <title>${title === "Usual Mail" ? title : `${title} · Usual Mail`}</title>
 <link rel="preload" href="${asset(view, "fonts/Geist-Variable.woff2")}" as="font" type="font/woff2" crossorigin="anonymous">
 <link rel="stylesheet" href="${asset(view, "app.css")}">
@@ -172,6 +175,7 @@ export const NOTICES: Record<string, string> = {
   "taught": "Rule added from your answer.",
   "not-taught": "No rule added.",
   "revoked": "Removed. Its token no longer works.",
+  "access-saved": "Saved. It holds from the agent's next request on.",
   "ai-key-saved": "The key is saved, and the server tested it at once: the status below says how that went. From now on every inbox's mail goes to the AI, newest first.",
   "google-client-saved": "Your server has its Google client. Sign in with Google below to connect Gmail.",
   "ai-models-saved": "Saved. The server tested the models at once: the status below says how that went.",

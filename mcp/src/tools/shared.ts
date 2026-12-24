@@ -3,11 +3,14 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { Caller, MailService } from "@usualmail/core";
 import * as z from "zod";
 import { errorResult } from "../errors.ts";
+import type { May } from "../levels.ts";
 
 export interface ToolContext {
   service: MailService;
   /** Always an agent: the connector refuses other tokens before any tool runs. */
   caller: Caller;
+  /** What it may do in at least one inbox: a tool for more isn't registered. */
+  may: May;
 }
 
 export const id = (what: string) => z.string().min(1).max(200).describe(what);

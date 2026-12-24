@@ -1,5 +1,6 @@
 /** Short, structured shapes of core's types for tool results. Everything here ends up inside the data block. */
 import type {
+  AgentLevel,
   ActionInput,
   ActionRecord,
   Actor,
@@ -54,11 +55,13 @@ export function actionLabel(action: ActionInput): string {
   }
 }
 
-export function inboxItem(inbox: Inbox) {
+/** An inbox, with what this agent may do there (`access`). */
+export function inboxItem(inbox: Inbox, access: AgentLevel) {
   return {
     inboxId: inbox.id,
     name: inbox.name,
     address: inbox.address,
+    access,
     trust: inbox.trust,
     status: inbox.status,
     ...(inbox.statusDetail ? { statusDetail: inbox.statusDetail } : {}),

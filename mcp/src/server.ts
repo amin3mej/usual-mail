@@ -1,8 +1,9 @@
-/** One MCP server per request, holding the tools an agent may use, bound to that request's caller. */
+/** One MCP server per request, holding the tools this agent may use, bound to that request's caller. */
 import { EXTENSION_ID } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Caller, MailService } from "@usualmail/core";
-import { INSTRUCTIONS } from "./instructions.ts";
+import { instructions } from "./instructions.ts";
+import { mayOf } from "./levels.ts";
 import { registerActionTools } from "./tools/actions.ts";
 import { registerAiTools } from "./tools/ai.ts";
 import { registerBriefTools } from "./tools/briefs.ts";
@@ -17,19 +18,21 @@ import { registerViews } from "./ui/views.ts";
 export const SERVER_INFO = { name: "usual-mail", title: "Usual Mail", version: "0.3.0" } as const;
 
 /**
- * Every tool an agent may use. Nothing that needs a person is registered at all (sending, approving and
- * rejecting, answering a teach prompt, turning rules on, inbox settings other than the guide, the AI's settings and
- * testing it, devices), so it can't be called by name.
+ * Every tool this agent may use: reading, and with a level that allows it in one of its inboxes, drafts and acting
+ * (docs/contract-agents.md). Nothing that needs a person is registered at all (sending, approving and rejecting,
+ * answering a teach prompt, turning rules on, inbox settings other than the guide, the AI's settings and testing it,
+ * devices), so it can't be called by name. The list depends only on whose token asks, and the SDK marks it private.
  */
 export function buildServer(service: MailService, caller: Caller): McpServer {
+  const may = mayOf(caller);
   const server = new McpServer(SERVER_INFO, {
-    instructions: INSTRUCTIONS,
+    instructions: instructions(may),
     capabilities: { extensions: { [EXTENSION_ID]: {} } },
   });
-  const context: ToolContext = { service, caller };
+  const context: ToolContext = { service, caller, may };
   registerInboxTools(server, context);
   registerRuleTools(server, context);
-  registerTriageTools(server, context);
+  if (may.act) registerTriageTools(server, context);
   registerAiTools(server, context);
   registerThreadTools(server, context);
   registerActionTools(server, context);

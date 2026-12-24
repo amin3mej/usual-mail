@@ -167,7 +167,8 @@ main.page.list > * { max-width: calc(var(--size-measure) * 1.75); }
 .prose > * + * { margin-top: var(--space-12); }
 /* What leaves the server when an AI key is saved: shown before the button that does it. */
 .disclosure { display: grid; gap: var(--space-8); max-width: var(--size-measure); }
-.sent { display: grid; gap: var(--space-6); margin: 0; padding-left: var(--space-20); font: var(--type-body); color: var(--color-body); }
+.sent { display: grid; gap: var(--space-6); margin: 0; padding-left: var(--space-20); list-style: disc; font: var(--type-body); color: var(--color-body); }
+.sent > li::marker { color: var(--color-meta); }
 .sent b { font-weight: var(--font-weight-medium); color: var(--color-ink); }
 
 /* Layouts that use the width: a main column and a side one, two equal columns, a grid of cards, a page of settings */
@@ -410,6 +411,12 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
   max-width: 100%;
   user-select: all;
 }
+/* What an agent may do, inbox by inbox (pages/devices.ts), and its log (pages/agent.ts) */
+.given { display: grid; gap: var(--space-6); }
+.given > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-12); }
+.log-line { display: grid; gap: var(--space-2); padding: var(--space-12) 0; color: var(--color-ink); }
+.log-line + .log-line { border-top: var(--size-line) solid var(--color-line); }
+.log-where { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-12); font: var(--type-caption); color: var(--color-meta); }
 .badge { display: inline-flex; align-items: center; padding: 0 var(--space-6); border-radius: var(--radius-full); background: var(--color-sunken); font: var(--type-caption); color: var(--color-meta); }
 .step-label { display: flex; align-items: center; gap: var(--space-8); }
 .step-n {

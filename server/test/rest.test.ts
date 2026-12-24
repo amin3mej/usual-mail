@@ -82,6 +82,8 @@ describe("routes", () => {
         drafting: true,
         senderMail: true,
         ruleMatches: true,
+        // A server its host gave no way to read an assistant's document takes no sign-in.
+        agents: {},
       },
     });
   });

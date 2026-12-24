@@ -8,7 +8,11 @@ import { COPY_SCRIPT, COPY_SCRIPT_HASH } from "../src/generated/assets.ts";
 import { formToken } from "../src/http/session.ts";
 import { CONTENT_SECURITY_POLICY } from "../src/http/headers.ts";
 import { FakeService } from "./fake-service.ts";
-import { PAGES, PERSON_TOKEN, setup, withoutCopyScript } from "./helpers.ts";
+import { asks, PAGES, PERSON_TOKEN, setup, withoutCopyScript } from "./helpers.ts";
+
+/** An assistant allowed to read one inbox, and refused. */
+const ALLOW = { request: asks(), answer: "allow", name: "Claude", "level-inb_northwind": "read" };
+const DENY = { request: asks(), answer: "deny" };
 
 /** Every form a signed-in page can post to, with fields that would make it act. */
 const POST_ROUTES: Array<[string, Record<string, string | string[]>]> = [
@@ -35,8 +39,10 @@ const POST_ROUTES: Array<[string, Record<string, string | string[]>]> = [
   ["/rules/rul_1/enable", { enabled: "off", inbox: "inb_northwind" }],
   ["/rules/rul_1/delete", { inbox: "inb_northwind" }],
   ["/devices/pair-app", {}],
-  ["/devices/pair-agent", { inboxIds: "inb_northwind" }],
+  ["/devices/pair-agent", { "level-inb_northwind": "act" }],
+  ["/devices/dev_agent_1/access", { "level-inb_northwind": "read" }],
   ["/devices/dev_agent_1/revoke", {}],
+  ["/oauth/authorize", ALLOW],
   ["/handled/approve", { ids: "act_4" }],
   ["/handled/reject", { ids: "act_4" }],
   ["/handled/act_1/undo", {}],
@@ -52,9 +58,15 @@ const shape = (path: string) =>
 async function allPages(app: ReturnType<typeof setup>) {
   const pages: Array<[string, string]> = [];
   for (const path of PAGES) pages.push([path, (await app.page(path)).body]);
-  pages.push(["/sign-in", (await app.page("/sign-in", { token: null })).body]);
-  // The code pages answer a form rather than a link (the re-check of 2026-12-01: their Copy script had no test).
-  for (const [path, fields] of [["/devices/pair-app", {}], ["/devices/pair-agent", { inboxIds: "inb_northwind" }]] as const) {
+  for (const path of ["/sign-in", `/oauth/authorize?${asks()}`]) pages.push([`${path}, signed out`, (await app.page(path, { token: null })).body]);
+  // These answer a form rather than a link (the re-check of 2026-12-01: the code pages' Copy script had no test).
+  const posted: Array<[string, Record<string, string>]> = [
+    ["/devices/pair-app", {}],
+    ["/devices/pair-agent", { "level-inb_northwind": "act" }],
+    ["/oauth/authorize", ALLOW],
+    ["/oauth/authorize", DENY],
+  ];
+  for (const [path, fields] of posted) {
     const res = await app.post(path, fields);
     assert.equal(res.status, 200, `POST ${path}`);
     pages.push([`POST ${path}`, await res.text()]);
@@ -229,6 +241,10 @@ function makeHostile(fake: FakeService): void {
     rule.match = { ...rule.match, subjectContains: HOSTILE };
   }
   for (const device of fake.devices) device.name = HOSTILE;
+  // What an assistant's document says of itself, its earlier connections, and what an agent searched for and opened.
+  Object.assign(fake.agents.app, { name: HOSTILE, host: HOSTILE, company: HOSTILE, returnsTo: HOSTILE });
+  for (const id of ["dev_agent_1", "dev_agent_2"]) Object.assign(fake.devices.find((device) => device.id === id)!, { app: fake.agents.app.id });
+  for (const entry of fake.agents.logs.get("dev_agent_1")!) Object.assign(entry, { subject: HOSTILE, words: HOSTILE });
   fake.rules[0]!.id = `rul_"><b>x`;
   // What the AI service said, and the model ids a person may type, are shown as text too.
   fake.aiState = { ...fake.aiState, state: "key_refused", detail: HOSTILE };

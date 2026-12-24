@@ -4,6 +4,7 @@
 
 import type { ActionKind, Actor, Address, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderKind, ProviderPlacement, SampleData, Task, Thread } from "@usualmail/core";
 import { FakeModels } from "../ai/fake.ts";
+import { letsIn, type LetsIn } from "../codes/lets-in.ts";
 import { actions, alertSenders, attachments, avatarSites, briefs, draftFileParts, draftFiles, drafts, inboxes, messages, rules, senders, serverState, threads, type AiTask, type TaskChoice } from "../db/index.ts";
 import { asciiHost } from "../avatars/host.ts";
 import { encodePng } from "../avatars/png.ts";
@@ -15,6 +16,7 @@ import type { Before, ThreadState } from "../service/state.ts";
 import { memoryFactory } from "../testing/memory-adapter.ts";
 import { MemoryMailbox } from "../testing/memory-provider.ts";
 import { belongsAt } from "../sync/writeback.ts";
+import { seedAgents } from "./agents.ts";
 import { demoDraft } from "./drafts.ts";
 import { seedAnswer } from "./owed.ts";
 import { samplePdf } from "./pdf.ts";
@@ -52,6 +54,11 @@ export function demoProviders(now: () => number): Demo {
   }
   return { providers, mailboxes };
 }
+
+const isAutomated = (message: Message): boolean => message.from.email.startsWith("news@") || message.listId !== undefined;
+
+/** What a sample message shows of a way into an account, as a real server notes it when the mail arrives. */
+const waysIn = (message: Message): LetsIn => (message.outgoing ? 0 : letsIn({ ...message, automated: isAutomated(message) }));
 
 /** The addresses the sample's inbox sends from, of these sources, with their names. */
 function sendingFrom(inbox: SampleData["inboxes"][number], sources: readonly string[]): Address[] {
@@ -97,7 +104,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
           attachments: message.attachments.map((file) => ({ ...file, data: placeholder(file.filename, file.size) })),
           seen: !message.unread,
           outgoing: message.outgoing,
-          automated: message.from.email.startsWith("news@") || message.listId !== undefined,
+          automated: isAutomated(message),
           ...(message.listId !== undefined && { listId: message.listId }),
           placement: message.outgoing ? { inInbox: false } : placementFor(thread, Date.parse(sample.now), inbox.provider),
         });
@@ -205,6 +212,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       screenedByMailbox: false,
       gatePending: false,
       skippedScreening: thread.skippedScreening ?? null,
+      letsIn: Math.max(0, ...list.map((message) => waysIn(message))),
       summary: thread.summary ?? null,
       payment: thread.payment ?? null,
       // An event's date is a calendar date: it moves by the whole days the sample's times move, so "today" stays today.
@@ -261,6 +269,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       listUnsubscribePost: null,
       signedUnsubscribe: null,
       automated: stored.automated,
+      letsIn: waysIn(message),
       // A message the sample shows a sender picture for: its From domain counts as proved by the provider's checker.
       fromCheck: message.avatar ? "verified" : null,
       fromVerified: message.avatar ? asciiHost(message.from.email.split("@").pop() ?? "") : null,
@@ -344,6 +353,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
     }
   }
   await seedAi(host, sample, at);
+  await seedAgents(host, sample, at);
   const brief = sample.brief;
   await db.insert(briefs).values({
     id: brief.id,

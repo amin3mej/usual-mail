@@ -2,6 +2,7 @@
  * The vocabulary of Usual Mail. Every package builds on these types.
  * Rules for what each field means and who may change it are in docs/contract.md and the pages it names.
  */
+import type { AgentLevels, AgentsInfo } from "./agents.ts";
 import type { AiJob } from "./ai.ts";
 import type { InboxAlerts } from "./alerts.ts";
 import type { AnswerOwedBy } from "./answers.ts";
@@ -395,6 +396,12 @@ export interface Thread {
    * changes or goes, the version rises.
    */
   avatar?: Avatar;
+  /**
+   * True: no agent sees this thread in any way, since its mail can let whoever reads it into an account: a one-time code,
+   * a sign-in link, a link that confirms an address, a password reset (docs/contract-agents.md, "Kept from agents"). Since
+   * 0.4.0. Absent otherwise.
+   */
+  keptFromAgents?: true;
 }
 
 export interface AttachmentMeta {
@@ -729,6 +736,13 @@ export interface Device {
   kind: DeviceKind;
   /** Agents only: the inboxes this agent was given. It also needs each inbox's agentAccess. */
   inboxIds?: Id[];
+  /**
+   * Agents only, since 0.4.0: what it may do in each of `inboxIds` (docs/contract-agents.md). A server that leaves it out
+   * is older, and an agent there may act in all of them.
+   */
+  levels?: AgentLevels;
+  /** Agents only: the assistant that signed in, as `AgentApp.id`; absent for an agent with a token of its own. */
+  app?: string;
   createdAt: IsoTime;
   lastSeenAt?: IsoTime;
 }
@@ -785,6 +799,12 @@ export interface ServerInfo {
    * offer to make a rule from a mail.
    */
   ruleMatches?: boolean;
+  /**
+   * This server gives agents a level in each inbox, keeps codes and password resets from them, keeps a log of what they
+   * read and did, and lets an assistant such as Claude or ChatGPT sign in (docs/contract-agents.md). Since 0.4.0; a server
+   * that leaves it out is older, and an app then shows nothing about agents.
+   */
+  agents?: AgentsInfo;
   /**
    * Whether Outlook can be connected by signing in with Microsoft here. Since 0.4.0; a server that leaves it out can't,
    * and an app then doesn't offer it.

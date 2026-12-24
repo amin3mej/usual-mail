@@ -20,6 +20,7 @@ import { revokeToken } from "../google/oauth.ts";
 import { words as microsoftWords } from "../microsoft/words.ts";
 import {
   actions,
+  agentLog,
   alerts,
   alertSenders,
   attachments,
@@ -39,7 +40,8 @@ import {
   type InboxRow,
 } from "../db/index.ts";
 import { errorMessage, withoutNul } from "../util.ts";
-import { isPerson, mayRead, refreshAccess, requireInbox, requirePerson } from "./access.ts";
+import { isPerson, mayRead, refreshAccess, requireInbox, requireLevel, requirePerson } from "./access.ts";
+import { withoutInbox } from "./agents.ts";
 import type { Ctx } from "./context.ts";
 import { forgetPictures } from "./pictures.ts";
 import { toInbox } from "./rows.ts";
@@ -209,6 +211,7 @@ export async function updateInbox(ctx: Ctx, caller: Caller, id: string, input: I
   if (!isPerson(caller)) {
     const others = Object.entries(patch).filter(([key, value]) => key !== "guide" && value !== undefined);
     if (others.length) throw new ServiceError("needs_person", `Only a person can change ${others.map(([key]) => key).join(", ")}`);
+    requireLevel(caller, loaded, "act", "change its guide");
   }
   if (patch.credentials !== undefined) refuseClaimedSignIn(loaded.provider, patch.credentials);
   // Outside the lock: the provider may take a while to answer.
@@ -419,8 +422,7 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
   if (agent) await cancelAgentRuns(ctx, agent, id);
   await ctx.lock.run(async () => {
     if (!await getInbox(ctx, id)) return;
-    const agents = (await ctx.db.select({ id: devices.id, inboxIds: devices.inboxIds }).from(devices).where(eq(devices.kind, "agent")))
-      .filter((device) => device.inboxIds?.includes(id));
+    const agents = (await ctx.db.select().from(devices).where(eq(devices.kind, "agent"))).filter((device) => device.inboxIds?.includes(id));
     // Its corrections stay for the review, without the words and dates of its tasks: cleared with the rest, before the
     // inbox row goes (migration 0028's trigger takes an inbox deleted with worded corrections for an older version's).
     const corrections = await correctionWordsClearing(ctx, { inboxId: id });
@@ -444,8 +446,8 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
       ctx.db.delete(senders).where(eq(senders.inboxId, id)),
       ctx.db.delete(unsubscribes).where(eq(unsubscribes.inboxId, id)),
       ctx.db.delete(sentMessageIds).where(eq(sentMessageIds.inboxId, id)),
-      ...agents.map((device) => ctx.db.update(devices)
-        .set({ inboxIds: (device.inboxIds ?? []).filter((inboxId) => inboxId !== id) }).where(eq(devices.id, device.id))),
+      ctx.db.delete(agentLog).where(eq(agentLog.inboxId, id)),
+      ...agents.map((device) => ctx.db.update(devices).set(withoutInbox(device, id)).where(eq(devices.id, device.id))),
       ...corrections,
       ...briefSections,
       ctx.db.delete(inboxes).where(eq(inboxes.id, id)),

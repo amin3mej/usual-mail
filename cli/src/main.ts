@@ -2,6 +2,7 @@
 
 import { helpFor, parseInput, type Command } from "./command.ts";
 import { agentAdd, agentList, agentRemove } from "./commands/agent.ts";
+import { agentAccess, agentLog } from "./commands/agent-limits.ts";
 import { aiModels, aiPause, aiRemove, aiResume, aiStatus, aiTest } from "./commands/ai.ts";
 import { aiSet } from "./commands/ai-set.ts";
 import { corrections } from "./commands/corrections.ts";
@@ -22,7 +23,7 @@ import { VERSION } from "./version.ts";
 
 const SECTIONS: Array<[string, Command[]]> = [
   ["Your server", [init, start, stop, status, logs, doctor, syncDaysCommand]],
-  ["Apps and agents", [pair, agentAdd, agentList, agentRemove, devicesList, devicesRevoke]],
+  ["Apps and agents", [pair, agentAdd, agentList, agentAccess, agentLog, agentRemove, devicesList, devicesRevoke]],
   ["Inboxes", [inboxAdd, inboxList, inboxReconnect, inboxIcon, inboxMove, inboxSync, inboxPause, inboxResume, inboxRemove, labelsRenameBack, labelsRenameForward]],
   ["The server's AI", [aiStatus, aiSet, aiModels, aiTest, aiPause, aiResume, aiRemove, corrections]],
   ["Signing in with Google, for Gmail", [googleStatus, googleSet, googlePrompt]],

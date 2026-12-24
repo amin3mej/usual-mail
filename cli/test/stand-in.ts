@@ -11,6 +11,9 @@ import {
   googleSetup,
   INBOX_ICONS,
   ROUTES,
+  type AgentLevels,
+  type AgentLogEntry,
+  type AgentsInfo,
   type Device,
   type DeviceKind,
   type ErrorCode,
@@ -44,6 +47,7 @@ interface Code {
   code: string;
   kind: DeviceKind;
   inboxIds?: string[];
+  levels?: AgentLevels;
   expiresAt: number;
   used: boolean;
   owner: boolean;
@@ -82,6 +86,10 @@ export class StandIn {
   /** The first sync's window, as `GET /v1/first-sync` answers it. */
   firstSync: FirstSyncWindow = { days: 30, setBy: "default", changeable: true };
   version = "0.0.0-stand-in";
+  /** What the server can do for agents, as `GET /v1/info` says it; undefined on one from before 0.4.0. */
+  agents: AgentsInfo | undefined = {};
+  /** Each agent's log by its id, the newest first; a removed one's stays. */
+  readonly agentLogs = new Map<string, AgentLogEntry[]>();
   /** Google sign-in as `GET /v1/info` says it. */
   google: GoogleSignInInfo = { available: false, redirectUri: "http://127.0.0.1:18585/v1/google/callback", missing: ["client"] };
   /** How each sign-in ends, after `polls` answers of `waiting`: which account signed in, and connected or a failure. */
@@ -147,17 +155,19 @@ export class StandIn {
     this.#failures.set(route, list);
   }
 
-  addDevice(kind: DeviceKind, name: string, inboxIds?: string[]): { device: Device; token: string } {
+  addDevice(kind: DeviceKind, name: string, inboxIds?: string[], more: Pick<Device, "levels" | "app"> = {}): { device: Device; token: string } {
     const token = `umt_${randomBytes(18).toString("base64url")}`;
     const device: Device & { token: string } = {
       id: `dev_${this.#next++}`,
       name,
       kind,
       ...(inboxIds ? { inboxIds } : {}),
+      ...more,
       createdAt: time(Date.now()),
       token,
     };
     this.devices.push(device);
+    if (kind === "agent") this.agentLogs.set(device.id, []);
     const { token: _, ...shown } = device;
     return { device: shown, token };
   }
@@ -243,6 +253,14 @@ export class StandIn {
     return { use: body.use, inboxes: this.labelOutcomes };
   }
 
+  #agentLog(id: string, query: URLSearchParams): unknown {
+    const log = this.agentLogs.get(id);
+    if (!log) throw new Refusal("not_found", "No such agent");
+    const from = Number(query.get("cursor") ?? 0);
+    const limit = Number(query.get("limit") ?? 50);
+    return { items: log.slice(from, from + limit), ...(from + limit < log.length && { nextCursor: String(from + limit) }) };
+  }
+
   #corrections(query: URLSearchParams): unknown {
     this.correctionQueries.push(query);
     const from = Number(query.get("cursor") ?? 0);
@@ -278,6 +296,7 @@ export class StandIn {
       const result = name === "aiDisclosure" ? this.ai.disclosure(url.searchParams)
         : name === "corrections" ? this.#corrections(url.searchParams)
         : name === "renameNotificationLabel" ? this.#renameLabel(body as { use: string })
+        : name === "agentLog" ? this.#agentLog(params.id!, url.searchParams)
         : this.#answer(name, params, body as Record<string, unknown> | undefined, caller);
       if (result === undefined) {
         response.writeHead(204).end();
@@ -317,7 +336,7 @@ export class StandIn {
       case "health":
         return { ok: true };
       case "info":
-        return { name: "usual-mail", version: this.version, apiVersion: this.apiVersion, googleSignIn: this.google };
+        return { name: "usual-mail", version: this.version, apiVersion: this.apiVersion, googleSignIn: this.google, ...(this.agents && { agents: this.agents }) };
       case "startGoogleSignIn":
         return this.#startSignIn(caller!, body ?? {});
       case "googleSignIn":
@@ -339,8 +358,10 @@ export class StandIn {
         if (kind === "agent") {
           if (!inboxIds?.length) throw new Refusal("invalid", "An agent needs inboxIds");
           for (const id of inboxIds) if (!this.inboxes.some((inbox) => inbox.id === id)) throw new Refusal("not_found", `No inbox ${id}`);
+          if (body?.levels !== undefined && !this.agents) throw new Refusal("invalid", 'Pairing code: Invalid key: Expected never but received "levels"');
         }
         const code = this.#newCode(kind, kind === "agent" ? inboxIds : undefined, 15 * MINUTE);
+        if (body?.levels !== undefined) code.levels = body.levels as AgentLevels;
         return { code: code.code, expiresAt: time(code.expiresAt) };
       }
       case "revokeDevice": {
@@ -351,6 +372,19 @@ export class StandIn {
         // No person's device left: a new owner's code at once, so the owner is never locked out.
         if (!this.devices.some((device) => device.kind === "person")) this.#writeOwnerCode();
         return undefined;
+      }
+      case "updateDevice": {
+        const device = this.devices.find((item) => item.id === params.id);
+        if (!device) throw new Refusal("not_found", "No such device");
+        const levels = body?.levels as AgentLevels;
+        // Choosing a closed inbox opens it, and takes it from every other agent that had been given it.
+        for (const inbox of this.inboxes.filter((item) => levels[item.id] && !item.agentAccess)) {
+          inbox.agentAccess = true;
+          for (const other of this.devices) if (other !== device && other.inboxIds) other.inboxIds = other.inboxIds.filter((id) => id !== inbox.id);
+        }
+        Object.assign(device, { levels, inboxIds: Object.keys(levels) });
+        const { token: _, ...shown } = device;
+        return shown;
       }
       case "listInboxes":
         return this.#visible(caller);
@@ -495,7 +529,7 @@ export class StandIn {
     if (!name) throw new Refusal("invalid", "name is required");
     code.used = true;
     if (code.owner && this.dataDir) rmSync(join(this.dataDir, OWNER_FILE), { force: true });
-    const { device, token } = this.addDevice(code.kind, name, code.inboxIds);
+    const { device, token } = this.addDevice(code.kind, name, code.inboxIds, code.levels && { levels: code.levels });
     return { token, device };
   }
 

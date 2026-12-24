@@ -5,10 +5,10 @@
 import { ServiceError, type Brief, type BriefInput, type BriefSection, type Caller } from "@usualmail/core";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { actions, briefs, inboxes, threads, type BriefRow } from "../db/index.ts";
+import { actions, briefs, inboxes, threads, type BriefRow, type InboxRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { parseTime, unique } from "../util.ts";
-import { isPerson, mayRead } from "./access.ts";
+import { isPerson, mayRead, requireLevel, seenBy } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import { toBrief } from "./rows.ts";
 import { BriefInputSchema, check } from "./schemas.ts";
@@ -85,15 +85,20 @@ export async function countHandled(ctx: Ctx, inboxId: string, from: number, to: 
   return counts;
 }
 
-async function visibleIds(ctx: Ctx, caller: Caller): Promise<Set<string>> {
+async function visibleInboxes(ctx: Ctx, caller: Caller): Promise<Map<string, InboxRow>> {
   const rows = await ctx.db.select().from(inboxes);
-  return new Set(rows.filter((row) => mayRead(caller, row)).map((row) => row.id));
+  return new Map(rows.filter((row) => mayRead(caller, row)).map((row) => [row.id, row]));
 }
 
-function forCaller(row: BriefRow, visible: Set<string>, person: boolean): Brief | null {
+/** The brief as the caller may see it, or null when nothing in it is for an agent: neither other inboxes' sections nor highlights kept from it. */
+async function forCaller(ctx: Ctx, caller: Caller, row: BriefRow, visible: ReadonlyMap<string, InboxRow>): Promise<Brief | null> {
   const sections = row.sections.filter((section) => visible.has(section.inboxId));
-  if (!person && sections.length === 0) return null;
-  return { ...toBrief(row), sections };
+  if (isPerson(caller)) return { ...toBrief(row), sections };
+  if (sections.length === 0) return null;
+  const named = unique(sections.flatMap((section) => section.highlights.map((highlight) => highlight.threadId)));
+  const open = new Set(named.length === 0 ? [] : (await ctx.db.select({ id: threads.id }).from(threads)
+    .where(and(inList(threads.id, named), seenBy(caller)))).map((thread) => thread.id));
+  return { ...toBrief(row), sections: sections.map((section) => ({ ...section, highlights: section.highlights.filter((highlight) => open.has(highlight.threadId)) })) };
 }
 
 export async function writeBrief(ctx: Ctx, caller: Caller, input: BriefInput): Promise<Brief> {
@@ -103,14 +108,16 @@ export async function writeBrief(ctx: Ctx, caller: Caller, input: BriefInput): P
   if (from >= to) throw new ServiceError("invalid", "from must be before to");
   const ids = data.sections.map((section) => section.inboxId);
   if (unique(ids).length !== ids.length) throw new ServiceError("invalid", "Each inbox can have one section");
-  const visible = await visibleIds(ctx, caller);
+  const visible = await visibleInboxes(ctx, caller);
   const sections: BriefSection[] = [];
   for (const section of data.sections) {
-    if (!visible.has(section.inboxId)) continue;
+    const inbox = visible.get(section.inboxId);
+    if (!inbox) continue;
+    requireLevel(caller, inbox, "act", "write its brief");
     const threadIds = section.highlights.map((h) => h.threadId);
     const found = threadIds.length
       ? await ctx.db.select({ id: threads.id, subject: threads.subject }).from(threads)
-        .where(and(eq(threads.inboxId, section.inboxId), inArray(threads.id, threadIds)))
+        .where(and(eq(threads.inboxId, section.inboxId), inArray(threads.id, threadIds), seenBy(caller)))
       : [];
     const subjects = new Map(found.map((row) => [row.id, row.subject]));
     const missing = threadIds.filter((id) => !subjects.has(id));
@@ -133,14 +140,13 @@ export async function writeBrief(ctx: Ctx, caller: Caller, input: BriefInput): P
 }
 
 export async function latestBrief(ctx: Ctx, caller: Caller): Promise<Brief | null> {
-  const visible = await visibleIds(ctx, caller);
-  const person = isPerson(caller);
+  const visible = await visibleInboxes(ctx, caller);
   // Newest first, a page at a time, until one has something this caller may see.
   for (let offset = 0; ; offset += 50) {
     const rows = await ctx.db.select().from(briefs)
       .orderBy(desc(briefs.createdAt), desc(sql`${briefs}.rowid`)).limit(50).offset(offset);
     for (const row of rows) {
-      const brief = forCaller(row, visible, person);
+      const brief = await forCaller(ctx, caller, row, visible);
       if (brief) return brief;
     }
     if (rows.length < 50) return null;
@@ -149,7 +155,7 @@ export async function latestBrief(ctx: Ctx, caller: Caller): Promise<Brief | nul
 
 export async function brief(ctx: Ctx, caller: Caller, id: string): Promise<Brief> {
   const row = await ctx.db.select().from(briefs).where(eq(briefs.id, id)).get();
-  const brief = row && forCaller(row, await visibleIds(ctx, caller), isPerson(caller));
+  const brief = row && await forCaller(ctx, caller, row, await visibleInboxes(ctx, caller));
   if (!brief) throw new ServiceError("not_found", "No such brief");
   return brief;
 }

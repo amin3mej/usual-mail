@@ -17,11 +17,33 @@ export const NARROW_AGENT: Caller = {
   actor: { kind: "agent", agentId: "dev_agent_2", name: "Narrow Agent" },
   inboxIds: ["inb_harbor"],
 };
+/** What a person may give an agent in each inbox (docs/contract-agents.md). */
+export const READER: Caller = {
+  actor: { kind: "agent", agentId: "dev_reader", name: "Reader" },
+  inboxIds: ["inb_northwind", "inb_harbor"],
+  levels: { inb_northwind: "read", inb_harbor: "read" },
+};
+export const DRAFTER: Caller = {
+  actor: { kind: "agent", agentId: "dev_drafter", name: "Drafter" },
+  inboxIds: ["inb_northwind", "inb_harbor"],
+  levels: { inb_northwind: "read", inb_harbor: "draft" },
+};
+export const MIXED: Caller = {
+  actor: { kind: "agent", agentId: "dev_mixed", name: "Mixed" },
+  inboxIds: ["inb_northwind", "inb_harbor"],
+  levels: { inb_northwind: "read", inb_harbor: "act" },
+};
+/** One a person took every inbox from. */
+export const BARRED: Caller = { actor: { kind: "agent", agentId: "dev_barred", name: "Barred" }, inboxIds: [], levels: {} };
 export const PERSON: Caller = { actor: { kind: "person", deviceId: "dev_mac" } };
 
 export const TOKENS: Record<string, Caller> = {
   "umt_agent": AGENT,
   "umt_narrow": NARROW_AGENT,
+  "umt_reader": READER,
+  "umt_drafter": DRAFTER,
+  "umt_mixed": MIXED,
+  "umt_barred": BARRED,
   "umt_person": PERSON,
 };
 

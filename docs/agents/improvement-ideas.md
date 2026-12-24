@@ -3,6 +3,19 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## Agents (0.4.0, server-agents.md, apps-agents.md)
+
+- **More that no agent sees,** as the person says: "nothing from my bank", a category, a sender. Today only the fixed
+  rules decide, and a person can neither add to them nor lift them for one thread.
+- **Pausing an agent.** Today a person sets every inbox to Nothing, or removes it.
+- **Saying so when an assistant is connected,** as an alert on the person's devices: the one sign of a connection they
+  didn't make themselves.
+- **All agents' log in one list,** and searching it.
+- **Asking for more from the assistant:** one that may read and is asked for a draft can only say so. OAuth has a way to
+  send the person to the page again for a higher level.
+- **Apps without a document about themselves,** which would need registering one.
+- **Waking an agent when mail arrives** (`subscriptions/listen` in the protocol).
+
 ## Rules (0.4.0, server-rules.md, apps-rules.md)
 
 - **Labels of one's own,** if people ask for them with rules there. "Label" stands in the menus, switched off. A label

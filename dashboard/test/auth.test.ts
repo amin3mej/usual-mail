@@ -167,7 +167,8 @@ describe("signing in", () => {
 describe("who may see the pages", () => {
   test("every page sends a visitor without a session to sign in, and comes back after", async () => {
     const app = setup();
-    for (const path of PAGES) {
+    // An assistant's page goes there too, by a page of its own (assistant.test.ts).
+    for (const path of PAGES.filter((one) => !one.startsWith("/oauth/"))) {
       const res = await app.get(path, { token: null });
       assert.equal(res.status, 303, path);
       const location = res.headers.get("location")!;

@@ -51,7 +51,7 @@ const URL_MAX = 2_048;
 const OWN_WORDS_MAX = 10;
 
 /** Any of the phrases, whole, in any case, a space standing for up to three spaces or hyphens, or none (as the gate's). */
-function phrases(list: readonly string[], flags = "iu"): RegExp {
+export function phrases(list: readonly string[], flags = "iu"): RegExp {
   const alternatives = list.map((phrase) => phrase.split(" ").join("[\\s-]{0,3}"));
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, flags);
 }

@@ -1,10 +1,10 @@
 import SwiftUI
 import UsualMailKit
 
-/// The mail's menu (`…`): why it is here (with, for a mail that skipped Screening, its line and the sender's let in and
-/// block, docs/contract.md "Skipped Screening"), then answering everyone and passing it on, moving it to the feed or
-/// the paper trail, a rule to do that always, everything its sender sent and whether they alert, label and remove, each
-/// with its icon.
+/// The mail's menu (`…`): why it is here (with, for one the person's agents never see, that they don't, and for one
+/// that skipped Screening, its line and the sender's let in and block, docs/contract.md "Skipped Screening"), then
+/// answering everyone and passing it on, moving it to the feed or the paper trail, a rule to do that always, everything
+/// its sender sent and whether they alert, label and remove, each with its icon.
 struct MoreMenu: View {
     let mail: MailThread
     let choose: (ActionInput) -> Void
@@ -32,6 +32,13 @@ struct MoreMenu: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .fixedSize(horizontal: false, vertical: true)
+            if let kept = WhyWords.kept(mail, in: store.lists.inbox(id: mail.inboxId)) {
+                Text(verbatim: kept)
+                    .font(Theme.sans(10))
+                    .foregroundStyle(Theme.time)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+            }
             if let skipped = WhyWords.skipped(mail) {
                 // Out of Screening without its sender let in: the line, and the sender's choices Screening offers.
                 Text(verbatim: skipped)
@@ -146,10 +153,11 @@ struct SnoozeMenu: View {
 #if os(iOS)
     /// On the iPhone, snooze's and more's choices as the system's menu, in its type, icons and dividers (the owner's
     /// words of 2026-11-25: "this menu does not look native"): snooze's times; or why the mail is here as the menu's
-    /// title (with, for a mail that skipped Screening, its line and the sender's let in and block, docs/contract.md),
-    /// then answering it, moving it to the feed, the paper trail as a submenu (as an invoice, as a receipt), a rule to
-    /// do that always, everything its sender sent, whether they alert as another submenu, label (not yet), and remove,
-    /// in red, apart. The Mac keeps its popovers (`SnoozeMenu`, `MoreMenu`).
+    /// title (with, for one the person's agents never see, that they don't, and for one that skipped Screening, its
+    /// line and the sender's let in and block, docs/contract.md), then answering it, moving it to the feed, the paper
+    /// trail as a submenu (as an invoice, as a receipt), a rule to do that always, everything its sender sent, whether
+    /// they alert as another submenu, label (not yet), and remove, in red, apart. The Mac keeps its popovers
+    /// (`SnoozeMenu`, `MoreMenu`).
     struct PhoneBarMenu: View {
         let action: BarAction
         let mail: MailThread
@@ -173,7 +181,8 @@ struct SnoozeMenu: View {
                     item(choice.title, icon: .snoozed) { choose(choice.input) }
                 }
             } else {
-                let title = WhyWords.title(for: mail, rules: store.lists.rules(inbox: mail.inboxId))
+                let title = WhyWords.title(
+                    for: mail, rules: store.lists.rules(inbox: mail.inboxId), in: store.lists.inbox(id: mail.inboxId))
                 let choices = WhyWords.senderChoices(mail)
                 // Replying is a button of its own (`ReplyButton`).
                 let answers = store.answers(to: mail).filter { $0 != .reply }

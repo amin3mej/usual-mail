@@ -167,3 +167,33 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **An agent's suggestion changed is accepted.** Asking for a yes after somebody rewrote it would ask twice.
 - **Removing one asks first,** since that is the one step here nothing takes back.
 - **Labels of one's own wait** until people ask for them with rules there. "Label" stays in the menu, switched off.
+
+## Your own assistant (2026-12-24)
+
+- **Three levels, for each inbox:** read, read and draft, act. Each includes the one before, so a person picks one word
+  and doesn't tick permissions.
+- **The page an assistant signs in on offers only the first two.** Another company sent the person there, maybe for the
+  first time. Letting it act is a step of its own, in the agent's settings.
+- **Nothing is chosen for the person,** neither an inbox nor a level. Whoever clicks "Allow" without reading lets
+  nothing in.
+- **Codes, sign-in links and password resets are kept from every agent, and nobody can lift it.** The next mail an agent
+  reads can talk it into passing one on, and it has no use for them. The rules lean to hiding: a harmless mail an agent
+  doesn't see costs little, a code it sees may cost an account.
+- **The agent is told that such mail exists, not which.** So it can say "look in Usual Mail" when the person asks for a
+  code, instead of searching again and again.
+- **An agent without a level acts,** as before 0.4.0, and `agent add` still gives that by default: whoever pairs one on
+  the command line runs it themselves.
+- **Choosing a closed inbox for one agent opens it, for that one alone.** With two switches to find, one would be
+  forgotten, and the assistant would say there is no mail.
+- **What an agent read is noted before it gets it,** and stays 90 days after the agent is removed, which is when one
+  wants to look.
+- **What waits for a yes is "proposed", not "did",** in the log.
+- **One wording for levels and the log,** in core, for the dashboard, the command and the apps. The person meets the
+  same thing in three places.
+- **In the apps a choice holds at once; on the dashboard there is a Save.** The apps can take a refusal back in place.
+  The dashboard has no scripts.
+- **Agents stand in Settings' AI tab.** The row of tabs is full on an iPhone, and both are about who reads the mail for
+  the person.
+- **"Kept from your agents" shows only in an inbox agents may see.** In another it is news about nothing.
+- **An app is known by its own document, not by registering.** Registration would let anybody write rows into the store.
+  Only the hosts of Claude and ChatGPT are named as a company's; the page warns about every other.

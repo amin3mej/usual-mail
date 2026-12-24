@@ -100,6 +100,8 @@ enum Icon: String, CaseIterable, Sendable {
     case sender = "mail-account-01"
     /// Rules (2026-12-24): their tab in Settings and the mail's menus, drawn from the same free set (`FilterIcon`).
     case rules = "filter"
+    /// An agent in Settings (2026-12-24), as the dashboard draws one, from the same free set (`RoboticIcon`).
+    case agent = "robotic"
 
     /// A profile's icon: the one its inbox chose.
     init(_ icon: InboxIcon) {

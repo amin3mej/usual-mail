@@ -1,10 +1,12 @@
-// Who may see and do what. A person sees every inbox; an agent sees an inbox only when its token lists it
-// and the inbox's agentAccess is on. Anything an agent can't see answers `not_found`.
+// Who may see and do what. A person sees every inbox; an agent sees an inbox only when it was given it and the inbox's
+// agentAccess is on, may do there what its level allows, and never sees a thread that is kept from agents (kept.ts).
+// Anything an agent can't see answers `not_found`; what its level doesn't allow, `needs_person`.
 
-import { ServiceError, type Caller } from "@usualmail/core";
-import { asc, eq } from "drizzle-orm";
+import { ServiceError, type AgentLevel, type Caller } from "@usualmail/core";
+import { asc, eq, type SQL } from "drizzle-orm";
 import { inboxes, type InboxRow, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "./context.ts";
+import { agentsMaySee, isKept, type KeptParts } from "./kept.ts";
 import { getInbox, getThreads } from "./store.ts";
 
 export function isPerson(caller: Caller): boolean {
@@ -25,6 +27,32 @@ export function canSee(ctx: Ctx, caller: Caller, inboxId: string): boolean {
 export function mayRead(caller: Caller, inbox: InboxRow): boolean {
   if (caller.inboxIds && !caller.inboxIds.includes(inbox.id)) return false;
   return isPerson(caller) || inbox.agentAccess;
+}
+
+/** Whether the caller may see a thread in an inbox it may read: a person always, an agent not one kept from agents. */
+export function mayOpen(caller: Caller, thread: KeptParts): boolean {
+  return isPerson(caller) || !isKept(thread);
+}
+
+/** The same as a condition on `threads`, for lists, counts and searches; nothing to add for a person. */
+export function seenBy(caller: Caller): SQL | undefined {
+  return isPerson(caller) ? undefined : agentsMaySee();
+}
+
+/** What an agent may do in an inbox (docs/contract-agents.md); null where it was given nothing. */
+export function levelIn(caller: Caller, inboxId: string): AgentLevel | null {
+  if (caller.inboxIds && !caller.inboxIds.includes(inboxId)) return null;
+  // An agent made before 0.4.0, or by a code that names no level, acts in each of its inboxes.
+  return caller.levels?.[inboxId] ?? "act";
+}
+
+/** Refuses an agent what its level in this inbox doesn't allow; `what` ends "so a person has to …". Never a person. */
+export function requireLevel(caller: Caller, inbox: Pick<InboxRow, "id" | "name">, needed: "draft" | "act", what: string): void {
+  if (isPerson(caller)) return;
+  const level = levelIn(caller, inbox.id);
+  if (level === "act" || (level === "draft" && needed === "draft")) return;
+  const may = level === "draft" ? "read mail and write drafts" : "read mail";
+  throw new ServiceError("needs_person", `This agent may only ${may} in ${inbox.name}, so a person has to ${what}`);
 }
 
 /** Every inbox id the caller may see, in the inbox list's order. */
@@ -57,7 +85,7 @@ export async function requireThreads(ctx: Ctx, caller: Caller, ids: readonly str
   return ids.map((id) => {
     const thread = rows.get(id);
     const inbox = thread && theirs.get(thread.inboxId);
-    if (!thread || !inbox || !mayRead(caller, inbox)) throw new ServiceError("not_found", "No such thread");
+    if (!thread || !inbox || !mayRead(caller, inbox) || !mayOpen(caller, thread)) throw new ServiceError("not_found", "No such thread");
     return { thread, inbox };
   });
 }

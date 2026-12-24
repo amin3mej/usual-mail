@@ -28,14 +28,15 @@ import { isLoopbackOrigin, readConfig, USAGE } from "./config.ts";
 import { firstSyncDays, firstSyncWords, saveFirstSyncDays } from "./settings.ts";
 import { fakeAuthorizationUrl, fakeGoogleFetch, googleClientSource, redirectUriFor, saveGoogleClientFile, savedGoogleClient } from "./google.ts";
 import { openDatabase } from "./db.ts";
-import { containerGateway, requestClient, requestLocal, withRequestClient } from "./client.ts";
+import { containerGateway, requestClient, requestLocal, requestOrigin, withRequestClient } from "./client.ts";
 import { loadSecretKey, nodeScheduler } from "./host.ts";
 import { ownerCodeLines, ownerCodePath, readOwnerCode, removeOwnerCode, writeOwnerCode } from "./owner-code.ts";
 import { nodeParts } from "./parts.ts";
 import { serverWhere } from "./where.ts";
 import { DiskPictureSource } from "./pictures/cache.ts";
 import { NodeSiteIcons } from "./avatars/site.ts";
-import { postOneClick } from "./pictures/fetch.ts";
+import { fetchWebBytes, postOneClick } from "./pictures/fetch.ts";
+import { DOCUMENT_REQUEST } from "../oauth/app.ts";
 import { SENDER_PICTURES_OFF, senderPicturesOn } from "../avatars/service.ts";
 import { SHIPPED_SUFFIXES, SHIPPED_SUFFIXES_SOURCE } from "../avatars/shipped.ts";
 
@@ -108,6 +109,11 @@ const host: Host = {
   clientAddress: requestClient,
   // Whether a request was opened on this machine: only such a visit claims a new server as its first visitor.
   requestLocal,
+  // Connecting an assistant, such as Claude Code, by signing in: where, and what its maker says it is. In demo mode too,
+  // the one thing it fetches: whoever tries an assistant on the sample mail asks for it.
+  requestOrigin,
+  publicOrigin: config.publicUrl?.startsWith("https://") ? config.publicUrl : null,
+  webDocument: async (url: string) => (await fetchWebBytes(url, DOCUMENT_REQUEST)).bytes,
 };
 
 const demo = config.demo ? demoProviders(() => host.clock.now()) : null;
@@ -195,7 +201,7 @@ const app = createApp(server, { scheduler: nodeScheduler, log: consoleLog, inter
 const handle = withRequestClient(config.trustedProxies, app.fetch, {
   allowed: !config.publicUrl || isLoopbackOrigin(config.publicUrl),
   gateway: process.env.USUAL_MAIL_CONTAINER ? containerGateway() : null,
-});
+}, config.publicUrl);
 const listening = Promise.withResolvers<void>();
 const http = serve({ fetch: handle, port: config.port, hostname: config.host }, (info) => {
   listeningPort = info.port;

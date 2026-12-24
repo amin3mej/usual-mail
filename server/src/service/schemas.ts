@@ -2,6 +2,7 @@
 // the same answers. Valibot strips nothing silently: unknown fields in bodies are refused.
 
 import {
+  AGENT_LEVELS,
   ANSWER_OWED_BY, CATEGORIES, DRAFT_POINTS_LIMIT, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, SEND_ALIASES_MAX, SENDER_ACTIONS, ServiceError, SIGNATURE_MAX_LENGTH, STACKS, TASK_ACTION_LIMIT,
   TASK_KINDS, TRUST_LEVELS, UNDO_SEND_MAX_SECONDS,
 } from "@usualmail/core";
@@ -338,9 +339,41 @@ export const BriefInputSchema = v.strictObject({
   ),
 });
 
+/** What an agent may do, by inbox. */
+const AgentLevelsSchema = v.pipe(
+  v.record(id, v.picklist(AGENT_LEVELS, `A level is ${AGENT_LEVELS.join(", ")}`)),
+  v.check((levels) => Object.keys(levels).length <= 100, "At most 100 inboxes"),
+);
+
 export const PairingCodeInputSchema = v.strictObject({
   kind: v.picklist(["person", "agent"]),
   inboxIds: v.optional(v.pipe(v.array(id), v.maxLength(100))),
+  levels: v.optional(AgentLevelsSchema),
+});
+
+export const DevicePatchSchema = v.strictObject({ levels: AgentLevelsSchema });
+
+/** An assistant's request to be connected, as it came in the page's address. Its own parts are checked in `oauth/`. */
+export const AgentSignInRequestSchema = v.strictObject({
+  query: v.pipe(
+    v.record(v.pipe(v.string(), v.maxLength(100)), v.pipe(v.string(), v.maxLength(4_096))),
+    v.check((query) => Object.keys(query).length <= 50, "At most 50 parameters"),
+  ),
+});
+
+export const AgentSignInAnswerSchema = v.variant("allow", [
+  v.strictObject({ allow: v.literal(false) }),
+  v.strictObject({
+    allow: v.literal(true),
+    name: line(100),
+    levels: v.record(id, v.picklist(["read", "draft"], "An assistant that signs in may read, or read and draft")),
+    replaces: v.optional(id),
+  }),
+]);
+
+export const AgentLogQuerySchema = v.strictObject({
+  cursor: v.optional(v.pipe(v.string(), v.maxLength(500))),
+  limit: v.optional(v.number()),
 });
 
 export const PairInputSchema = v.strictObject({

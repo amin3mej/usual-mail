@@ -10,7 +10,12 @@ import { briefCard } from "../ui/structured.ts";
 import { BRIEF_VIEW_URI } from "../ui/views.ts";
 import { guard, id, READ_ONLY, WRITES, type ToolContext } from "./shared.ts";
 
-export function registerBriefTools(server: McpServer, { service, caller }: ToolContext): void {
+export function registerBriefTools(server: McpServer, context: ToolContext): void {
+  if (context.may.act) registerWriting(server, context);
+  registerShowing(server, context);
+}
+
+function registerWriting(server: McpServer, { service, caller }: ToolContext): void {
   server.registerTool(
     "write_brief",
     {
@@ -66,6 +71,9 @@ export function registerBriefTools(server: McpServer, { service, caller }: ToolC
     }),
   );
 
+}
+
+function registerShowing(server: McpServer, { service, caller, may }: ToolContext): void {
   registerAppTool(
     server,
     "get_brief",
@@ -88,7 +96,7 @@ export function registerBriefTools(server: McpServer, { service, caller }: ToolC
       if (!brief) {
         return toolResult({
           lead: "No brief yet.",
-          next: "Write one with write_brief.",
+          ...(may.act && { next: "Write one with write_brief." }),
           structured: briefCard(null, byId),
         });
       }

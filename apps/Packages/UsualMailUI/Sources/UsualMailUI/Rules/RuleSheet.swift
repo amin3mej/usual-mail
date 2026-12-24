@@ -29,7 +29,7 @@ struct RuleSheet: View {
                     choices
                 #endif
             }
-            .mask { Self.fadingAtTheFoot }
+            .fadesAtTheFoot()
             VStack(alignment: .leading, spacing: 12) {
                 words
                 present
@@ -53,15 +53,6 @@ struct RuleSheet: View {
             // While the subject's words are typed, once they rest.
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
             await form.count(in: store)
-        }
-    }
-
-    /// What scrolls on under the words fades out above them. The last row has the form's own margin under it.
-    private static var fadingAtTheFoot: some View {
-        VStack(spacing: 0) {
-            Rectangle()
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: FittedScrollMetrics.fade)
         }
     }
 

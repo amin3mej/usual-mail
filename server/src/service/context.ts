@@ -179,6 +179,8 @@ export class Ctx {
   readonly agentAccess = new Map<string, boolean>();
   /** Which inboxes each recent brief covers, for filtering `brief.ready`. */
   readonly briefInboxes = new Map<string, string[]>();
+  /** When agents' logs were last pruned (`agent-log.ts`). */
+  agentLogPrunedAt = 0;
   /** Recent wrong pairing codes and passwords, per client address. Kept in memory, so a restart clears it. */
   readonly pairingFailures = new FailedAttempts();
   /** The owner's code the host asked the service to keep (see `keepOwnerCode`). */

@@ -166,10 +166,16 @@ extension WhyWords {
         }
     }
 
-    /// The iPhone's More menu's title: the category's line, and under it the skipped line when there is one.
-    static func title(for thread: MailThread, rules: [Rule] = []) -> String {
-        let line = line(for: thread, rules: rules)
-        return skipped(thread).map { "\(line)\n\($0)" } ?? line
+    /// "Kept from your agents": one they never see, since it may hold a way in to an account (docs/contract-agents.md).
+    /// Only said in an inbox that is open to them; in another they see nothing anyway.
+    static func kept(_ thread: MailThread, in inbox: Inbox?) -> String? {
+        thread.keptFromAgents == true && inbox?.agentAccess == true ? "Kept from your agents" : nil
+    }
+
+    /// The iPhone's More menu's title: the category's line, and under it those that apply.
+    static func title(for thread: MailThread, rules: [Rule] = [], in inbox: Inbox? = nil) -> String {
+        [line(for: thread, rules: rules), kept(thread, in: inbox), skipped(thread)].compactMap(\.self)
+            .joined(separator: "\n")
     }
 }
 

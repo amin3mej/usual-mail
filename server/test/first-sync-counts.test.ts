@@ -56,6 +56,7 @@ test("a count alone reaches every receiver that may see the inbox, and nothing i
   s.clock.advance(2_000);
   counts.heard(inbox.id, { sent: 5, total: 10 });
   await settle();
+  await s.server.whenIdle();
   for (const heard of [person, agent, outsider]) heard.stop();
   const version = (await s.server.listInboxes(s.person)).find((listed) => listed.id === inbox.id)!.version;
   const expected = [[version - 1, { fetched: 3, total: 10 }], [version, { fetched: 5, total: 10 }]];

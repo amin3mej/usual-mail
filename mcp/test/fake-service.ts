@@ -5,12 +5,18 @@
  * queue holding only unknown threads the AI won't process, silent records and attentionOnly in Handled, the AI's
  * status for anyone and its settings for a person only, who may change which rule and which draft, rules with
  * versions and makers, a thread's drafts with sent ones that carry a note, briefs with their highlights' subjects,
- * needs_person, paging) and records every call.
+ * needs_person, an agent's level in an inbox, paging) and records every call.
  * It is a test double, not a second server: the real behaviour lives in server/.
  */
 import {
   HOME_CATEGORIES,
   ServiceError,
+  type AgentLogEntry,
+  type AgentLogQuery,
+  type AgentSignIn,
+  type AgentSignInAnswer,
+  type AgentSignInDone,
+  type AgentSignInRequest,
   type ActInput,
   type ActResult,
   type AnswersQuery,
@@ -45,6 +51,7 @@ import {
   type Category,
   type Counts,
   type Device,
+  type DevicePatch,
   type Draft,
   type DraftAskInput,
   type DraftAskResult,
@@ -81,7 +88,7 @@ import {
 } from "@usualmail/core";
 import { NOW, newestFirst, page, sample, type Call } from "./fake-data.ts";
 
-export { AGENT, authenticate, NARROW_AGENT, PERSON, sample, TOKENS, type Call } from "./fake-data.ts";
+export { AGENT, authenticate, BARRED, DRAFTER, MIXED, NARROW_AGENT, PERSON, READER, sample, TOKENS, type Call } from "./fake-data.ts";
 
 export class FakeMailService implements MailService {
   readonly calls: Call[] = [];
@@ -160,6 +167,13 @@ export class FakeMailService implements MailService {
 
   private personOnly(caller: Caller, what: string): void {
     if (caller.actor.kind !== "person") throw new ServiceError("needs_person", `Only a person may ${what}.`);
+  }
+
+  /** What an agent's level in this inbox doesn't allow answers needs_person (docs/contract-agents.md). */
+  private requireLevel(caller: Caller, inboxId: Id, needed: "draft" | "act"): void {
+    const level = caller.levels?.[inboxId] ?? "act";
+    if (caller.actor.kind === "person" || level === "act" || level === needed) return;
+    throw new ServiceError("needs_person", `This agent may only read mail in ${inboxId}, so a person has to do this.`);
   }
 
   private ruleOf(caller: Caller, id: Id): Rule {
@@ -414,6 +428,7 @@ export class FakeMailService implements MailService {
   async act(caller: Caller, input: ActInput): Promise<ActResult> {
     this.enter("act", caller, [input]);
     const threads = input.threadIds.map((id) => this.threadOf(caller, id));
+    for (const thread of threads) this.requireLevel(caller, thread.inboxId, "act");
     const batch = threads.length > 1 ? this.nextId("bat") : undefined;
     const records = threads.map((thread) => this.record(caller, thread, input.action, input.reason, batch));
     return { records, threads };
@@ -591,6 +606,7 @@ export class FakeMailService implements MailService {
   async saveDraft(caller: Caller, input: DraftInput) {
     this.enter("saveDraft", caller, [input]);
     this.inbox(caller, input.inboxId);
+    this.requireLevel(caller, input.inboxId, "draft");
     const existing = input.id ? this.drafts.find((draft) => draft.id === input.id) : undefined;
     if (input.id && !existing) throw new ServiceError("not_found", `No draft ${input.id}.`);
     if (existing) this.mayChange(caller, existing, "change");
@@ -751,6 +767,27 @@ export class FakeMailService implements MailService {
   }
   async revokeDevice(caller: Caller, id: Id) {
     this.enter("revokeDevice", caller, [id]);
+  }
+  // An agent's limits, its log and letting an assistant sign in are a person's: the connector offers none of it.
+  async updateDevice(caller: Caller, id: Id, patch: DevicePatch): Promise<Device> {
+    this.enter("updateDevice", caller, [id, patch]);
+    this.personOnly(caller, "change an agent");
+    throw new ServiceError("not_found", `No device ${id}.`);
+  }
+  async agentLog(caller: Caller, id: Id, query: AgentLogQuery): Promise<Page<AgentLogEntry>> {
+    this.enter("agentLog", caller, [id, query]);
+    this.personOnly(caller, "see what an agent did");
+    return { items: [] };
+  }
+  async agentSignIn(caller: Caller, request: AgentSignInRequest): Promise<AgentSignIn> {
+    this.enter("agentSignIn", caller, [request]);
+    this.personOnly(caller, "connect an assistant");
+    throw new ServiceError("invalid", "The connector never asks for this.");
+  }
+  async answerAgentSignIn(caller: Caller, request: AgentSignInRequest, answer: AgentSignInAnswer): Promise<AgentSignInDone> {
+    this.enter("answerAgentSignIn", caller, [request, answer]);
+    this.personOnly(caller, "connect an assistant");
+    throw new ServiceError("invalid", "The connector never asks for this.");
   }
   // The owner's password: the connector offers none of it.
   async claimOwner(input: unknown): Promise<never> {

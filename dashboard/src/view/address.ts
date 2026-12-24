@@ -7,6 +7,9 @@ import { icon, type View } from "./layout.ts";
 /** The guide's part on reaching the server from a phone or another computer, safely. */
 export const REACH_GUIDE = "https://github.com/usual-labs/usual-mail/blob/main/docs/self-hosting.md#3-who-can-reach-it";
 
+/** The guide's part on connecting an assistant that signs in, such as Claude or ChatGPT. */
+export const ASSISTANT_GUIDE = "https://github.com/usual-labs/usual-mail/blob/main/docs/self-hosting.md#8-connect-claude-or-chatgpt";
+
 /**
  * One address, its scheme quieter than its host, and a button that copies it. The button needs the page's one script
  * (layout.ts), so it starts hidden; without scripts, a click on the address selects all of it.

@@ -23,6 +23,7 @@ struct LaunchOptionsTests {
         #expect(none.windowSize == nil)
         #expect(!none.showsTooltips)
         #expect(none.settingsTab == nil)
+        #expect(none.agent == nil)
         #expect(none.searchText == nil)
         #expect(!none.railStaysOpen)
         // The window opens on Home, as ever, with nothing in search's field and the rail narrow.

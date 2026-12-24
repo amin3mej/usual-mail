@@ -35,6 +35,8 @@ import UsualMailKit
 ///   the mails that wait on To reply one by one (`ReplySession`).
 /// - `-UsualMailRule new|<rule id>`: the sheet for a rule opens once the server is there: for the sender of
 ///   `-UsualMailThread`'s mail, or that rule to change.
+/// - `-UsualMailAgent connect|<agent id>`: in Settings' AI tab, the sheet for connecting an assistant opens, or that
+///   agent's.
 /// - `-UsualMailKeys "jj return"`: on the Mac, presses those keys in the window once the lists are here
 ///   (`KeysAtLaunch`): letters and signs, a capital with Shift; and by name between spaces `up`, `down`, `sup` and
 ///   `sdown` (those with Shift), `return`, `esc`, `space`, `home`, `end`, `pageup`, `pagedown` and `all` (⌘A), with
@@ -157,6 +159,8 @@ public struct LaunchOptions: Sendable {
         }
         return SenderKey(inboxId: String(parts[0]), address: String(parts[1]))
     }
+
+    var agent: String? { value("UsualMailAgent") }
 
     var railStaysOpen: Bool { flag("UsualMailRailOpen") }
 

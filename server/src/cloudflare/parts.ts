@@ -3,6 +3,7 @@
 // client is bundled, with the limits for a 128 MB isolate (`GMAIL_SMALL_MEMORY`, `OUTLOOK_SMALL_MEMORY`); the connector
 // at /mcp and the dashboard at the root, as on Node.
 
+import { AGENT_SIGN_IN_PATHS } from "@usualmail/core";
 import { createDashboard } from "@usualmail/dashboard";
 import { createGate, createGmailProvider, GMAIL_SMALL_MEMORY, type GmailProviderOptions } from "@usualmail/mail/gmail";
 import { createOutlookProvider, OUTLOOK_SMALL_MEMORY } from "@usualmail/mail/outlook";
@@ -28,7 +29,7 @@ export function cloudflareParts(gmail: GmailProviderOptions = CLOUDFLARE_GMAIL, 
       outlook: (credentials, options) => createOutlookProvider(credentials, { ...options, ...OUTLOOK_SMALL_MEMORY, gate }),
     },
     interfaces: [
-      { basePath: "/mcp", create: createMcp },
+      { basePath: AGENT_SIGN_IN_PATHS.connector, create: createMcp },
       // Its sign-in page says the owner's code waits in Data Studio, not in a log or a data folder. The address it offers
       // for the apps is USUAL_MAIL_PUBLIC_URL's, else the one a page was opened at: a Worker has no machine to ask.
       { basePath: "", create: (deps) => createDashboard(deps, { ownerCodeWhere: OWNER_CODE_WHERE_DASHBOARD, where: { publicUrl } }) },

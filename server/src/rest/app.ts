@@ -18,6 +18,7 @@ import {
   type Caller,
   type Category,
   type ConnectInboxInput,
+  type DevicePatch,
   type DraftAskInput,
   type DraftInput,
   type ErrorCode,
@@ -119,7 +120,7 @@ export function createApp(server: MailServer, options: RestOptions): Hono<Env> {
     app.on(route.method, route.path, auth, limits[name] ?? general, async (c) =>
       handler({ c, ...(c.get("auth") ?? { caller: { actor: { kind: "system" } }, token: "" }) }));
   }
-  mountInterfaces(app, server, options.interfaces ?? []);
+  mountInterfaces(app, server, options.interfaces ?? [], options.log);
   app.notFound((c) => errorResponse(c, new ServiceError("not_found", "No such route"), options.log));
   app.onError((error, c) => errorResponse(c, error, options.log));
   return app;
@@ -142,6 +143,8 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     listDevices: async ({ c, caller }) => c.json(await server.listDevices(caller)),
     createPairingCode: async ({ c, caller }) => c.json(await server.createPairingCode(caller, await body<PairingCodeInput>(c))),
     revokeDevice: async (r) => (await server.revokeDevice(r.caller, r.c.req.param("id")!), noContent(r)),
+    updateDevice: async ({ c, caller }) => c.json(await server.updateDevice(caller, c.req.param("id")!, await body<DevicePatch>(c))),
+    agentLog: async ({ c, caller }) => c.json(await server.agentLog(caller, c.req.param("id")!, pageQuery(c))),
 
     listInboxes: async ({ c, caller }) => c.json(await server.listInboxes(caller)),
     connectInbox: async ({ c, caller }) => c.json(await server.connectInbox(caller, await body<ConnectInboxInput>(c))),
@@ -207,10 +210,7 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     allowSender: async ({ c, caller }) => c.json(await server.allowSender(caller, await body<AllowSenderInput>(c))),
     unsubscribe: async ({ c, caller }) => c.json(await server.unsubscribe(caller, c.req.param("id")!)),
     senderMail: async ({ c, caller }) => c.json(await server.senderMail(caller, senderQuery(c))),
-    senderThreads: async ({ c, caller }) => {
-      const { cursor, limit } = listQuery(c);
-      return c.json(await server.senderThreads(caller, { ...senderQuery(c), ...(cursor && { cursor }), ...(limit !== undefined && { limit }) }));
-    },
+    senderThreads: async ({ c, caller }) => c.json(await server.senderThreads(caller, { ...senderQuery(c), ...pageQuery(c) })),
     actOnSender: async ({ c, caller }) => c.json(await server.actOnSender(caller, await body<SenderActInput>(c))),
     blockSender: async ({ c, caller }) => c.json(await server.blockSender(caller, await body<SenderRef>(c))),
     act: async ({ c, caller }) => c.json(await server.act(caller, await body<ActInput>(c))),
@@ -345,6 +345,12 @@ function listQuery(c: Ctx): ListQuery {
     query.limit = Number(limit);
   }
   return query;
+}
+
+/** `cursor` and `limit` alone, for a list that belongs to one inbox's sender, or to no inbox. */
+function pageQuery(c: Ctx): Omit<ListQuery, "inboxId"> {
+  const { cursor, limit } = listQuery(c);
+  return { ...(cursor && { cursor }), ...(limit !== undefined && { limit }) };
 }
 
 /** `inboxId` and `address`, both needed, for one sender's mail. */

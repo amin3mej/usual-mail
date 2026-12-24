@@ -7,15 +7,17 @@ import type { AiState } from "@usualmail/core";
 import { DATA_NOTICE, toolResult } from "../boundary.ts";
 import { guard, READ_ONLY, type ToolContext } from "./shared.ts";
 
+/** For an agent that may sort; another is told only that the mail waits. */
 const WAITS = "Meanwhile its unknown threads wait in take_triage_batch's queue, for you to sort.";
+const WAITS_FOR_OTHERS = "Meanwhile new mail stays in the category unknown.";
 
 /** Fixed words for each state, chosen by the state: nothing the server or the AI service wrote goes outside the block. */
 const STATE_WORDS: Record<AiState, { lead: string; next: string }> = {
   working: {
     lead: "Usual Mail's AI is working.",
     next:
-      "It categorizes and summarizes every inbox's new mail. You sort only take_triage_batch's queue: threads " +
-      "older than its history window, and those whose answer it dropped.",
+      "It categorizes and summarizes every inbox's mail. You sort only take_triage_batch's queue: the threads whose " +
+      "answer it dropped.",
   },
   not_set_up: { lead: "Usual Mail's AI is not set up: the person hasn't given it a key.", next: WAITS },
   paused: { lead: "Usual Mail's AI is paused by the person: it sends nothing.", next: WAITS },
@@ -37,7 +39,13 @@ const STATE_WORDS: Record<AiState, { lead: string; next: string }> = {
   },
 };
 
-export function registerAiTools(server: McpServer, { service, caller }: ToolContext): void {
+/** What to do next, for an agent that isn't offered the queue: the same words without it. */
+function nextFor(act: boolean, next: string): string {
+  if (act) return next;
+  return next.includes(WAITS) ? next.replace(WAITS, WAITS_FOR_OTHERS) : "It categorizes and summarizes every inbox's new mail.";
+}
+
+export function registerAiTools(server: McpServer, { service, caller, may }: ToolContext): void {
   server.registerTool(
     "get_ai_status",
     {
@@ -48,9 +56,9 @@ export function registerAiTools(server: McpServer, { service, caller }: ToolCont
         "doesn't know (with model_not_found), when it last processed a thread, and how many threads wait for it " +
         "(pending): it works through all the mail the server has synced that isn't done, newest first. States: working; " +
         "not_set_up (no key); paused (the person paused it); key_refused, model_not_found and out_of_credit (only " +
-        "the person can fix them); unavailable (its service is failing for a while, which usually passes). While " +
-        "it isn't working, unknown threads wait in take_triage_batch's queue. Its settings and key are the " +
-        `person's: this connector never shows them. ${DATA_NOTICE}`,
+        "the person can fix them); unavailable (its service is failing for a while, which usually passes). " +
+        `${may.act ? "While it isn't working, unknown threads wait in take_triage_batch's queue. " : ""}Its settings ` +
+        `and key are the person's: this connector never shows them. ${DATA_NOTICE}`,
       annotations: READ_ONLY,
     },
     guard(async () => {
@@ -67,7 +75,7 @@ export function registerAiTools(server: McpServer, { service, caller }: ToolCont
             pending: status.pending,
           },
         ],
-        next: words.next,
+        next: nextFor(may.act, words.next),
       });
     }),
   );

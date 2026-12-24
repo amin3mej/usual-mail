@@ -66,7 +66,12 @@ function toAction(args: ActArgs): ActionInput | CallToolResult {
   }
 }
 
-export function registerActionTools(server: McpServer, { service, caller }: ToolContext): void {
+export function registerActionTools(server: McpServer, context: ToolContext): void {
+  if (context.may.act) registerActing(server, context);
+  registerHandled(server, context);
+}
+
+function registerActing(server: McpServer, { service, caller }: ToolContext): void {
   server.registerTool(
     "act_on_threads",
     {
@@ -153,6 +158,9 @@ export function registerActionTools(server: McpServer, { service, caller }: Tool
     }),
   );
 
+}
+
+function registerHandled(server: McpServer, { service, caller, may }: ToolContext): void {
   server.registerTool(
     "list_handled",
     {
@@ -165,8 +173,8 @@ export function registerActionTools(server: McpServer, { service, caller }: Tool
         "those too. A record that failed or carries a note is never silent; error and note " +
         "are what the provider said. Set attentionOnly for only what needs the person's look: records that failed " +
         "or carry an error or a note, from every state, whoever made them (the person's own changes the provider " +
-        "refused too). Use it to see what is still proposed before proposing " +
-        `again, and to find an action's id to undo. ${DATA_NOTICE}`,
+        "refused too). " +
+        `${may.act ? "Use it to see what is still proposed before proposing again, and to find an action's id to undo. " : ""}${DATA_NOTICE}`,
       inputSchema: z.object({
         states: z.array(z.enum(STATES)).min(1).max(5).optional().describe("Default proposed and applied; with attentionOnly, every state."),
         includeSilent: z.boolean().optional().describe("Also list silent records. Default false."),

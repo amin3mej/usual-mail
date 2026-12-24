@@ -10,8 +10,8 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   (`TrackpadHostedTests.escapeCancelsTheQuestionAndReturnPressesNothing`), throwing away all of a sender's mail
   (`SenderPageLoadingTests.throwingAllOfItAwayAsksFirst`), removing a rule
   (`RuleSheetTests.removingItAsksFirstAndClosesOnceItIsGone`) and opening one (`RulesTabTests.aRuleOpensToChange`).
-- **Rules** (2026-12-24; [apps-rules.md](apps-rules.md)) and **many mails at once** (2026-12-24;
-  [apps-bulk.md](apps-bulk.md)): the tests are listed there.
+- **Agents** (2026-12-24; [apps-agents.md](apps-agents.md)), **rules** (2026-12-24; [apps-rules.md](apps-rules.md)) and
+  **many mails at once** (2026-12-24; [apps-bulk.md](apps-bulk.md)): the tests are listed there.
 - **The Mac's keys** (2026-12-24; [apps-keys.md](apps-keys.md)):
   - Kit: `UndoNewestTests` (one thing after another, mail sent in its turn, what is still on its way, too late, failed,
     undone elsewhere), `BlockedSendersTests` (unblocking taken back) and `MailStoreOpeningTests` (a mail left at once).

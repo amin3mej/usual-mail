@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import sampleJson from "@usualmail/core/fixtures/sample.json" with { type: "json" };
-import { AI_SERVICE_CHOICES, CATEGORIES, HOME_CATEGORIES, STACKS, type ActionRecord, type Caller, type MailAlert, type SampleData, type Thread } from "@usualmail/core";
+import { agentLogWords, AI_SERVICE_CHOICES, CATEGORIES, HOME_CATEGORIES, STACKS, type ActionRecord, type Caller, type MailAlert, type SampleData, type Thread } from "@usualmail/core";
 import { aesGcmSecrets, ANSWERS_AFTER_MS, answerMail, DEMO_SUFFIXES, demoModels, demoProviders, MailServer, MemoryEventBus, seedSample, seedSamplePictures, webRandom, type Demo, type FakeModels, type Host } from "../src/index.ts";
 import { openDatabase } from "../src/node/db.ts";
 import { ManualClock } from "../src/testing/index.ts";
@@ -95,6 +95,29 @@ describe("demo mode", () => {
     assert.deepEqual(["thr_20", "thr_25"].map(groupOf), [appointment, appointment], "confirmed, then moved the same day");
     assert.deepEqual(["thr_19", "thr_22"].map(groupOf), [null, null]);
     assert.ok(!notices.some((t) => t.category !== "notification"));
+  });
+
+  test("three agents, with what each may do and what it read and did: what the sample says they did, and only mail an agent sees", async () => {
+    const agents = (await server.listDevices(person)).filter((device) => device.kind === "agent");
+    assert.deepEqual(agents.map((agent) => [agent.id, agent.name, agent.app !== undefined, Object.values(agent.levels!)]).sort(), [
+      ["dev_agent_1", "Claude Code", false, ["act", "act", "act"]],
+      ["dev_agent_2", "Hermes", false, ["act"]],
+      ["dev_agent_3", "Claude", true, ["read", "draft"]],
+    ]);
+    const logs = await Promise.all(agents.map((agent) => server.agentLog(person, agent.id, {})));
+    const words = (id: string) => logs[agents.findIndex((agent) => agent.id === id)]!.items.map(agentLogWords);
+    assert.deepEqual(words("dev_agent_1").slice(0, 5), [
+      "Wrote a draft, “Re: Contract renewal for 2027”", "Wrote a brief", "Looked at Home: 3 mails", "Put “Contract renewal for 2027” in Reply later",
+      "Opened “Contract renewal for 2027”, 2 times",
+    ]);
+    assert.ok(words("dev_agent_1").includes("Asked to mark “Coffee Roasters Monthly: the November cupping notes” done"));
+    assert.deepEqual(words("dev_agent_3").slice(0, 3), ["Opened the file “Invoice-2026-118.pdf”", "Opened “Invoice 2026-118, due 30 November”", "Searched for “invoice”: 1 mail"]);
+    for (const [index, { items }] of logs.entries()) {
+      for (const entry of items) {
+        if (entry.inboxId) assert.ok(agents[index]!.levels![entry.inboxId], `${entry.id} is in an inbox it sees`);
+        if (entry.threadId) assert.equal(sample.threads.find((thread) => thread.id === entry.threadId)?.keptFromAgents, undefined, entry.id);
+      }
+    }
   });
 
   test("each category is its threads not screened, done or waiting, stacked ones included; screening and waiting too", async () => {
@@ -220,7 +243,11 @@ describe("demo mode", () => {
     assert.deepEqual(ids(await server.listInboxes(agent)), open.filter((id) => id !== "inb_personal"));
     assert.ok((await server.home(agent, {})).items.every((t) => t.inboxId !== "inb_personal"));
     const counts = await server.counts(agent);
-    assert.deepEqual(counts.inboxes, sample.counts.inboxes.filter((entry) => entry.inboxId !== "inb_personal"));
+    // Without what is kept from agents: a sign-in code, here.
+    const kept = (inboxId: string) => sample.threads.filter((thread) => thread.inboxId === inboxId && thread.keptFromAgents).length;
+    assert.equal(kept("inb_northwind"), 1);
+    assert.deepEqual(counts.inboxes, sample.counts.inboxes.filter((entry) => entry.inboxId !== "inb_personal")
+      .map((entry) => ({ ...entry, categories: { ...entry.categories, otp: entry.categories.otp - kept(entry.inboxId) } })));
     assert.equal(counts.all.home, 4);
     await server.updateInbox(person, "inb_personal", { agentAccess: true });
     assert.deepEqual(await server.aiStatus(agent), sample.aiStatus);
