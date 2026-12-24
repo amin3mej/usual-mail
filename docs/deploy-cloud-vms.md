@@ -7,7 +7,7 @@ and certificate issuance on a public domain still need verification.
 
 ## Azure
 
-1. Use the README’s [Deploy to Azure button](../README.md#deploy-your-own), or open
+1. Use the README’s [Deploy to Azure button](../README.md#run-your-server), or open
    [Custom deployment](https://portal.azure.com/#create/Microsoft.Template), choose **Build your own template
    in the editor**, then **Load file** and select [main.json](../deploy/azure/main.json) from your copy.
 2. Select a subscription, a new resource group, and a region with the selected VM size. Enter your email, SSH

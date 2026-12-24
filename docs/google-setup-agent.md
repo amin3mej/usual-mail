@@ -13,7 +13,7 @@ redirect address filled in (`GET /v1/google/setup`), and `usual-mail google prom
 iPhone app show it with a "Copy the prompt" button while the server has no Google client, where Sign in with Google
 would be (built 2026-11-21; seen once in a preview copy of the Mac app, not yet on an iPhone).
 
-If you are starting without a server, [choose your setup path first](get-started.md#choose-your-starting-point).
+If you are starting without a server, [choose your setup path first](get-started.md#2-start-a-server).
 You need its final address before registering the Google client.
 
 ## What you need
