@@ -35,6 +35,7 @@ struct LinkPill: View {
         .accessibilityLabel(LinkPillWords.spoken(link))
         .accessibilityHint(LinkPillWords.hint)
         .accessibilityAddTraits(.isButton)
+        .noNarrowerThan(action(tint: nil))
         .animation(Motion.reveal, value: tint == nil)
     }
 
@@ -44,13 +45,13 @@ struct LinkPill: View {
                 whereTo(tint: tint)
                 action(tint: tint)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, CodePillWords.inset)
         #else
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 whereTo(tint: tint)
                 action(tint: tint)
             }
-            .padding(.horizontal, ControlSize.inset + 2)
+            .padding(.horizontal, CodePillWords.inset)
             .fixedSize()
         #endif
     }

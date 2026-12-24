@@ -49,35 +49,35 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   coming back; after less, what came waits behind the Feed's "new posts" capsule (apps-lists.md). All of it is
   `Shell/Comeback.swift`, shared with the Mac so its test run checks it (until 2026-11-29 it sat in `PhoneWindow`, which
   the Mac's tests never compile).
-- **`PhoneTopBar`**: the switcher at the left, search at the right (opens over the stack, its field given the focus,
-  lit while its page shows), nothing between (the owner's words of 2026-11-25: "remove the setting button and then
-  move it into the center drop down menu ... move the search control to the right side and then the drop down menu
-  to the left side. So center will be empty"; until then search sat at the left, the switcher in the middle and a
-  settings button at the right). The switcher's capsule names what shows (`PhoneSwitch.label`: an inbox by its
-  address, "All inboxes", or the page, Settings too) and opens the system's menu: every inbox and All inboxes (the one
-  showing in the mail stack chosen), then To reply, Pinned and Snoozed with the server's counts as badges and Inbox
-  (the one showing chosen), then Settings (chosen while it shows). "Add Gmail" left the menu the same day: adding a
-  Gmail account is Settings' Accounts tab's "Add a Gmail account…", under the inboxes ("Add a mailbox…" since
-  2026-12-03 where the server takes IMAP too, its sheet at half the screen first). The rows are plain buttons, so
-  the menu keeps no column for ticks; the chosen row's icon is a check mark instead (owner's words of 2026-11-24), and
-  every icon is drawn into the same 18-point box (`Icon.menuImage`; the design package's inbox icons, as the rocket,
-  showed larger than the app's own). The menu's words are cut to one line in the middle before they reach it, 16
-  characters at most (`PhoneSwitch.menuTitle`, "someon…y.example"; owner's words of 2026-11-24, "dont let the items
-  wrap, do ellipsis"; the full name stays the row's accessibility label). Tried and dropped the same day: the app's own
-  popover in Geist 12 with the chosen row in bold (the owner: "its not native anymore"), and in the system's menu a bold
-  title and a line limit, which it ignores, as it does any font: the system's menu stays, in its own type. A row shows
-  the inbox's name only, not its address (the owner's word of 2026-11-25, "Hide them", once the address had begun to
-  show under it); a row's texts and picture are the button's own label, since from a `Label` the menu took the first
-  text only and the line under a name never showed. An inbox that stopped syncing (`Shell/SyncWarning.swift`, in
-  [apps.md](apps.md)) has the red triangle for its icon, drawn as it is (`Icon.warningMenuImage`), and "Stopped syncing"
-  under its name. On the chosen inbox the check mark takes the triangle's place, as it takes any icon's; its "Stopped
-  syncing" line stays, and so does the capsule's triangle: while any inbox has stopped, the capsule shows it before its
-  chevron and says so to VoiceOver (`PhoneSwitch.warning`), so the menu tells without being opened. The notice over the
-  lists is the Mac's. Seen on the sample in the simulator, 2026-11-25. Its ink follows the wallpaper under it
-  (`RailTone`). The top row sits 16 above the card (the concept's 24, "a bit less" at the owner's word of 2026-11-24;
-  `PhoneLayout.gap`). Its glass is 44 points high with 20-point icons and the switcher's 14-point words, larger than the
-  Mac's 32 for a finger (`ControlSize`; owner's words of 2026-11-25, "make the header liquid glass controls size
-  bigger"), so nothing takes touches beyond it.
+- **`PhoneTopBar`**: the switcher at the left, search at the right (opens over the stack, its field given the focus, lit
+  while its page shows), Write beside it over the lists (since 2026-12-24, [apps-compose.md](apps-compose.md)), nothing
+  between (the owner's words of 2026-11-25: "remove the setting button and then move it into the center drop down menu
+  ... move the search control to the right side and then the drop down menu to the left side. So center will be empty";
+  until then search sat at the left, the switcher in the middle and a settings button at the right). The switcher's
+  capsule names what shows (`PhoneSwitch.label`: an inbox by its address, "All inboxes", or the page, Settings too) and
+  opens the system's menu: every inbox and All inboxes (the one showing in the mail stack chosen), then To reply, Pinned
+  and Snoozed with the server's counts as badges and Inbox (the one showing chosen), then Settings (chosen while it
+  shows). "Add Gmail" left the menu the same day: adding a Gmail account is Settings' Accounts tab's "Add a Gmail
+  account…", under the inboxes ("Add a mailbox…" since 2026-12-03 where the server takes IMAP too, its sheet at half the
+  screen first). The rows are plain buttons, so the menu keeps no column for ticks; the chosen row's icon is a check
+  mark instead (owner's words of 2026-11-24), and every icon is drawn into the same 18-point box (`Icon.menuImage`; the
+  design package's inbox icons, as the rocket, showed larger than the app's own). The menu's words are cut to one line
+  in the middle before they reach it, 16 characters at most (`PhoneSwitch.menuTitle`, "someon…y.example"; owner's words
+  of 2026-11-24, "dont let the items wrap, do ellipsis"; the full name stays the row's accessibility label). Tried and
+  dropped the same day: the app's own popover in Geist 12 with the chosen row in bold (the owner: "its not native
+  anymore"), and in the system's menu a bold title and a line limit, which it ignores, as it does any font: the system's
+  menu stays, in its own type. A row shows the inbox's name only, not its address (the owner's word of 2026-11-25, "Hide
+  them", once the address had begun to show under it); a row's texts and picture are the button's own label, since from
+  a `Label` the menu took the first text only and the line under a name never showed. An inbox that stopped syncing
+  (`Shell/SyncWarning.swift`, in [apps.md](apps.md)) has the red triangle for its icon, drawn as it is
+  (`Icon.warningMenuImage`), and "Stopped syncing" under its name. On the chosen inbox the check mark takes the
+  triangle's place, as it takes any icon's; its "Stopped syncing" line stays, and so does the capsule's triangle: while
+  any inbox has stopped, the capsule shows it before its chevron and says so to VoiceOver (`PhoneSwitch.warning`), so
+  the menu tells without being opened. The notice over the lists is the Mac's. Seen on the sample in the simulator,
+  2026-11-25. Its ink follows the wallpaper under it (`RailTone`). The top row sits 16 above the card (the concept's 24,
+  "a bit less" at the owner's word of 2026-11-24; `PhoneLayout.gap`). Its glass is 44 points high with 20-point icons
+  and the switcher's 14-point words, larger than the Mac's 32 for a finger (`ControlSize`; owner's words of 2026-11-25,
+  "make the header liquid glass controls size bigger"), so nothing takes touches beyond it.
 - **The row at the card's foot** is the Mac's `TopBar` with `compact`: the tabs and the screening capsule; with a mail
   open the back button as an arrow alone and the mail's buttons; Settings' tabs as icons, the chosen one named;
   search's capsule back. On To reply, Pinned, Snoozed and Inbox it is the tabs' second set (below), so no title
@@ -155,13 +155,17 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   iPhone who it is from sits small (11 points) over the code (17 points), inside the same 44-point capsule: one line of
   both didn't fit beside "All inboxes" and its warning on a 402-point screen (the first build dropped the name; seen in
   the simulator). Where room is short the name gives way to the domain, which shrinks, then loses its middle, never its
-  start. The app's refresh on coming back to the front asks for it first thing, so opening the app after a code came
-  shows it. The link pill (2026-12-01, [apps-pills.md](apps-pills.md)) takes the same place and the same two lines: the
-  host alone small, "Open mail" with an envelope large, and a tap opens the mail, for every sender (the owner's "Always
-  open the mail", 2026-12-01; no tap opens the link). The Mac's longer words ("Sign-in link from … · …", "Open the
-  mail") ran out of the iPhone's pill on the simulator, and even "Sign in" before the host cut it to "quillp…ample", so
-  its words are the shorter ones (`compact`): no kind and no name (VoiceOver says both), and the large line shrinks a
-  little rather than leave the glass.
+  start. Since Write is in the row (2026-12-24) there isn't room for all of it on a 402-point screen, so while a pill
+  shows, the switcher drops its name where less than 100 points would be left for it (`SwitcherLabel`), its icon,
+  warning and chevron staying; the pill is never narrower than its large line (`noNarrowerThan`: the glass's own least
+  width, a round button's, had hidden it, and a code ran out of its glass). The app's refresh on coming back to the
+  front asks for it first thing, so opening the app after a code came shows it. The link pill (2026-12-01,
+  [apps-pills.md](apps-pills.md)) takes the same place and the same two lines: the host alone small, "Open mail" with an
+  envelope large, and a tap opens the mail, for every sender (the owner's "Always open the mail", 2026-12-01; no tap
+  opens the link). The Mac's longer words ("Sign-in link from … · …", "Open the mail") ran out of the iPhone's pill on
+  the simulator, and even "Sign in" before the host cut it to "quillp…ample", so its words are the shorter ones
+  (`compact`): no kind and no name (VoiceOver says both), and the large line shrinks a little rather than leave the
+  glass.
 - **Receipts' swipes** (owner's words of 2026-11-28, "I also want the swipe right to swipe left gesture in receipts
   step", naming no actions): the same swipe as Home's on each receipt or invoice, with its own two settings
   ("Swiping on Receipts"; the same choices; `SwipeList(tab)`, so a new tab needs a choice of its own): left seen or
@@ -456,8 +460,9 @@ the test depended on the Mac's memory pressure, not on the iPhone work, and was 
 
 ## Writing mail (0.4.0)
 
-The composer is a sheet, Drafts is in the second set between Snoozed and Inbox, and the card's bottom corner holds Write, or Reply over
-an open mail ([apps-compose.md](apps-compose.md)). The row under an open mail keeps its five buttons.
+The composer is a sheet, Drafts is in the second set between Snoozed and Inbox, Write is in the top row beside search,
+and the card's bottom corner holds Reply over an open mail ([apps-compose.md](apps-compose.md)). The row under an open
+mail keeps its five buttons.
 
 ## Alerts (0.4.0)
 

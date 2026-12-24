@@ -42,6 +42,7 @@ struct CodePill: View {
         .accessibilityLabel(CodePillWords.spoken(code))
         .accessibilityHint("Copies the code.")
         .accessibilityAction(named: "Open the mail") { open(code.threadId) }
+        .noNarrowerThan(codeText(tint: nil))
         .animation(Motion.reveal, value: feedback.copied)
         .animation(Motion.reveal, value: tint == nil)
     }
@@ -52,13 +53,13 @@ struct CodePill: View {
                 sender(tint: tint)
                 codeText(tint: tint)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, CodePillWords.inset)
         #else
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 sender(tint: tint)
                 codeText(tint: tint)
             }
-            .padding(.horizontal, ControlSize.inset + 2)
+            .padding(.horizontal, CodePillWords.inset)
             .fixedSize()
         #endif
     }
@@ -123,6 +124,8 @@ enum CodePillWords {
         static let codeSize: CGFloat = 15
         static let nameSize: CGFloat = 12
     #endif
+    /// The words' room from the pill's ends.
+    static let inset: CGFloat = 16
 
     /// The least time a copied code stays on the iPhone's pasteboard.
     static let leastCopy: TimeInterval = 2 * 60
@@ -148,6 +151,15 @@ enum CodePillWords {
 }
 
 extension View {
+    /// Keeps a pill as wide as its large `line`, for the row that shares its room out: the glass has a least width of
+    /// its own, a round button's, and tells only that.
+    func noNarrowerThan(_ line: some View) -> some View {
+        ZStack {
+            line.fixedSize().padding(.horizontal, CodePillWords.inset).hidden()
+            self
+        }
+    }
+
     /// The code pill, or the link pill (`LinkPill`) when the store's newest is a sign-in link, popping in and out with
     /// it; `ends` is when the store stops showing it.
     func codePill(_ pill: RecentPill?, ends: Date?, open: @escaping (String) -> Void) -> some View {
@@ -155,14 +167,16 @@ extension View {
     }
 }
 
-/// Where the pill shows: the view it is applied to holds it, or nothing.
+/// Where the pill shows: the view it is applied to holds it, or nothing. While it does, that view is no narrower than
+/// the pill can be, so on the iPhone its neighbours give way.
 private struct CodePillSlot: ViewModifier {
     let pill: RecentPill?
     let ends: Date?
     let open: (String) -> Void
 
     func body(content: Content) -> some View {
-        content.overlay {
+        ZStack {
+            content
             switch pill {
             case .code(let code):
                 CodePill(code: code, ends: ends ?? code.endsAt, open: open)

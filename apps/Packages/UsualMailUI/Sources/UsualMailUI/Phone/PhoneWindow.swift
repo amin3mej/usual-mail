@@ -96,20 +96,11 @@
             }
         }
 
-        /// What the card's corner offers a thumb: a new mail over a list, an answer over an open mail that takes one.
-        private enum Corner: Equatable {
-            case write
-            case reply(MailThread, [Answer])
-        }
-
-        private var corner: Corner? {
-            // The row under it is the picked mails'.
-            guard store.canWrite, !picks.isPicking else { return nil }
-            if let mail = store.openMail(nav.reading) {
-                let answers = store.answers(to: mail)
-                return answers.isEmpty ? nil : .reply(mail, answers)
-            }
-            return nav.reading == nil && !nav.isCovered && nav.place != .settings ? .write : nil
+        /// The open mail and its answers, for the card's corner; nil over a list, and for a mail that takes none.
+        private var answered: (mail: MailThread, answers: [Answer])? {
+            guard let mail = store.openMail(nav.reading) else { return nil }
+            let answers = store.answers(to: mail)
+            return answers.isEmpty ? nil : (mail, answers)
         }
 
         /// The top row, the card and the row at its foot.
@@ -120,6 +111,7 @@
                 let screen = CGSize(
                     width: geometry.size.width + insets.leading + insets.trailing,
                     height: geometry.size.height + insets.top + insets.bottom)
+                let answered = answered
                 VStack(spacing: PhoneLayout.gap) {
                     PhoneTopBar(
                         nav: nav, inboxes: store.lists.inboxes, counts: store.counts,
@@ -143,16 +135,13 @@
                         .environment(
                             \.actOnOpenMail, OpenMailAction { action, threadIDs in act(action, on: threadIDs) }
                         )
-                        // The lists and the open mail end above the corner's button.
-                        .contentMargins(.bottom, corner == nil ? 0 : CornerButton.room, for: .scrollContent)
+                        // The open mail ends above the corner's button.
+                        .contentMargins(.bottom, answered == nil ? 0 : CornerButton.room, for: .scrollContent)
                     }
                     .overlay(alignment: .bottomTrailing) {
                         Group {
-                            switch corner {
-                            case .write: WriteButton(inboxId: nav.activeProfile).transition(.glassPop)
-                            case .reply(let mail, let answers):
-                                ReplyButton(mail: mail, answers: answers).transition(.glassPop)
-                            case nil: EmptyView()
+                            if let answered {
+                                ReplyButton(mail: answered.mail, answers: answered.answers).transition(.glassPop)
                             }
                         }
                         .padding(.trailing, PhoneLayout.barMargin)

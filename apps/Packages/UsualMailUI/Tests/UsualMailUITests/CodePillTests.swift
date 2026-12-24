@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UsualMailKit
 
@@ -18,6 +19,23 @@ struct CodePillTests {
         letters.code = "X7K-P2M"
         letters.name = ""
         #expect(CodePillWords.spoken(letters) == "Code from lumen.example: X 7 K P 2 M")
+    }
+
+    /// The iPhone's top row shares its room out, the switcher first: the pill still keeps what its code needs.
+    @Test func thePillIsNoNarrowerThanItsCode() throws {
+        let line = Text(verbatim: "482 913").font(.system(size: 17, weight: .semibold, design: .monospaced))
+        let glass = Color.black.frame(minWidth: 44, maxWidth: .infinity)
+        func width(_ pill: some View) throws -> CGFloat {
+            let row = HStack(spacing: 0) {
+                Color.white.frame(maxWidth: .infinity).layoutPriority(1)
+                pill
+            }
+            let picture = try Picture(of: row.frame(width: 300, height: 1))
+            return CGFloat(picture.count(in: CGRect(x: 0, y: 0, width: 300, height: 0.5)) { $0.luma < 128 }) / 2
+        }
+        #expect(try width(glass) == 44)
+        let needed = NSHostingView(rootView: line).fittingSize.width + 2 * CodePillWords.inset
+        #expect(try abs(width(glass.noNarrowerThan(line)) - needed) <= 1 && needed > 90)
     }
 
     @Test func aStrangersCodeSaysItsDomainAloneAsTheLinkPillDoes() {

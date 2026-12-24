@@ -3,16 +3,17 @@
     import UsualMailDesign
     import UsualMailKit
 
-    /// The iPhone's top row, over the wallpaper: the switcher at the left, search at the right, nothing between (the
-    /// owner's words of 2026-11-25, "move the search control to the right side and then the drop down menu to the left
-    /// side. So center will be empty"; the concept of 2026-11-20 had search at the left, the switcher in the middle and
-    /// settings at the right) but the newest one-time code's pill while there is one, over whichever page shows
-    /// (`CodePill`, the owner's request of 2026-11-28), centred in the room between them. Together they are the Mac's
-    /// rail: search opens over the stack showing; the switcher's menu goes to a profile's mail, to To reply, Pinned,
-    /// Snoozed or the Inbox page, or to Settings, each a stack kept as it was left (`Navigation`). The glass is the
-    /// Mac's (`GlassControl`), at the iPhone's size, 44 points with 20-point icons and 14-point words (`ControlSize`;
-    /// the owner's words of 2026-11-25, "make the header liquid glass controls size bigger"), a finger's size, so
-    /// nothing takes touches beyond it. Its ink follows the wallpaper under it as the rail's does (`RailTone`).
+    /// The iPhone's top row, over the wallpaper: the switcher at the left, writing a mail (over the lists) and search
+    /// at the right, nothing between (the owner's words of 2026-11-25, "move the search control to the right side and
+    /// then the drop down menu to the left side. So center will be empty"; the concept of 2026-11-20 had search at the
+    /// left, the switcher in the middle and settings at the right) but the newest one-time code's pill while there is
+    /// one, over whichever page shows (`CodePill`, the owner's request of 2026-11-28), centred in the room between
+    /// them. Together they are the Mac's rail: search opens over the stack showing; the switcher's menu goes to a
+    /// profile's mail, to To reply, Pinned, Snoozed or the Inbox page, or to Settings, each a stack kept as it was left
+    /// (`Navigation`). The glass is the Mac's (`GlassControl`), at the iPhone's size, 44 points with 20-point icons and
+    /// 14-point words (`ControlSize`; the owner's words of 2026-11-25, "make the header liquid glass controls size
+    /// bigger"), a finger's size, so nothing takes touches beyond it. Its ink follows the wallpaper under it as the
+    /// rail's does (`RailTone`).
     struct PhoneTopBar: View {
         let nav: Navigation
         let inboxes: [Inbox]
@@ -30,6 +31,7 @@
         var codeEnds: Date? = nil
         /// The pill's "Open the mail".
         var openCode: (String) -> Void = { _ in }
+
         var body: some View {
             GlassEffectContainer(spacing: ControlSize.spacing) {
                 // 12 apart, more than the container's 8, so the pill's glass never runs into its neighbours'.
@@ -39,10 +41,18 @@
                     Color.clear
                         .frame(maxWidth: .infinity, maxHeight: ControlSize.height)
                         .codePill(code, ends: codeEnds, open: openCode)
-                    round(.search)
+                    HStack(spacing: ControlSize.spacing) {
+                        if nav.showsList {
+                            WriteButton(inboxId: nav.activeProfile)
+                                .transition(.glassPop)
+                        }
+                        round(.search)
+                    }
                 }
             }
             .animation(Motion.move, value: nav.place)
+            .animation(Motion.move, value: nav.showsList)
+            .animation(Motion.move, value: code)
         }
 
         /// Search: a round glass button, lit while its page shows.
@@ -180,32 +190,42 @@
         }
     }
 
-    /// The switcher's capsule: the icon and name of what shows, and a chevron, in the wallpaper's tone under it. While
-    /// an inbox has stopped syncing (`warns`), the warning triangle before the chevron, so the menu says it without
-    /// being opened.
+    /// The switcher's capsule: the icon and name of what shows, and a chevron, in the wallpaper's tone under it. The
+    /// name is cut in its middle where it is too long for the row, and goes where little of it would be left: beside
+    /// the code pill, for as long as that shows. While an inbox has stopped syncing (`warns`), the warning triangle
+    /// before the chevron, so the menu says it without being opened.
     private struct SwitcherLabel: View {
         let label: PhoneSwitch
         var warns = false
         @Environment(\.railWindow) private var window
         @State private var frame: CGRect = .zero
 
+        /// The least room a name that is cut is worth.
+        private static let leastName: CGFloat = 100
+        private static let gap: CGFloat = 8
+
         var body: some View {
             let tint = RailTone.tint(for: frame, in: window)
-            HStack(spacing: 8) {
+            HStack(spacing: 0) {
                 label.icon.view(size: ControlSize.icon, tint: tint ?? Theme.icon)
                     .id(label.icon)
                     .transition(.blurReveal)
-                Text(verbatim: label.title)
-                    .font(Theme.sans(ControlSize.text))
-                    .foregroundStyle(tint ?? Theme.ink)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .contentTransition(.opacity)
+                ViewThatFits(in: .horizontal) {
+                    name(tint: tint)
+                        .padding(.leading, Self.gap)
+                    name(tint: tint)
+                        .frame(idealWidth: Self.leastName, maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, Self.gap)
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                }
                 if warns {
                     SyncWarningMark(size: 13)
+                        .padding(.leading, Self.gap)
                         .transition(.blurReveal)
                 }
                 Icon.expand.view(size: 18, tint: tint ?? Theme.icon)
+                    .padding(.leading, Self.gap)
             }
             .padding(.horizontal, 16)
             .glassControl()
@@ -217,6 +237,15 @@
             .animation(Motion.reveal, value: tint == nil)
             .animation(Motion.move, value: label)
             .animation(Motion.reveal, value: warns)
+        }
+
+        private func name(tint: Color?) -> some View {
+            Text(verbatim: label.title)
+                .font(Theme.sans(ControlSize.text))
+                .foregroundStyle(tint ?? Theme.ink)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .contentTransition(.opacity)
         }
     }
 #endif

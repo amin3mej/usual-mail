@@ -1,28 +1,22 @@
 import SwiftUI
 import UsualMailKit
 
-/// Writes a new mail: a round glass button over the wallpaper at the Mac card's right, across from search, and in the
-/// iPhone card's bottom corner over the lists, where a thumb is. From the inbox whose profile shows; from "All inboxes"
-/// the composer asks which company is writing.
+/// Writes a new mail: a round glass button over the wallpaper, at the Mac card's right, across from search, and beside
+/// search in the iPhone's top row over the lists (the owner's words of 2026-12-24: "move the (write new email) button
+/// to top next to search button"; it was in the card's bottom corner). From the inbox whose profile shows; from "All
+/// inboxes" the composer asks which company is writing.
 struct WriteButton: View {
     let inboxId: String?
     @Environment(\.compose) private var compose
-
-    #if os(macOS)
-        static let side: CGFloat = 32
-    #endif
 
     var body: some View {
         if let compose {
             Button {
                 compose(.new(inboxId: inboxId))
             } label: {
-                #if os(iOS)
-                    CornerButton(icon: .write)
-                #else
-                    RailIcon(icon: .write)
-                        .glassControl(side: Self.side)
-                #endif
+                RailIcon(icon: .write, size: ControlSize.icon)
+                    .glassControl()
+                    .contentShape(Circle())
             }
             .buttonStyle(PlainControlStyle())
             .keyTooltip("New mail", "C", menu: "⌘N")
@@ -32,7 +26,7 @@ struct WriteButton: View {
 }
 
 #if os(iOS)
-    /// Answers the open mail, in the corner where writing starts over the lists: a tap replies, a longer press offers
+    /// Answers the open mail, in the card's bottom corner, where a thumb is: a tap replies, a longer press offers
     /// everyone and forwarding too. The row at the card's foot is full with the mail's other buttons.
     struct ReplyButton: View {
         let mail: MailThread
@@ -62,8 +56,8 @@ struct WriteButton: View {
         }
     }
 
-    /// The round glass of the card's corner, larger than the bars' buttons: the one thing on the page that starts
-    /// something. It lies over the mail, not the wallpaper, so its glass is white enough to read there.
+    /// The round glass of the card's corner, larger than the bars' buttons. It lies over the mail, not the wallpaper,
+    /// so its glass is white enough to read there.
     struct CornerButton: View {
         let icon: Icon
 

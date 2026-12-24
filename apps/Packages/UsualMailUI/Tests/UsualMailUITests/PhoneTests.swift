@@ -151,6 +151,25 @@ struct PhoneTests {
         }
     }
 
+    /// The top row offers to write over every list, not over a mail, search, a sender's page or Settings.
+    @Test func writingIsOfferedOverTheLists() {
+        for place in [Place.tab(.home), .tab(.reads), .screening, .toReply, .pinned, .snoozed, .drafts, .inbox] {
+            var nav = Navigation(place: place)
+            #expect(nav.showsList, "\(place)")
+            nav.open("thr_1")
+            #expect(!nav.showsList, "a mail from \(place)")
+            nav.back()
+            nav.press(.search)
+            #expect(!nav.showsList, "search over \(place)")
+            nav.back()
+            nav.openSender(SenderKey(inboxId: "inb_northwind", address: "a@b.example"), name: "A")
+            #expect(!nav.showsList, "a sender's page over \(place)")
+            nav.back()
+            #expect(nav.showsList, "back on \(place)")
+        }
+        #expect(!Navigation(place: .settings).showsList)
+    }
+
     // MARK: Without a pointer
 
     @Test func theMacHasAPointer() {

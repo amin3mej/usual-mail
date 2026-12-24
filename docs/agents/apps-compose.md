@@ -7,12 +7,14 @@ one) is in [apps-drafting.md](apps-drafting.md).
 
 ## What a person sees
 
-- **Write** (`WriteButton`, ⌘N): at the top of the Mac window's right column, in the bottom corner of the iPhone's card.
-  From "All inboxes" the composer asks "Who is this from?" first, so a mail never goes out from whichever inbox is first.
+- **Write** (`WriteButton`, ⌘N): at the top of the Mac window's right column, and beside search in the iPhone's top row
+  over the lists (`Navigation.showsList`; the owner's words of 2026-12-24, "move the (write new email) button to top
+  next to search button"; until then in the card's bottom corner). From "All inboxes" the composer asks "Who is this
+  from?" first, so a mail never goes out from whichever inbox is first.
 - **Answers** (`Answer`): Reply, Reply all (only where it reaches more people than Reply) and Forward at the foot of an
-  open mail, in More, in the Mac's Message menu (⌘R, ⇧⌘R, ⇧⌘F) and first in the Mac's bar. The iPhone's row has room
-  for its five buttons only (six need 372 points, a 402-wide phone has 370), so Reply takes Write's corner while a mail
-  is open; holding it offers the others. None for a sender who still waits in Screening.
+  open mail, in More, in the Mac's Message menu (⌘R, ⇧⌘R, ⇧⌘F) and first in the Mac's bar. The iPhone's row has room for
+  its five buttons only (six need 372 points, a 402-wide phone has 370), so Reply is in the card's bottom corner while a
+  mail is open; holding it offers the others. None for a sender who still waits in Screening.
 - **The composer** (`ComposeView`): the company on a band in its colour with its icon, name and address on top. An
   answer is locked to the address its mail came to; a new mail's is a menu of every inbox and address. On the Mac it is a
   window of its own per mail, beside the mail being answered; on the iPhone a sheet.

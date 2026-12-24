@@ -137,6 +137,9 @@ struct Navigation: Equatable, Sendable {
     /// The tabs and the screening capsule show only on the mail stack, with nothing over it.
     var showsTabs: Bool { !isCovered && destination == .mail }
 
+    /// Whether a list shows, with no mail open and nothing over it: where the iPhone offers to write a new mail.
+    var showsList: Bool { reading == nil && !isCovered && destination != .settings }
+
     /// The card is wider on the Inbox page and on search, with a mail open from them too (`MailLayout(size:wide:)`); a
     /// sender's page is as wide as what it is over.
     var wide: Bool { search != nil || destination == .inbox }
