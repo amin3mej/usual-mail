@@ -42,7 +42,7 @@ describe("the AI page", () => {
     assert.ok(text.includes(`To categorize it: ${AI_SENT_WORDS.categorize}`), "the categorize words");
     assert.ok(text.includes(`To summarize it: ${AI_SENT_WORDS.summarize}`), "the summarize words");
     assert.ok(text.includes(`Never: ${AI_SENT_WORDS.never}`), "what is never sent");
-    assert.match(text, /It processes new mail as it arrives, then every thread of each inbox's synced mail that isn't done, newest first\./);
+    assert.match(text, /It processes new mail as it arrives, then every thread of each inbox's synced mail that isn't done, newest first, and the receipts and invoices of the last two months that are\./);
     const never = body.indexOf("<b>Never:</b>");
     assert.ok(never > 0 && never < body.indexOf('id="ai-key"'), "what is sent is shown before the key is typed");
     assert.match(body, /<input type="hidden" name="service" value="gateway:vercel">/);

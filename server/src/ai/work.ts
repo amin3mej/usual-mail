@@ -2,7 +2,7 @@
 // the queue, the status and the triage queue share.
 
 import { PAYMENT_CATEGORIES } from "@usualmail/core";
-import { and, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { messages, senders, threads } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { loadState } from "./state.ts";
@@ -47,33 +47,47 @@ export function processable(): SQL {
   return and(eq(threads.done, false), eq(threads.trashed, false), eq(threads.removed, false), hasIncoming())!;
 }
 
+/**
+ * How far back the details of a receipt or an invoice are read though it is done, by its newest mail: the month being
+ * settled and the one before it. A rule may file and archive them as they come (docs/contract-papers.md).
+ */
+export const DONE_PAPERS_MS = 62 * 24 * 3600_000;
+
+/** A receipt or an invoice that is done, recent enough to be read for its details, and only for them. */
+export function donePaper(now: number): SQL {
+  return and(
+    eq(threads.done, true), inArray(threads.category, [...PAYMENT_CATEGORIES]), gte(threads.lastMessageAt, now - DONE_PAPERS_MS),
+    eq(threads.trashed, false), eq(threads.removed, false), hasIncoming(),
+  )!;
+}
+
 /** The AI is asked whether its newest mail waits for an answer (`answers/settle.ts`), which may be the mailbox's own mail. */
 export function wantsJudgement(): SQL {
   return and(eq(threads.answerAsk, true), eq(threads.trashed, false), eq(threads.removed, false))!;
 }
 
 /** Work the AI would do now, in every inbox: once a key is set, every inbox's mail is processed. */
-export function work(): SQL {
-  return or(and(processable(), or(wantsCategory(), wantsSummary())), wantsJudgement())!;
+export function work(now: number): SQL {
+  return or(and(processable(), or(wantsCategory(), wantsSummary())), and(donePaper(now), wantsSummary()), wantsJudgement())!;
 }
 
 /**
  * `pending`: threads that need a category, a summary or a word on whether they wait for an answer, and that the AI would
  * process if it worked now: every synced thread that isn't done (the owner's decision of 2026-11-18: history is all
- * synced mail). Counted whatever the AI's state.
+ * synced mail), and recent receipts and invoices that are. Counted whatever the AI's state.
  */
 export async function pendingWork(ctx: Ctx): Promise<{ pending: number }> {
   const row = await loadState(ctx);
   // Without a key no mail goes anywhere, so nothing waits for the AI.
   if (row.aiCredentials === null) return { pending: 0 };
-  const counted = await ctx.db.select({ pending: sql<number>`count(*)` }).from(threads).where(work()).get();
+  const counted = await ctx.db.select({ pending: sql<number>`count(*)` }).from(threads).where(work(ctx.now())).get();
   return { pending: counted?.pending ?? 0 };
 }
 
 /** History to process: every synced thread with work, newest first by each thread's newest message. A few at a time. */
 export async function historyBatch(ctx: Ctx, limit = 20): Promise<Array<{ id: string }>> {
   return ctx.db.select({ id: threads.id }).from(threads)
-    .where(work())
+    .where(work(ctx.now()))
     .orderBy(desc(threads.lastMessageAt), desc(threads.id)).limit(limit);
 }
 

@@ -38,6 +38,7 @@ import {
   groupsOf,
   isSenderAction,
   decidedBy,
+  recordedState,
   sameIn,
   stateOf,
   withGroups,
@@ -260,7 +261,9 @@ async function commit(ctx: Ctx, deed: Deed, commits: readonly Commit[]): Promise
   const saved = await saveThreadStates(ctx, [...next].map(([threadId, state]) => ({ threadId, state })));
   // Each thread's revision after the action, so undoing an allow or a block can tell which were changed since.
   const befores = commits.map(({ change }): Before => ({
-    threads: change.before.threads.map(({ id, state }) => ({ id, state, revision: saved.rows.get(id)!.revision, after: next.get(id)! })),
+    threads: change.before.threads.map(({ id, state }) => ({
+      id, state: recordedState(action.kind, state), revision: saved.rows.get(id)!.revision, after: recordedState(action.kind, next.get(id)!),
+    })),
   }));
   for (const [i, { inbox, change }] of commits.entries()) {
     if (!change.sender || !change.before.sender) continue;

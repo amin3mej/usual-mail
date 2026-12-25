@@ -48,6 +48,9 @@ AI's answer passed too.
 
 It is absent until the thread has been read.
 
+A receipt or an invoice is read for this though it is done, for 62 days ([the server's AI](contract-ai.md)); one that is
+older and was never read has no `payment`.
+
 ## What may be missing
 
 Forgetting a receipt is what people fear most here, so the first page also has `missing`, and an app says it:

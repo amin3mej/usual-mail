@@ -100,7 +100,7 @@ describe("the words before a key is saved (GET /v1/ai/disclosure)", () => {
     await t.server.updateAiSettings(t.person, { credentials: gateway(), models: { summarize: "anthropic/claude-haiku-5.5" } });
     const set = await (await call("?gateway=vercel")).json() as { destination: string; history: string; service: string };
     assert.match(set.destination, /^Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Vercel's AI Gateway, which passes it on to the company that runs each model \(categorize: fake\/categorize; summarize: anthropic\/claude-haiku-5\.5; draft: fake\/draft\)\.$/);
-    assert.equal(set.history, "It processes new mail as it arrives, then every thread of each inbox's synced mail that isn't done, newest first.");
+    assert.equal(set.history, "It processes new mail as it arrives, then every thread of each inbox's synced mail that isn't done, newest first, and the receipts and invoices of the last two months that are.");
     const other = await (await call("?provider=openai")).json() as { destination: string; service: string };
     assert.equal(other.service, "OpenAI");
     assert.match(other.destination, /out of your server to OpenAI \(categorize: fake\/categorize; summarize: fake\/summarize; draft: fake\/draft\)\.$/);

@@ -122,7 +122,8 @@ A thread whose mail keeps arriving is summarized again; a model the person choos
   they gave a thread (`subjectToSend`: the oldest other message's).
 - **Order**: the queue (`AiRunner`) takes new mail first, as it arrives (ingest hands it the threads when the AI may
   process that inbox now), then history: every synced thread with work that isn't done, however old, newest first by
-  each thread's newest message, a few at a time from the store (`historyBatch`, 20 per read); new mail that arrives
+  each thread's newest message, and receipts and invoices of the last 62 days though they are done (`donePaper`, for
+  their details only), a few at a time from the store (`historyBatch`, 20 per read); new mail that arrives
   meanwhile is taken before the next history thread. One thread at a time; each thread at most once per round. Demo mode turns history
   off (`aiHistory: false`) so the sample stays as it is.
 - **Pace and rate limits** (since 0.2.0, `runner.ts`): the hosts set `aiHistoryPaceMs` (`HISTORY_PAUSE_MS.least`, 500

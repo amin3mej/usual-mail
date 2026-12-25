@@ -205,8 +205,9 @@ export const AI_SENT_WORDS = {
     "address, no inbox's name or address. What you type into the search field otherwise is never sent.",
   never:
     "attachments or their names, HTML, remote pictures, who else a message was sent or copied to, any credentials, " +
-    "an inbox's guide, rules, anything from a sender you blocked, spam, or threads that are done (unless you ask for a " +
-    "draft on one) or in the trash. Testing the AI sends no mail.",
+    "an inbox's guide, rules, anything from a sender you blocked, spam, threads in the trash, or threads that are done " +
+    "(except a receipt or an invoice of the last two months, to read its amount, and one you ask for a draft on). " +
+    "Testing the AI sends no mail.",
 } as const;
 
 /**
@@ -238,7 +239,7 @@ export interface AiDisclosure {
    * never, in that order.
    */
   sent: Array<{ label: string; words: string }>;
-  /** What it works through: new mail as it arrives, then all the synced mail that isn't done. */
+  /** What it works through: new mail as it arrives, then the synced mail that isn't done and recent receipts that are. */
   history: string;
 }
 
@@ -277,6 +278,6 @@ export function aiDisclosure(input: { connection: AiConnection; jobs?: readonly 
       { label: "To search by a sentence", words: AI_SENT_WORDS.ask },
       { label: "Never", words: AI_SENT_WORDS.never },
     ],
-    history: "It processes new mail as it arrives, then every thread of each inbox's synced mail that isn't done, newest first.",
+    history: "It processes new mail as it arrives, then every thread of each inbox's synced mail that isn't done, newest first, and the receipts and invoices of the last two months that are.",
   };
 }

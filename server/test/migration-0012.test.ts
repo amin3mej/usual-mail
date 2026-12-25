@@ -85,7 +85,7 @@ test("adds one column and changes nothing; every receipt and invoice not done th
 
     const db = drizzle(client, { schema });
     // Receipts and invoices only: notifications have their own rule since 0016 (migration-0016).
-    const due = await db.select({ id: threads.id }).from(threads).where(and(work(), inArray(threads.category, ["receipt", "invoice"]))).orderBy(threads.id);
+    const due = await db.select({ id: threads.id }).from(threads).where(and(work(Date.now()), inArray(threads.category, ["receipt", "invoice"]))).orderBy(threads.id);
     assert.deepEqual(due.map((row) => row.id), ASKED.map((_, index) => `thr_${String(index).padStart(4, "0")}`),
       "the 31 receipts and invoices not done, trashed or gone: one request each, nothing else");
     client.close();

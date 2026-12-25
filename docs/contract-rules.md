@@ -65,10 +65,11 @@ actor and its text as each thread's `reason`. At least one of the two is needed 
 (`conflict`).
 
 - **One step of undo.** The records share one `batch`, named in the answer; `undoBatch` puts every thread back exactly
-  as it was, who had chosen its category included, so trying a rule and taking it back leaves nothing behind. (A rule
-  that lets in or blocks a sender is the exception: undoing that goes by its own rules, in [actions and
-  undo](contract.md#actions-and-undo).) Each record can be undone alone too, the later first where two of the rule's
-  actions changed the same part of a thread (`conflict`); that thread then counts as brought back by hand.
+  as it was, who had chosen its category and what the AI had read of a payment included, so trying a rule and taking it
+  back leaves nothing behind. (A rule that lets in or blocks a sender is the exception: undoing that goes by its own
+  rules, in [actions and undo](contract.md#actions-and-undo).) Each record can be undone alone too, the later first
+  where two of the rule's actions changed the same part of a thread (`conflict`); that thread then counts as brought
+  back by hand.
 - **It answers when all of it is done here,** with how many threads changed and the rule, whose `hits` count them. The
   threads and records come as events. It goes a hundred threads at a time and on to the end when the app that asked is
   gone; when the rule is changed, switched off or deleted meanwhile, it stops there.

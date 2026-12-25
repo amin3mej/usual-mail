@@ -80,9 +80,13 @@ function choiceWithoutWords(choice: TaskChoice): TaskChoice {
   return { task: choice.task, by: choice.by, ...(choice.kind && { kind: choice.kind }) };
 }
 
-/** A record's picture of the thread without what its mail said: the summary, the reason, the AI's task and a choice's words. */
+/**
+ * A record's picture of the thread without what its mail said: the summary, the reason, what the AI read out of it, its
+ * task and a choice's words.
+ */
 function stateWithoutWords(state: ThreadState): ThreadState {
-  const out: ThreadState = { ...state, summary: null, reason: null };
+  const { details: _, ...kept } = state;
+  const out: ThreadState = { ...kept, summary: null, reason: null };
   if ("taskAi" in state) out.taskAi = null;
   if (state.taskChoice) out.taskChoice = choiceWithoutWords(state.taskChoice);
   return out;

@@ -29,6 +29,7 @@ import { TASK_PROMPT_VERSION } from "./task-prompt.ts";
 import { effectiveModels, loadState } from "./state.ts";
 import { recordAnswer, recordFailure } from "./status.ts";
 import { recordUsage } from "./usage.ts";
+import { DONE_PAPERS_MS } from "./work.ts";
 
 /**
  * How processing a thread went: done, failed (the status says why and the queue waits), or slowed (since 0.2.0: the
@@ -42,6 +43,11 @@ export type OpenModels = () => Promise<AiModels | null>;
 /** The thread side of "may process", for a thread already loaded. Every inbox's mail is processed alike. */
 export function processableNow(thread: ThreadRow, _inbox: InboxRow): boolean {
   return !thread.done && !thread.trashed && !thread.removed;
+}
+
+/** `donePaper` (work.ts) for a thread already loaded: done, and read for its payment details only. */
+function donePaperNow(thread: ThreadRow, now: number): boolean {
+  return thread.done && !thread.trashed && !thread.removed && isPayment(thread.category) && thread.lastMessageAt >= now - DONE_PAPERS_MS;
 }
 
 /**
@@ -221,10 +227,11 @@ async function failed(ctx: Ctx, threadId: string, error: unknown, job: AiJob): P
   return "failed";
 }
 
-async function loaded(ctx: Ctx, threadId: string): Promise<{ thread: ThreadRow; inbox: InboxRow; mail: MessageRow[] } | null> {
+/** The thread with its incoming mail, if the AI may process it now; `paper`: also one that is only read for its details. */
+async function loaded(ctx: Ctx, threadId: string, paper = false): Promise<{ thread: ThreadRow; inbox: InboxRow; mail: MessageRow[] } | null> {
   const thread = await getThread(ctx, threadId);
   const inbox = thread && await getInbox(ctx, thread.inboxId);
-  if (!thread || !inbox || !processableNow(thread, inbox)) return null;
+  if (!thread || !inbox || !(processableNow(thread, inbox) || (paper && donePaperNow(thread, ctx.now())))) return null;
   const mail = await incoming(ctx, thread);
   return mail.length ? { thread, inbox, mail } : null;
 }
@@ -356,7 +363,7 @@ async function applyCategory(ctx: Ctx, threadId: string, planned: PlannedCategor
 type PlannedDetails = Planned<ObjectRequest> & { kind: "details" | "event" | "conversation"; given: string; sources: DatedText[]; senderName: string | null; timeZone: string };
 
 async function planSummarize(ctx: Ctx, threadId: string): Promise<Planned<TextRequest> | PlannedDetails | null> {
-  const found = await loaded(ctx, threadId);
+  const found = await loaded(ctx, threadId, true);
   if (!found || !wantsSummaryNow(found.thread)) return null;
   const model = effectiveModels(ctx, await loadState(ctx))?.summarize;
   if (!model) return null;
@@ -399,7 +406,7 @@ async function planSummarize(ctx: Ctx, threadId: string): Promise<Planned<TextRe
  */
 async function applyDetails(ctx: Ctx, threadId: string, planned: PlannedDetails, value: unknown): Promise<void> {
   await recordAnswer(ctx, true);
-  const found = await loaded(ctx, threadId);
+  const found = await loaded(ctx, threadId, true);
   const { checked, drops, swapped } = checkDetails(value, planned.given, found?.thread.category, planned.sources);
   for (const drop of drops) ctx.host.log.info(`AI details for ${threadId} dropped ${drop.field}: ${drop.reason}`);
   if (swapped) ctx.host.log.info(`AI details for ${threadId} read the due date's day and month the other way round`);

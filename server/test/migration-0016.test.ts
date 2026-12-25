@@ -56,7 +56,7 @@ test("adds the event column and changes no row; every notification not done then
     assert.deepEqual(after.rows.map((row, i) => asBefore(row, before.rows[i]!)), before.rows.map((row) => ({ ...row })), "no thread changed");
     assert.ok(after.rows.every((row) => row.event === null));
     const db = drizzle(client, { schema });
-    const due = await db.select({ id: threads.id }).from(threads).where(and(work(), eq(threads.category, "notification")));
+    const due = await db.select({ id: threads.id }).from(threads).where(and(work(Date.now()), eq(threads.category, "notification")));
     assert.equal(due.length, 155, "the 155 notifications not done or trashed: one request each");
     client.close();
   } finally {

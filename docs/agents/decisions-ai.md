@@ -422,5 +422,13 @@ conversations could only hold requests. Two old bugs took correct dates and time
   permissions). "Sign-in required" and "updated permissions" stay alerts on their own: the coordinator's list left
   them out, and the offline evaluation's alerts use them.
 - **A message's own UTC day is one of its local days** (a fix: it was missing from 10:00 to 11:59 UTC).
+- **A recent receipt or invoice is read though it is done** (2026-12-25, `donePaper` in `server/src/ai/work.ts`). A
+  rule that files and archives a supplier's invoices left the month's list without their amounts, and nothing said so.
+  It doesn't touch the owner's "skip archived" of 2026-11-18, which is about categorizing: only what is filed as a
+  receipt or an invoice already is read, for its details, and nothing is written to the mailbox. 62 days: the month
+  being settled and the one before it.
+- **Undoing a category puts back what the AI had read** (2026-12-25, `ThreadState.details`): the details go when a
+  thread leaves its category, and an archived one would never have been read again. They live in the action's record,
+  with the category they were read in, and go with the mail (`sync/forget.ts`).
 - **`TASK_PROMPT_VERSION` "2026-12-05.2":** unreleased, but a new version keeps the next live run comparable with the
   first.

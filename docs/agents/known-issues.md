@@ -1048,6 +1048,14 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **Undoing a category lost the amount of an archived receipt** (server, every release before 0.4.0 for a single mail;
+  found by the review of 2026-12-25): the details went as the thread left receipts, and the AI doesn't read a done
+  thread. The same with a notification's event. **And receipts a rule files and archives never got one.** Both in
+  [decisions-ai.md](decisions-ai.md).
+- **Photos still being read were left off a mail** (apps, never released; found by the review of 2026-12-25): a photo
+  showed only once it was read, so Send didn't know of it. Every file shows at once now and holds Send, and one that
+  fails says why. On the Mac **a file dropped on the words went in as its path**
+  ([apps-compose.md](apps-compose.md), "Gotchas").
 - **The agents' log kept the names of a deleted mail's files and drafts** for its 90 days (server, never released; found
   by the review of 2026-12-25), while both privacy pages say everything worked out from that mail goes. They go in the
   batch that forgets the thread (`server/src/sync/forget.ts`). **Whatever new table keeps words of a mail belongs

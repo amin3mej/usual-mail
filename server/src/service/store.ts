@@ -113,7 +113,7 @@ export interface SavedStates {
 /**
  * Writes states to threads and their messages' unread flags, all or nothing, each thread named once. A thread anything
  * changes on goes up one version; its revision goes up only when where it is changes: its category, screened, done, stack,
- * come-back time or trash. A one-time code needs no summary, and a thread no longer screened no longer waits at the gate.
+ * come-back time or trash. A thread put back in the category the AI read it in gets back what it read (`details`). A one-time code needs no summary, and a thread no longer screened no longer waits at the gate.
  * The caller sends the events.
  */
 export async function saveThreadStates(ctx: Ctx, changes: ReadonlyArray<{ threadId: string; state: ThreadState }>): Promise<SavedStates> {
@@ -154,6 +154,7 @@ export async function saveThreadStates(ctx: Ctx, changes: ReadonlyArray<{ thread
     // summary is due), none when it enters.
     const leavingNotice = row.category === "notification" && state.category !== "notification";
     const enteringNotice = state.category === "notification" && row.category !== "notification";
+    const read = state.details?.category === state.category ? state.details : undefined;
     // Mail nobody answered, whose thread wasn't where the lists of answers would hold it when its time came, or of which
     // "No reply needed" was said, is looked at again once that changes (answers/settle.ts).
     const answerAgain = row.answer?.asked === null && row.answerLookAt === null && (moved || row.noAnswerFor !== (state.noAnswerFor ?? null));
@@ -163,9 +164,10 @@ export async function saveThreadStates(ctx: Ctx, changes: ReadonlyArray<{ thread
       ...columns,
       ...announced,
       ...(row.gatePending && !state.screened && { gatePending: false }),
-      ...((leaving || entering) && { payment: null }),
-      ...((leavingNotice || enteringNotice) && { event: null, eventKey: null }),
+      ...((leaving || entering) && { payment: read?.payment ?? null }),
+      ...((leavingNotice || enteringNotice) && { event: read?.event ?? null, eventKey: read?.eventKey ?? null }),
       ...((leaving || leavingNotice || enteringConversation) && { summaryDue: true }),
+      ...((entering || enteringNotice) && read && { summaryDue: read.due || row.lastMessageAt !== read.lastMessageAt }),
       ...(state.category === "otp" && { summaryDue: false }),
       ...(answerAgain && { answerLookAt: ctx.now() }),
       version: sql`${threads.version} + 1`,

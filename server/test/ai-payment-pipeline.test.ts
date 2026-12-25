@@ -264,7 +264,7 @@ describe("a receipt or an invoice", () => {
     const again = await MailServer.create(t.host, { providers: t.providers, models: t.models });
     await again.start();
     await again.whenIdle();
-    assert.deepEqual(t.models.sent("extract").map(subjectOf).sort(), ["Invoice 1", "Receipt 1"], "not a done one");
+    assert.deepEqual(t.models.sent("extract").map(subjectOf).sort(), ["Invoice 1", "Receipt 1", "Receipt done"], "a recent one that is done too");
     const row = await t.host.db.select().from(threads).where(eq(threads.subject, "Receipt 1")).get();
     assert.deepEqual(row!.payment?.amount, { minor: 1000, currency: "EUR" });
     assert.equal((await again.aiStatus(t.person)).pending, 0);

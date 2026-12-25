@@ -2,7 +2,7 @@
 // Undo restores the touched parts from a record's `before`; approve compares them to see if a proposal is
 // stale.
 
-import type { ActionInput, ActionKind, Actor, Category, CategorySource, Need, ScreeningPass, Stack } from "@usualmail/core";
+import type { ActionInput, ActionKind, Actor, Category, CategorySource, Need, NotificationEvent, PaymentDetails, ScreeningPass, Stack } from "@usualmail/core";
 import { servedAnswer } from "../answers/served.ts";
 import type { AiTask, AnswerFacts, SenderStatus, TaskChoice, ThreadRow } from "../db/index.ts";
 import { aiTaskFits, choiceOf, servedTask } from "./tasks.ts";
@@ -108,6 +108,23 @@ export interface ThreadState {
   noAnswerFor?: string | null;
   /** What is known of the newest message as mail that wants an answer (`threads.answer`): carried as `taskAi` is. */
   answer?: AnswerFacts | null;
+  /**
+   * What the AI read out of a receipt, an invoice or a notification. It goes when the thread leaves that category, and
+   * undoing the category puts it back (`saveThreadStates`): the AI may not read the mail again, as when it is archived.
+   * Absent where there is none, and in a state a record kept from before it did.
+   */
+  details?: ReadDetails;
+}
+
+/** What the AI read, with the category it read it in: it says nothing in another. */
+export interface ReadDetails {
+  category: Category;
+  payment?: PaymentDetails;
+  event?: NotificationEvent;
+  eventKey?: string | null;
+  /** The thread's newest mail then, and whether it was still to be read: put back, only mail that joined since is read. */
+  lastMessageAt: number;
+  due: boolean;
 }
 
 /**
@@ -195,7 +212,20 @@ export function stateOf(row: ThreadRow, messages: Array<{ id: string; unread: bo
     taskAi: row.taskAi,
     noAnswerFor: row.noAnswerFor,
     answer: row.answer,
+    ...((row.payment || row.event) && {
+      details: {
+        category: row.category, lastMessageAt: row.lastMessageAt, due: row.summaryDue,
+        ...(row.payment && { payment: row.payment }), ...(row.event && { event: row.event, eventKey: row.eventKey }),
+      },
+    }),
   };
+}
+
+/** A state as a record keeps it: what the AI read only where undoing the record may need it. */
+export function recordedState(kind: ActionKind, state: ThreadState): ThreadState {
+  if (GROUPS[kind].includes("category")) return state;
+  const { details: _, ...rest } = state;
+  return rest;
 }
 
 /** Whether two states agree on the given parts. "sender" is compared by the caller. */
@@ -251,6 +281,7 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
         // `otp` gets back the one it had. A summary written since is kept.
         if (from.category === "otp") next.summary = null;
         else if (base.category === "otp" || next.summary === null) next.summary = from.summary ?? base.summary;
+        if (from.details) next.details = from.details;
         break;
       case "screened":
         next.screened = from.screened;

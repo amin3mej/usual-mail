@@ -109,7 +109,8 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   15 seconds) after a rate limit, shrinking back as answers come; new mail never waits for that pause.
 - `pending` counts the threads that need a category, a summary or a word on whether they wait for an answer, and that
   the AI would process if it worked now: while credentials are set, every synced thread that isn't done or trashed,
-  however old (0 without credentials). It is counted whatever the state, so an interface can say how much is held up.
+  however old, and recent receipts and invoices that are done (0 without credentials). It is counted whatever the state,
+  so an interface can say how much is held up.
 
 ## What the AI processes, and when
 
@@ -134,11 +135,13 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
 - **Whether a mail waits for an answer** (since 0.4.0) is asked once for a thread's newest mail, only when nobody has
   answered it for a working day or, when the inbox wrote it, three ([answers owed](contract-answers.md)). It is the one
   request made about mail the person themselves sent last, and never about a done thread.
-- **The AI may process a thread** when credentials are set, the AI isn't paused or in a failure's wait, and the
-  thread isn't done or trashed, in any inbox. Screened threads are processed too, so the screening list
-  can say what they are about and they land where they belong once their sender is let in. **Nothing a blocked sender
-  wrote is ever sent to a model,** in either job: not their own threads (they are done), not their messages inside
-  someone else's thread, not when one of them is the newest incoming message (the newest one that isn't theirs is
+- **The AI may process a thread** when credentials are set, the AI isn't paused or in a failure's wait, and the thread
+  isn't done or trashed, in any inbox. **A receipt or an invoice is read though it is done** (since 0.4.0), for its
+  payment details only, while its newest mail is no older than 62 days: a rule may file and archive them as they come,
+  and a month's [papers](contract-papers.md) need their amounts. Screened threads are processed too, so the screening
+  list can say what they are about and they land where they belong once their sender is let in. **Nothing a blocked
+  sender wrote is ever sent to a model,** in either job: not their own threads (they are done), not their messages
+  inside someone else's thread, not when one of them is the newest incoming message (the newest one that isn't theirs is
   categorized), and not the subject they gave a thread (the oldest other message's is sent). Mail a blocked sender
   writes into a thread makes no work for the AI.
 - **What starts it:** a new thread (the steps in [Rules and learning](contract.md#rules-and-learning)), incoming mail
@@ -184,10 +187,10 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   Nothing else: the AI never marks done, stacks, screens or lets in, sets `need`, trashes, sends, drafts or changes a
   rule.
 - **Cost:** at most one categorize request and one summarize request per thread for each incoming message, and for a
-  thread at the screening gate at most one more on the categorize job's model: the gate's question, asked only when
-  the server's own check could let the mail through (below); no summarize request for a one-time code, no categorize request for a thread in `conversation` once decided, and none
-  at all for a done thread, a blocked sender or spam. Asking again costs one categorize request per thread it marks,
-  once.
+  thread at the screening gate at most one more on the categorize job's model: the gate's question, asked only when the
+  server's own check could let the mail through (below); no summarize request for a one-time code, no categorize request
+  for a thread in `conversation` once decided, and none at all for a done thread (but a recent receipt's or invoice's
+  details), a blocked sender or spam. Asking again costs one categorize request per thread it marks, once.
 
 ## First sync and history
 
@@ -196,7 +199,8 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   person set otherwise, see [the first sync](contract-sync.md#sync)); mail an earlier, longer first sync kept is
   history too.
   **Archived history is done, so it isn't processed** unless new mail brings it back (the owner's decision of
-  2026-11-18, "skip archived": categorizing it would write labels to archived threads at the provider); history filed
+  2026-11-18, "skip archived": categorizing it would write labels to archived threads at the provider), or it is
+  already filed as a receipt or an invoice and recent; history filed
   under a category's label isn't done (see [the first sync](contract-sync.md#sync)), so it is summarized. So the first
   sync costs about two requests for each thread in the provider's inbox or on a stack, and one (a summary) for each
   thread filed under a category.
@@ -244,8 +248,8 @@ answer is kept), and the answer's cost with the answer (`usage.include`); no hea
   them, at most 8,000 characters in all, each with its sender's name and day as for a summary; up to eight mails the
   person sent from the same inbox, only what they wrote in them, at most 4,000 characters in all; and beside them the
   name people see on their mail, the date and time, and what they typed. Links are cut and addresses replaced as for a
-  summary, in what they typed too. It is the one request that may be about a done thread (`AI_SENT_WORDS.draft`,
-  `AI_DRAFT_FIELD_WORDS`).
+  summary, in what they typed too. It may be about a done thread, as a recent receipt's details are
+  (`AI_SENT_WORDS.draft`, `AI_DRAFT_FIELD_WORDS`).
 
 **The day a message was sent** (2026-11-19; `sentDay` in `server/src/ai/prompt.ts`): each message's item carries
 `sent`, its weekday in English and its date as YYYY-MM-DD, `"sent": "Thursday 2026-11-19"`, between `from` and
@@ -276,8 +280,9 @@ subject sent to any job is at most 1,000 characters (`SUBJECT_LIMIT`).
   item of their own, "To search by a sentence", before "Never". Unlike a summary request, an address the person writes
   in the sentence is sent as written: it is their own sentence, not mail.
 - **Never:** attachments or their names, HTML, remote pictures, who else a message was sent or copied to, any
-  credentials, an inbox's guide, rules, anything from a sender you blocked, spam, or threads that are done (unless a
-  person asks for a draft on one) or in the trash. Testing the AI sends no mail.
+  credentials, an inbox's guide, rules, anything from a sender you blocked, spam, threads in the trash, or threads that
+  are done (except a receipt or an invoice of the last two months, and one a person asks for a draft on). Testing the AI
+  sends no mail.
 
 A sender's name counts as none when it holds an address. The categorize job sends the newest incoming message's
 sender name and address as they are; the summarize job never sends an address.
@@ -293,15 +298,14 @@ button. Saving the key is the yes.
 `destination`, `terms`, `cost`, `lead`, `sent` as labelled items, `history`) from `aiDisclosure` in
 `core/src/ai-words.ts`, with the models that would do each job for that service (the person's chosen ones for the
 service already set, otherwise its defaults); `history` says it processes new mail as it arrives, then all the synced
-mail that isn't done, newest first. For OpenRouter `destination` adds that the server asks it for companies that
-don't collect what they receive (not zero retention). `cost` (since 0.2.0) is what the AI costs with the server's
-default models, `AI_COST_ESTIMATE_CENTS` (`aiCostWords`): about 40 US cents for every 1,000 messages on Vercel's AI
-Gateway, measured on one person's mail (the maintainer's server) in December 2026, and an estimate of 50 to 80
-elsewhere, where one language model does both jobs on mail; drafts come on top, about one cent each with the default
-model by its list price, not measured; never a promise: the person's account at the service shows what
-it really costs. An interface shows it with the rest. A missing, doubled
-or unknown service is `invalid`. The command, the dashboard and the apps all
-show what it answers, so their words can't differ.
+mail that isn't done, newest first, and recent receipts and invoices that are. For OpenRouter `destination` adds that
+the server asks it for companies that don't collect what they receive (not zero retention). `cost` (since 0.2.0) is what
+the AI costs with the server's default models, `AI_COST_ESTIMATE_CENTS` (`aiCostWords`): about 40 US cents for every
+1,000 messages on Vercel's AI Gateway, measured on one person's mail (the maintainer's server) in December 2026, and an
+estimate of 50 to 80 elsewhere, where one language model does both jobs on mail; drafts come on top, about one cent each
+with the default model by its list price, not measured; never a promise: the person's account at the service shows what
+it really costs. An interface shows it with the rest. A missing, doubled or unknown service is `invalid`. The command,
+the dashboard and the apps all show what it answers, so their words can't differ.
 
 ## Payment details
 
