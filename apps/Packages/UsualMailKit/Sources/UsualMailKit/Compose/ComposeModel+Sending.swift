@@ -1,10 +1,28 @@
 import Foundation
 
 extension ComposeModel {
-    /// Whether Send can be pressed: there is someone to send to, or something typed that may be them.
+    /// Whether Send can be pressed: there is someone to send to, or something typed that may be them, and an answer says
+    /// something or carries a file.
     public var canSend: Bool {
-        phase == .writing && inboxId != nil
+        phase == .writing && inboxId != nil && !isEmptyAnswer
             && (!recipients.isEmpty || typed.values.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
+    }
+
+    private var isEmptyAnswer: Bool {
+        kind == .reply && files.isEmpty && body.allSatisfy(\.isWhitespace)
+    }
+
+    /// Send pressed this soon after a mail or the AI's answer came up is about what stood there before: ⌘Return twice in
+    /// a reply session, where the next mail comes up with its answer written.
+    static let justCameUp: TimeInterval = 1
+    /// Presses closer together than this are one key held down.
+    static let held: TimeInterval = 0.3
+
+    /// Whether Send is pressed too soon to be about what stands here, or held down since it was.
+    private func comesTooSoon() -> Bool {
+        guard let cameUp, store.now.timeIntervalSince(cameUp) < Self.justCameUp else { return false }
+        self.cameUp = max(cameUp, store.now.addingTimeInterval(Self.held - Self.justCameUp))
+        return true
     }
 
     // MARK: Saving
@@ -71,7 +89,7 @@ extension ComposeModel {
     /// reason in `problem`. The files still going up go first.
     @discardableResult
     public func send(at date: Date? = nil) async -> Bool {
-        guard phase == .writing else { return false }
+        guard phase == .writing, !isEmptyAnswer, !comesTooSoon() else { return false }
         if let replaced, store.now.timeIntervalSince(replaced.at) < Self.justReplaced { return stay(replaced.words) }
         stopDrafting()
         for field in Field.allCases where !takeTyped(in: field) {

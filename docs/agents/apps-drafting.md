@@ -11,10 +11,12 @@ the composer itself is in [apps-compose.md](apps-compose.md).
 - **Under the answer** (`DraftedNote`): "Fill in [price]" for each gap (more than three are one line), which selects it;
   what the answer decided for the person; other answers as chips, while nothing has been changed; and what it was
   written from, with Undo.
-- **Send with a gap still open** asks "[price] isn't filled in" first. "Keep writing" selects it.
+- **Send with a gap still open** asks "[price] isn't filled in" first. "Keep writing" selects it; Return presses
+  neither button, Escape that one.
 - **Answer one by one:** a button on top of To reply when at least two mails wait for the person. A window on the Mac
   (`AnswersWindow`), a sheet on the iPhone. The mail on top, the answer under it, already written. Send, "No reply
-  needed" or "Archive" goes on to the next; ‹ and › (⌘[ and ⌘]) skip and go back; the last page says how it went.
+  needed" or "Archive" goes on to the next; ‹ and › (⌘[ and ⌘]) skip and go back; the last page says how it went. A
+  second ⌘Return within a second of the next mail, or the key held down, sends nothing.
 - **Reply all** stands at the end of the To line when the answered mail had others in it.
 - **Settings › AI** lists "Draft answers" with its model, and under it why it doesn't work, when it alone doesn't.
 - **On an older server, or without a key,** Draft isn't there, and the session has empty answers to write in.

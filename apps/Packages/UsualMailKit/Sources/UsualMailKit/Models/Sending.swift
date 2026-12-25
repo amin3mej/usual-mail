@@ -161,6 +161,18 @@ public struct Person: Codable, Hashable, Sendable, Identifiable {
         self.name = name
         self.lastAt = lastAt
     }
+
+    /// Whether they are who `text` begins to say, as the server finds people: each of its words starts a word of their
+    /// name or their address, whatever its case and accents. One with an @ is an address, and theirs begins so.
+    func begins(with text: String) -> Bool {
+        if text.contains("@") { return email.lowercased().hasPrefix(text.lowercased()) }
+        func words(_ text: String) -> [Substring] {
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+                .split { !$0.isLetter && !$0.isNumber }
+        }
+        let (typed, own) = (words(text), words("\(name ?? "") \(email)"))
+        return !typed.isEmpty && typed.allSatisfy { word in own.contains { $0.hasPrefix(word) } }
+    }
 }
 
 extension Inbox {

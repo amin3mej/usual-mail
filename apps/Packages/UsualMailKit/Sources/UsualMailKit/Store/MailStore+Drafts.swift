@@ -106,17 +106,13 @@ extension MailStore {
 
     /// The people of these threads who are let in and match, the newest first, each once.
     static func people(matching text: String, in threads: [MailThread], own: Set<String>) -> [Person] {
-        let typed = text.lowercased()
         var seen = own
         var found: [Person] = []
         for thread in threads.sorted(by: { $0.lastMessageAt > $1.lastMessageAt }) where !thread.screened {
-            for person in thread.participants {
-                let words = (person.name ?? "").lowercased().split { !$0.isLetter && !$0.isNumber }
-                let matches =
-                    person.email.lowercased().hasPrefix(typed) || words.contains { $0.hasPrefix(typed) }
-                    || (person.name ?? "").lowercased().hasPrefix(typed)
-                guard matches, seen.insert(person.email.lowercased()).inserted else { continue }
-                found.append(Person(email: person.email, name: person.name, lastAt: thread.lastMessageAt))
+            for address in thread.participants {
+                let person = Person(email: address.email, name: address.name, lastAt: thread.lastMessageAt)
+                guard person.begins(with: text), seen.insert(person.email.lowercased()).inserted else { continue }
+                found.append(person)
             }
         }
         return Array(found.prefix(8))

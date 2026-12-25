@@ -76,7 +76,8 @@ struct ComposeView: View {
                     if session != nil { close() }
                 }
             case .open(_, let date):
-                Button("Send anyway") { deliver(at: date) }
+                // Red as the others are, so that Return, which the person may still be typing, doesn't press it.
+                Button("Send anyway", role: .destructive) { deliver(at: date) }
             }
             Button("Keep writing", role: .cancel) {
                 if case .open(let gaps, _) = question { OpenGap.select(gaps[0]) }

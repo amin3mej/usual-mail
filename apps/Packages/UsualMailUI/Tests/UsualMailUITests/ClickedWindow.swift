@@ -12,14 +12,16 @@ final class ClickedWindow {
     let host: NSHostingView<AnyView>
     private let window: NSWindow
 
-    init(_ view: some View, width: CGFloat, height: CGFloat) {
+    /// With `own` false it only says it is key: made so, it would take the keyboard from another test's window, and
+    /// another's from it.
+    init(_ view: some View, width: CGFloat, height: CGFloat, own: Bool = true) {
         Theme.registerFonts()
         let frame = NSRect(x: -4_000, y: -4_000, width: width, height: height)
         window = KeyWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         host = NSHostingView(rootView: AnyView(view))
         window.contentView = host
-        window.makeKeyAndOrderFront(nil)
+        if own { window.makeKeyAndOrderFront(nil) } else { window.orderFront(nil) }
         host.layoutSubtreeIfNeeded()
     }
 
@@ -37,6 +39,65 @@ final class ClickedWindow {
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         window.sendEvent(event)
     }
+
+    enum Key {
+        case enter, escape, tab, down
+        /// ⌘Return.
+        case send
+    }
+
+    /// The key as the window's buttons take it by their shortcuts, one held down with `repeats`. Returns whether one did.
+    @discardableResult
+    func press(_ key: Key, repeats: Bool = false) throws -> Bool {
+        window.performKeyEquivalent(with: try event(key, repeats: repeats))
+    }
+
+    /// The key as it reaches the field that has the keyboard, as the app's current event, which SwiftUI reads a
+    /// field's keys from.
+    func strike(_ key: Key) throws {
+        let event = try event(key)
+        let method = try #require(
+            class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.currentEvent)))
+        let current: @convention(block) (AnyObject) -> NSEvent? = { _ in event }
+        let before = method_setImplementation(method, imp_implementationWithBlock(current))
+        defer { method_setImplementation(method, before) }
+        window.sendEvent(event)
+    }
+
+    private func event(_ key: Key, repeats: Bool = false) throws -> NSEvent {
+        let (character, code): (String, UInt16) =
+            switch key {
+            case .enter, .send: ("\r", 36)
+            case .escape: ("\u{1b}", 53)
+            case .tab: ("\t", 48)
+            case .down: (String(Character(Unicode.Scalar(NSDownArrowFunctionKey)!)), 125)
+            }
+        let flags: NSEvent.ModifierFlags =
+            switch key {
+            case .send: .command
+            case .down: [.function, .numericPad]
+            case .enter, .escape, .tab: []
+            }
+        return try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: character, charactersIgnoringModifiers: character, isARepeat: repeats, keyCode: code))
+    }
+
+    /// Puts the keyboard in a field.
+    func focus(_ field: NSView) { window.makeFirstResponder(field) }
+
+    /// The text the keyboard writes in.
+    var written: NSTextView? { window.firstResponder as? NSTextView }
+
+    /// Types where the keyboard is.
+    func type(_ text: String) {
+        written?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    /// The question that hangs on it.
+    var question: NSWindow? { window.attachedSheet }
 
     /// The AppKit views of a kind in it, in the order they are nested.
     func views<Kind: NSView>(_ kind: Kind.Type) -> [Kind] {

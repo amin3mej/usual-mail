@@ -3,8 +3,9 @@ import UsualMailKit
 
 /// One of the lines a mail is addressed on: To, Cc or Bcc, the people on it as chips, and a field after them. A comma,
 /// Return, a space after a whole address or leaving the field makes a chip of what is typed; what isn't an address
-/// stays as typed. People from the mail the server holds are suggested under it: the arrows choose one, Return or Tab
-/// takes it. Backspace in the empty field takes the last chip off.
+/// stays as typed. People from the mail the server holds are suggested under it: Return or Tab takes the marked one, the
+/// arrows mark another, and an address typed whole goes in as it is (`marked`). Backspace in the empty field takes the
+/// last chip off.
 struct PeopleField: View {
     let field: ComposeModel.Field
     let model: ComposeModel
@@ -13,8 +14,8 @@ struct PeopleField: View {
     var answerEveryone: (() -> Void)? = nil
     /// Shows Cc and Bcc, after it. Nil once they show.
     var showCopies: (() -> Void)? = nil
-    /// The suggestion the arrows are on.
-    @State private var chosen = 0
+    /// Whom the arrows are on, by address. Nil until they are used.
+    @State private var picked: String?
     /// How tall the people on the line are.
     @State private var tall: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var textSize
@@ -40,6 +41,19 @@ struct PeopleField: View {
     private var typed: String { model.typed[field] ?? "" }
     private var suggested: [Person] { Array(model.suggestions.prefix(most)) }
     private var suggests: Bool { focus == .people(field) && !model.suggestions.isEmpty }
+    private var marked: Int? { Self.marked(suggested, typed: typed, picked: picked) }
+
+    /// Which of the people shown Return or Tab takes: the one the arrows are on; for an address typed whole the person
+    /// who has it, and nobody whose address only begins so; else the first. Nil: what is typed is taken itself.
+    static func marked(_ people: [Person], typed: String, picked: String?) -> Int? {
+        if let picked, let index = people.firstIndex(where: { $0.email == picked }) { return index }
+        guard let whole = Address.parseList(typed).addresses.first,
+            // No domain ends in one letter: more is to come.
+            whole.email.split(separator: ".").last.map({ $0.count > 1 }) == true
+        else { return people.isEmpty ? nil : 0 }
+        // With a name of its own it says all there is to say.
+        return whole.name == nil ? people.firstIndex { $0.email.lowercased() == whole.email } : nil
+    }
 
     static func title(_ field: ComposeModel.Field) -> String {
         switch field {
@@ -80,13 +94,12 @@ struct PeopleField: View {
         .onTapGesture { focus = .people(field) }
         .hanging(leading: stacks ? 0 : label) {
             if suggests {
-                SuggestionList(people: suggested, chosen: chosen) { take($0) }
+                SuggestionList(people: suggested, marked: marked) { take($0) }
                     .transition(.opacity)
             }
         }
         .zIndex(suggests ? 1 : 0)
         .animation(Motion.leave, value: suggests)
-        .onChange(of: model.suggestions) { chosen = 0 }
     }
 
     private var input: some View {
@@ -111,8 +124,8 @@ struct PeopleField: View {
         .onKeyPress(.downArrow) { move(by: 1) }
         .onKeyPress(.upArrow) { move(by: -1) }
         .onKeyPress(.tab) {
-            // Then on to the next field, as Tab does.
-            if suggests { takeChosen() }
+            // Then on to the next field, as Tab does; leaving this one takes what is typed.
+            takeMarked()
             return .ignored
         }
         .onKeyPress(.delete) {
@@ -124,7 +137,10 @@ struct PeopleField: View {
     }
 
     private func change(to text: String) {
+        // The field says its text once more as Return is pressed.
+        guard text != typed else { return }
         model.typed[field] = text.isEmpty ? nil : text
+        picked = nil
         if Self.ends(text) {
             model.takeTyped(in: field)
             model.clearSuggestions()
@@ -142,21 +158,26 @@ struct PeopleField: View {
     }
 
     private func submit() {
-        if suggests { return takeChosen() }
+        if takeMarked() { return }
         if typed.isEmpty {
             focus = .subject
         } else {
-            model.takeTyped(in: field)
+            if model.takeTyped(in: field) { model.clearSuggestions() }
             // Return leaves a field; the next person goes in the same one.
             focus = .people(field)
         }
     }
 
-    private func takeChosen() {
-        take(suggested[min(chosen, suggested.count - 1)])
+    /// Takes the marked person. False when nobody is.
+    @discardableResult
+    private func takeMarked() -> Bool {
+        guard suggests, let marked else { return false }
+        take(suggested[marked])
+        return true
     }
 
     private func take(_ person: Person) {
+        picked = nil
         model.add(person.address, to: field)
         model.clearSuggestions()
         focus = .people(field)
@@ -164,7 +185,8 @@ struct PeopleField: View {
 
     private func move(by step: Int) -> KeyPress.Result {
         guard suggests else { return .ignored }
-        chosen = min(max(chosen + step, 0), suggested.count - 1)
+        let from = marked ?? (step > 0 ? -1 : suggested.count)
+        picked = suggested[min(max(from + step, 0), suggested.count - 1)].email
         return .handled
     }
 }
@@ -307,7 +329,8 @@ private struct PersonChip: View {
 /// The people suggested for what is typed, under the field.
 private struct SuggestionList: View {
     let people: [Person]
-    let chosen: Int
+    /// The one Return takes.
+    let marked: Int?
     let take: (Person) -> Void
     @Environment(\.stacksLines) private var stacks
 
@@ -324,11 +347,11 @@ private struct SuggestionList: View {
                     }
                     .padding(.horizontal, 10)
                     .grownFrame(height: ComposeType.row)
-                    .background(Color.black.opacity(index == chosen ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Color.black.opacity(index == marked ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PlainControlStyle())
-                .accessibilityAddTraits(index == chosen ? .isSelected : [])
+                .accessibilityAddTraits(index == marked ? .isSelected : [])
             }
         }
         .padding(4)

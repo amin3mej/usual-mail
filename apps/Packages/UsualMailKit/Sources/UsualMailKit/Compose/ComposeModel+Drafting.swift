@@ -109,7 +109,12 @@ extension ComposeModel {
         case .success(let result):
             let answer = Drafting.Answer(result, points: points)
             // Typing wins.
-            if body == drafting.asked { use(answer) } else { drafting.ready = answer }
+            guard body == drafting.asked else {
+                drafting.ready = answer
+                return
+            }
+            use(answer)
+            cameUp = store.now
         }
     }
 

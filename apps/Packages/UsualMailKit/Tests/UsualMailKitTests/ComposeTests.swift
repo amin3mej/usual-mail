@@ -331,6 +331,54 @@ struct ComposePeopleTests {
         #expect(model.suggestions == [dan])  // not one who is on it already
     }
 
+    /// Until the server answers, nobody is offered whom the letters typed since rule out.
+    @Test func thoseFoundBeforeStayOnlyWhileTheyFit() async throws {
+        let server = SampleServer()
+        let now = SampleData.bundled.now
+        let anna = Person(email: "a.boss@bigclient.example", name: "Anna Boss", lastAt: now)
+        let annika = Person(email: "annika@home.example", name: "Annika Berg", lastAt: now)
+        server.state.withLock { $0.people = [anna, annika] }
+        let model = await composer(.new(inboxId: "inb_harbor"), try await composingStore(server))
+        model.suggest(for: "ann")
+        try await waitUntil("they came") { model.suggestions == [anna, annika] }
+        let gate = server.hold("GET /v1/people")
+        model.suggest(for: "anni")
+        #expect(model.suggestions == [annika])
+        model.suggest(for: "annika@home.example")
+        #expect(model.suggestions == [annika])
+        model.suggest(for: "annika@home.example.")
+        #expect(model.suggestions.isEmpty)
+        await gate.open()
+    }
+
+    @Test func aPersonBeginsWithEachWordTyped() {
+        let person = Person(email: "jose.alvarez@quay.example", name: "José Álvarez-Ruiz", lastAt: .now)
+        for typed in [
+            "j", "JOSE", "alv", "ruiz", "álv jo", "alvarez-r", "quay", "jose.alvarez@q", "Jose.Alvarez@quay.example",
+        ] {
+            #expect(person.begins(with: typed), "\(typed)")
+        }
+        for typed in ["ose", "jose b", "jose@q", "alvarez@quay.example", "@quay", "-", ""] {
+            #expect(!person.begins(with: typed), "\(typed)")
+        }
+    }
+
+    @Test func anAddressBegunSuggestsOnlyThoseThatBeginSo() async throws {
+        let server = SampleServer()
+        let now = SampleData.bundled.now
+        let boss = Person(email: "anna.boss@quay.example", name: "Anna Boss", lastAt: now)
+        let anna = Person(email: "anna@quay.example", lastAt: now)
+        server.state.withLock { $0.people = [boss, anna] }
+        let model = await composer(.new(inboxId: "inb_harbor"), try await composingStore(server))
+        model.suggest(for: "anna")
+        try await waitUntil("both came") { model.suggestions == [boss, anna] }
+        model.suggest(for: "anna@q")
+        #expect(model.suggestions == [anna])
+        try await waitUntil("the server was asked") { server.requests.count { $0.url?.path == "/v1/people" } == 2 }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(model.suggestions == [anna])
+    }
+
     @Test func withoutTheServerTheyComeFromTheMailHere() throws {
         let sample = SampleData.bundled
         let own: Set<String> = ["hello@northwind.example", "founder@harborpine.example"]

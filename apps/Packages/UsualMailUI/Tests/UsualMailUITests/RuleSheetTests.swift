@@ -378,23 +378,6 @@ struct RuleSheetTests {
 }
 
 extension ClickedWindow {
-    enum Key {
-        case enter, escape
-    }
-
-    /// The key as the window's default and cancel buttons take it. Returns whether one did.
-    @discardableResult
-    func press(_ key: Key) throws -> Bool {
-        let (character, code): (String, UInt16) = key == .enter ? ("\r", 36) : ("\u{1b}", 53)
-        let window = try #require(host.window)
-        let event = try #require(
-            NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, characters: character,
-                charactersIgnoringModifiers: character, isARepeat: false, keyCode: code))
-        return window.performKeyEquivalent(with: event)
-    }
-
     fileprivate var height: CGFloat {
         host.layoutSubtreeIfNeeded()
         return host.fittingSize.height

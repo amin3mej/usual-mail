@@ -1048,6 +1048,18 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **Return put somebody else on the mail** (apps' composer, never released; found by the review of 2026-12-25). After
+  "annika@home.example" typed at a normal pace, Return took the person found for "ann" a moment before, the marked
+  suggestion, and the chip showed only a name. Those found before stay only while they fit what is typed now, and an
+  address typed whole is taken as it is (`PeopleField.marked`). The arrows' choice was lost as well: **a text field
+  writes its unchanged text to its binding once more as Return is pressed**, which had reset the mark.
+- **⌘Return pressed twice or held in "Answer one by one" sent the next answers unread** (apps, never released; same
+  review): the next mail comes up with its answer written, under the same key. A mail or an answer that has just come
+  up takes no Send for a second, a held key never, and an answer without words or files can't be sent
+  (`ComposeModel.comesTooSoon`). `.buttonRepeatBehavior(.disabled)` does **not** keep a held shortcut from pressing its
+  button.
+- **Return answered "[price] isn't filled in" with "Send anyway"** (Mac app, never released; same review): an alert
+  gives Return to its first button that neither cancels nor destroys. The red one takes no key.
 - **Send could send words the person hadn't seen** (server and apps, never released; found by the review of
   2026-12-25). An agent could still change its draft after the person had changed it or while they had it open, and
   Send sent whatever the server held. A draft is its last writer's now, every send names the version on the screen, and

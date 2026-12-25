@@ -18,9 +18,11 @@ one) is in [apps-drafting.md](apps-drafting.md).
 - **The composer** (`ComposeView`): the company on a band in its colour with its icon, name and address on top. An
   answer is locked to the address its mail came to; a new mail's is a menu of every inbox and address. On the Mac it is a
   window of its own per mail, beside the mail being answered; on the iPhone a sheet.
-- **People** (`PeopleField`): chips, with people from the server's mail suggested under the line. The lines never give
-  way when the keyboard leaves little room; the words, the files and the answered mail under them do. On the iPhone
-  everyone folds to one line while the words are written (`FoldedPeople`).
+- **People** (`PeopleField`): chips, with people from the server's mail suggested under the line. Return or Tab takes
+  the marked one, the arrows mark another, and nobody is offered who doesn't fit what is typed at that moment; an
+  address typed whole goes in as it is, or as the one person who has it. The lines never give way when the keyboard
+  leaves little room; the words, the files and the answered mail under them do. On the iPhone everyone folds to one line
+  while the words are written (`FoldedPeople`).
 - **Files** (`ComposeFiles`): picked, dropped or, on the iPhone, from the photo library as JPEG. Real attachments, never
   inline.
 - **After Send** (`SendStrip`): "Sending to Maya Kim…" with Undo for ten seconds, which opens the mail again as it was;
@@ -45,6 +47,9 @@ one) is in [apps-drafting.md](apps-drafting.md).
   already": changed since, it shows and says so, or goes out at once when it still says the same; still a draft of this
   version, the server's own words stay (a pause this device hadn't heard of). A draft deleted elsewhere is sent only
   when Send is pressed once more, as a new one, and not without its files.
+- **A press on Send is about the mail that stands there** (`comesTooSoon`): one that has just come up in "Answer one by
+  one", or an answer the AI has just written, takes none for a second, and none from a key held down since before. An
+  answer without words or files can't be sent at all; a new mail and a forward can.
 - `ComposeDesk` keeps a model whose window closed before the server had its words, and opens it again. Quitting the Mac
   app waits up to six seconds for saves (`MacDelegate`); the iPhone saves on its way to the background.
 - `OutgoingMail` follows a send by the server's events, and by a refresh when they were missed.
@@ -59,6 +64,10 @@ one) is in [apps-drafting.md](apps-drafting.md).
   `ComposeFieldsHostedTests` measures it.
 - **A frame with only a `minHeight` shrinks below its content** when its stack is short of room, and what is in it
   spills out both ways: the chips slid under the band. Lines that must keep their height are `fixedSize` vertically.
+- **A text field writes its text to its binding once more as Return is pressed,** unchanged. What a change resets (the
+  arrows' mark) has to look whether it is one.
+- SwiftUI reads a field's keys from `NSApp.currentEvent`: a test that hands a window an arrow key has to say it is the
+  current event (`ClickedWindow.strike`), or `onKeyPress` isn't called.
 - `onKeyPress` hears hardware keyboards only: on the iPhone a chip goes by its x, not by Backspace.
 
 ## Checked

@@ -179,6 +179,26 @@ struct DraftingTests {
         await gate.open()
     }
 
+    /// ⌘Return in the moment the answer comes: it was for what stood there before.
+    @Test func anAnswerDoesntGoOutUnread() async throws {
+        let server = SampleServer()
+        let time = HandClock()
+        server.state.withLock { $0.drafting = true }
+        let store = MailStore(client: server.client(), local: try await LocalStore.sample(), clock: { time.now })
+        await store.refresh()
+        await store.loadServerInfo()
+        let model = await composer(.reply(threadId: "thr_7"), store)
+        #expect(!model.canSend)  // an answer without a word
+        #expect(await !model.send())
+        model.draftAnswer()
+        try await written(model)
+        #expect(model.isAsDrafted && model.canSend)
+        #expect(await !model.send())
+        #expect(model.phase == .writing && !server.draftRequests.contains("POST /v1/drafts"))
+        time.advance(by: 1)
+        #expect(await model.send())
+    }
+
     @Test func whyThereIsNoneIsSaidWhereOtherTroubleIs() async throws {
         let server = SampleServer()
         let store = try await draftingStore(server)

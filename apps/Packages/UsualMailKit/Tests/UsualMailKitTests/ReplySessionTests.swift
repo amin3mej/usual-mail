@@ -39,12 +39,13 @@ struct ReplySessionTests {
         return session
     }
 
-    /// Waits for the mail that shows to be ready, with the AI's answer when it is asked.
+    /// Waits for the mail that shows to be ready, with the AI's answer when it is asked, and has it read.
     private func ready(_ session: ReplySession, _ thread: String, answered: Bool = true) async throws {
         try await waitUntil("\(thread) shows") {
             session.item?.threadId == thread && session.composer?.phase == .writing
                 && (!answered || session.composer?.isAsDrafted == true)
         }
+        session.composer?.cameUp = nil
     }
 
     private func thread(_ session: ReplySession, _ id: String) -> MailThread? { session.store.lists.thread(id: id) }
@@ -111,6 +112,41 @@ struct ReplySessionTests {
         #expect(session.hasPrevious)
         await session.previous()
         #expect(session.item?.threadId == "thr_2")
+    }
+
+    /// ⌘Return pressed twice, or once more while the answer goes: the second press isn't about the mail that comes up.
+    @Test func aSecondPressDoesntSendTheNextMail() async throws {
+        let server = SampleServer(data)
+        let time = HandClock()
+        let store = MailStore(
+            client: server.client(), local: try await LocalStore.sample(server.data), clock: { time.now })
+        server.state.withLock { $0.drafting = true }
+        await store.loadFromDisk()
+        await store.loadServerInfo()
+        let session = ReplySession(items, store: store)
+        session.start()
+        try await waitUntil("both have their answer") {
+            session.composer?.isAsDrafted == true && server.asks.count == 2
+        }
+        // Not before anybody could have read it.
+        await session.send()
+        #expect(session.item?.threadId == "thr_7" && session.sentCount == 0)
+        time.advance(by: 1)
+        await session.send()
+        #expect(session.item?.threadId == "thr_1" && session.sentCount == 1)
+        try await waitUntil("its answer is there") { session.composer?.isAsDrafted == true }
+        time.advance(by: 0.9)
+        await session.send()
+        #expect(session.item?.threadId == "thr_1" && session.sentCount == 1 && session.composer?.problem == nil)
+        // Nor a key held down, however long: not before it was let go.
+        for _ in 0..<20 {
+            time.advance(by: 0.1)
+            await session.send()
+        }
+        #expect(session.item?.threadId == "thr_1" && session.sentCount == 1)
+        time.advance(by: 0.3)
+        await session.send()
+        #expect(session.item?.threadId == "thr_2" && session.sentCount == 2)
     }
 
     @Test func aSkippedMailComesBackAsItWas() async throws {

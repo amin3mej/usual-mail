@@ -97,6 +97,8 @@ public final class ComposeModel: Identifiable {
     @ObservationIgnored var newer: Draft?
     /// When somebody else's words last took the place of what stood here, and what to say of it.
     @ObservationIgnored var replaced: (at: Date, words: String)?
+    /// When this mail came up in a reply session, or the AI's answer in it by itself.
+    @ObservationIgnored var cameUp: Date?
     @ObservationIgnored var saveTimer: Task<Void, Never>?
     @ObservationIgnored var saving: Task<Bool, Never>?
     @ObservationIgnored var waitingFiles: [(id: String, file: NewFile)] = []
@@ -201,21 +203,23 @@ public final class ComposeModel: Identifiable {
         return read.invalid.isEmpty
     }
 
-    /// Looks up people for what is typed, a moment after the last key.
+    /// Looks up people for what is typed, a moment after the last key. Until they are found, those found before stay as
+    /// long as they fit what is typed now, so nobody else is ever offered for it.
     public func suggest(for text: String) {
         lookup?.cancel()
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else {
-            suggestions = []
-            return
-        }
+        suggestions = text.isEmpty ? [] : suggestions.filter { $0.begins(with: text) }
+        guard !text.isEmpty else { return }
         lookup = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled, let self else { return }
             let found = await store.people(matching: text, inboxId: inboxId)
             guard !Task.isCancelled else { return }
             let already = Set(recipients.map { $0.email.lowercased() })
-            suggestions = found.filter { !already.contains($0.email.lowercased()) }
+            // The server reads an address as words, so "anna@quay" finds anna.boss@quay.example too: not who is meant.
+            suggestions = found.filter {
+                !already.contains($0.email.lowercased()) && (!text.contains("@") || $0.begins(with: text))
+            }
         }
     }
 

@@ -106,6 +106,7 @@ public final class ReplySession: Identifiable {
         let item = items[index]
         settled.removeAll { $0.id == item.id }
         composer = composer(for: item)
+        composer?.cameUp = store.now
         if store.lists.thread(id: item.threadId)?.unread == true {
             Task { await store.markRead(item.threadId) }
         }

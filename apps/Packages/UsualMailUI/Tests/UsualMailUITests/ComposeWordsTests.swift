@@ -61,6 +61,25 @@ struct ComposeWordsTests {
         }
     }
 
+    @Test func returnTakesWhoeverFitsWhatIsTyped() {
+        let now = SampleData.bundled.now
+        let people = [("jan@firma.example", "Jan Somebody"), ("jana@home.example", "Jana Roth")]
+            .map { Person(email: $0.0, name: $0.1, lastAt: now) }
+        #expect(PeopleField.marked(people, typed: "jan", picked: nil) == 0)
+        #expect(PeopleField.marked([], typed: "jan", picked: nil) == nil)
+        // The arrows' choice, as long as it is shown.
+        #expect(PeopleField.marked(people, typed: "jan", picked: "jana@home.example") == 1)
+        #expect(PeopleField.marked(people, typed: "jan", picked: "janet@home.example") == 0)
+        // An address typed whole is itself, not the longer one that begins so, and brings its owner's name.
+        #expect(PeopleField.marked(people, typed: "jan@firma.ex", picked: nil) == nil)
+        #expect(PeopleField.marked(people, typed: "Jana@Home.example", picked: nil) == 1)
+        #expect(PeopleField.marked(people, typed: "Jana <jana@home.example>", picked: nil) == nil)
+        // Not whole yet.
+        for typed in ["jan@", "jan@firma", "jan@firma.", "jan@firma.e"] {
+            #expect(PeopleField.marked(people, typed: typed, picked: nil) == 0, "\(typed)")
+        }
+    }
+
     @Test func foldedEveryoneIsOnOneLine() {
         let lotte = Address(name: "Lotte Brandt", email: "lotte@a.example")
         let quay = Address(name: "Quay", email: "quay@a.example")
