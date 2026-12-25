@@ -27,15 +27,20 @@ the tables `agent_log`, `agent_codes` and `agent_tokens`.
 
 ## How a mail is kept from agents
 
-1. As a message is stored, `markOf` puts what it shows on it, under the lock. The thread's mark is the most of those of
-   its mail that is still there, worked out whenever the thread is.
+1. As a message is stored, `markOf` puts what it shows on it, under the lock, and the same batch raises the thread's
+   mark (`raiseMark`); a new thread has its first message's from the start. So no moment has a code's words in a thread
+   that is still open. The thread's mark is the most of those of its mail that is still there, worked out whenever the
+   thread is.
 2. `letsIn` reads 1,000 characters of the subject and 4,000 of the readable text, with the same finder as the code the
-   apps show, and phrases in seven languages.
+   apps show, and phrases in seven languages. The inbox's own mail shows nothing unless it passes one on: by the start
+   of its subject, or from the line "Forwarded message" on.
 3. **"Says"** (the subject names it, a machine sent it, no mailing list) hides the thread whatever anybody files it as.
    **"May"** (the text alone, a list's mail, mail nothing marks as a machine's) hides it until somebody has decided what
    it is.
 4. Lists, counts and searches take the condition in SQL; one thread, its messages, files and drafts take it on the row.
    A test holds the two together over every thread there can be.
+5. An answer is read in several statements, and reads take no lock. What reads a thread's words after the thread
+   (`threadDetail`, `searchLocal`, `triageQueue`) looks at the thread once more before it answers an agent.
 
 About 0.006 ms for a mail like the sample's, under 1 ms for a megabyte of the very words it looks for (2026-12-24, on
 the development Mac).
@@ -56,13 +61,19 @@ the development Mac).
 - **Two columns, not the text looked at for each request.** Every list, count and search of an agent asks whether a
   thread is kept, so it is worked out once, as the mail arrives.
 - **`messages.letsIn` may be null: not looked at yet.** At every start the server looks at the last seven days' mail
-  that has none, twenty at a time, the newest first. A flag "done once" would miss the mail an older version stored
-  while a server was put back to it.
+  that has none, twenty at a time, the newest first (`lookAtStoredMail`). A flag "done once" would miss the mail an
+  older version stored while a server was put back to it.
 - **`threads.letsIn` isn't null,** so the condition can be turned round in SQL.
 - **What only may be such mail counts for good when it joins a thread somebody had settled** (`markOf`). A code could
   otherwise come in a thread filed as an invoice, and an agent would see it.
 - **An event is looked up anew for each agent,** one after the other: its levels, and whether the thread is still for
-  it. A thread that becomes kept is sent as removed, since the agent may hold a copy.
+  it. A thread that becomes kept is sent as removed, since the agent may hold a copy: once, and not when its first mail
+  kept it from the start (`mayHaveSeen`), nor counts that stay the same. An agent that hears when a code arrives knows
+  when to ask somebody for it.
+- **An agent's own filing settles a thread for it.** It could otherwise lose a mail by filing it, and not take that
+  back. It lets nobody in: an agent files only what it was let see, and mail that joins afterwards counts for good.
+- **A forwarded mail is judged as the first one was.** The inbox's own mail is open to agents, so a code passed on to a
+  colleague would have shown there.
 - **The log is written before the answer goes out,** and when it can't be, the answer doesn't go either.
 - **Looks from a list's start count once an hour with their longest answer.** An agent that polls every minute would
   otherwise have "read" thousands of mails.
@@ -85,10 +96,11 @@ the development Mac).
 
 ## Tests
 
-`lets-in` (every phrase, in the subject and in the text), `kept-from-agents`, `kept-routes` (each route an agent may
-call, against threads it mayn't see in every place), `agent-levels` (each route that changes something, at each level),
-`agent-log`, `agent-sign-in`, `agent-tokens`, `agent-sign-in-routes`, `client-address`; in workerd, `cloudflare/agents`.
-`assistant.ts` plays the app. A new route an agent may call fails `kept-routes` and `agent-levels` until it is in them.
+`lets-in` (every phrase, in the subject and in the text), `kept-from-agents`, `kept-meanwhile` (a code stored between
+two reads of one answer), `kept-routes` (each route an agent may call, against threads it mayn't see in every place, and
+what it hears), `agent-levels` (each route that changes something, at each level), `agent-log`, `agent-sign-in`,
+`agent-tokens`, `agent-sign-in-routes`, `client-address`; in workerd, `cloudflare/agents`. `assistant.ts` plays the app.
+A new route an agent may call fails `kept-routes` and `agent-levels` until it is in them.
 
 The rules were broken one at a time, about 440 of them; each is noticed but for five no test tells apart:
 

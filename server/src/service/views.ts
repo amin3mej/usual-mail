@@ -21,12 +21,12 @@ import { messageAvatars } from "../avatars/settle.ts";
 import { actions, attachments, drafts, messages, threads, type ThreadRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { decodeCursor, encodeCursor, pageLimit } from "../util.ts";
-import { listScope, requireThread, seenBy } from "./access.ts";
+import { isPerson, listScope, requireThread, seenBy } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import { draftsOut, keptSent } from "./drafts.ts";
 import { picturesHeldBack, withPictures } from "./pictures.ts";
-import { agentsMaySee } from "./kept.ts";
-import { blockedSenders, shownIn } from "./store.ts";
+import { agentsMaySee, isKept } from "./kept.ts";
+import { blockedSenders, getThreads, shownIn } from "./store.ts";
 import { answersWhere, categoryWhere, homeOrder, homeWhere, screeningWhere, stackWhere, tasksWhere, undecidedWhere, visible, waitingWhere } from "./lists.ts";
 import { publishedSecond, toMessage, toRecord, toThread, wholeSecond } from "./rows.ts";
 import { AnswersQuerySchema, check, HandledQuerySchema, ListQuerySchema, TriageQuerySchema } from "./schemas.ts";
@@ -183,7 +183,10 @@ export async function threadDetail(ctx: Ctx, caller: Caller, id: string): Promis
   const draftRows = await ctx.db.select().from(drafts)
     .where(and(eq(drafts.threadId, thread.id), or(ne(drafts.state, "sent"), keptSent(ctx))))
     .orderBy(asc(drafts.createdAt), asc(drafts.id));
-  return { thread: toThread(thread), messages: await messagesOf(ctx, [thread]), drafts: await draftsOut(ctx, draftRows) };
+  const detail = { thread: toThread(thread), messages: await messagesOf(ctx, [thread]), drafts: await draftsOut(ctx, draftRows) };
+  // A code may have joined it while it was read; its message marks the thread, so the thread is asked for once more.
+  if (!isPerson(caller)) await requireThread(ctx, caller, id);
+  return detail;
 }
 
 /**
@@ -211,9 +214,12 @@ export async function triageQueue(ctx: Ctx, caller: Caller, input: { inboxId?: s
     .where(and(inList(threads.inboxId, scope), await triageWhere(ctx, working)))
     .orderBy(asc(publishedSecond(threads.lastMessageAt)), asc(threads.id)).limit(pageLimit(query.limit));
   const all = await messagesOf(ctx, rows);
+  // As they are after their mail was read: a code may have joined one meanwhile.
+  const now = await getThreads(ctx, rows.map((row) => row.id));
   return rows.flatMap((row) => {
     const latest = all.filter((m) => m.threadId === row.id).at(-1);
-    return latest ? [{ thread: toThread(row), latest }] : [];
+    const thread = now.get(row.id);
+    return latest && thread && !isKept(thread) ? [{ thread: toThread(row), latest }] : [];
   });
 }
 

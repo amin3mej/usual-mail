@@ -9,6 +9,9 @@
 // decided what the mail is. Both lean to yes: a harmless mail an agent doesn't see costs little, a code it sees may cost
 // an account. Somebody's answer in a conversation is none of these.
 //
+// What the inbox itself writes is none either, except a mail it passes on: that holds what the first one held, and nobody
+// but a person files it, so it is read as mail a machine sent.
+//
 // The subject is read to 1,000 characters and the text as a model reads it, to 4,000, both as the finder of the code the
 // apps show reads them (find.ts). Every pattern is linear and bounded: this runs under the server's lock.
 
@@ -82,8 +85,13 @@ const ANY_CODE = /(?<![\p{L}\p{N}])(?:\d{4,8}|\d{3,4}[ -]\d{3,4})(?![\p{L}\p{N}]
 /** The start of an answer's subject, as mail programs write it: "Re: ", "AW: ", "Antw: ", "SV: ", "RES: ", "Re[2]: ". */
 const ANSWER = /^\s{0,20}(?:re|aw|antw(?:ort)?|sv|vs|odp|rif|res|r|ynt)(?:\[\d{1,3}\]|\(\d{1,3}\))?\s?:/iu;
 
-/** A message somebody sent the inbox, as it is stored. */
-export interface IncomingMail {
+/** The start of a passed-on mail's subject: "Fwd: ", "FW: ", "WG: ", "TR: ", "RV: ", "ENC: ", "VB: ", "VS: ". */
+const FORWARD = /^\s{0,20}(?:fwd?|wg|tr|rv|enc|vb|vs|doorst|i)(?:\[\d{1,3}\]|\(\d{1,3}\))?\s?:/iu;
+/** The line this server and others write above a mail they pass on, whatever its subject says. */
+const PASSED_ON = /^-{8,10} Forwarded message -{8,10}$/im;
+
+/** A message as it is stored. */
+export interface ShownMail {
   subject: string;
   text?: string | null;
   html?: string | null;
@@ -91,20 +99,27 @@ export interface IncomingMail {
   listId?: string | null;
   /** Whether its headers or its sender say a machine sent it. Much of such mail doesn't: a small shop's reset mail. */
   automated: boolean;
+  /** Whether the inbox sent it. */
+  outgoing?: boolean;
 }
 
-/** What an incoming message shows of a way into an account. */
-export function letsIn(mail: IncomingMail): LetsIn {
+/** What a message shows of a way into an account. */
+export function letsIn(mail: ShownMail): LetsIn {
   const subject = mail.subject.slice(0, SUBJECT_READ);
-  if (!mail.automated && ANSWER.test(subject)) return LETS_IN.nothing;
-  const text = mail.text?.slice(0, TEXT_READ) ?? null;
+  let text = mail.text?.slice(0, TEXT_READ) ?? null;
   const html = mail.html?.slice(0, HTML_READ) ?? null;
+  if (mail.outgoing) {
+    const passedOn = PASSED_ON.exec(text ?? "");
+    if (!passedOn && !FORWARD.test(subject)) return LETS_IN.nothing;
+    // From that line on: the person's own words above it may be long.
+    if (passedOn) text = text!.slice(passedOn.index);
+  } else if (!mail.automated && ANSWER.test(subject)) return LETS_IN.nothing;
   const words = `${subject}\n${modelText(text, html).slice(0, CATEGORIZE_TEXT_LIMIT)}`;
   const link = holdsLink(text, html);
   const code = pickCode(words, subject.length) !== null || holdsCode(words);
   // A code's words name one only when the mail holds one: "Code review" and "Your QR code" don't.
   const says = (WAY_IN.test(subject) && (link || code || ANY_CODE.test(words)))
     || (code && namesCode(subject)) || (CODICE.test(subject) && ANY_CODE.test(words));
-  if (says) return mail.automated && !mail.listId ? LETS_IN.says : LETS_IN.may;
+  if (says) return mail.outgoing || (mail.automated && !mail.listId) ? LETS_IN.says : LETS_IN.may;
   return code || (link && TEXT_MAY.test(words)) ? LETS_IN.may : LETS_IN.nothing;
 }

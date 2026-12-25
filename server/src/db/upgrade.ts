@@ -8,13 +8,15 @@
 // - Migration 0025: IMAP mail stored before 0.2.0 gets its `fingerprint` (sync/identity.ts), worked out from what each
 //   row stores, since SQL can't hash. Gmail's rows keep none: Gmail matches by ref alone.
 // - Migration 0036: what the last days' mail shows of a way into an account (codes/lets-in.ts), so no agent sees a code or
-//   a sign-in link that was stored before the server looked for them.
+//   a sign-in link that was stored before the server looked for them. The same mail is looked at for an answer owed: a
+//   version before 0.4.0 that ran on this store since knew of neither.
 
 import type { ActionInput, Category, CategorySource } from "@usualmail/core";
 import { and, asc, desc, eq, gt, gte, isNull, like, ne, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { HTML_READ, letsIn, TEXT_READ, type LetsIn } from "../codes/lets-in.ts";
+import { HTML_READ, LETS_IN, letsIn, TEXT_READ, type LetsIn } from "../codes/lets-in.ts";
 import { actions, inboxes, messages, rules, teachPrompts, threads } from "./index.ts";
+import { inList } from "./params.ts";
 import type { Ctx } from "../service/context.ts";
 import type { Before, ThreadState } from "../service/state.ts";
 import { runBatch } from "../service/store.ts";
@@ -92,7 +94,7 @@ export async function fillStoredFingerprints(ctx: Ctx): Promise<void> {
  * version that ran on this store since. The newest first, a chunk at a time, each written at once, so a start that is cut
  * off goes on where it was. Older mail stays as it is: its category and how it skipped Screening still count.
  */
-export async function lookForWaysIn(ctx: Ctx): Promise<void> {
+export async function lookAtStoredMail(ctx: Ctx): Promise<void> {
   for (;;) {
     const rows = await ctx.db.select({
       id: messages.id,
@@ -103,14 +105,17 @@ export async function lookForWaysIn(ctx: Ctx): Promise<void> {
       subject: messages.subject,
       text: sql<string | null>`substr(${messages.text}, 1, ${TEXT_READ})`,
       html: sql<string | null>`substr(${messages.html}, 1, ${HTML_READ})`,
-    }).from(messages)
+      filedBy: threads.categorizedBy,
+    }).from(messages).innerJoin(threads, eq(threads.id, messages.threadId))
       .where(and(isNull(messages.letsIn), gte(messages.date, ctx.now() - WAYS_IN_MS)))
       .orderBy(desc(messages.date)).limit(WAYS_IN_CHUNK);
     if (rows.length === 0) return;
     const statements: BatchItem<"sqlite">[] = [];
     const most = new Map<string, LetsIn>();
     for (const row of rows) {
-      const found = row.outgoing ? 0 : letsIn(row);
+      const shown = letsIn(row);
+      // An agent of an older version filed mail without anybody having looked at it for this, so its word settles nothing.
+      const found = shown === LETS_IN.may && row.filedBy === "agent" ? LETS_IN.says : shown;
       statements.push(ctx.db.update(messages).set({ letsIn: found }).where(eq(messages.id, row.id)));
       if (found > (most.get(row.threadId) ?? 0)) most.set(row.threadId, found);
     }
@@ -118,13 +123,15 @@ export async function lookForWaysIn(ctx: Ctx): Promise<void> {
       statements.push(ctx.db.update(threads).set({ letsIn: found, version: sql`${threads.version} + 1` })
         .where(and(eq(threads.id, id), sql`${threads.letsIn} < ${found}`)));
     }
+    // Whether somebody waits for an answer in them: the engine looks once it runs (answers/settle.ts).
+    statements.push(ctx.db.update(threads).set({ answerLookAt: ctx.now() }).where(inList(threads.id, [...new Set(rows.map((row) => row.threadId))])));
     await runBatch(ctx, statements);
   }
 }
 
 export async function upgradeStore(ctx: Ctx): Promise<void> {
   await fillStoredFingerprints(ctx);
-  await lookForWaysIn(ctx);
+  await lookAtStoredMail(ctx);
   const old = await ctx.db.select({ id: actions.id, before: actions.before }).from(actions).where(like(sql`${actions.before}`, '%"pile"%'));
   for (const row of old) {
     const before: Before = {

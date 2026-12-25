@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { ServiceError, type ActionInput, type AnswerOwedBy, type Caller, type Inbox, type Thread } from "@usualmail/core";
-import { threads } from "../src/db/index.ts";
+import { messages, threads } from "../src/db/index.ts";
 import { MailServer } from "../src/service/server.ts";
 import type { MemoryMailbox } from "../src/testing/index.ts";
 import { at, DAY, historyFromKnown, HOUR, KNOWN, makeServer, type TestServer } from "./helpers.ts";
@@ -232,6 +232,21 @@ describe("What is kept", () => {
     const row = await t.host.db.select().from(threads).where(eq(threads.id, thread.id)).get();
     assert.notEqual(row!.answer?.messageId, "msg_before");
     assert.deepEqual(await owed("you"), ["Contract"]);
+  });
+
+  test("so is mail in a conversation it began, and in one nobody had been waiting in", async () => {
+    const begun = await youOwe("Begun");
+    const settled = await youOwe("Settled long ago");
+    const thrown = await youOwe("Thrown away");
+    await act(thrown, { kind: "trash" });
+    // As an older version leaves them: it knows neither what is owed nor what mail may let someone in.
+    await restart(async () => {
+      const ids = [begun.id, settled.id, thrown.id];
+      await t.host.db.update(messages).set({ letsIn: null }).where(inArray(messages.threadId, ids));
+      await t.host.db.update(threads).set({ answer: null, answerOwedBy: null, answerLookAt: null }).where(inArray(threads.id, ids));
+      await t.host.db.update(threads).set({ answer: { messageId: "msg_before", owedBy: "you", at: Date.parse(at(-DAY)), asked: false } }).where(eq(threads.id, settled.id));
+    });
+    assert.deepEqual((await owed("you")).sort(), ["Begun", "Settled long ago"]);
   });
 
   test("a thread whose mail is gone from the mailbox keeps nothing of it", async () => {

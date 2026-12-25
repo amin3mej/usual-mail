@@ -1039,6 +1039,19 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **An agent could read a code while the batch it came in was being stored** (server, never released; found by the
+  review of 2026-12-25). A message was stored first and its thread marked at the end of the batch, and reads take no
+  lock: an agent asking all the time read the code in the thread, a list's snippet or a search. The mark goes in the
+  message's own batch now, a new thread starts with it, and an answer looks at the thread once more after reading its
+  words ([server-agents.md](server-agents.md)). **Whatever hides something has to be written with it, not after it.**
+- **A kept mail could be read once it was forwarded** (server, never released; found by the same review): the inbox's
+  own mail counted as showing nothing, so the copy in Sent held the code for every agent.
+- **An agent lost a mail by filing it** (server, never released; same review): its own word didn't settle what only may
+  hold a code, while the person's or the AI's it replaced had. It couldn't undo that either.
+- **A listening agent learnt when a code arrives** (server, never released; same review): every new kept thread was sent
+  as `thread.removed`, and the counts again with each.
+- **A conversation begun under 0.3.0 was never looked at for an answer owed** (server, never released; found 2026-12-25)
+  when 0.4.0 had run on the store before: the look at the start took only threads that waited for one already.
 - **The menus' shortcuts did nothing until their menu had been opened** (Mac app, never released; found 2026-12-24): in
   an app just opened ⌘N and ⌘R were greyed out, as they had been before the mail loaded. SwiftUI brings a menu's items
   up to date as it opens, and AppKit looks a shortcut up without that. `MenuRefresh` asks for it before each key pressed

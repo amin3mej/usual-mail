@@ -16,7 +16,7 @@ import { threads } from "../db/index.ts";
 import { contains, endsWith } from "../db/match.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
-import { listScope, seenBy } from "../service/access.ts";
+import { listScope, mayOpen, seenBy } from "../service/access.ts";
 import { visible } from "../service/lists.ts";
 import { publishedSecond, toThread } from "../service/rows.ts";
 import { check, SearchQuerySchema } from "../service/schemas.ts";
@@ -88,12 +88,13 @@ export async function searchLocal(ctx: Ctx, caller: Caller, input: SearchQuery, 
   const page = expr
     ? await ranked(ctx, expr, where, limit, query.cursor)
     : await listed(ctx, where, limit, query.cursor);
+  const matches = expr ? await matchesOf(ctx, expr, page.ids) : new Map();
+  // After the words: mail with a code may have joined a thread since the page was found, and it marks its thread.
   const rows = page.ids.length ? await ctx.db.select().from(threads).where(inList(threads.id, page.ids)) : [];
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const matches = expr ? await matchesOf(ctx, expr, page.ids) : new Map();
   result.items = page.ids.flatMap((id) => {
     const row = byId.get(id);
-    if (!row) return [];
+    if (!row || !mayOpen(caller, row)) return [];
     const hit: SearchHit = toThread(row);
     const match = matches.get(id);
     if (match) hit.match = match;

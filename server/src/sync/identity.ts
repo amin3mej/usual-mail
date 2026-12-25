@@ -15,6 +15,7 @@
 
 import type { ProviderChange, ProviderMessage } from "@usualmail/core";
 import { and, asc, eq, isNull } from "drizzle-orm";
+import { letsIn } from "../codes/lets-in.ts";
 import { attachments, heldCopies, messages, threads, type InboxRow, type MessageRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
@@ -215,7 +216,7 @@ export async function sentKey(m: Omit<Content, "date" | "attachments"> & { attac
  * Returns whether the thread's placement changed, so it is written back.
  */
 export async function becameOwn(ctx: Ctx, row: MessageRow): Promise<boolean> {
-  await ctx.db.update(messages).set({ outgoing: true }).where(eq(messages.id, row.id));
+  await ctx.db.update(messages).set({ outgoing: true, letsIn: letsIn({ ...row, outgoing: true }) }).where(eq(messages.id, row.id));
   const thread = await getThread(ctx, row.threadId);
   if (!thread) return false;
   const list = await ctx.db.select({ outgoing: messages.outgoing, from: messages.from }).from(messages)

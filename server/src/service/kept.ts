@@ -4,13 +4,16 @@
 
 import type { ScreeningPass } from "@usualmail/core";
 import { sql, type SQL } from "drizzle-orm";
-import { LETS_IN, letsIn, type IncomingMail, type LetsIn } from "../codes/lets-in.ts";
+import { LETS_IN, letsIn, type LetsIn, type ShownMail } from "../codes/lets-in.ts";
 import { threads, type ThreadRow } from "../db/index.ts";
 
 /** The kinds of mail that skip Screening which are a way in themselves. */
 const WAYS_IN: readonly ScreeningPass[] = ["code", "sign_in", "email_confirmation", "account"];
-/** Who settles what mail is, when it only may be a way in: the server's AI, which read it, and a person. */
-const SETTLES: readonly string[] = ["ai", "person"];
+/**
+ * Who settles what mail is, when it only may be a way in: the server's AI, which read it, a person, and an agent, which
+ * only ever files what it was let see, or it would lose sight of the mail by filing it.
+ */
+const SETTLES: readonly string[] = ["ai", "person", "agent"];
 /** And a rule or the mailbox, by filing it as one of these: an order's number looks like a code, and isn't one. */
 const FILES: readonly string[] = ["rule", "mailbox"];
 const HARMLESS: readonly string[] = ["invoice", "receipt"];
@@ -49,8 +52,7 @@ export const agentsMaySee = (): SQL => sql`NOT ${keptWhere()}`;
  * somebody decides what the thread is; a decision made before it came was about other mail, so in a thread that had
  * shown nothing of the kind it counts for good.
  */
-export function markOf(thread: KeptParts, mail: IncomingMail & { outgoing: boolean }): LetsIn {
-  if (mail.outgoing) return LETS_IN.nothing;
+export function markOf(thread: KeptParts, mail: ShownMail): LetsIn {
   const found = letsIn(mail);
   return found === LETS_IN.may && thread.letsIn === LETS_IN.nothing && isSettled(thread) ? LETS_IN.says : found;
 }

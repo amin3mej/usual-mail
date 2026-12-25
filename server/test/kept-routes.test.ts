@@ -258,7 +258,7 @@ describe("doing", () => {
 describe("hearing of changes", () => {
   const about = (events: MailEvent[], id: string) => events.filter((event) => JSON.stringify(event).includes(id)).map((event) => event.type);
 
-  test("an agent hears nothing of it but that a thread it may have seen is gone", async () => {
+  test("an agent hears nothing of it, not that a code came nor that a person did something with one", async () => {
     const heard = listen(t, agent.caller);
     const person = listen(t);
     const fresh = await t.receive(box, code({ subject: "Your new Zephyr sign-in code" }));
@@ -268,9 +268,7 @@ describe("hearing of changes", () => {
     heard.stop();
     person.stop();
     assert.doesNotMatch(JSON.stringify(heard.events), SECRET);
-    assert.deepEqual([...new Set(about(heard.events, fresh.id))], ["thread.removed"]);
-    assert.deepEqual([...new Set(about(heard.events, kept.home!.id))], ["thread.removed"]);
-    assert.deepEqual(about(heard.events, draft.id), []);
+    for (const id of [fresh.id, kept.home!.id, draft.id]) assert.deepEqual(about(heard.events, id), []);
     assert.ok(about(person.events, fresh.id).includes("thread.changed"));
     assert.ok(about(person.events, kept.home!.id).includes("action.recorded"));
     assert.deepEqual(about(person.events, draft.id), ["draft.changed"]);
@@ -279,6 +277,43 @@ describe("hearing of changes", () => {
     assert.deepEqual(counts(heard.events).all, (await t.server.counts(agent.caller)).all);
     assert.deepEqual(counts(person.events).all, (await t.server.counts(t.person)).all);
     assert.notDeepEqual(counts(heard.events).all, counts(person.events).all);
+  });
+
+  test("a thread it may have seen is gone, said once; it is there again when nothing keeps it any more", async () => {
+    const seen = await t.receive(box, { from: BANK, automated: true, subject: "Your account", text: "Welcome." });
+    const { key } = (await t.host.db.select({ key: threads.threadKey }).from(threads).where(eq(threads.id, seen.id)).get())!;
+    // One listens from before the code came, one only after: it may have read the thread in a list.
+    const [early, late] = [listen(t, agent.caller), listen(t, agent.caller)];
+    const code = await t.receive(box, { from: BANK, automated: true, subject: "Your account", text: "Your code is 77120.", threadKey: key });
+    assert.equal(code.id, seen.id);
+    late.stop();
+    const after = listen(t, agent.caller);
+    for (const kind of ["read", "unread", "done"] as const) await t.server.act(t.person, { threadIds: [seen.id], action: { kind } });
+    await t.server.whenIdle();
+    for (const heard of [early, after]) assert.deepEqual(about(heard.events, seen.id), ["thread.removed"]);
+    const mailbox = t.mailboxes.get(box.address)!;
+    mailbox.remove(mailbox.messages().find((message) => message.text?.includes("77120"))!.ref);
+    await t.sync(box);
+    early.stop();
+    after.stop();
+    for (const heard of [early, after]) assert.equal(about(heard.events, seen.id).at(-1), "thread.changed");
+  });
+
+  test("its counts are sent when they changed for it, not when only people's did", async () => {
+    const counts = (events: MailEvent[]) => events.filter((event) => event.type === "counts.changed").length;
+    const heard = listen(t, agent.caller);
+    const person = listen(t);
+    const plain = await t.receive(box, { from: KNOWN, subject: "A plain one that counts", text: "Hello" });
+    await t.tick();
+    assert.deepEqual([counts(heard.events), counts(person.events)], [1, 1]);
+    await t.receive(box, code({ subject: "Yet another Zephyr sign-in code" }));
+    await t.tick();
+    assert.deepEqual([counts(heard.events), counts(person.events)], [1, 2]);
+    await t.server.act(t.person, { threadIds: [plain.id], action: { kind: "done" } });
+    await t.tick();
+    assert.deepEqual([counts(heard.events), counts(person.events)], [2, 3]);
+    heard.stop();
+    person.stop();
   });
 
   test("of ordinary mail it hears everything, in the order it happened", async () => {

@@ -9,6 +9,7 @@ import type { Ctx } from "../service/context.ts";
 import { mailArrived } from "../alerts/decide.ts";
 import { ownAddresses } from "../answers/owed.ts";
 import { answerMailChanged } from "../answers/settle.ts";
+import { letsIn, type LetsIn } from "../codes/lets-in.ts";
 import { sentByServer } from "../sending/queue.ts";
 import { markOf } from "../service/kept.ts";
 import { blockedMailArrived } from "../service/senders.ts";
@@ -142,19 +143,24 @@ export async function ingest(
     if (incoming.placement.spam || incoming.placement.trashed) continue;
     let thread = await ctx.db.select().from(threads)
       .where(and(eq(threads.inboxId, inbox.id), eq(threads.threadKey, incoming.threadKey))).get();
+    // What it shows of a way into an account: its thread has that before anybody can read it there.
+    let mark: LetsIn;
     if (thread?.removed) {
       // Its mail was all gone: this starts it anew, sorted and read as a new thread (`reviveThread`).
       await touch(thread.id);
-      thread = await reviveThread(ctx, thread, incoming);
+      mark = letsIn(incoming);
+      thread = await reviveThread(ctx, thread, incoming, mark);
       created.add(thread.id);
     } else if (thread) {
       await touch(thread.id);
+      mark = markOf(thread, incoming);
     } else {
-      thread = await createThread(ctx, inbox, incoming);
+      mark = letsIn(incoming);
+      thread = await createThread(ctx, inbox, incoming, mark);
       created.add(thread.id);
       before.set(thread.id, { version: 0, lastMessageAt: 0 });
     }
-    const messageId = await insertMessage(ctx, inbox, thread, incoming, listed, fingerprint);
+    const messageId = await insertMessage(ctx, inbox, thread, incoming, { mark, listed, fingerprint });
     refresh.add(thread.id);
     if (!incoming.outgoing) {
       if (!history && !imported && !incoming.seen) {

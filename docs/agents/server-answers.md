@@ -37,7 +37,9 @@ The lists and counts are in `service/lists.ts` and `service/counts.ts`, the acti
    hour later the timer comes back, and the server's own reading decides if the AI hasn't.
 4. Once asked, it is served until 30 days have passed. `asked: false` is final for that message.
 
-`answersAtStart` looks again at threads an older version took mail for meanwhile.
+An older version that ran on the store in between knew of no answers. At a start, `lookAtStoredMail` (`db/upgrade.ts`)
+sets a look for every thread it stored mail of the last seven days in: one it began, and one whose wait was over.
+`answersAtStart` does it for an older thread that waits for a look and got mail since.
 
 ## Choices
 

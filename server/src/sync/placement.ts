@@ -13,9 +13,11 @@ import { categoryCorrection, recordCorrections, taskCorrection } from "../servic
 import { servedTask } from "../service/tasks.ts";
 import { retireUndo } from "../service/records.ts";
 import { BY_MAILBOX, doneState, inInboxCategory, NO_COME_BACK, sameIn, waiting, type Group, type ThreadState } from "../service/state.ts";
-import { getThread, saveThreadState, threadState } from "../service/store.ts";
+import { getThread, runBatch, saveThreadState, threadState } from "../service/store.ts";
 import { anyInInbox, leaveOthersOut, movesAlone, relocated } from "./folders.ts";
+import { raiseMark } from "./rows.ts";
 import { belongsAt, labelsOnly } from "./writeback.ts";
+import type { LetsIn } from "../codes/lets-in.ts";
 import { forgetFoundCode } from "../codes/recent.ts";
 
 /** A stack the provider reports: the stack, null for none, or undefined when the mailbox can't keep stacks. */
@@ -71,7 +73,7 @@ export async function takeProviderState(
   existing: MessageRow,
   reported: { seen: boolean; placement: ProviderPlacement },
   listed: number | null,
-  content: Partial<Pick<MessageRow, "ref" | "subject" | "text" | "html" | "letsIn" | "sourceHash" | "fingerprint">> = {},
+  content: Partial<Pick<MessageRow, "ref" | "subject" | "text" | "html" | "sourceHash" | "fingerprint">> & { letsIn?: LetsIn } = {},
 ): Promise<boolean> {
   const patch: Partial<MessageRow> = { ...content };
   if (listed !== null && existing.listed !== listed) patch.listed = listed;
@@ -90,7 +92,10 @@ export async function takeProviderState(
   // Kept as the provider last reported it, so the next report compares with that.
   if (JSON.stringify(existing.placement) !== JSON.stringify(reported.placement)) patch.placement = reported.placement;
   if (Object.keys(patch).length === 0) return false;
-  await ctx.db.update(messages).set(patch).where(eq(messages.id, existing.id));
+  await runBatch(ctx, [
+    ...(content.letsIn ? [raiseMark(ctx, existing.threadId, content.letsIn)] : []),
+    ctx.db.update(messages).set(patch).where(eq(messages.id, existing.id)),
+  ]);
   // New words: the code pill finds its code in them again (codes/recent.ts).
   if ("subject" in content || "text" in content || "html" in content) forgetFoundCode(ctx, existing.id);
   if (seenChanged && !existing.outgoing) await retireUndo(ctx, [existing.threadId], ["unread"]);

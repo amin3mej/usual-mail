@@ -242,6 +242,17 @@ describe("the person's own mail, whichever copy comes first (IMAP)", () => {
     assert.equal(detail.thread.done, true, "as a thread of only the inbox's own mail arrives");
   });
 
+  test("a code in a note to self is the person's own words once its Sent copy joins, so nothing is kept from agents for it", async () => {
+    const note = { from: ME, to: [ME], subject: "Door", text: "The door code is 482913", messageId: "note-5@acme.example", date: at(-HOUR) };
+    mailbox.deliver(note);
+    await t.sync(inbox);
+    const thread = (await t.server.screening(t.person, {})).items.find((x) => x.subject === "Door")!;
+    assert.equal(thread.keptFromAgents, true);
+    mailbox.deliver({ ...note, outgoing: true, placement: { inInbox: false } });
+    await t.sync(inbox);
+    assert.equal((await t.server.thread(t.person, thread.id)).thread.keptFromAgents, undefined);
+  });
+
   test("a note to self stays while either copy is left: the inbox copy stored first and deleted, the Sent copy takes its place", async () => {
     const note = { from: ME, to: [ME], subject: "Note", text: "buy milk", messageId: "note-3@acme.example", date: at(-HOUR) };
     mailbox.deliver(note);

@@ -40,18 +40,17 @@ describe("the condition", () => {
     }
   });
 
-  test("mail that may be one, until the AI or a person decided, or a rule or the mailbox filed it as an invoice or a receipt", () => {
+  test("mail that may be one, until the AI, a person or an agent decided, or a rule or the mailbox filed it as an invoice or a receipt", () => {
     const kept = (category: Thread["category"], categorizedBy: KeptParts["categorizedBy"]) => isKept(parts({ category, categorizedBy, letsIn: may }));
     assert.equal(kept("unknown", null), true);
-    for (const by of ["ai", "person"] as const) for (const category of ["conversation", "newsletter", "receipt", "notification"] as const) assert.equal(kept(category, by), false);
+    // An agent only ever files what it was let see, so filing it can't hide it from the agent, nor let it in anywhere.
+    for (const by of ["ai", "person", "agent"] as const) for (const category of ["conversation", "newsletter", "receipt", "notification"] as const) assert.equal(kept(category, by), false);
     for (const by of ["rule", "mailbox"] as const) {
       assert.equal(kept("receipt", by), false);
       assert.equal(kept("invoice", by), false);
       assert.equal(kept("notification", by), true);
       assert.equal(kept("newsletter", by), true);
     }
-    // An agent's own word settles nothing: it could let itself in.
-    for (const category of ["conversation", "receipt"] as const) assert.equal(kept(category, "agent"), true);
   });
 
   test("in SQL it is the same for every thread there can be, and turned round it is the rest", async () => {
@@ -96,6 +95,8 @@ test("what a message that joins counts: the inbox's own nothing; what it only ma
   assert.equal(markOf({ ...decided, letsIn: may }, perhaps), may);
   assert.equal(markOf(parts({ category: "receipt", categorizedBy: "rule" }), perhaps), says);
   assert.equal(markOf(parts({ category: "newsletter", categorizedBy: "rule" }), perhaps), may);
+  // What an agent decided before it came lets that agent see none of it.
+  assert.equal(markOf(parts({ category: "notification", categorizedBy: "agent" }), perhaps), says);
 });
 
 describe("as mail arrives", () => {
@@ -171,6 +172,72 @@ describe("as mail arrives", () => {
     assert.equal(await kept(thread.id), false);
   });
 
+  test("one the inbox passes on is kept as the first one was, here or in another app; an ordinary one isn't", async () => {
+    const mailbox = t.mailboxes.get(box.address)!;
+    const original = async (rest: Omit<DeliverInput, "from">) => (await t.server.thread(t.person, (await t.receive(box, mail(rest))).id)).messages[0]!;
+    const passOn = async (messageId: string, subject: string): Promise<Thread> => {
+      const draft = await t.server.saveDraft(t.person, { inboxId: box.id, forwardOf: messageId, to: [KNOWN], subject, body: "Can you do this one?" });
+      await t.server.sendDraft(t.person, draft.id);
+      await t.server.whenIdle();
+      await t.sync(box);
+      return t.threadBySubject(subject);
+    };
+    const code = await original({ subject: "Your sign-in code", text: "It is 482913" });
+    assert.equal(await kept((await passOn(code.id, "Fwd: Your sign-in code")).id), true);
+    assert.equal(await kept((await passOn(code.id, "Can you do this?")).id), true, "whatever the person calls it");
+    const lunch = await original({ subject: "Lunch", text: "Friday?" });
+    assert.equal(await kept((await passOn(lunch.id, "Fwd: Lunch")).id), false);
+    mailbox.deliver({ from: { email: box.address }, to: [KNOWN], subject: "WG: Your password", text: "Here: https://acme.example/reset", outgoing: true, date: at(HOUR) });
+    await t.sync(box);
+    assert.equal(await kept((await t.threadBySubject("WG: Your password")).id), true);
+  });
+
+  test("an agent keeps sight of what it files, and may take that back; a code after it is kept from it", async () => {
+    const thread = await t.receive(box, mail({ subject: "Your parcel", text: "Pickup code: 48291." }));
+    await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "categorize", category: "notification" } });
+    const { records } = await t.server.act(agent, { threadIds: [thread.id], action: { kind: "categorize", category: "receipt" } });
+    assert.equal(await kept(thread.id), false);
+    await t.server.undo(agent, records[0]!.id);
+    assert.equal(await kept(thread.id), false);
+    const other = await t.receive(box, mail({ subject: "Your account at Acme", text: "Welcome." }));
+    await t.server.act(agent, { threadIds: [other.id], action: { kind: "categorize", category: "receipt" } });
+    await t.receive(box, mail({ subject: "Your account at Acme", text: "Your code is 482913.", threadKey: await keyOf(other.id) }));
+    assert.equal(await kept(other.id), true);
+  });
+
+  test("an agent that keeps asking while a batch is stored never reads a code in it, in a new thread, a known one or a changed mail", async () => {
+    const mailbox = t.mailboxes.get(box.address)!;
+    const known = await t.receive(box, mail({ subject: "Your account at Acme", text: "Welcome." }));
+    const changed = await t.receive(box, mail({ subject: "Hello from Acme", text: "Welcome." }));
+    const [stored] = await t.host.db.select().from(messages).where(eq(messages.threadId, changed.id));
+    mailbox.deliver(mail({ ref: stored!.ref, messageId: stored!.messageId!, threadKey: await keyOf(changed.id), date: at(0), subject: "Hello from Acme", text: "Your code is 482913." }));
+    mailbox.deliver(mail({ subject: "Your account at Acme", text: "Your code is 482913.", threadKey: await keyOf(known.id) }));
+    mailbox.deliver(mail({ subject: "482913 is your code", text: "Your code is 482913." }));
+    for (let n = 0; n < 20; n++) mailbox.deliver({ from: KNOWN, subject: `Plain ${n}`, text: "Nothing of the kind." });
+    let storing = true;
+    const said: string[] = [];
+    const keepAsking = async (ask: () => Promise<unknown>) => {
+      while (storing) {
+        said.push(JSON.stringify(await ask().catch(() => null)));
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    };
+    const asking = [
+      keepAsking(() => t.server.thread(agent, known.id)),
+      keepAsking(() => t.server.thread(agent, changed.id)),
+      keepAsking(async () => {
+        const { items } = await t.server.home(agent, { limit: 3 });
+        return [items, await Promise.all(items.map((item) => t.server.thread(agent, item.id).catch(() => null)))];
+      }),
+    ];
+    await t.sync(box);
+    storing = false;
+    await Promise.all(asking);
+    assert.ok(said.length > 20, `asked ${said.length} times`);
+    assert.deepEqual(said.filter((answer) => answer.includes("482913")), []);
+    assert.equal((await t.server.home(t.person, {})).items.filter((item) => item.keptFromAgents).length, 3);
+  });
+
   test("a mail reported again with other words is judged by those", async () => {
     const mailbox = t.mailboxes.get(box.address)!;
     const thread = await t.receive(box, mail({ subject: "Hello from Acme", text: "Welcome." }));
@@ -244,6 +311,20 @@ describe("mail stored before the server looked for it", () => {
     assert.deepEqual(await marks(plain.id), { thread: nothing, messages: [nothing] });
     assert.deepEqual(await marks(code.id), { thread: says, messages: [may] });
     assert.equal((await third.thread(t.person, code.id)).thread.version, after.version);
+  });
+
+  test("what an older version's agent had filed it had not been kept from, so its word settles nothing there", async () => {
+    const { inbox } = await t.connect({ address: "me@kept.example", history: [historyFromKnown] });
+    const filed = async (subject: string, categorizedBy: "agent" | "person") => {
+      const { id } = await t.receive(inbox, { from: KNOWN, automated: true, subject, text: "Your code is 482913" });
+      await t.host.db.update(threads).set({ category: "notification", categorizedBy }).where(eq(threads.id, id));
+      return id;
+    };
+    const [byAgent, byPerson] = [await filed("Acme", "agent"), await filed("Lumen", "person")];
+    await forget([byAgent, byPerson]);
+    const next = await restart();
+    assert.equal((await next.thread(t.person, byAgent)).thread.keptFromAgents, true);
+    assert.equal((await next.thread(t.person, byPerson)).thread.keptFromAgents, undefined);
   });
 
   test("in several rounds when there is much of it, the most of a thread's messages counting for it", async () => {

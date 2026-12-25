@@ -1,8 +1,11 @@
 // Who is told of which change (`GET /v1/events`). A person's app hears of everything as it happens. An agent hears of
-// the inboxes it may see at that moment, not when it began to listen, and nothing of a thread that is kept from it
-// (docs/contract-agents.md, "Kept from agents").
+// the inboxes it may see at that moment, not when it began to listen, and nothing of a thread that is kept from it but,
+// once, that one it may have seen is gone (docs/contract-agents.md, "Kept from agents").
 
 import type { Caller, MailEvent } from "@usualmail/core";
+import { asc, eq } from "drizzle-orm";
+import { LETS_IN } from "../codes/lets-in.ts";
+import { messages } from "../db/index.ts";
 import { canSee, isPerson, mayOpen } from "./access.ts";
 import { note } from "./agent-log.ts";
 import { agentNow } from "./agents.ts";
@@ -23,11 +26,18 @@ export function hear(ctx: Ctx, caller: Caller, changes: ChangeNotifier, onEvent:
   });
 }
 
+/** What one listening agent was told last: of each thread whether it is there or gone, and its counts. */
+interface Told {
+  threads: Map<string, "there" | "gone">;
+  counts: string;
+}
+
 /** Each event is looked up as its turn comes, one after the other, so they arrive in the order they happened. */
 function agentHears(ctx: Ctx, caller: Caller, agentId: string, changes: ChangeNotifier, onEvent: (event: MailEvent) => void): () => void {
   let open = true;
   /** The inboxes it has had while it listens: one that is removed is gone from its own by the time it hears so. */
   const had = new Set(caller.inboxIds);
+  const last: Told = { threads: new Map(), counts: "" };
   // Noted before it hears anything; what isn't noted isn't handed out.
   let turn: Promise<void> = note(ctx, caller, { kind: "followed" }).catch((error) => {
     open = false;
@@ -38,7 +48,7 @@ function agentHears(ctx: Ctx, caller: Caller, agentId: string, changes: ChangeNo
     turn = turn.then(async () => {
       const now = open ? await agentNow(ctx, agentId) : null;
       if (!now) return;
-      const told = event.type === "inbox.removed" ? (had.has(event.inboxId) ? event : null) : await forAgent(ctx, now, event, changes);
+      const told = event.type === "inbox.removed" ? (had.has(event.inboxId) ? event : null) : await forAgent(ctx, now, event, changes, last);
       for (const id of now.inboxIds ?? []) had.add(id);
       if (open && told) onEvent(told);
     }).catch((error) => ctx.host.log.error("Couldn't tell an agent of a change", error));
@@ -51,17 +61,32 @@ function agentHears(ctx: Ctx, caller: Caller, agentId: string, changes: ChangeNo
 }
 
 /** The event as an agent may hear it, or null. */
-async function forAgent(ctx: Ctx, caller: Caller, event: MailEvent, changes: ChangeNotifier): Promise<MailEvent | null> {
+async function forAgent(ctx: Ctx, caller: Caller, event: MailEvent, changes: ChangeNotifier, told: Told): Promise<MailEvent | null> {
   if (!mayHear(ctx, caller, event)) return null;
   switch (event.type) {
     case "counts.changed": {
-      // The event's are people's: an agent's leave out what is kept from it.
+      // The event's are people's: an agent's leave out what is kept from it, and say nothing when only that changed.
       const last = changes.lastCounts();
-      return last && { type: "counts.changed", counts: countsFor(ctx, caller, last.counts, last.version) };
+      if (!last) return null;
+      const counts = countsFor(ctx, caller, last.counts, last.version);
+      const json = JSON.stringify({ ...counts, version: 0 });
+      if (json === told.counts) return null;
+      told.counts = json;
+      return { type: "counts.changed", counts };
     }
-    case "thread.changed":
-      // It may have seen the thread before it was kept from it.
-      return event.thread.keptFromAgents ? { type: "thread.removed", threadId: event.thread.id, inboxId: event.thread.inboxId } : event;
+    case "thread.changed": {
+      const { id, inboxId, keptFromAgents } = event.thread;
+      const before = told.threads.get(id);
+      told.threads.set(id, keptFromAgents ? "gone" : "there");
+      if (!keptFromAgents) return event;
+      const seen = before === undefined ? await mayHaveSeen(ctx, id) : before === "there";
+      return seen ? { type: "thread.removed", threadId: id, inboxId } : null;
+    }
+    case "thread.removed": {
+      const before = told.threads.get(event.threadId);
+      told.threads.set(event.threadId, "gone");
+      return before === "gone" ? null : event;
+    }
     case "action.recorded": {
       const thread = await getThread(ctx, event.record.threadId);
       return thread && mayOpen(caller, thread) ? event : null;
@@ -71,6 +96,19 @@ async function forAgent(ctx: Ctx, caller: Caller, event: MailEvent, changes: Cha
     default:
       return event;
   }
+}
+
+/**
+ * Whether an agent may have seen this thread, which is kept from it now, before it began to listen. Not one its first
+ * mail has kept from the moment it came: that would say when a code arrives. Mail that only may hold one is open once
+ * somebody decided what it is; the server's AI decides once, so a thread it filed and that is kept was never open.
+ */
+async function mayHaveSeen(ctx: Ctx, id: string): Promise<boolean> {
+  const thread = await getThread(ctx, id);
+  const first = await ctx.db.select({ letsIn: messages.letsIn }).from(messages).where(eq(messages.threadId, id))
+    .orderBy(asc(messages.date), asc(messages.id)).limit(1).get();
+  if (!thread || !first?.letsIn) return true;
+  return first.letsIn !== LETS_IN.says && thread.categorizedBy !== null && thread.categorizedBy !== "ai";
 }
 
 function mayHear(ctx: Ctx, caller: Caller, event: MailEvent): boolean {

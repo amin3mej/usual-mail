@@ -2,13 +2,14 @@
 // and recomputing what a thread shows from its messages. Runs under `ctx.lock`.
 
 import type { Address, ProviderMessage } from "@usualmail/core";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, lt, ne, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { attachments, heldCopies, messages, threads, type InboxRow, type MessageRow, type ThreadRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
 import { normalizeListId } from "../service/match.ts";
 import { snippetText } from "../ai/text.ts";
-import { markOf } from "../service/kept.ts";
+import type { LetsIn } from "../codes/lets-in.ts";
 import { blockedSenders, getThread, runBatch, shownIn } from "../service/store.ts";
 import { retireUndo } from "../service/records.ts";
 import type { Group } from "../service/state.ts";
@@ -29,9 +30,10 @@ export function dateOf(message: { date: string }, fallback: number): number {
 
 /**
  * A new thread's columns from its first message, waiting to be filled and sorted: what `createThread` writes, and
- * `reviveThread` writes again.
+ * `reviveThread` writes again. `mark` is what that message shows of a way into an account: the thread has it from the
+ * start, since an agent may ask while the rest of the batch is stored.
  */
-function freshColumns(ctx: Ctx, first: ProviderMessage) {
+function freshColumns(ctx: Ctx, first: ProviderMessage, mark: LetsIn) {
   return {
     subject: first.subject,
     snippet: "",
@@ -61,7 +63,7 @@ function freshColumns(ctx: Ctx, first: ProviderMessage) {
     answerOwedBy: null,
     answerLookAt: null,
     answerAsk: false,
-    letsIn: 0,
+    letsIn: mark,
     avatar: null,
     categoryDue: false,
     categoryAskAgain: false,
@@ -81,8 +83,8 @@ function freshColumns(ctx: Ctx, first: ProviderMessage) {
 }
 
 /** A new thread for this message, at version 1, waiting to be filled and sorted. */
-export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMessage): Promise<ThreadRow> {
-  const row: ThreadRow = { id: ctx.id("thr"), inboxId: inbox.id, threadKey: first.threadKey, ...freshColumns(ctx, first), version: 1, revision: 0, createdAt: ctx.now() };
+export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMessage, mark: LetsIn): Promise<ThreadRow> {
+  const row: ThreadRow = { id: ctx.id("thr"), inboxId: inbox.id, threadKey: first.threadKey, ...freshColumns(ctx, first, mark), version: 1, revision: 0, createdAt: ctx.now() };
   await ctx.db.insert(threads).values(row);
   return row;
 }
@@ -95,23 +97,32 @@ export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMes
  * Before, it kept the old placement (a done or trashed thread's reply was archived or trashed by write-back) and was
  * never read again.
  */
-export async function reviveThread(ctx: Ctx, row: ThreadRow, first: ProviderMessage): Promise<ThreadRow> {
-  await ctx.db.update(threads).set({ ...freshColumns(ctx, first), version: sql`${threads.version} + 1`, revision: sql`${threads.revision} + 1` }).where(eq(threads.id, row.id));
+export async function reviveThread(ctx: Ctx, row: ThreadRow, first: ProviderMessage, mark: LetsIn): Promise<ThreadRow> {
+  await ctx.db.update(threads).set({ ...freshColumns(ctx, first, mark), version: sql`${threads.version} + 1`, revision: sql`${threads.revision} + 1` }).where(eq(threads.id, row.id));
   await retireUndo(ctx, [row.id], EVERY_PART);
   return (await getThread(ctx, row.id))!;
 }
 
-/** Stores a message with its attachments, and answers with its id. */
+/**
+ * Gives a thread the mark of a message that shows more of a way into an account than it does. Goes in one batch with the
+ * message's words, so no agent reads them in a thread that is still open to it; `refreshThread` settles it afterwards.
+ */
+export function raiseMark(ctx: Ctx, threadId: string, mark: LetsIn): BatchItem<"sqlite"> {
+  return ctx.db.update(threads).set({ letsIn: mark, version: sql`${threads.version} + 1` })
+    .where(and(eq(threads.id, threadId), lt(threads.letsIn, mark)));
+}
+
+/** Stores a message with its attachments, and answers with its id. `mark` is what it shows (`markOf`). */
 export async function insertMessage(
   ctx: Ctx,
   inbox: InboxRow,
   thread: ThreadRow,
   m: ProviderMessage,
-  listed: number | null,
-  fingerprint: string | null = null,
+  { mark, listed, fingerprint }: { mark: LetsIn; listed: number | null; fingerprint: string | null },
 ): Promise<string> {
   const id = ctx.id("msg");
   await runBatch(ctx, [
+    ...(mark > thread.letsIn ? [raiseMark(ctx, thread.id, mark)] : []),
     ctx.db.insert(messages).values({
       id,
       threadId: thread.id,
@@ -138,7 +149,7 @@ export async function insertMessage(
       listUnsubscribePost: m.listUnsubscribePost ?? null,
       automated: m.automated,
       // What it shows of a way into an account, for what no agent sees.
-      letsIn: markOf(thread, m),
+      letsIn: mark,
       // What the provider's own checker proved about the From domain, when the server asked (sender pictures).
       fromCheck: m.fromCheck?.result ?? null,
       fromVerified: m.fromCheck?.result === "verified" ? m.fromCheck.domain : null,
@@ -214,7 +225,7 @@ export async function refreshThread(ctx: Ctx, threadId: string): Promise<void> {
     messageCount: shown.length,
     unread: shown.some((m) => m.unread),
     hasAttachments: files.some((file) => !file.inline),
-    letsIn: shown.reduce((most, m) => (m.outgoing ? most : Math.max(most, m.letsIn ?? 0)), 0),
+    letsIn: shown.reduce((most, m) => Math.max(most, m.letsIn ?? 0), 0),
     sender,
     removed: false,
   };

@@ -58,7 +58,7 @@ export function demoProviders(now: () => number): Demo {
 const isAutomated = (message: Message): boolean => message.from.email.startsWith("news@") || message.listId !== undefined;
 
 /** What a sample message shows of a way into an account, as a real server notes it when the mail arrives. */
-const waysIn = (message: Message): LetsIn => (message.outgoing ? 0 : letsIn({ ...message, automated: isAutomated(message) }));
+const waysIn = (message: Message): LetsIn => letsIn({ ...message, automated: isAutomated(message) });
 
 /** The addresses the sample's inbox sends from, of these sources, with their names. */
 function sendingFrom(inbox: SampleData["inboxes"][number], sources: readonly string[]): Address[] {

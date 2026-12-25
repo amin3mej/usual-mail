@@ -73,4 +73,5 @@ The answer is kept with the message it was given for, never shown and never sent
 
 Mail joining or leaving a thread starts its wait anew. A thread that wasn't a candidate when its time came (done,
 screened, filed as a newsletter) is looked at again when that changes. A server updated from an older version looks at
-the mail of the last 30 days once.
+the mail of the last 30 days once, and at each start at the conversations of the last seven days that an older version
+stored mail in, should one have run in between.

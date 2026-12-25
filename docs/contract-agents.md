@@ -52,22 +52,28 @@ A thread is kept from agents when any of these holds:
   link or a code. Whatever the thread's category is, and whoever chose it;
 - a message in it **may hold one**: its subject says so, but it came through a mailing list or nothing marks it as a
   machine's; or its text alone shows it, a number or letters that look like a code beside a word for one, or words for a
-  password reset, a sign-in link or confirming an address beside a link. This counts until the server's AI or a person
-  has decided the category, or a rule or the mailbox filed it as an invoice or a receipt. In later mail of a thread that
-  had shown nothing of the kind it counts for good, since that decision was about other mail.
+  password reset, a sign-in link or confirming an address beside a link. This counts until the server's AI, a person or
+  an agent has decided the category (an agent only files what it was let see), or a rule or the mailbox filed it as an
+  invoice or a receipt. In later mail of a thread that had shown nothing of the kind it counts for good, since that
+  decision was about other mail.
 
 These are fixed rules, looked at as a message arrives, so a code is hidden before the AI has looked at it and while the
-AI is off. Somebody's answer in a conversation ("Re: ...", sent by no machine) is none of these. They lean to hiding: an
-agent now and then doesn't see a harmless mail, such as an order with a pickup code.
+AI is off: from the moment a mail is stored, the agent can't open its thread. Somebody's answer in a conversation ("Re:
+...", sent by no machine) is none of these, nor what the inbox itself writes, except a mail it passes on: a forwarded
+code is kept as the first one was. They lean to hiding: an agent now and then doesn't see a harmless mail, such as an
+order with a pickup code.
 
 Kept means kept: such a thread is in none of an agent's lists, counts and searches, nor among a brief's highlights;
 opening it, its messages, files or drafts answers `not_found`; an agent can't act on it, nor answer or forward it in a
-draft; its events never reach an agent (one that becomes such a thread is sent as `thread.removed`). It is in nobody's
-triage queue, which is for outside agents. Only a brief's numbers of what was handled count it. A person sees it as
-always, with `Thread.keptFromAgents: true`, and can't lift it for one thread.
+draft. It is in nobody's triage queue, which is for outside agents. Only a brief's numbers of what was handled count it.
+A person sees it as always, with `Thread.keptFromAgents: true`, and can't lift it for one thread.
 
-At each start the server looks at the last seven days' mail that a version before 0.4.0 stored. Older mail counts by its
-category and by how it skipped Screening: its codes and links have long run out.
+Its events never reach an agent, so none is told when a code arrives: an agent that listens gets `counts.changed` only
+when its own counts changed. When a thread it may have seen becomes such a thread, it is sent as `thread.removed`, once.
+
+At each start the server looks at the last seven days' mail that a version before 0.4.0 stored; what an agent decided
+about a thread there settles nothing, since that agent was shown everything. Older mail counts by its category and by
+how it skipped Screening: its codes and links have long run out.
 
 ## What it read and did
 

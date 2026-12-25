@@ -4,13 +4,13 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { letsIn, LETS_IN, type IncomingMail, type LetsIn } from "../src/codes/lets-in.ts";
+import { letsIn, LETS_IN, type ShownMail, type LetsIn } from "../src/codes/lets-in.ts";
 
 const { nothing, may, says } = LETS_IN;
 const LINK = "Open https://acme.example/x to go on.";
 
 /** A machine's mail to the inbox itself, not through a list. */
-const machine = (subject: string, text: string, rest: Partial<IncomingMail> = {}): LetsIn =>
+const machine = (subject: string, text: string, rest: Partial<ShownMail> = {}): LetsIn =>
   letsIn({ subject, text, html: null, listId: null, automated: true, ...rest });
 
 describe("a machine's mail", () => {
@@ -100,7 +100,7 @@ describe("a machine's mail", () => {
   });
 
   test("its HTML is read when it has no text: the words and the links", () => {
-    const html = (body: string): Partial<IncomingMail> => ({ text: null, html: `<html><body>${body}</body></html>` });
+    const html = (body: string): Partial<ShownMail> => ({ text: null, html: `<html><body>${body}</body></html>` });
     assert.equal(machine("Sign in to Lumen", "", html(`<a href="https://lumen.example/in">Sign in</a>`)), says);
     assert.equal(machine("Your code", "", html("<p>Your code is <b>482913</b></p>")), says);
     assert.equal(machine("Welcome to Acme", "", html(`<p>Please confirm your email address.</p><a href="https://acme.example/c">Confirm</a>`)), may);
@@ -144,12 +144,41 @@ describe("whose words count for less", () => {
   });
 });
 
+describe("what the inbox itself sent", () => {
+  const own = (subject: string, text: string, rest: Partial<ShownMail> = {}): LetsIn => machine(subject, text, { automated: false, outgoing: true, ...rest });
+  const LINE = "---------- Forwarded message ----------";
+
+  test("its own words are none, whatever they say", () => {
+    for (const subject of ["Your verification code", "Reset your password", "Re: Your verification code", "Forward: the code"]) {
+      assert.equal(own(subject, `The code is 482913. ${LINK}`), nothing, subject);
+    }
+  });
+
+  test("a mail it passes on shows what that one showed, by its subject or the line above it", () => {
+    for (const start of ["Fwd:", "FW:", "Fw :", "WG:", "TR:", "RV:", "ENC:", "VB:", "Fwd[2]:"]) {
+      assert.equal(own(`${start} Reset your password`, LINK), says, start);
+      assert.equal(own(`${start} Lunch?`, LINK), nothing, start);
+    }
+    assert.equal(own("Can you do this?", `See below\n\n${LINE}\nFrom: Acme\nSubject: Your code\n\nYour code is 482913`), may);
+    // Another program's line, and one that isn't one.
+    assert.equal(own("Can you do this?", "-------- Forwarded Message --------\nYour code is 482913"), may);
+    assert.equal(own("Can you do this?", `They wrote "${LINE}" and your code is 482913`), nothing);
+  });
+
+  test("it is read from that line on, however long the words above it are", () => {
+    const words = "word ".repeat(2_000);
+    assert.equal(own("Fwd: Hello from Acme", `${words}\n${LINE}\nYour code is 482913`), may);
+    assert.equal(own("Fwd: Hello from Acme", `${words}\nYour code is 482913`), nothing);
+  });
+});
+
 test("a megabyte of anything is read in no time", () => {
-  for (const filler of ["a", " ", "ab ", "a-", "bestätigen ", "code 4829 ", "reset your ", "4829 ", "<a href=", "re "]) {
+  for (const filler of ["a", " ", "ab ", "a-", "bestätigen ", "code 4829 ", "reset your ", "4829 ", "<a href=", "re ", "-", "---------- Forwarded message ---------\n"]) {
     const body = filler.repeat(Math.ceil(1_000_000 / filler.length));
     const from = performance.now();
     letsIn({ subject: body, text: body, html: `<p>${body}</p>`, listId: null, automated: true });
     letsIn({ subject: body, text: null, html: `<p>${body}</p>`, listId: null, automated: true });
+    letsIn({ subject: body, text: body, html: `<p>${body}</p>`, listId: null, automated: false, outgoing: true });
     const took = performance.now() - from;
     // It takes a few milliseconds; a pattern that goes back and forth would take minutes.
     assert.ok(took < 2_000, `${JSON.stringify(filler)}: ${Math.round(took)} ms`);
