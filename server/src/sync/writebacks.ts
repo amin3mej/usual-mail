@@ -4,6 +4,8 @@
 // asked for it.
 
 import type { MailProvider, ProviderOpResult } from "@usualmail/core";
+import { and, eq } from "drizzle-orm";
+import { threads } from "../db/index.ts";
 import type { Ctx, WriteBackTask } from "../service/context.ts";
 import { noteRecord } from "../service/records.ts";
 import { failRecord, failUndo } from "../service/refusals.ts";
@@ -11,10 +13,15 @@ import { askedOf } from "../service/state.ts";
 import { getInbox } from "../service/store.ts";
 import { inTurns } from "../service/turns.ts";
 import { errorMessage, unique, type WorkQueues } from "../util.ts";
-import { planOps, recordResults, type Refused } from "./writeback.ts";
+import { planOps, recordResults, type Phase, type PlannedOp, type Refused } from "./writeback.ts";
 
 /** How many changes go to a provider together: what went through is stored after each part, and a pause waits for one. */
 const CHANGES_AT_ONCE = 1_000;
+/**
+ * How many threads are compared with the mailbox together. After a start the whole inbox is, which held at once took
+ * more memory than a Durable Object has from about 30,000 mails on (the review of 2026-12-25).
+ */
+const THREADS_AT_ONCE = 500;
 
 /** What writing back needs of the engine. */
 export interface Connections {
@@ -108,13 +115,13 @@ export class WriteBacks {
    */
   async #send(inboxId: string, tasks: readonly WriteBackTask[]): Promise<Map<string, Refused> | null> {
     const ctx = this.#ctx;
-    const scope = tasks.some((task) => task.wholeInbox) ? { inboxId } : { threadIds: unique(tasks.flatMap((task) => task.threadIds)) };
+    const ids = tasks.some((task) => task.wholeInbox) ? await this.#threadsOf(inboxId) : unique(tasks.flatMap((task) => task.threadIds));
     const refused = new Map<string, Refused>();
+    let sent = 0;
     for (const phase of ["trash", "place"] as const) {
-      const planned = await ctx.lock.run(() => planOps(ctx, scope, phase));
-      for (let at = 0; at < planned.length; at += CHANGES_AT_ONCE) {
-        if (at > 0 && this.#engine.closing(inboxId)) return null;
-        const part = planned.slice(at, at + CHANGES_AT_ONCE);
+      for await (const part of this.#changes(ids, phase)) {
+        if (sent > 0 && this.#engine.closing(inboxId)) return null;
+        sent += part.length;
         let results: ProviderOpResult[];
         try {
           results = await (await this.#engine.provider(inboxId)).apply(part.map(({ op }) => op));
@@ -131,6 +138,26 @@ export class WriteBacks {
       }
     }
     return refused;
+  }
+
+  /** What these threads differ in at the provider, in calls of `CHANGES_AT_ONCE`, a part of the threads read at a time. */
+  async *#changes(threadIds: readonly string[], phase: Phase): AsyncGenerator<PlannedOp[]> {
+    let waiting: PlannedOp[] = [];
+    for (let at = 0; at < threadIds.length; at += THREADS_AT_ONCE) {
+      // A turn of the event loop between two parts, as in `inTurns`.
+      if (at > 0) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      waiting = [...waiting, ...await this.#ctx.lock.run(() => planOps(this.#ctx, threadIds.slice(at, at + THREADS_AT_ONCE), phase))];
+      while (waiting.length >= CHANGES_AT_ONCE) {
+        yield waiting.slice(0, CHANGES_AT_ONCE);
+        waiting = waiting.slice(CHANGES_AT_ONCE);
+      }
+    }
+    if (waiting.length) yield waiting;
+  }
+
+  async #threadsOf(inboxId: string): Promise<string[]> {
+    const rows = await this.#ctx.db.select({ id: threads.id }).from(threads).where(and(eq(threads.inboxId, inboxId), eq(threads.removed, false)));
+    return rows.map(({ id }) => id);
   }
 
   /**

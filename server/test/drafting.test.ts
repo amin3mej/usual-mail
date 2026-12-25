@@ -231,7 +231,7 @@ describe("who may ask, and about what", () => {
     t.models.choose = () => "otp";
     const code = await mail("Your code", "Your code is 482913.", { automated: true });
     assert.equal((await t.server.thread(t.person, code.id)).thread.category, "otp");
-    await assert.rejects(ask(code), { code: "conflict" });
+    await assert.rejects(ask(code), { code: "conflict", message: "A one-time code takes no answer" });
     await t.server.act(t.person, { threadIds: [other.id], action: { kind: "trash" } });
     await assert.rejects(ask(other), { code: "conflict" });
 

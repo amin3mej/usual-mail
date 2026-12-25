@@ -69,7 +69,8 @@ no writing.
   its Cc, that is one of the inbox's addresses), so an answer never comes from another company or alias; anything else
   from the inbox's own address.
 - **The name people see** beside the inbox's own address: the one the person chose for the inbox (`sending.name`); else
-  the one the mailbox has for it; else the one on the newest mail sent from it; else the inbox's name in Usual Mail.
+  the one the mailbox has for it; else the one on the newest mail sent from it, looked for in the inbox's newest 500
+  conversations and kept while none of those has one; else the inbox's name in Usual Mail.
   Beside another address: its own name (Gmail's, or the one the person gave it), else the same as the own address's.
 - The server asks Gmail for its addresses after a good sync, at most every six hours; an app shows what it last knew.
 - **The signature** is the inbox's (`sending.signature`, plain text, at most 2,000 characters, none by default), added

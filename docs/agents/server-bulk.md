@@ -25,7 +25,8 @@ together").
    trash or left the mailbox meanwhile is left out; named alone, it is still a `conflict`.
 2. `performAll` reads the threads together, works each change out in memory, and writes threads, records, corrections
    and what they retire in a few statements. **Allowing or blocking a sender goes one thread after another,** since each
-   reaches all of that sender's threads.
+   reaches all of that sender's threads. A rule's part of the mail names one sender many times: `settled` remembers
+   those done, so their mail is read once (900 threads of one sender: 27 s before, 0.4 s now).
 3. Each thread keeps its own record. More than one thread named gives them a `batch`, also when only one of them
    changed.
 4. The write-back is asked for once per record. The inbox's next run takes all that wait and sends what differs.

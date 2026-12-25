@@ -23,9 +23,6 @@ export interface PlannedOp {
  */
 export type Phase = "trash" | "place";
 
-/** Which threads to compare: some, or every thread of an inbox (the repair after a start or a reconnect). */
-export type Scope = { threadIds: string[] } | { inboxId: string };
-
 export interface Belongs {
   inInbox: boolean;
   category: FiledCategory | null;
@@ -102,7 +99,7 @@ function placedRight(current: ProviderPlacement, want: Belongs, provider: Provid
   return current.stack === undefined || (current.stack ?? null) === (want.stack ?? null);
 }
 
-/** What planning reads: never a message's text or HTML, since a whole inbox is compared at once. */
+/** What planning reads: never a message's text or HTML, since many threads are compared at once. */
 const OF_THREAD = {
   id: threads.id,
   removed: threads.removed,
@@ -129,15 +126,16 @@ const OF_MESSAGE = {
   unread: messages.unread,
 };
 
-export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<PlannedOp[]> {
+/** What differs at the provider for these threads. */
+export async function planOps(ctx: Ctx, threadIds: readonly string[], phase: Phase): Promise<PlannedOp[]> {
   const now = ctx.now();
   const timeZone = serverTimeZone(ctx.host.timeZone);
-  if ("threadIds" in scope && scope.threadIds.length === 0) return [];
+  if (threadIds.length === 0) return [];
   const rows = await ctx.db.select({ thread: OF_THREAD, message: OF_MESSAGE, provider: inboxes.provider }).from(messages)
     .innerJoin(threads, eq(threads.id, messages.threadId))
     .innerJoin(inboxes, eq(inboxes.id, messages.inboxId))
     .where(and(
-      "threadIds" in scope ? inList(messages.threadId, scope.threadIds) : eq(messages.inboxId, scope.inboxId),
+      inList(messages.threadId, threadIds),
       // The server never places or flags outgoing mail, so Sent stays as the provider keeps it.
       eq(messages.outgoing, false),
     ))

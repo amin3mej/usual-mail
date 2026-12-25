@@ -1048,6 +1048,12 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **The repair after a start held the whole inbox in memory** (server, every release before 0.4.0; found by the review
+  of 2026-12-25): from about 30,000 mails on, more than a Durable Object has, so it could be restarted again and again.
+  It reads 500 threads at a time now (`server/src/sync/writebacks.ts`).
+- **A rule that blocks or lets in a sender read all of their mail once for each of it** (server, never released; same
+  review): 900 threads took 27 seconds, with everything else waiting. And **the name on the newest sent mail was looked
+  for in the whole inbox** every six hours (never released), five seconds with 85,000 mails.
 - **An assistant could read mail that recovers an account** (server, never released; found by the review of 2026-12-25):
   "Recover your account", "Unlock your account" and "New device or location" were none of the fixed rules' words
   (`server/src/codes/lets-in.ts`). They are now, in seven languages, and every promise says "mail this server recognises

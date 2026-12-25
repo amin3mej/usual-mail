@@ -52,6 +52,18 @@ describe("the addresses an inbox sends from, and the names people see", () => {
     assert.equal((await inboxNow(inbox)).version, now.version, "asked again, nothing new: no version");
   });
 
+  test("the name stays when none of the newest 500 conversations has one", async () => {
+    const { inbox, mailbox } = await t.connect({
+      address: ACME, name: "Work",
+      history: [{ ...historyFromKnown, from: { name: "Robin at Acme", email: ACME }, to: [KNOWN], subject: "Sent", outgoing: true, date: at(-20 * DAY) }],
+    });
+    for (let i = 0; i < 501; i += 1) mailbox.deliver({ from: KNOWN, subject: `Later ${i}`, text: "Hello", date: at(-i * 1_000) });
+    await t.sync(inbox);
+    await t.tick(7 * HOUR);
+    await t.sync(inbox);
+    assert.equal((await inboxNow(inbox)).sending!.addresses[0]!.name, "Robin at Acme");
+  });
+
   test("Gmail's own addresses come with Gmail's names; one without a name takes the account's", async () => {
     const { inbox } = await connect("gmail", [
       { email: "Hello@acme.example", name: "Acme Studio" }, { email: BILLING, name: "Acme Billing" }, { email: "team@acme.example", name: "" },

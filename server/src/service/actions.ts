@@ -185,13 +185,24 @@ export async function perform(ctx: Ctx, input: PerformInput): Promise<ActionRow 
 
 /**
  * `perform` on several threads, each named once: a record or null for each, in their order. Allowing or blocking a
- * sender reaches all of their threads, so those go one thread after another, each found as the one before left it.
+ * sender reaches all of their threads, so those go one thread after another, each found as the one before left it, and a
+ * sender it was done to once has no thread left that it would change. `settled`, for a caller that comes with the same
+ * deed several times, remembers those senders.
  */
-export async function performAll(ctx: Ctx, deed: Deed, targets: readonly Target[]): Promise<Array<ActionRow | null>> {
+export async function performAll(ctx: Ctx, deed: Deed, targets: readonly Target[], settled = new Set<string>()): Promise<Array<ActionRow | null>> {
   if (!isSenderAction(deed.action.kind)) return performTogether(ctx, deed, targets);
   const records: Array<ActionRow | null> = [];
   for (const { inbox, thread } of targets) {
-    records.push(await perform(ctx, { ...deed, inbox, thread: (await getThread(ctx, thread.id)) ?? thread }));
+    const sender = `${inbox.id} ${thread.sender}`;
+    // Nothing to read their threads for. A trashed one isn't among those it reached, so it is looked at.
+    if (settled.has(sender) && !thread.trashed) {
+      assertActionable(thread, deed.action.kind);
+      records.push(null);
+      continue;
+    }
+    const record = await perform(ctx, { ...deed, inbox, thread: (await getThread(ctx, thread.id)) ?? thread });
+    if (record?.state !== "proposed") settled.add(sender);
+    records.push(record);
   }
   return records;
 }

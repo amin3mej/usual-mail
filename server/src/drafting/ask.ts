@@ -38,7 +38,7 @@ export async function askDraft(ctx: Ctx, caller: Caller, input: DraftAskInput): 
   const zone = zoneOf(given.tz, ctx.host.timeZone);
   const { thread, inbox } = await requireThread(ctx, caller, given.threadId);
   if (thread.trashed || thread.removed) throw new ServiceError("conflict", "This mail is in the trash, so nothing of it goes to the AI");
-  if (thread.category === "otp") throw new ServiceError("conflict", "A one-time code takes no answer, and never goes to the AI");
+  if (thread.category === "otp") throw new ServiceError("conflict", "A one-time code takes no answer");
   const mail = await sendableMessages(ctx, thread);
   const answered = given.messageId
     ? mail.find((message) => message.id === given.messageId)

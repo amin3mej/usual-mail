@@ -235,6 +235,7 @@ export async function applyToMail(ctx: Ctx, caller: Caller, id: string, input: A
 async function sortAll(ctx: Ctx, rule: RuleRow, ids: string[], named: ReadonlySet<string>, batch: string): Promise<number> {
   const actor = { kind: "rule" as const, ruleId: rule.id };
   let changed = 0;
+  const settled = new Set<string>();
   await inTurns(ctx, ids, async (part) => {
     const inbox = await getInbox(ctx, rule.inboxId);
     const now = await ctx.db.select().from(rules).where(eq(rules.id, rule.id)).get();
@@ -247,7 +248,7 @@ async function sortAll(ctx: Ctx, rule: RuleRow, ids: string[], named: ReadonlySe
       const rows = await getThreads(ctx, part);
       const targets = part.flatMap((id) => rows.get(id) ?? [])
         .filter((thread) => !outOfReach(thread, action.kind) && (named.has(thread.id) || !left(found.get(thread.id)!, action.kind)));
-      const records = await performAll(ctx, { action, actor, reason: now.text, taught: true, batch }, targets.map((thread) => ({ inbox, thread })));
+      const records = await performAll(ctx, { action, actor, reason: now.text, taught: true, batch }, targets.map((thread) => ({ inbox, thread })), settled);
       for (const record of records) if (record) sorted.add(record.threadId);
     }
     if (sorted.size === 0) return;

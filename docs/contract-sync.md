@@ -240,6 +240,8 @@ Since 0.4.0 that is made for thousands of mails at once (`server/src/sync/writeb
 - **At most 1,000 changes go to a provider together.** What went through is stored after each part, so a stop part way
   loses nothing, and a pause or a removal of the inbox waits for one part. What a pause leaves unsent goes out after the
   resumed inbox's first good sync.
+- **After a start or a failed sync the whole inbox is compared,** 500 threads at a time, others being answered between
+  two parts, so what a stopped process left unsent still goes out.
 - **What the provider refuses is put back, thread by thread,** and told on the record of each action that asked for it:
   the read flag, or where the mail is kept (labels, folder, trash). The newest such action first, so each finds its
   thread as it left it. Every other thread stands. What did go through of a refused thread's mail is put back in the

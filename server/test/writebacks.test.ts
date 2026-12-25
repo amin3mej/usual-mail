@@ -3,7 +3,10 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
+import { Sqlite3Client } from "@libsql/client/sqlite3";
 import type { ActionInput, ActionKind, ActionRecord, Inbox, ProviderOp, Thread } from "@usualmail/core";
+import { eq, like } from "drizzle-orm";
+import { threads } from "../src/db/index.ts";
 import { askedOf } from "../src/service/state.ts";
 import type { MemoryMailbox, MemoryMailboxOptions } from "../src/testing/index.ts";
 import { NO_STACKS_NOTE } from "../src/testing/memory-provider.ts";
@@ -128,6 +131,70 @@ describe("what waits goes together", () => {
     await t.server.undoBatch(t.person, batch!);
     await t.server.whenIdle();
     assert.equal(mailbox.applied.length, 2_300);
+  });
+});
+
+describe("the repair of a whole inbox", () => {
+  /** An inbox of 1,150 mails, archived and one thrown away without the mailbox hearing of it, as when a process stops. */
+  async function lost(): Promise<void> {
+    await connect(1_150);
+    const known = await t.threadBySubject("Mail 1150");
+    await t.host.db.update(threads).set({ done: true }).where(like(threads.subject, "Mail %"));
+    await t.host.db.update(threads).set({ trashed: true }).where(eq(threads.id, known.id));
+    // The first good sync after a failed one compares everything.
+    mailbox.failSync = "Connection reset";
+    await t.sync(inbox);
+    mailbox.failSync = null;
+  }
+
+  test("sends all that differs, the trash first, and finds nothing the next time", async () => {
+    await lost();
+    await t.sync(inbox);
+    assert.deepEqual(mailbox.applyCalls, [1, 1_000, 149], "gathered over the parts it reads");
+    assert.equal(mailbox.applied[0]!.op, "trash");
+    const kept = mailbox.messages().filter((message) => message.subject.startsWith("Mail"));
+    assert.equal(kept.filter((message) => message.placement.inInbox && !message.placement.trashed).length, 0);
+    assert.equal(kept.filter((message) => message.placement.trashed).length, 1);
+    mailbox.failSync = "Connection reset";
+    await t.sync(inbox);
+    mailbox.failSync = null;
+    await t.sync(inbox);
+    assert.equal(mailbox.applyCalls.length, 3);
+  });
+
+  test("never compares more than 500 threads at once", async () => {
+    await lost();
+    const asked: number[] = [];
+    const plain = Sqlite3Client.prototype.execute;
+    Sqlite3Client.prototype.execute = async function (this: Sqlite3Client, ...args: Parameters<typeof plain>) {
+      const answer = await plain.apply(this, args);
+      const statement = args[0] as string | { sql: string };
+      const sql = typeof statement === "string" ? statement : statement.sql;
+      if (/from "messages" inner join "threads"[^]*inner join "inboxes"/.test(sql)) asked.push(answer.rows.length);
+      return answer;
+    } as typeof plain;
+    try {
+      await t.sync(inbox);
+    } finally {
+      Sqlite3Client.prototype.execute = plain;
+    }
+    assert.ok(asked.length >= 6, `the inbox twice, in three parts each: ${asked}`);
+    assert.ok(Math.max(...asked) <= 500, `${asked}`);
+  });
+
+  test("a pause between two calls leaves the rest for when the inbox is resumed", async () => {
+    await lost();
+    const release = hold();
+    const syncing = t.sync(inbox);
+    await release.asked;
+    const pausing = t.server.updateInbox(t.person, inbox.id, { paused: true });
+    release();
+    await Promise.all([syncing, pausing]);
+    assert.deepEqual(mailbox.applyCalls, [1]);
+    await t.server.updateInbox(t.person, inbox.id, { paused: false });
+    await t.server.whenIdle();
+    assert.equal(mailbox.applyCalls.reduce((sum, count) => sum + count, 0), 1_150);
+    assert.ok(mailbox.messages().every((message) => !message.subject.startsWith("Mail") || message.placement.trashed || !message.placement.inInbox));
   });
 });
 

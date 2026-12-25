@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
+import { Sqlite3Client } from "@libsql/client/sqlite3";
 import { ServiceError, type ActionInput, type ApplyRuleInput, type Inbox, type RuleMatch, type Thread } from "@usualmail/core";
 import { createApp } from "../src/rest/app.ts";
 import type { DeliverInput, MemoryMailbox } from "../src/testing/index.ts";
@@ -292,6 +293,37 @@ describe("sorting the mail already here", () => {
       const look = ({ done, stack, task, reason }: Thread) => [done, stack, task?.source, reason];
       assert.deepEqual(look(stored), look(fresh), rule.then.map(({ kind }) => kind).join(", "));
     }
+  });
+
+  test("blocking or letting in a sender reads their mail once, however much of it there is", async () => {
+    const other = { name: "Copse", email: "post@copse.example" };
+    await connect([...offers(130), ...offers(3, { from: other, automated: false }).map((mail, i) => ({ ...mail, subject: `Offer from Copse ${i + 1}` }))]);
+    let read = 0;
+    const plain = Sqlite3Client.prototype.execute;
+    Sqlite3Client.prototype.execute = function (this: Sqlite3Client, ...args: Parameters<typeof plain>) {
+      const statement = args[0] as string | { sql: string };
+      if (/from "threads" where [^]*"threads"."sender" = /.test(typeof statement === "string" ? statement : statement.sql)) read += 1;
+      return plain.apply(this, args);
+    } as typeof plain;
+    let result;
+    try {
+      result = await apply(await teach([{ kind: "block_sender" }], { subjectContains: "offer" }));
+    } finally {
+      Sqlite3Client.prototype.execute = plain;
+    }
+    assert.equal(read, 2, "readings of a sender's mail, for 133 threads of two senders");
+    const blocked = async () => (await t.server.senders(t.person, {})).items.map((sender) => sender.address).sort();
+    assert.deepEqual(await blocked(), [SHOP.email, other.email]);
+    assert.equal(result.changed, 2, "one record for each sender, which reaches all of their mail");
+    await t.server.undoBatch(t.person, result.batch!);
+    assert.deepEqual(await blocked(), []);
+  });
+
+  test("an agent that may only suggest is given one proposal for each thread it names, of one sender too", async () => {
+    await connect(offers(3), { trust: "suggest" });
+    const { caller } = await t.agent([inbox.id]);
+    const { records } = await t.server.act(caller, { threadIds: (await every()).map(({ id }) => id), action: { kind: "block_sender" }, reason: "Only offers" });
+    assert.deepEqual(records.map(({ state }) => state), ["proposed", "proposed", "proposed"]);
   });
 
   test("goes on when the app that asked is gone, and the server waits for it", async () => {

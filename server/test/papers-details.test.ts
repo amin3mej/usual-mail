@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import type { ActionInput, Category, Inbox } from "@usualmail/core";
+import type { ActionInput, DecidedCategory, Inbox } from "@usualmail/core";
 import { eq } from "drizzle-orm";
 import { actions, threads } from "../src/db/index.ts";
 import { dataItems } from "../src/index.ts";
@@ -34,7 +34,7 @@ const act = async (id: string, action: ActionInput) => {
   await t.server.whenIdle();
   return records[0]!;
 };
-const sort = (id: string, category: Category) => act(id, { kind: "categorize", category });
+const sort = (id: string, category: DecidedCategory) => act(id, { kind: "categorize", category });
 const asked = () => t.models.sent("extract").map((sent) => String(dataItems(sent.request.data)[0]?.subject));
 
 describe("a category taken back", () => {
