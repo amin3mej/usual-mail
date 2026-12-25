@@ -303,6 +303,30 @@ struct SenderPageTests {
         try await waitUntil("it has loaded") { second.mail?.threads == 3 && second.failure == nil }
     }
 
+    @Test func whyTheNextOnesDidNotComeIsSaidAndTheyAreTriedAgain() async throws {
+        let server = SampleServer(.many(120), bulk: true)
+        let (store, page) = try await opened(server)
+        server.failOnce(Self.threads, with: .error("internal", "Bad gateway", status: 502))
+        await page.loadMore()
+        #expect(page.moreFailure == "Bad gateway" && page.threads.count == 50 && page.hasMore)
+        #expect(page.failure == nil && page.mail?.threads == 120)
+        await page.loadMore()
+        #expect(page.moreFailure == nil && page.threads.count == 100)
+
+        // The server answering again is enough.
+        server.failOnce(Self.threads, with: .noConnection)
+        await page.loadMore()
+        #expect(page.moreFailure != nil && page.threads.count == 100)
+        await store.refresh()
+        try await waitUntil("the rest has come") { page.threads.count == 120 && page.moreFailure == nil }
+        // Loaded from the start, what failed after it is of no more interest.
+        await page.load()
+        server.failOnce(Self.threads, with: .noConnection)
+        await page.loadMore()
+        await page.load()
+        #expect(page.moreFailure == nil && page.threads.count == 50)
+    }
+
     /// Holds the page's next look at the copy back once it has read, until the gate opens.
     private func readsAndWaits(_ page: SenderPage, _ store: MailStore) async throws -> (early: Task<Bool, Never>, Gate)
     {

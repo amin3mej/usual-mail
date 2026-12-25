@@ -30,6 +30,10 @@ public final class PhoneAlerts {
     @ObservationIgnored private let apple: any ApplePush
     /// The server to be reached from.
     @ObservationIgnored private var client: APIClient?
+    /// How often it was given up, so a registration that ends after that is taken back.
+    @ObservationIgnored private var leavings = 0
+    /// The server is gone from this iPhone.
+    @ObservationIgnored private var isForgotten = false
 
     init(push: PhonePush, keep: any PhoneReachStore, environment: PushEnvironment, apple: any ApplePush) {
         self.push = push
@@ -55,18 +59,30 @@ public final class PhoneAlerts {
     /// Asks for the token, whatever is kept: Apple may give another one at any time.
     func reach(_ client: APIClient) {
         self.client = client
+        isForgotten = false
         apple.register()
     }
 
     /// Apple gave the token.
     public func got(_ token: Data) async {
         guard let client else { return }
+        let before = leavings
         do {
             try await push.register(token: token, environment, with: client)
+            guard leavings == before else { return await undo(client) }
             problem = nil
         } catch {
+            guard leavings == before else { return await undo(client) }
             problem = error.localizedDescription
         }
+    }
+
+    /// Alerts were turned off, or the server left, while it was being told where to reach this iPhone.
+    private func undo(_ client: APIClient) async {
+        // Turned on again since, that registers it anew.
+        guard self.client == nil else { return }
+        try? await push.unregister(from: client)
+        if isForgotten { try? keep.delete() }
     }
 
     public func failed(_ error: any Error) {
@@ -75,16 +91,21 @@ public final class PhoneAlerts {
 
     /// Alerts stop reaching this iPhone, if they ever did. When the server can't be told, the next opening tries again.
     func leave(_ client: APIClient) async {
+        let isAsking = self.client != nil
+        leavings += 1
         self.client = nil
         problem = nil
         tested = nil
-        guard (try? keep.load()) != nil else { return }
-        apple.unregister()
+        let isKept = (try? keep.load()) != nil
+        if isAsking || isKept { apple.unregister() }
+        guard isKept else { return }
         try? await push.unregister(from: client)
     }
 
     /// The server is gone from this iPhone, and with it what this iPhone gave it.
     func forget() {
+        leavings += 1
+        isForgotten = true
         client = nil
         problem = nil
         tested = nil

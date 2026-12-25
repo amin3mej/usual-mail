@@ -328,7 +328,7 @@ public final class MailStore {
             refreshAgain = false
             fetchesStarted += 1
             let fetch = fetchesStarted
-            watch.begin()
+            let fetching = watch.begin()
             let windowBefore = firstSyncWindow
             let began = clock()
             do {
@@ -343,7 +343,7 @@ public final class MailStore {
                 // A sent draft's note is kept for a day after it was sent; this covers a missed `draft.removed`.
                 let sentCutoff = clock().addingTimeInterval(-Draft.sentNoteKept)
                 try await local.write { writer in
-                    var keep = watch.changed
+                    var keep = watch.changed(since: fetching)
                     keep.formUnion(pending)
                     try writer.reconcile(shown, keeping: keep)
                     try writer.dropSentDrafts(sentBefore: sentCutoff)
@@ -357,7 +357,7 @@ public final class MailStore {
                 lastFetchFailed = true
                 report(error, quietlyIfOffline: true)
             }
-            watch.end()
+            watch.end(fetching)
         } while refreshAgain
     }
 
@@ -382,12 +382,7 @@ public final class MailStore {
             await markRead(threadID)
         }
         do {
-            var detail = try await client.thread(id: threadID)
-            detail.thread = pendingThreads.serverSent(detail.thread, for: threadID)
-            let fetched = detail
-            await write(RefreshKeep(threads: [threadID], drafts: Set(detail.drafts.map(\.id)))) {
-                try $0.save(fetched)
-            }
+            _ = try await keep { try await client.thread(id: threadID) }
             await reloadLists()
             // A thread this device didn't have is marked once the server has said it is unread (the copy shown
             // now is the newest this device has).
@@ -430,12 +425,14 @@ public final class MailStore {
 
     // MARK: Shared helpers
 
-    /// Writes to the copy, noting the ids for a refresh that may be fetching. Nil when it can't.
+    /// Writes to the copy, noting the ids for whatever is being fetched, but `own`, the fetch this writes. Nil when it
+    /// can't.
     @discardableResult
     func write<Result: Sendable>(
-        _ ids: RefreshKeep, _ updates: @escaping @Sendable (LocalWriter) throws -> Result
+        _ ids: RefreshKeep, by own: RefreshWatch.Fetch? = nil,
+        _ updates: @escaping @Sendable (LocalWriter) throws -> Result
     ) async -> Result? {
-        watch.note(ids)
+        watch.note(ids, by: own)
         do {
             return try await local.write(updates)
         } catch {

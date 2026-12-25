@@ -145,6 +145,45 @@ struct AgentListTests {
         #expect(list.levels(of: now) == ["inb_northwind": .read, "inb_harbor": .read, "inb_personal": .act])
     }
 
+    /// The server takes the whole map, and this device may have loaded its own long ago.
+    @Test func whatAnotherDeviceChangedMeanwhileStays() async throws {
+        let server = SampleServer(agents: [hermes, claude])
+        let (_, list) = try await loaded(server)
+        // Taken away, and another given, on the phone.
+        server.state.withLock { state in
+            state.agents.devices[0].inboxIds = ["inb_harbor", "inb_personal"]
+            state.agents.devices[0].levels = ["inb_harbor": .read, "inb_personal": .draft]
+        }
+        await list.give(.draft, to: hermes, in: "inb_harbor")
+        #expect(server.bodies("PATCH \(path)") == [body(#"{"inb_harbor":"draft","inb_personal":"draft"}"#)])
+        let now = try #require(list.agents?.first)
+        #expect(list.levels(of: now) == ["inb_harbor": .draft, "inb_personal": .draft])
+    }
+
+    @Test func whatIsTakenBackMeanwhileGoesNext() async throws {
+        let server = SampleServer(agents: [hermes])
+        let (_, list) = try await loaded(server)
+        let gate = server.hold("PATCH \(path)")
+        let first = Task { await list.give(nil, to: hermes, in: "inb_northwind") }
+        try await waitUntil("it is asked for") { server.asked("PATCH \(path)") == 1 }
+        #expect(list.levels(of: hermes) == ["inb_harbor": .read])
+        try await comesBack { await list.give(.act, to: hermes, in: "inb_northwind") }
+        #expect(list.levels(of: hermes) == hermes.levels)
+        await gate.open()
+        await first.value
+        #expect(server.agent("dev_hermes")?.levels == hermes.levels && server.asked("PATCH \(path)") == 2)
+    }
+
+    /// An agent as it was can't be known, so nothing is given to it on a guess.
+    @Test func whenItCannotAskHowItStandsItChangesNothing() async throws {
+        let server = SampleServer(agents: [hermes])
+        let (_, list) = try await loaded(server)
+        server.failOnce("GET /v1/devices", with: .noConnection)
+        await list.give(.draft, to: hermes, in: "inb_harbor")
+        #expect(server.asked("PATCH \(path)") == 0 && list.levels(of: hermes) == hermes.levels)
+        #expect(list.refusals == ["dev_hermes": "Can't reach your server. This device is offline."])
+    }
+
     @Test func aRefusalTakesItBackAndSaysWhy() async throws {
         let server = SampleServer(agents: [hermes, claude])
         let (_, list) = try await loaded(server)
@@ -188,8 +227,8 @@ struct AgentListTests {
         await list.give(.read, to: hermes, in: "inb_northwind")
         #expect(server.bodies("PATCH \(path)") == [body(#"{"inb_northwind":"read"}"#)])
         #expect(store.lists.inbox(id: "inb_harbor")?.agentAccess == false)
-        // No inbox opened, so nothing else changed and nothing is asked for again.
-        #expect(server.asked("GET /v1/devices") == 1)
+        // No inbox opened, so nothing else changed and nothing is asked for again after it.
+        #expect(server.asked("GET /v1/devices") == 2)
     }
 
     @Test func aListAskedForBeforeAChangeDoesNotUndoIt() async throws {
@@ -198,6 +237,7 @@ struct AgentListTests {
         let gate = server.holdAnswer("GET /v1/devices")
         let loading = Task { await list.load() }
         try await waitUntil("the old list is on its way") { server.answers("GET /v1/devices") == 2 }
+        server.holdNoMore("GET /v1/devices")
         try await comesBack { await list.give(.act, to: hermes, in: "inb_harbor") }
         await gate.open()
         await loading.value

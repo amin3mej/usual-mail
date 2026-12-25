@@ -20,17 +20,22 @@ enum HTMLMail {
     /// The page the web view loads: the message's HTML under a content security policy that allows no scripts, no
     /// frames, no forms, nothing from the web, and pictures only through the scheme and from `data:`. `cid:` pictures
     /// that match an attachment's Content-ID point at the attachment route, and the pictures the server shows through
-    /// itself at the picture route. Its text is `growth` times the size the message gives it, on the iPhone. `head` is
-    /// what the app puts over it, on paper (`MailPrinter`).
-    static func document(for message: Message, growth: CGFloat = 1, over head: String = "") -> String {
-        let html = mapPictures(in: InlineParts(message: message).rewrite(message.html ?? ""), messageId: message.id)
-        return """
-            <!doctype html><html><head><meta charset="utf-8">
-            <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">
-            <meta name="color-scheme" content="light">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>\(baseStyle)\(textStyle(growth))</style></head><body>\(head)\(html)</body></html>
-            """
+    /// itself at the picture route. Its text is `growth` times the size the message gives it, on the iPhone.
+    static func document(for message: Message, growth: CGFloat = 1) -> String {
+        page(
+            mapPictures(in: InlineParts(message: message).rewrite(message.html ?? ""), messageId: message.id),
+            growth: growth)
+    }
+
+    /// Any HTML as such a page.
+    static func page(_ html: String, growth: CGFloat = 1) -> String {
+        """
+        <!doctype html><html><head><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">
+        <meta name="color-scheme" content="light">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>\(baseStyle)\(textStyle(growth))</style></head><body>\(html)</body></html>
+        """
     }
 
     /// Text grown over the message's own sizes, and lines set in points with it. Many newsletters fix it at 100% on

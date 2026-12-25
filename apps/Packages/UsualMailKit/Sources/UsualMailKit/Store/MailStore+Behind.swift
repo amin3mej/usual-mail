@@ -41,6 +41,8 @@ extension MailStore {
                 await loadAlertSenders()
             }
             if blockedSenders != nil { Task { await loadBlockedSenders() } }
+            // What came to the open mail meanwhile, or all of it if it couldn't be had, comes only with its detail.
+            if let open = openThreadID { Task { await reloadOpenThread(open) } }
         case .event(let event):
             await receive(event)
         case .disconnected(let reason, _):

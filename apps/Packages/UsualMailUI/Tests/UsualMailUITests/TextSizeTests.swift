@@ -283,6 +283,44 @@ struct TextSizeSettingTests {
         try await waitUntil("the design's is") { kept() == 0 }
     }
 
+    /// An arrow key and VoiceOver change it without beginning or ending anything.
+    @Test func aStepIsTakenAtOnce() {
+        var hold = SliderHold()
+        #expect(hold.moves(to: 1) == 1)
+        #expect(hold.place == nil)
+        #expect(hold.isHeld(true) == nil)
+        #expect(hold.moves(to: 2) == nil)
+        #expect(hold.moves(to: 3) == nil)
+        #expect(hold.place == 3)
+        #expect(hold.isHeld(false) == 3)
+        #expect(hold.place == nil)
+        #expect(hold.moves(to: 2) == 2)
+    }
+
+    /// The two letters beside it are buttons that go a step.
+    @Test func itsLettersGoAStep() async throws {
+        let own = try OwnDefaults()
+        let window = ClickedWindow(
+            TextSizeSlider().frame(width: 300).padding(20).defaultAppStorage(own.defaults), width: 340, height: 64)
+        defer { window.close() }
+        func letters() -> [NSButton] {
+            window.host.subviews.compactMap { $0 as? NSButton }.sorted { $0.frame.minX < $1.frame.minX }
+        }
+        func kept() -> Int { own.defaults.integer(forKey: TextSizeSetting.key) }
+        try await waitUntil("its letters are there") { letters().count == 2 }
+        // Never `performClick`: it runs the main loop inside itself, which ends a run of many tests without a word.
+        func press(_ letter: Int) throws {
+            let frame = letters()[letter].frame
+            try window.click(frame.midX, frame.midY)
+        }
+        try press(1)
+        try await waitUntil("a step up is taken") { kept() == 1 }
+        try press(1)
+        try await waitUntil("and the next") { kept() == 2 }
+        try press(0)
+        try await waitUntil("and one down") { kept() == 1 }
+    }
+
     // MARK: The menus
 
     @MainActor private final class Updates: NSObject, NSMenuDelegate {

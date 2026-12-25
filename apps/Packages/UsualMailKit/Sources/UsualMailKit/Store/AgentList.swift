@@ -13,8 +13,9 @@ public final class AgentList {
     /// Why the last thing the person asked about an agent didn't happen, by its id, until they ask again.
     public private(set) var refusals: [String: String] = [:]
 
-    /// What the person chose for an agent that the server hasn't taken yet, by its id: the whole map.
-    private var chosen: [String: [String: AgentLevel]] = [:]
+    /// What the person chose for an agent that the server hasn't taken yet, by its id: a level by inbox, nil for nothing
+    /// there.
+    private var chosen: [String: [String: AgentLevel?]] = [:]
     /// How many things the server has changed here, so an answer it sent before one doesn't undo it.
     @ObservationIgnored private var changes = 0
     @ObservationIgnored private let store: MailStore
@@ -45,33 +46,48 @@ public final class AgentList {
 
     /// What an agent may do in each inbox, as the person last chose it. One that isn't there is one it doesn't see.
     public func levels(of agent: Device) -> [String: AgentLevel] {
-        chosen[agent.id] ?? agent.levelsNow(in: store.lists.inboxes)
+        Self.levels(agent.levelsNow(in: store.lists.inboxes), with: chosen[agent.id] ?? [:])
     }
 
     /// Gives an agent `level` in an inbox, nil for nothing there, and leaves the rest as it is. It shows at once. What
     /// is chosen while the server is asked goes to it next, so the last choice is the one that stays. A refusal takes
     /// back what the server didn't take, and says why (`refusals`).
     public func give(_ level: AgentLevel?, to agent: Device, in inboxId: String) async {
-        var levels = levels(of: agent)
-        guard levels[inboxId] != level else { return }
-        levels[inboxId] = level
+        guard levels(of: agent)[inboxId] != level else { return }
         refusals[agent.id] = nil
         let isAsking = chosen[agent.id] != nil
-        chosen[agent.id] = levels
+        chosen[agent.id, default: [:]].updateValue(level, forKey: inboxId)
         guard !isAsking else { return }
-        while let levels = chosen[agent.id] {
-            refusals[agent.id] = await store.asked { _ in try await send(levels, for: agent.id) }
-            if refusals[agent.id] != nil || chosen[agent.id] == levels { chosen[agent.id] = nil }
+        while let picks = chosen[agent.id] {
+            refusals[agent.id] = await store.asked { _ in try await send(picks, for: agent.id) }
+            let since = (chosen[agent.id] ?? [:]).filter { picks[$0.key] != .some($0.value) }
+            chosen[agent.id] = refusals[agent.id] != nil || since.isEmpty ? nil : since
         }
     }
 
-    private func send(_ levels: [String: AgentLevel], for id: String) async throws {
+    /// The server takes an agent's levels whole, so they are asked for first: an inbox given or taken on another device
+    /// since they were loaded stays as it was left there.
+    private func send(_ picks: [String: AgentLevel?], for id: String) async throws {
+        async let devices = store.client.listDevices()
+        async let inboxes: Void = store.loadInboxes()
+        let now = try await devices.first { $0.id == id }
+        await inboxes
+        // One that is gone meanwhile the server refuses, in its own words.
+        let levels = Self.levels(now?.levelsNow(in: store.lists.inboxes) ?? [:], with: picks)
         // Choosing an inbox that is closed to agents opens it, and takes it from every other agent.
         let opens = store.lists.inboxes.contains { !$0.agentAccess && levels[$0.id] != nil }
         let agent = try await store.client.updateDevice(id: id, levels: levels)
         changes += 1
         if let index = agents?.firstIndex(where: { $0.id == id }) { agents?[index] = agent }
         if opens { await load() }
+    }
+
+    private static func levels(
+        _ levels: [String: AgentLevel], with picks: [String: AgentLevel?]
+    ) -> [String: AgentLevel] {
+        var levels = levels
+        for (inbox, level) in picks { levels[inbox] = level }
+        return levels
     }
 
     /// Locks an agent out at once. Whether it is gone; a refusal says why (`refusals`).

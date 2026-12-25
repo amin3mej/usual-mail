@@ -68,6 +68,36 @@ struct SenderPageLoadingTests {
         #expect(!page.hasMore)
     }
 
+    /// The end of the list says what went wrong, not a wheel that turns for ever, and its button asks again.
+    @Test func whenTheNextOnesDoNotComeItsEndSaysSo() async throws {
+        #expect(Theme.registerFonts().isEmpty)
+        let server = Server(60)
+        let store = try await store(server)
+        let page = store.senderPage(Self.key)
+        await page.load()
+        server.isAway = true
+        let window = window(page, store)
+        defer { window.close() }
+        let list = try #require(list(in: window.host))
+        for _ in 0..<60 where page.moreFailure == nil {
+            list.pageDown(nil)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try #require(page.moreFailure != nil)
+        for _ in 0..<5 {
+            list.pageDown(nil)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let asked = server.asked(.threads)
+        try #require(page.threads.count == 50 && asked == 2)
+        server.isAway = false
+        for y in stride(from: CGFloat(790), to: 690, by: -6) where server.asked(.threads) == asked {
+            try window.click(250, y)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try await waitUntil("the others are there") { page.threads.count == 60 && page.moreFailure == nil }
+    }
+
     @Test func backOnItNothingIsAskedForAgain() async throws {
         let server = Server(3)
         let store = try await store(server)
@@ -156,6 +186,13 @@ struct SenderPageLoadingTests {
         private let lock = NSLock()
         private var asked: [Route] = []
         private var isHeld = true
+        private var away = false
+
+        /// It takes no request for more of the mail.
+        var isAway: Bool {
+            get { lock.withLock { away } }
+            set { lock.withLock { away = newValue } }
+        }
 
         init(_ count: Int) {
             let now = SampleData.bundled.now
@@ -181,6 +218,7 @@ struct SenderPageLoadingTests {
             switch route {
             case .mail: answer = try MailJSON.encoder().encode(mail(open: threads.count))
             case .threads:
+                if isAway { throw URLError(.cannotConnectToHost) }
                 let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
                 func number(_ name: String) -> Int? { query.first { $0.name == name }?.value.flatMap(Int.init) }
                 let (start, size) = (number("cursor") ?? 0, try #require(number("limit")))

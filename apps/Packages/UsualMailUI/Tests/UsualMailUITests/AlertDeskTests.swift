@@ -93,6 +93,43 @@ struct AlertDeskTests {
         #expect(centre.asked == 1 && desk.permission == .allowed)
     }
 
+    /// Opened by the Mac at login, the app has no window: what was allowed before counts, and nothing is asked.
+    @Test func withoutAWindowNobodyIsAsked() async throws {
+        let desk = desk()
+        desk.launched()
+        try await waitUntil("it knows how it stands") { desk.permission == .notAsked }
+        #expect(centre.asked == 0)
+        centre.state = .allowed
+        desk.launched()
+        try await waitUntil("it is allowed") { desk.permission == .allowed }
+        #expect(centre.asked == 0 && desk.staysAwake)
+        await desk.setOn(false)
+        #expect(!desk.staysAwake)
+    }
+
+    @Test func comingBackWhileTheQuestionShowsAsksNoSecondTime() async throws {
+        let desk = desk()
+        let gate = centre.holdTheAnswer()
+        let first = Task { await desk.settle(with: store) }
+        try await waitUntil("the question shows") { centre.asked == 1 }
+        let second = Task { await desk.settle(with: store) }
+        try await pause(.milliseconds(50))
+        #expect(centre.asked == 1)
+        gate.finish()
+        _ = await (first.value, second.value)
+        #expect(centre.asked == 1 && desk.permission == .allowed)
+    }
+
+    @Test func aTimeOfDayStaysInItsDay() {
+        func minutes(_ seconds: TimeInterval) -> Int {
+            AlertsSheet.minutes(at: Date(timeIntervalSinceReferenceDate: seconds))
+        }
+        #expect(minutes(0) == 0 && minutes(9 * 3_600 + 90) == 541)
+        // Stepped down from midnight, and up past it.
+        #expect(minutes(-60) == 1_439 && minutes(-3_600) == 1_380 && minutes(-1) == 1_439)
+        #expect(minutes(24 * 3_600) == 0 && minutes(25 * 3_600) == 60)
+    }
+
     // MARK: Pressing them
 
     @Test func pressingOneOpensItsMail() async throws {
@@ -248,6 +285,42 @@ struct PhoneAlertsTests {
         #expect(apple.calls == ["register", "unregister", "unregister"])
     }
 
+    /// Turned off, or signed out, before the server had heard where to reach this iPhone: it would alert for good.
+    @Test(arguments: [false, true]) func turnedOffWhileItRegistersItIsTakenBack(signsOut: Bool) async throws {
+        let phone = phone()
+        let gate = relay.hold()
+        phone.reach(try client)
+        let registering = Task { await phone.got(Data([1])) }
+        try await waitUntil("the relay is asked") { relay.requests.count == 1 }
+        if signsOut {
+            // The server doesn't know this device any more.
+            server.answer("DELETE /v1/devices/me/push", 401, "{}")
+            phone.forget()
+        } else {
+            server.answer("DELETE /v1/devices/me/push", 204, "")
+            await phone.leave(try client)
+        }
+        #expect(apple.calls == ["register", "unregister"])
+        gate.finish()
+        await registering.value
+        #expect(server.requests.last == "DELETE /v1/devices/me/push")
+        #expect(try keep.load() == nil && phone.problem == nil)
+    }
+
+    @Test func turnedOnAgainMeanwhileItStays() async throws {
+        let phone = phone()
+        let gate = relay.hold()
+        phone.reach(try client)
+        let registering = Task { await phone.got(Data([1])) }
+        try await waitUntil("the relay is asked") { relay.requests.count == 1 }
+        await phone.leave(try client)
+        phone.reach(try client)
+        gate.finish()
+        await registering.value
+        #expect(!server.requests.contains("DELETE /v1/devices/me/push"))
+        #expect(try keep.load() != nil && apple.calls == ["register", "unregister", "register"])
+    }
+
     @Test func aTestAlertSaysHowItWent() async throws {
         let phone = phone()
         phone.reach(try client)
@@ -282,12 +355,21 @@ private final class Centre: AlertCentre {
     var listed: [ShownAlert] = []
     var removed: [String] = []
     var clearings = 0
+    private var held: AsyncStream<Never>?
+
+    /// The person takes their time, until it is finished.
+    func holdTheAnswer() -> AsyncStream<Never>.Continuation {
+        let (stream, end) = AsyncStream<Never>.makeStream()
+        held = stream
+        return end
+    }
 
     func report(to desk: AlertDesk) {}
     func permission() async -> AlertPermission { state }
 
     func ask() async -> AlertPermission {
         asked += 1
+        if let held { for await _ in held {} }
         state = answer
         return state
     }
@@ -324,8 +406,16 @@ private final class Server: HTTPTransport {
     }
 
     private let state = Mutex(State())
+    private let held = Mutex<AsyncStream<Never>?>(nil)
 
     var requests: [String] { state.withLock { $0.requests.map(\.route) } }
+
+    /// Its answers wait until it is finished.
+    func hold() -> AsyncStream<Never>.Continuation {
+        let (stream, end) = AsyncStream<Never>.makeStream()
+        held.withLock { $0 = stream }
+        return end
+    }
 
     func bodies(_ route: String) -> [String] {
         state.withLock { $0.requests.filter { $0.route == route }.map(\.body) }
@@ -341,6 +431,7 @@ private final class Server: HTTPTransport {
             state.requests.append((route, String(decoding: request.httpBody ?? Data(), as: UTF8.self)))
             return state.answers[route] ?? (503, "{}")
         }
+        if let held = held.withLock({ $0 }) { for await _ in held {} }
         let response = HTTPURLResponse(
             url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"])!

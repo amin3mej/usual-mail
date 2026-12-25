@@ -37,6 +37,8 @@ and 12 points everywhere, whatever anybody had set.
   `MenuPicker`, `rowSwitch()` and `DateField`, each the system's own at the standard size. A segmented picker's words
   and the calendar's never grow, so from 135 % on Settings' usage has a menu for its period, and "Send later" a date
   field.
+- **The slider is taken when it is let go,** or it would move under the pointer. A step by an arrow key, by VoiceOver or
+  by one of its two letters has nothing to let go of and is taken at once.
 - **Room for it:** `SheetWidth` (as wide as a grouped form fills, 744, and as the window allows), `MailLayout`'s
   `growth` (the card), `grownDefaultSize` (the composer's and the answers' windows), `RailFit.openWidth(at:)`,
   `GuideLayout` (the Google set-up), `PairingLayout.covers` (the wordmark leaves where a card would lie over it).

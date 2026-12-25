@@ -294,7 +294,9 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     compare. So a thread, record, draft, inbox or rule that changed on the device or through an event while the
     refresh fetched isn't removed for being missing from its lists, and one removed meanwhile isn't brought back. The
     brief has the same guard. Switching the watch off for rules makes two tests fail (checked in a scratch copy):
-    a rule made by an event during a refresh, and a rule removed by an event during one.
+    a rule made by an event during a refresh, and a rule removed by an event during one. A thread's detail on its way
+    is watched the same way for its drafts (`MailStore.keep`): one first saved meanwhile stays, one sent stays gone.
+    And a detail older than the stored thread takes no message away.
   - **Actions** (`perform`, `undo`, `undoLastAction`, `approve`, `reject`) show at once. The answer's
     `ActResult.threads` and `records` replace what was shown, unless an event brought a higher version meanwhile. A
     refusal takes the change back. `PendingChanges` keeps unconfirmed changes on top of the server's newest copy, also

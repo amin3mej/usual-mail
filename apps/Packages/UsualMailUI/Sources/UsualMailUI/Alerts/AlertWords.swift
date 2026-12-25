@@ -72,6 +72,9 @@ enum AlertWords {
     #else
         static let refused = "Notifications for Usual Mail are off in your iPhone's Settings."
         static let openSettings = "Open Settings…"
+        /// The way `docs/contract-alerts.md` ("Reaching an iPhone") describes.
+        static let through =
+            "They come through Usual Labs and Apple, sealed so that only this iPhone can read them."
     #endif
 
     /// An iPhone build that names no relay.

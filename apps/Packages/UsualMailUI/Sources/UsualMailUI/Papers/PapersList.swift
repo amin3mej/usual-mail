@@ -59,13 +59,17 @@ enum PapersList {
     }
 
     /// What a sender or a model wrote, never taken for a formula: a spreadsheet works out a cell that starts with one of
-    /// these signs.
+    /// these signs, or with their wide form. Sign by sign, as it reads them: with a combining mark behind it, "=" is
+    /// another character to Swift.
     private static func words(_ text: String) -> String {
-        text.first.map { "=+-@\t\r".contains($0) } == true ? "'\(text)" : text
+        text.unicodeScalars.first.map("=+-@\t\r\n＝＋－＠".unicodeScalars.contains) == true ? "'\(text)" : text
     }
 
-    private static func quoted(_ cell: String, _ separator: Character) -> String {
-        guard cell.contains(where: { $0 == separator || $0 == "\"" || $0.isNewline }) else { return cell }
-        return "\"\(cell.replacing("\"", with: "\"\""))\""
+    private static func quoted(_ cell: String, _ separator: Unicode.Scalar) -> String {
+        let signs = cell.unicodeScalars
+        guard signs.contains(where: { $0 == separator || $0 == "\"" || CharacterSet.newlines.contains($0) }) else {
+            return cell
+        }
+        return "\"" + signs.map { $0 == "\"" ? "\"\"" : String($0) }.joined() + "\""
     }
 }

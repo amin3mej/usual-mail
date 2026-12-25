@@ -1048,6 +1048,23 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **A reply being written could vanish while its mail loaded** (apps, every release before 0.4.0; found by the review of
+  2026-12-25): the mail had been asked for before the draft was first saved, so the answer didn't have it and took it
+  off the device. The server kept it. An older answer could also bring a sent draft back, or take a newer message away.
+  And **what came to an open mail while the connection was down** showed only once it was opened again.
+- **A late refusal could sign out a device that had just been paired again** (apps, every release before 0.4.0; same
+  review): the old pairing's last request still told the session.
+- **In full screen the Mac's single keys did nothing** (apps, never released; same review): the title bar is a window of
+  its own there, and counted as a menu open over the mail.
+- **An agent's inbox taken away on one device was given back by another** (apps, never released; same review), which
+  sent the levels it had loaded earlier. **Whatever sends a whole map asks for it first.**
+- **A mail could stand over its own head on a month's PDF** (apps, never released; same review) with another sender and
+  another day. And **"=" with a combining mark behind it passed as no formula** in the list: Swift takes the two for one
+  character, a spreadsheet doesn't.
+- **Undo stood still at a step of a disconnected inbox** (apps, never released; same review), which the server no longer
+  knows. **A sender's page turned its wheel for ever** when the next of their mail didn't come. **Alerts turned on and
+  straight off on an iPhone kept coming.** A Mac that opened the app at login without a window could put it to sleep,
+  alerts and all.
 - **A mail said not to have gone although it had, or gone although one of its people never got it** (mail, IMAP
   inboxes, every release before 0.4.0; found by the review of 2026-12-25). An SMTP server that lost the connection after
   taking the mail counted as a refusal, so a person sent it again; an address it refused beside others was never

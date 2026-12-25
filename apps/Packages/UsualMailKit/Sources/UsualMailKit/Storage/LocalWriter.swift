@@ -120,22 +120,24 @@ public struct LocalWriter {
         }
     }
 
-    /// Stores a thread as `GET /v1/threads/:id` returned it: its messages and drafts replace the stored ones.
-    public func save(_ detail: ThreadDetail) throws {
-        try upsert(threads: [detail.thread])
-        let messageIDs = Set(detail.messages.map(\.id))
+    /// Stores a thread as `GET /v1/threads/:id` returned it: its messages and drafts replace the stored ones. One older
+    /// than the stored thread knows nothing of the messages that came since, so it takes none away. Drafts in `keeping`
+    /// changed while it was on its way: a stored one isn't removed for being missing, and one no longer stored was
+    /// removed meanwhile and isn't brought back.
+    public func save(_ detail: ThreadDetail, keeping: Set<String> = []) throws {
+        let isNewest = try upsert(threads: [detail.thread]).isEmpty
+        let messages = Set(detail.messages.map(\.id))
         for id in try String.fetchAll(
             db, sql: "SELECT id FROM message WHERE threadId = ?", arguments: [detail.thread.id])
-        where !messageIDs.contains(id) {
+        where isNewest && !messages.contains(id) {
             try db.execute(sql: "DELETE FROM message WHERE id = ?", arguments: [id])
         }
         try upsert(messages: detail.messages)
-        let draftIDs = Set(detail.drafts.map(\.id))
-        for id in try String.fetchAll(db, sql: "SELECT id FROM draft WHERE threadId = ?", arguments: [detail.thread.id])
-        where !draftIDs.contains(id) {
-            try deleteDraft(id: id)
-        }
-        try upsert(drafts: detail.drafts)
+        let drafts = Set(detail.drafts.map(\.id))
+        let stored = Set(
+            try String.fetchAll(db, sql: "SELECT id FROM draft WHERE threadId = ?", arguments: [detail.thread.id]))
+        for id in stored where !drafts.contains(id) && !keeping.contains(id) { try deleteDraft(id: id) }
+        try upsert(drafts: detail.drafts.filter { stored.contains($0.id) || !keeping.contains($0.id) })
     }
 
     // MARK: Actions, rules, drafts and briefs

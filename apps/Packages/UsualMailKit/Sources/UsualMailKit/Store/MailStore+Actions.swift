@@ -171,9 +171,11 @@ extension MailStore {
             let restoredRecord = pendingRecords.refused(token, for: record.id)
             let restoredThread = pendingThreads.refused(token, for: record.threadId)
             await save(threads: [restoredThread].compactMap { $0 }, actions: [restoredRecord].compactMap { $0 })
-            report(error)
+            let code = (error as? APIError)?.code
+            // The server knows nothing of it any more, as after its inbox was disconnected.
+            if code != .notFound { report(error) }
             await reloadLists()
-            return (error as? APIError)?.code == .conflict ? .tooLate : .failed
+            return code == .conflict || code == .notFound ? .tooLate : .failed
         }
         await reloadLists()
         return .undone

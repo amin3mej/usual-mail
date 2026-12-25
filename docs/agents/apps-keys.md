@@ -43,9 +43,10 @@ Going through mail with one key at a time on the Mac, with Gmail's letters (0.4.
   pressed) → `MailKey` (what it asks for) → `KeyStep` (what the window does for it at a `KeyPlace`: the page, the mail,
   what is offered) → `KeyHand` (does it). `KeyDesk` holds an open panel, and a G waiting for its letter (1.5 s).
   `KeysInWindow` puts them on the window. The middle steps are plain values, tested without a window.
-- **When it listens:** not while a field is edited, nor with a sheet, a menu or a popover open. Keys with ⌘ or ⌃ are
-  the menus'. A letter is the one the keyboard gives the menus' shortcuts, so the keys work on a Russian or Persian
-  keyboard; a sign (#, /, ?) is what is typed, wherever the keyboard has it.
+- **When it listens:** not while a field is edited, nor with a sheet, a menu or a popover open. In full screen AppKit
+  puts the title bar in a child window of its own, which counts as nothing open. Keys with ⌘ or ⌃ are the menus'. A
+  letter is the one the keyboard gives the menus' shortcuts, so the keys work on a Russian or Persian keyboard; a sign
+  (#, /, ?) is what is typed, wherever the keyboard has it.
 - **Held down,** a key only moves; one that changes a mail does it once.
 - **`ListCursor`** knows the list's rows, in order, and which one the keys are on. Every list tells it (`listRows`), and
   draws the mark (`chosenGround`). Its rules make sure no letter lands on a mail nobody chose:

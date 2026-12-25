@@ -32,6 +32,24 @@ struct BehindStreamTests {
         #expect(server.streamTries == 2)
     }
 
+    /// Opened from an alert before there was a connection, a mail this device doesn't have shows nothing until then; and
+    /// what came to one that is open while the stream was down comes with its detail alone.
+    @Test func anOpenMailIsAskedForOnceTheServerIsBack() async throws {
+        let server = SampleServer()
+        server.script(StreamFeed())
+        let gate = server.holdStreams()
+        let store = try await listening(to: server)
+        let running = Task { await store.start() }
+        defer { running.cancel() }
+        try await waitUntil("the launch's refresh ends") { server.hasAnswered("GET /v1/home") && !store.isRefreshing }
+        try await store.local.write { try $0.deleteThread(id: "thr_8") }
+        server.failOnce("GET /v1/threads/thr_8", with: .noConnection)
+        await store.open(threadID: "thr_8")
+        #expect(store.openThread?.messages.isEmpty != false && store.openThreadID == "thr_8")
+        await gate.open()
+        try await waitUntil("it is there") { store.openThread?.messages.map(\.id) == ["msg_8a"] }
+    }
+
     @Test func aRefreshThatEndsBeforeTheStreamConnectsLeavesItBehind() async throws {
         let server = SampleServer()
         server.script(StreamFeed())

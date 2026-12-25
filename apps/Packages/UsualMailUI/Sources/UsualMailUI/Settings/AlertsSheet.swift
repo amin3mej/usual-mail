@@ -111,7 +111,7 @@ struct AlertsSheet: View {
             Spacer(minLength: 12)
             let date = Binding(
                 get: { Date(timeIntervalSinceReferenceDate: Double(minutes.wrappedValue) * 60) },
-                set: { minutes.wrappedValue = Int($0.timeIntervalSinceReferenceDate / 60) % (24 * 60) })
+                set: { minutes.wrappedValue = Self.minutes(at: $0) })
             #if os(macOS)
                 DateField(title: title, date: date)
             #else
@@ -120,6 +120,12 @@ struct AlertsSheet: View {
             #endif
         }
         .environment(\.timeZone, .gmt)
+    }
+
+    /// Stepped down past midnight, the Mac's field goes to the day before.
+    static func minutes(at date: Date) -> Int {
+        let (day, minutes) = (24 * 60, Int((date.timeIntervalSinceReferenceDate / 60).rounded(.down)))
+        return (minutes % day + day) % day
     }
 
     private func save() {

@@ -68,7 +68,10 @@
         /// Whether a key pressed in the window is typed into nothing and shown over by nothing.
         static func isFree(_ window: NSWindow) -> Bool {
             if let text = window.firstResponder as? NSTextView, text.isEditable { return false }
-            return window.attachedSheet == nil && window.childWindows?.contains(where: \.isVisible) != true
+            // In full screen AppKit keeps the window's title bar in a window of its own, over it.
+            let bar = window.standardWindowButton(.closeButton)?.window
+            let over = window.childWindows?.contains { $0.isVisible && $0 !== bar } ?? false
+            return window.attachedSheet == nil && !over
         }
     }
 

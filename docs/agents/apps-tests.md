@@ -21,6 +21,9 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
     follows the Mac's.
   - Register the fonts first (`Theme.registerFonts()`), or words are measured in another face.
   - `OwnDefaults` are settings of a test's own.
+- **Never press a control with `performClick`** (2026-12-25): it runs the main loop inside itself, and a run of many
+  tests then ends without a word and with exit code 0. `ClickedWindow.click` presses as a mouse does. A run that
+  doesn't say how many tests passed didn't pass.
 - **On a busy Mac** the suites hold the main actor for seconds, and a test that waits by the clock ends too soon
   (2026-12-25). `waitUntil`, `holds` and `pause` count turns of the main actor instead; what has a time of its own gets
   a long one (`ListCursor(settlesAfter:)`, `UndoStrip(stays:)`); a layout is read without its animations

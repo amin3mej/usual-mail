@@ -106,7 +106,7 @@ private struct AlertsHere: View {
         #if os(macOS)
             return [AlertWords.what, AlertWords.whileOpen]
         #else
-            return [AlertWords.what]
+            return [AlertWords.what, AlertWords.through]
         #endif
     }
 }

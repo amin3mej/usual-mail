@@ -33,6 +33,60 @@ struct MailStoreDetailTests {
         #expect(store.lists.thread(id: "thr_4")?.messageCount == 2)
     }
 
+    /// Two people's hands at once: the mail is being fetched while a draft in it is first saved, and another sent.
+    @Test func whatHappensToItsDraftsMeanwhileStands() async throws {
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        #expect(try await store.local.detail(threadId: "thr_1")?.drafts.map(\.id) == ["drf_1"])
+        let gate = server.holdAnswer("GET /v1/threads/thr_1")
+        let looking = Task { await store.detail(threadID: "thr_1") }
+        try await waitUntil("the old answer is on its way") { server.answers("GET /v1/threads/thr_1") == 1 }
+        let input = DraftInput(
+            inboxId: "inb_northwind", threadId: "thr_1", inReplyToMessageId: "msg_1b",
+            to: [Address(email: "dana@lumen.example")], subject: "Re: Lumen", body: "A second answer")
+        let saved = try #require(await store.saveDraft(input))
+        _ = try #require(await store.send(draftID: "drf_1"))
+        await gate.open()
+        #expect(await looking.value?.drafts.map(\.id) == ["drf_1"])
+        #expect(try await store.local.detail(threadId: "thr_1")?.drafts.map(\.id) == [saved.id])
+        // Asked for afterwards, the server's word is the last.
+        server.state.withLock { $0.data.drafts.removeAll { $0.id == saved.id } }
+        _ = await store.detail(threadID: "thr_1")
+        #expect(try await store.local.detail(threadId: "thr_1")?.drafts == [])
+    }
+
+    /// One an agent wrote while the device was away.
+    @Test func aDraftNewToTheDeviceComesWithItsMail() async throws {
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        try await store.local.write { try $0.deleteDraft(id: "drf_1") }
+        #expect(await store.detail(threadID: "thr_1")?.drafts.map(\.id) == ["drf_1"])
+        #expect(try await store.local.detail(threadId: "thr_1")?.drafts.map(\.id) == ["drf_1"])
+    }
+
+    /// The one asked for first may come last.
+    @Test func anOlderAnswerTakesNoNewerMessageAway() async throws {
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        let gate = server.holdAnswer("GET /v1/threads/thr_4")
+        let first = Task { await store.detail(threadID: "thr_4") }
+        try await waitUntil("the old answer is on its way") { server.answers("GET /v1/threads/thr_4") == 1 }
+        server.holdNoMore("GET /v1/threads/thr_4")
+        server.state.withLock { state in
+            var message = state.data.messages.first { $0.id == "msg_4a" }!
+            message.id = "msg_4b"
+            state.data.messages.append(message)
+            state.data.threads[state.data.threads.firstIndex { $0.id == "thr_4" }!].version += 1
+        }
+        #expect(await store.detail(threadID: "thr_4")?.messages.count == 2)
+        await gate.open()
+        #expect(await first.value?.messages.count == 1)
+        #expect(try await store.local.detail(threadId: "thr_4")?.messages.map(\.id) == ["msg_4a", "msg_4b"])
+    }
+
     @Test func aThreadNotOnTheDeviceIsStoredAndListed() async throws {
         let server = SampleServer()
         let store = try await makeStore(server, local: try LocalStore())

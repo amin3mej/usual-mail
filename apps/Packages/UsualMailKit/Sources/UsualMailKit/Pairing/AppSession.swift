@@ -219,6 +219,8 @@ public final class AppSession {
     public func signOut(reason: String? = nil) {
         if let credentials { removeCopy(for: credentials.server) }
         store?.stopFollowing()
+        // Its last requests may still be refused, once this device is signed in again.
+        store?.onUnauthorized = nil
         store?.files.clear()
         // The system keeps what the server let it: files and pictures of mail among them.
         URLCache.shared.removeAllCachedResponses()

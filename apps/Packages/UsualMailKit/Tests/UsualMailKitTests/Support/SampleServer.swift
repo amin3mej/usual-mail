@@ -187,6 +187,11 @@ final class SampleServer: HTTPTransport {
         return gate
     }
 
+    /// The next answers to `route` go out at once; one that `holdAnswer` holds back already stays held.
+    func holdNoMore(_ route: String) {
+        state.withLock { $0.lateHolds[route] = nil }
+    }
+
     func hasAnswered(_ route: String) -> Bool {
         state.withLock { $0.answered.contains(route) }
     }

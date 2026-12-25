@@ -76,14 +76,14 @@ private struct SenderFoot: View {
 
     var body: some View {
         Group {
-            if let failure = page.failure {
+            if let failure = page.failure ?? page.moreFailure {
                 VStack(spacing: 10) {
                     Text(verbatim: failure)
                         .sans(12)
                         .foregroundStyle(Theme.sectionTitle)
                         .multilineTextAlignment(.center)
                     Button {
-                        Task { await page.load() }
+                        if page.failure == nil { more() } else { Task { await page.load() } }
                     } label: {
                         PaperButtonLabel(title: "Try again")
                     }

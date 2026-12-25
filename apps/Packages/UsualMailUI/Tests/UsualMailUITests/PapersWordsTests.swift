@@ -166,4 +166,15 @@ struct PapersWordsTests {
                 == "2026-11-15,Invoice,\"'=HYPERLINK(\"\"https://a.example\"\")\",'-1+2,5.00,EUR,,,'=1.pdf,'@SUM(A1),"
                 + "'+pay@shop.example")
     }
+
+    /// Swift takes a sign and the combining mark behind it for one character, a spreadsheet doesn't.
+    @Test func aMarkBehindASignHidesNothing() {
+        let sender = Address(name: "a,\u{301} \"\u{301}b", email: "a@shop.example")
+        let paper = Paper.made(
+            "msg_1", from: sender, subject: "=\u{301}1+1", payment: paid(500, party: nil, what: "＝1+1"))
+        #expect(
+            list([.init(paper: paper, files: ["+\u{301},\u{301}a"])], "en_GB")[1]
+                == "2026-11-15,Invoice,\"a,\u{301} \"\"\u{301}b\",'＝1+1,5.00,EUR,,,\"'+\u{301},\u{301}a\",'=\u{301}1+1,a@shop.example"
+        )
+    }
 }

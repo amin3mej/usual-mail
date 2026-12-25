@@ -28,6 +28,8 @@ public final class AlertDesk {
     @ObservationIgnored private var session: AppSession?
     @ObservationIgnored private weak var store: MailStore?
     @ObservationIgnored private var tidying: Task<Void, Never>?
+    /// The system's question, while the person has it before them.
+    @ObservationIgnored private var asking: Task<AlertPermission, Never>?
     #if os(macOS)
         /// Brings the mail window back, or to the front: the app's own way to, as the window may never have shown.
         @ObservationIgnored public var showWindow: (@MainActor () -> Void)?
@@ -74,12 +76,12 @@ public final class AlertDesk {
         keepTidy(store)
     }
 
-    /// Brings this device in line with its switch and with what the system allows, asking the person if nobody has yet.
-    /// Each time the app opens, as an iPhone has to be made reachable again.
-    func settle(with store: MailStore) async {
+    /// Brings this device in line with its switch and with what the system allows, asking the person if nobody has yet
+    /// (`asks`). Each time the app opens, as an iPhone has to be made reachable again.
+    func settle(with store: MailStore, asks: Bool = true) async {
         guard comes, self.store === store else { return }
         permission = await centre.permission()
-        if isOn, permission == .notAsked { permission = await centre.ask() }
+        if isOn, asks, permission == .notAsked { permission = await ask() }
         #if os(macOS)
             stayAwake()
         #endif
@@ -88,6 +90,14 @@ public final class AlertDesk {
         } else {
             await phone?.leave(store.apiClient)
         }
+    }
+
+    /// Asks once, however many wait for the answer.
+    private func ask() async -> AlertPermission {
+        let question = asking ?? Task { [centre] in await centre.ask() }
+        asking = question
+        defer { asking = nil }
+        return await question.value
     }
 
     func setOn(_ on: Bool) async {
@@ -158,11 +168,14 @@ public final class AlertDesk {
 
 #if os(macOS)
     extension AlertDesk {
-        /// The app has launched: it follows its server from now on, whether or not its window shows.
+        /// The app has launched: it follows its server from now on, whether or not its window shows. Without one, as when
+        /// the Mac opened it at login, the person isn't asked anything, and alerts allowed before come in time.
         func launched() {
             guard let session else { return }
             session.restore()
-            if let store = session.store { follow(store) }
+            guard let store = session.store else { return }
+            follow(store)
+            Task { await settle(with: store, asks: false) }
         }
 
         /// The mail window shows `store`, or would if it were open.
@@ -176,6 +189,8 @@ public final class AlertDesk {
         func woke() {
             if !Self.windowShows { store?.reconnect() }
         }
+
+        var staysAwake: Bool { awake != nil }
 
         private func stayAwake() {
             let needed = store != nil && isOn && permission == .allowed

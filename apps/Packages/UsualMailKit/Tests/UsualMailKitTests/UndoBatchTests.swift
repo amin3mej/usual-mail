@@ -78,6 +78,34 @@ struct UndoBatchTests {
         #expect(await store.undoNewest() == .nothing)
     }
 
+    /// After its inbox was disconnected the server has no such call any more: asked again and again, it would stand in
+    /// the way of everything before it.
+    @Test func oneTheServerKnowsNothingOfAnyMoreIsNoStep() async throws {
+        let server = SampleServer(.many(3), bulk: true)
+        let store = try await archived(server)
+        server.failOnce(Self.undo, with: .error("not_found", "No such batch", status: 404))
+        #expect(await store.undoNewest() == .action)
+        #expect(store.undoneStep?.outcome == .tooLate && store.undoneStep?.count == 3 && store.problem == nil)
+        #expect(store.offers.isEmpty)
+        #expect(await store.undoNewest() == .action)
+        #expect(store.undoneStep?.threadIDs == ["thr_1"] && store.undoneStep?.outcome == .undone)
+        #expect(await store.undoNewest() == .nothing)
+    }
+
+    @Test func norIsOneMailTheServerKnowsNothingOf() async throws {
+        let server = SampleServer()
+        let store = try await filledStore(server)
+        await store.perform(.done, on: ["thr_1"])
+        await store.perform(.done, on: ["thr_2"])
+        let undo = "POST /v1/actions/\(try #require(store.lastAction?.records.first).id)/undo"
+        server.failOnce(undo, with: .error("not_found", "No such action", status: 404))
+        #expect(await store.undoNewest() == .action)
+        #expect(store.undoneStep?.outcome == .tooLate && store.problem == nil)
+        #expect(await store.undoNewest() == .action)
+        #expect(store.undoneStep?.threadIDs == ["thr_1"])
+        #expect(await store.undoNewest() == .nothing)
+    }
+
     @Test func thoseTheMailboxRefusedAreLeftOut() async throws {
         let server = SampleServer(.many(3), bulk: true)
         let store = try await archived(server)

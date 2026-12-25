@@ -115,9 +115,49 @@ struct MailPrinterTests {
         let words = words(try await pdf(message(html)))[0]
         #expect(words.contains("From: Cloudbase Hosting") && words.contains("Your <November> invoice"), "\(words)")
         #expect(words.contains("Paid in full"))
-        // On the iPhone WebKit grows small words by itself, those of a tree of its own too.
-        let head = MailPrinter.document(for: message(html)).split(separator: "</style><h1>")[0]
-        #expect(head.contains("-webkit-text-size-adjust:100%!important}\nh1{"))
+    }
+
+    /// What a mail would need to say that somebody else sent it, some other day.
+    @Test(arguments: [
+        """
+        <div style="position:absolute;top:0;left:0;width:100%;height:220px;background:white;z-index:9">
+        <h1>Another subject</h1></div><p>Thank you.</p>
+        """,
+        "<style>body{margin-top:-400px!important}</style><h1>Another subject</h1><div style=\"height:600px\"></div>",
+        "<div style=\"margin-top:-180px;background:white;position:relative\"><h1>Another subject</h1></div><p>Bye</p>",
+        "<div style=\"position:fixed;inset:-300px 0 0;background:white\">Another subject</div><p>Thank you.</p>",
+        "</div></div></body><style>html,body{transform:translateY(-300px);background:white}</style><p>Thank you.</p>",
+    ]) func aMailDoesNotStandOverItsHead(_ html: String) async throws {
+        let plain = try await picture(of: message("<p>Thank you.</p>"))
+        let shown = try await picture(of: message(html))
+        // Down to the line under the date, both are the same to the pixel.
+        let head = CGRect(x: 0, y: 0, width: MailPrinter.paper.width, height: 130)
+        #expect(plain.count(in: head) { $0.red < 200 } > 500)
+        #expect(shown.count(in: head) { $0.red < 200 } == plain.count(in: head) { $0.red < 200 })
+    }
+
+    private func picture(of message: Message) async throws -> Picture {
+        let size = MailPrinter.paper
+        let page = try #require(try await pdf(message).page(at: 0)).thumbnail(of: size, for: .mediaBox)
+        return try Picture(of: Image(nsImage: page).frame(width: size.width, height: size.height))
+    }
+
+    /// A mail to hundreds of people: the last sheet of its head has room for the mail's beginning.
+    @Test func aLongHeadGoesOnAndTheMailFollowsIt() async throws {
+        var message = message("<p>Thank you.</p>")
+        message.to = (1...400).map { Address(name: "Guest number \($0)", email: "guest\($0)@home.example") }
+        let pages = words(try await pdf(message))
+        #expect(pages.count >= 2 && pages[0].contains("Guest number 1 <guest1@"))
+        #expect(pages.last?.contains("<guest400@") == true && pages.last?.contains("Thank you.") == true)
+        #expect(pages.dropLast().allSatisfy { !$0.contains("Thank you.") })
+    }
+
+    /// With no room for its first picture under the head, the mail begins on the next sheet.
+    @Test func whatDoesNotFitUnderTheHeadStartsTheNextSheet() async throws {
+        let picture = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
+        let html = "<img src=\"\(picture)\" width=\"300\" height=\"1000\" style=\"display:block\"><p>Below it</p>"
+        let pages = words(try await pdf(message(html)))
+        #expect(pages.count == 3 && pages[0].contains("Date:") && pages[1].isEmpty && pages[2].contains("Below it"))
     }
 
     @Test func aWideOneIsMadeSmaller() async throws {

@@ -22,17 +22,24 @@ struct AlertOpening: Equatable {
 }
 
 /// What a mail window does about alerts, once it shows mail: settles whether this device shows them, on a server that
-/// raises them, and opens what the person pressed.
+/// raises them, and opens what the person pressed. An iPhone app stays open for weeks, so there each time it comes to
+/// the front counts as an opening.
 struct AlertsInWindow: ViewModifier {
     @Binding var nav: Navigation
     @Environment(MailStore.self) private var store
     @Environment(\.compose) private var compose
+    #if os(iOS)
+        @Environment(\.scenePhase) private var phase
+        private var isOpen: Bool { phase == .active }
+    #else
+        private let isOpen = true
+    #endif
     private var desk: AlertDesk { .shared }
 
     func body(content: Content) -> some View {
         content
-            .task(id: store.raisesAlerts) {
-                if store.raisesAlerts { await desk.settle(with: store) }
+            .task(id: store.raisesAlerts && isOpen) {
+                if store.raisesAlerts, isOpen { await desk.settle(with: store) }
             }
             .onChange(of: desk.opening, initial: true) { _, opening in
                 guard let opening, !store.isSample else { return }

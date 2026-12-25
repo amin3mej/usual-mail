@@ -132,6 +132,32 @@ import Testing
             #expect(KeyWatchView.isFree(window))
         }
 
+        /// Its title bar's buttons are in a window of their own, over it, as AppKit has them in full screen.
+        private final class FullScreenWindow: NSWindow {
+            let bar = NSWindow(
+                contentRect: CGRect(x: -4_000, y: -4_000, width: 300, height: 30), styleMask: [.titled, .closable],
+                backing: .buffered, defer: false)
+
+            override func standardWindowButton(_ button: NSWindow.ButtonType) -> NSButton? {
+                bar.standardWindowButton(button)
+            }
+        }
+
+        @Test func inFullScreenItsOwnTitleBarIsNothingOverIt() {
+            let window = FullScreenWindow(
+                contentRect: CGRect(x: -4_000, y: -4_000, width: 300, height: 300), styleMask: [.borderless],
+                backing: .buffered, defer: false)
+            let menu = self.window()
+            [window, window.bar].forEach { $0.isReleasedWhenClosed = false }
+            defer { [menu, window.bar, window].forEach { $0.close() } }
+            window.addChildWindow(window.bar, ordered: .above)
+            [window, window.bar].forEach { $0.orderFrontRegardless() }
+            #expect(window.bar.isVisible && KeyWatchView.isFree(window))
+            window.addChildWindow(menu, ordered: .above)
+            menu.orderFrontRegardless()
+            #expect(!KeyWatchView.isFree(window), "a menu is, there too")
+        }
+
         /// A wheel, or a finger on the trackpad; `momentum` is how far the glide after it is.
         private static func wheel(_ momentum: CGMomentumScrollPhase = .none, in window: NSWindow) throws -> NSEvent {
             let event = try #require(

@@ -7,6 +7,8 @@
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+// "Save Image" in the share sheet of a picture that came with a mail.
+INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = A picture from a mail goes to your photos when you choose Save Image.
 
 CODE_SIGN_ENTITLEMENTS = Config/UsualMail-iOS.entitlements
 LD_RUNPATH_SEARCH_PATHS = @executable_path/Frameworks

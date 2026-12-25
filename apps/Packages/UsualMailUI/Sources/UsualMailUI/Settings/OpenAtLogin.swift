@@ -15,6 +15,10 @@
             .rowSwitch()
             .foregroundStyle(Theme.ink)
             .pointer()
+            // Changed in the system's settings, where approving it takes the person.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                status = SMAppService.mainApp.status
+            }
             if status == .requiresApproval {
                 SettingsView.refusal(AlertWords.approveLogin)
                 SettingsView.action(AlertWords.openSettings) { SMAppService.openSystemSettingsLoginItems() }

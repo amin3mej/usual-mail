@@ -27,13 +27,18 @@ Alerts for mail that matters on the Mac and the iPhone (0.4.0). What raises one 
   as iOS gives an extension little memory.
 - **`AlertDesk`** (one for the app) holds the switch, the permission and what a press does. `AlertCentre` is the system's
   notification centre behind a protocol, so tests use a stand-in.
-- **The Mac app outlives its window.** Closing the window leaves the app following the server (`MailStore.keepFollowing`),
-  and App Nap is held off while alerts are on. After a gap it asks `GET /v1/alerts?since=` for what it missed.
+- **The Mac app outlives its window.** Closing the window leaves the app following the server
+  (`MailStore.keepFollowing`), and App Nap is held off while alerts are on, from the launch on, also when the Mac opened
+  it at login without a window. Nobody is asked for permission then. After each connection it asks `GET /v1/alerts` for
+  the last hour's and shows those it hasn't shown.
 - **A press on an iPhone's "Done"** may start the app with no window at all: `session.restore()` gives it its store first.
-- **The iPhone's way:** `PhoneAlerts` asks Apple for a token each time the app opens; `PhonePush` gets a ticket from the
-  relay (a new one every 30 days, or when the server had to forget the old one) and registers with the server. The key and
-  the ticket are in a Keychain group of their own (`….UsualMail.alerts`), readable after the first unlock, on this device
-  only. The sign-in is in the app's own group, which the extension can't read.
+- **The iPhone's way:** `PhoneAlerts` asks Apple for a token each time the app comes to the front; `PhonePush` gets a
+  ticket from the relay (a new one every 30 days, or when the server had to forget the old one) and registers with the
+  server. The key and the ticket are in a Keychain group of their own (`….UsualMail.alerts`), readable after the first
+  unlock, on this device only. The sign-in is in the app's own group, which the extension can't read. Alerts turned off,
+  or the server left, while that is on its way are taken back once it ends, or they would come for good.
+- **A pressed alert may open a mail the device doesn't have** and can't fetch yet. It is asked for again as soon as the
+  server is back (`MailStore.reloadOpenThread`).
 - **`AppPhoneAlerts/NotificationService.swift`** opens the sealed alert. When it can't, iOS shows "New mail".
 
 ## Building it

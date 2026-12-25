@@ -202,6 +202,17 @@ struct RuleStoreTests {
         #expect(rules(store).count == 2)
     }
 
+    @Test func itGoesWithoutTheMailTheServerForgot() async throws {
+        let server = SampleServer(SampleData.many(3), bulk: true)
+        let store = try await filledStore(server)
+        #expect(await store.keepRule(draft(.done), all: true))
+        server.failOnce("POST /v1/actions/undo", with: .error("not_found", "No such batch", status: 404))
+        #expect(await store.undoNewest() == .action)
+        #expect(store.undoneStep?.outcome == .undone && store.undoneStep?.count == 0 && store.problem == nil)
+        #expect(rules(store).count == 2)
+        #expect(await store.undoNewest() == .nothing)
+    }
+
     @Test func undoThatFailsGoesOnWhereItStopped() async throws {
         let server = SampleServer(SampleData.many(3), bulk: true)
         let store = try await filledStore(server)

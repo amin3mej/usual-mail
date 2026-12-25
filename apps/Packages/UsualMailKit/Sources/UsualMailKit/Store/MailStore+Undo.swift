@@ -17,7 +17,7 @@ struct OwnAction {
 public struct UndoneStep: Hashable, Sendable, Identifiable {
     public enum Outcome: Hashable, Sendable {
         case undone
-        /// Something changed the same part of the mail since, so the server can't put it back.
+        /// Something changed the same part of the mail since, or the mail is gone, so the server can't put it back.
         case tooLate
         /// The server couldn't be reached, or wouldn't.
         case failed
@@ -164,12 +164,13 @@ extension MailStore {
             let result = await undo(
                 batch, of: own.recent.action, records: records, from: Dictionary(before, uniquingKeysWith: { $1 }))
             let threads = records.map(\.threadId)
-            guard let left = result?.left else {
-                ended[.failed, default: []] += threads
-                continue
+            switch result {
+            case .undone(let result):
+                ended[.undone, default: []] += threads.filter { !result.left.contains($0) }
+                ended[.tooLate, default: []] += threads.filter(result.left.contains)
+            case .gone: ended[.tooLate, default: []] += threads
+            case .failed: ended[.failed, default: []] += threads
             }
-            ended[.undone, default: []] += threads.filter { !left.contains($0) }
-            ended[.tooLate, default: []] += threads.filter(left.contains)
         }
         for record in can where record.batch == nil {
             ended[await undo(record), default: []].append(record.threadId)
@@ -185,12 +186,13 @@ extension MailStore {
     }
 
     private func takeBack(_ own: OwnAction, allFrom sender: RecentAction.WholeSender) async -> UndoneStep? {
-        let result = await undo(sender.batch, of: own.recent.action, records: [], from: own.before)
+        let outcome = await undo(sender.batch, of: own.recent.action, records: [], from: own.before)
         senderPages.recount(sender.key)
-        guard let result else {
-            keep(own)
+        guard case .undone(let result) = outcome else {
+            if outcome == .failed { keep(own) }
             return UndoneStep(
-                outcome: .failed, threadIDs: Array(own.before.keys), count: sender.changed, sender: sender.name)
+                outcome: outcome == .failed ? .failed : .tooLate, threadIDs: Array(own.before.keys),
+                count: sender.changed, sender: sender.name)
         }
         if result.undone == 0, result.left.isEmpty { return nil }
         let undone = result.undone > 0
@@ -205,31 +207,44 @@ extension MailStore {
         var own = own
         let failed = UndoneStep(outcome: .failed, threadIDs: [], subject: kept.rule.text)
         var left: [String] = []
+        var changed = kept.changed
         if let batch = kept.batch {
-            guard let result = await undo(batch, of: own.recent.action, records: [], from: [:]) else {
+            switch await undo(batch, of: own.recent.action, records: [], from: [:]) {
+            case .undone(let result): left = result.left
+            case .gone: changed = 0
+            case .failed:
                 keep(own)
                 return failed
             }
             own.recent.rule?.batch = nil
-            left = result.left
         }
         do {
             try await putBack(kept)
+        } catch let error as APIError where error.code == .notFound {
+            return UndoneStep(outcome: .tooLate, threadIDs: [], subject: kept.rule.text)
         } catch {
             report(error)
             keep(own)
             return failed
         }
         return UndoneStep(
-            outcome: .undone, threadIDs: [], subject: kept.rule.text, count: kept.changed, left: left.count)
+            outcome: .undone, threadIDs: [], subject: kept.rule.text, count: changed, left: left.count)
+    }
+
+    /// What the server says to taking back what one call did.
+    private enum BatchAnswer: Equatable {
+        case undone(UndoBatchResult)
+        /// It knows nothing of that call any more, as after its inbox was disconnected: asking again brings nothing.
+        case gone
+        /// It couldn't be asked, or wouldn't.
+        case failed
     }
 
     /// Takes back what one call did to several threads, with one request: the threads this device shows go back at once
-    /// (`before`), and those the server left as they are come back as they were. Nil when it couldn't be asked, or
-    /// wouldn't.
+    /// (`before`), and those the server left as they are come back as they were.
     private func undo(
         _ batch: String, of action: ActionInput, records: [ActionRecord], from before: [String: ThreadPlacement]
-    ) async -> UndoBatchResult? {
+    ) async -> BatchAnswer {
         let token = UUID()
         await showUndone(records, of: action, from: before, token: token)
         do {
@@ -244,13 +259,14 @@ extension MailStore {
             await save(threads: stayed + threads, actions: refused + settle(records: undone, token: token, with: []))
             undone.forEach(forgetUndone)
             await reloadLists()
-            return result
+            return .undone(result)
         } catch {
             let threads = before.keys.compactMap { pendingThreads.refused(token, for: $0) }
             await save(threads: threads, actions: records.compactMap { pendingRecords.refused(token, for: $0.id) })
-            report(error)
+            let isGone = (error as? APIError)?.code == .notFound
+            if !isGone { report(error) }
             await reloadLists()
-            return nil
+            return isGone ? .gone : .failed
         }
     }
 

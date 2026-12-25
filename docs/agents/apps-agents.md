@@ -30,7 +30,8 @@ On a server before 0.4.0 the tab has no such section.
   chosen while the server is being asked goes to it next, so the last one stays. A refusal takes back what the server
   didn't take, and says why above "Done".
 - **Every choice starts from what holds now** (`Device.levelsNow`), since the server takes a whole map and opens a
-  closed inbox that is in it.
+  closed inbox that is in it. So the list keeps only what the person chose, asks the server how the agent stands, and
+  sends that with the choice in it: an inbox taken from the agent on the phone doesn't come back from the Mac.
 - **Choosing a closed inbox takes it from the other agents,** so all of them are asked for again then.
 - **No event tells of agents.** They are asked for as the section shows, and each time the app comes to the front: the
   person comes back from the browser where they connected one.

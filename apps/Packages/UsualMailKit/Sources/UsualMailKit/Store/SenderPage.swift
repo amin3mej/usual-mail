@@ -13,6 +13,8 @@ public final class SenderPage {
     public private(set) var threads: [MailThread] = []
     /// Whether the server has more than `threads`.
     public private(set) var hasMore = false
+    /// Why the next of it couldn't be loaded, in words, until it is asked for again.
+    public private(set) var moreFailure: String?
     /// What is being done to all of it.
     public private(set) var acting: SenderAction?
 
@@ -60,7 +62,7 @@ public final class SenderPage {
 
     /// Loads how much it is and the newest of it. Loaded again, it starts over.
     public func load() async {
-        failure = nil
+        (failure, moreFailure) = (nil, nil)
         do {
             if store.isSample {
                 let (mail, threads) = try await store.local.mail(from: key)
@@ -86,10 +88,15 @@ public final class SenderPage {
         guard let cursor, !isLoadingMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        guard let page = try? await store.client.senderThreads(key, cursor: cursor, limit: Self.pageSize),
-            self.cursor == cursor
-        else { return }
-        await add(page)
+        moreFailure = nil
+        do {
+            let page = try await store.client.senderThreads(key, cursor: cursor, limit: Self.pageSize)
+            if self.cursor == cursor { await add(page) }
+        } catch is CancellationError {
+        } catch {
+            store.report(error, quietlyIfOffline: true)
+            if self.cursor == cursor { moreFailure = error.localizedDescription }
+        }
     }
 
     /// Does `action` to all of it, loaded or not (`MailStore.act(_:onAllFrom:)`).
@@ -172,7 +179,12 @@ public final class SenderPage {
 
     /// The copy has caught up with the server, which may have done more than it says to this mail, or answers again.
     func refreshed() {
-        if failure == nil { recount() } else { Task { await load() } }
+        guard failure == nil else {
+            Task { await load() }
+            return
+        }
+        recount()
+        if moreFailure != nil { Task { await loadMore() } }
     }
 
     /// The server's own word on how much it is.

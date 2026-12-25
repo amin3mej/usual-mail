@@ -32,7 +32,8 @@ An agent has a level in every inbox it was given (`Device.levels`), each includi
   Choosing that inbox for an agent (`updateDevice`, or signing one in) is what turns the switch on, since the person
   just said an agent may see it. So that nobody else gets in with it, the server then takes the inbox from every other
   agent that had been given it. A pairing code opens no inbox. A page that changes an agent's levels starts from what
-  holds at that moment (`agentLevelsNow`), or saving it would open a closed inbox nobody chose.
+  holds at that moment (`agentLevelsNow`), or saving it would open a closed inbox nobody chose. The apps ask the server
+  for it as they save, so an inbox taken away on another device isn't given back.
 - **The chat connector offers an agent only what its levels allow:** no tool for drafts to one that may only read, none
   for acting to one that may act nowhere. It says each inbox's level (`list_inboxes`, `access`).
 

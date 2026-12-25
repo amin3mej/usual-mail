@@ -38,7 +38,7 @@ hands it on packed as a zip.
 | Kit: `Store/PaperFolder.swift` | A folder on its way out: each name and each content once, moved or packed |
 | Kit: `Sample/SamplePapers.swift` | The tour's answer |
 | UI: `PapersSaving.swift` | Fetching, what didn't come, handing the folder on |
-| UI: `MailPrinter.swift` | A mail as a PDF |
+| UI: `MailPrinter.swift`, `PaperPage.swift` | A mail as a PDF, under its head; a page of the web cut into sheets |
 | UI: `PapersList.swift` | The list of the amounts |
 | UI: `PapersSheet.swift`, `PapersOpening.swift`, `PapersWords.swift` | The sheet, what opens it, its words |
 
@@ -54,6 +54,8 @@ hands it on packed as a zip.
 - **Another inbox or month, or the sheet closed, calls the saving off.** What had come is kept for the next try.
 - **A mail is printed by a web view nobody sees,** under the walls it has on its page: none of its scripts run, and its
   pictures come only through the server. It waits 20 seconds for them, but never prints before all its words are there.
+- **Who it is from stands on a page of its own** (subject, From, To, Date), and the two are put together on the paper.
+  Over the mail in the same page, a mail's styles could cover it with another sender and another day.
 - **A page ends between lines.** A script measures lines, pictures and table rows in the laid out mail and says where. A
   row taller than a fifth of a page may be cut, between its lines: many mails are laid out as one tall row.
 - **A mail wider than the paper** is laid out wider and drawn smaller, down to half. What is wider still is cut off.
@@ -69,8 +71,6 @@ Of WebKit and PDFs (macOS 27, iOS 27.0):
   `drawPDFPage` doesn't stop at the page's box: clip to it, or the mail's ground runs over the margins.
 - **Links stand beside a page's drawing** (`PDFPage.annotations`), and `drawPDFPage` leaves them out. They are set again
   with `setURL(_:for:)`, whose place isn't moved or scaled with the drawing.
-- **`all: initial` also resets `-webkit-text-size-adjust`,** and iOS then grows the text by itself: the head over a
-  printed mail was half as large again. It is set beside it.
 - **Under CSS `zoom` the places WebKit gives for lines are wrong.** So a wide mail's page is made wider instead.
 
 Of the sheet:

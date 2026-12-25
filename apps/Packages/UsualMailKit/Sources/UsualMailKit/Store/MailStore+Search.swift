@@ -26,13 +26,7 @@ extension MailStore: SearchService {
     /// mail page finds it. A done one (archived in the mailbox) is kept too: the copy keeps done threads it holds.
     public func openRemote(id: String) async throws -> ThreadDetail {
         do {
-            var detail = try await client.openRemote(id: id)
-            let threadID = detail.thread.id
-            detail.thread = pendingThreads.serverSent(detail.thread, for: threadID)
-            let fetched = detail
-            await write(RefreshKeep(threads: [threadID], drafts: Set(fetched.drafts.map(\.id)))) {
-                try $0.save(fetched)
-            }
+            let fetched = try await keep { try await client.openRemote(id: id) }
             await reloadLists()
             return fetched
         } catch {

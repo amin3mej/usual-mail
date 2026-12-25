@@ -213,6 +213,19 @@ struct PairingTests {
         #expect(session.store == nil)
         #expect(session.pairingProblem?.contains("signed this device out") == true)
     }
+
+    /// A request of the time before, refused only now.
+    @Test func aLateRefusalDoesNotSignTheNextPairingOut() async throws {
+        let server = SampleServer()
+        let session = session(server)
+        await session.pair(address: "mail.local:8787", code: "ABCD-1234")
+        let old = try #require(session.store)
+        session.signOut()
+        await session.pair(address: "mail.local:8787", code: "ABCD-1234")
+        server.failOnce("GET /v1/inboxes", with: .error("unauthorized", "Revoked", status: 401))
+        await old.refresh()
+        #expect(session.store != nil && session.store !== old && session.pairingProblem == nil)
+    }
 }
 
 /// Uses the real Keychain under a service name made for this run, and deletes the item afterwards.

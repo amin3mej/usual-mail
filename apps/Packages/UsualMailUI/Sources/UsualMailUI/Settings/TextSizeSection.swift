@@ -21,11 +21,11 @@ struct TextSizeSection: View {
 }
 
 #if os(macOS)
-    /// The slider. Taken once it is let go: the window grows with the text, and the slider under the pointer with it.
+    /// The slider. Dragged, it is taken once it is let go: the window grows with the text, and the slider under the
+    /// pointer with it. A step by a key or by VoiceOver is taken at once.
     struct TextSizeSlider: View {
         @AppStorage(TextSizeSetting.key) private var step = 0
-        /// Where it stands while it is dragged.
-        @State private var dragged: Double?
+        @State private var hold = SliderHold()
 
         var body: some View {
             Slider(value: place, in: 0...Self.last, step: 1) {
@@ -35,7 +35,7 @@ struct TextSizeSection: View {
             } maximumValueLabel: {
                 Text(verbatim: "A").sans(18)
             } onEditingChanged: { editing in
-                if !editing { letGo() }
+                take(hold.isHeld(editing))
             }
             .labelsHidden()
             .foregroundStyle(Theme.ink)
@@ -46,13 +46,35 @@ struct TextSizeSection: View {
         private static let last = Double(TextSizeSetting.largest)
 
         private var place: Binding<Double> {
-            Binding(get: { dragged ?? Double(TextSizeSetting.nearest(step)) }, set: { dragged = $0 })
+            Binding(
+                get: { hold.place ?? Double(TextSizeSetting.nearest(step)) },
+                set: { take(hold.moves(to: $0)) })
         }
 
-        private func letGo() {
-            guard let dragged else { return }
-            self.dragged = nil
-            step = TextSizeSetting.nearest(Int(dragged.rounded()))
+        private func take(_ place: Double?) {
+            guard let place else { return }
+            step = TextSizeSetting.nearest(Int(place.rounded()))
+        }
+    }
+
+    /// Where a slider stands while the pointer holds it. Both answer the place to take now, if any.
+    struct SliderHold {
+        private(set) var place: Double?
+        private var held = false
+
+        mutating func moves(to place: Double) -> Double? {
+            self.place = place
+            return held ? nil : letGo()
+        }
+
+        mutating func isHeld(_ held: Bool) -> Double? {
+            self.held = held
+            return held ? nil : letGo()
+        }
+
+        private mutating func letGo() -> Double? {
+            defer { place = nil }
+            return place
         }
     }
 #endif
