@@ -179,6 +179,11 @@ launch options.
 - **A month's receipts against a demo server (2026-12-25)** whose Harbor & Pine had a full month: sixteen papers, two
   slow files and one that failed twice. The iPhone app on the same Simulator, driven by touch, and the Mac's preview
   copy opened with `-UsualMailPapers`. What was seen is under "Checked" in [apps-papers.md](apps-papers.md).
+- **A draft an agent changes while it is open, against the demo server (2026-12-25):** in the Mac's preview copy and on
+  the same Simulator the agent's new words took the place of the old ones within a second, with "Claude Code just
+  changed this draft. Read it again before you send it." under them. On the iPhone a word typed after that made the
+  draft the person's: the line went, the agent's next change was refused (`needs_person`), and Send put exactly the
+  words on the screen in the queue. Send pressed within the two seconds after a change is covered by tests only.
 
 ## Not verified
 
