@@ -47,8 +47,9 @@ Dockerfile and `.dockerignore` are unchanged; `.gitignore` gained `.wrangler/`, 
 deploy`). `cloudflare-prepare.mjs` runs as the root's `postinstall` and `build`, as `wrangler.jsonc`'s `build.command`
 before every bundle, and first in `check:cloudflare`: it installs each part the server names as `file:../` (core, mail,
 dashboard, mcp) and the server from their own lockfiles with `npm ci --omit=dev`, as the Dockerfile does, **only where
-`node_modules` is missing** (a developer's installs are never replaced), then writes `migrations.generated.ts` from
-`server/migrations/` (the journal and each file's SQL as `m<idx>`). **Local proof:** the files a clone would have
+`node_modules` is missing or isn't what the lockfile names** (since 0.4.0, by npm's own record in
+`node_modules/.package-lock.json`; an install with dev dependencies keeps them), then writes `migrations.generated.ts`
+from `server/migrations/` (the journal and each file's SQL as `m<idx>`). **Local proof:** the files a clone would have
 (`git ls-files -co --exclude-standard`) copied to a scratch folder; `npm ci` installed the root and all five folders
 (about 4 s with npm's cache); `npx wrangler deploy --dry-run --outdir …` built it; `npm run check:cloudflare` there
 passed too. Docker didn't answer on this Mac; the Dockerfile's build stage, run by hand on a copy of what
@@ -335,9 +336,9 @@ wrangler.jsonc        the Worker: main server/src/cloudflare/worker.ts; nodejs_c
                       each deploy; none in the file
 package.json          a deploy and tooling manifest, no workspaces: wrangler, miniflare and the type packages as exact
                       dev dependencies; postinstall and build (server/scripts/cloudflare-prepare.mjs: installs the
-                      missing part folders as the Dockerfile does, writes the migrations module), deploy (wrangler
-                      deploy), check:cloudflare (both type checks and the workerd tests). Not yet: descriptions of the
-                      variables for the Deploy form (cloudflare.bindings)
+                      missing or outdated part folders as the Dockerfile does, writes the migrations module), deploy
+                      (wrangler deploy), check:cloudflare (both type checks and the workerd tests). Not yet:
+                      descriptions of the variables for the Deploy form (cloudflare.bindings)
 package-lock.json     its lockfile
 server/src/cloudflare/            Worker, object, adapter, start, timers, limits, owner's code, secret key, parts,
                                   address, Google client, pairing, settings; web/ (pictures, site icons)

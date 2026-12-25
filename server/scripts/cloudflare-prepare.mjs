@@ -4,8 +4,9 @@
 // Run by the repository root's `npm ci` (postinstall) and `npm run build`, by wrangler.jsonc's build step before every
 // `wrangler deploy`, and by `npm run check:cloudflare`. A fresh clone has no node_modules anywhere: each part the server
 // names as "file:../<folder>" (core, mail, dashboard, mcp) and the server itself are installed from their own lockfiles
-// with production dependencies only, as the Dockerfile installs the parts. A folder that already has node_modules is
-// left as it is, so a developer's installs (with their dev dependencies) are never replaced.
+// with production dependencies only, as the Dockerfile installs the parts. A folder whose node_modules holds what its
+// lockfile names is left as it is; one from before an update is installed again, with its dev dependencies where it had
+// them, so a developer keeps theirs and an updated server isn't bundled with old packages.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,12 +18,33 @@ const parts = Object.values(pkg.dependencies ?? {}).filter((spec) => spec.starts
 
 for (const folder of [...parts, "server"]) {
   const dir = new URL(`${folder}/`, rootDir);
-  if (existsSync(new URL("node_modules", dir)) || !existsSync(new URL("package-lock.json", dir))) continue;
-  console.log(`Installing ${folder}/ (production dependencies, from its lockfile)`);
-  execFileSync("npm", ["ci", "--omit=dev", "--no-audit", "--no-fund"], {
+  if (!existsSync(new URL("package-lock.json", dir))) continue;
+  const found = installed(dir);
+  if (found && !isOutdated(dir, found)) continue;
+  const withDev = Object.values(found ?? {}).some((one) => one.dev);
+  console.log(`Installing ${folder}/ (${withDev ? "all" : "production"} dependencies, from its lockfile)`);
+  execFileSync("npm", ["ci", ...(withDev ? [] : ["--omit=dev"]), "--no-audit", "--no-fund"], {
     cwd: fileURLToPath(dir),
     stdio: "inherit",
     shell: process.platform === "win32",
+  });
+}
+
+/** What npm installed in a part, by its path there (npm's own record); null when it has no node_modules. */
+function installed(dir) {
+  if (!existsSync(new URL("node_modules", dir))) return null;
+  const record = new URL("node_modules/.package-lock.json", dir);
+  return existsSync(record) ? JSON.parse(readFileSync(record, "utf8")).packages : {};
+}
+
+/** Whether a package the Worker may need is missing there, or is another version than the lockfile names. */
+function isOutdated(dir, found) {
+  const wanted = JSON.parse(readFileSync(new URL("package-lock.json", dir), "utf8")).packages;
+  return Object.entries(wanted).some(([path, { version, dev, devOptional, optional, peer, link }]) => {
+    // The parts themselves are links. What is optional may not be for this machine, so its absence says nothing.
+    if (!path.startsWith("node_modules/") || link) return false;
+    if (!found[path]) return !(dev || devOptional || optional || peer);
+    return found[path].version !== version;
   });
 }
 

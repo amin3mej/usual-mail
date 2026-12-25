@@ -158,6 +158,12 @@ async function looked(connection: ImapConnection, from: Messages, target: string
     // Only mail with a Message-ID can be told apart from what arrived there meanwhile.
     const refs = await newRefs(connection, target, { uids: uids.filter((uid) => messageIds.has(uid)), messageIds, uidNextBefore });
     if (!refs.size) throw error;
+    // Copies of one mail share a Message-ID. When only some of them arrived, nothing says which, and taking out a wrong
+    // one would lose it: all of them stay open for the next look.
+    const copies = Map.groupBy(uids, (uid) => messageIds.get(uid));
+    for (const [messageId, these] of copies) {
+      if (messageId && !these.every((uid) => refs.has(uid))) for (const uid of these) refs.delete(uid);
+    }
     const twice = await inFolder(connection, from, async (client, there) => {
       const copied = there.filter((uid) => refs.has(uid));
       return copied.length && !await client.messageDelete(encodeUids(copied), { uid: true }) ? copied : [];

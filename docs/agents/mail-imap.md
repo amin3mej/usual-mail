@@ -61,7 +61,8 @@ real provider's server.
   for a dropped connection alike, and either may leave the move done, or, without the MOVE extension, copied and not
   deleted. When something new is in the target, the mails found there by Message-ID count as moved, those still in their
   folder too are taken out of it, and only the rest is asked for again, each alone. A copy the server won't let go of is
-  `ok: false` and isn't tried again, since each try would copy it once more.
+  `ok: false` and isn't tried again, since each try would copy it once more. Copies of one mail share a Message-ID:
+  when only some of them arrived, none is taken out, and all are asked for again.
 - **A flag the server refuses** is `ok: false`; a stack's keyword it refuses is the note that the folder can't keep it.
 - **Moves it made itself** (`OwnMoves`): each new ref a move returns is remembered, in memory and bounded (10,000),
   except a move out of the junk folder: a message that leaves spam is always sent whole (contract, "Providers"),

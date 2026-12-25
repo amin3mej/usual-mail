@@ -1059,6 +1059,12 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   another name than `usual-mail` would have got an empty second one beside it.
 - **The guides said a stranger could claim a new server** (docs and the host files, 0.2.0 and 0.3.0; same review), and
   so advised setting the owner's email first, which turns the set-up link off while the server has no Google client.
+- **An update on Cloudflare could have bundled the packages of the version before** (server, every release before 0.4.0;
+  found by the second review of 2026-12-25). `cloudflare-prepare.mjs` skipped every part that had `node_modules`, so
+  after `git pull` and `npm ci` at the root the parts' own packages stayed. No release had changed one of the Worker's
+  yet. A part whose lockfile names something else than is installed is installed again now.
+- **A broken-off move could take out the wrong one of two copies of one mail** (mail, IMAP, never released; found by the
+  same review): only the first had arrived, and its Message-ID was credited to the one still in the inbox.
 - **Every server on Cloudflare would have shared one limit at the relay** (relay, never deployed; same review): they all
   come from one address.
 - **A reply being written could vanish while its mail loaded** (apps, every release before 0.4.0; found by the review of

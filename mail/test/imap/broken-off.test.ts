@@ -16,10 +16,10 @@ type Harness = Awaited<ReturnType<typeof hoodiecrowHarness>>;
 type Handler = ReturnType<HoodiecrowServer["getCommandHandler"]>;
 type Connection = { send(...answer: unknown[]): void; socket: { destroy(): void } };
 
-async function withMails(profile: ServerProfile, count: number, work: (at: { h: Harness; state: SyncResult; refs: string[]; apply: (ops: ProviderOp[]) => Promise<ProviderOpResult[]> }) => Promise<void>): Promise<void> {
+async function withMails(profile: ServerProfile, count: number, work: (at: { h: Harness; state: SyncResult; refs: string[]; apply: (ops: ProviderOp[]) => Promise<ProviderOpResult[]> }) => Promise<void>, messageId = (i: number) => `offer-${i}@fernhill.example`): Promise<void> {
   const h = await hoodiecrowHarness(profile);
   try {
-    for (let i = 0; i < count; i++) await h.deliver(plainMessage({ from: "Fernhill <deals@fernhill.example>", to: USER, subject: `Offer ${i}`, messageId: `offer-${i}@fernhill.example` }).raw);
+    for (let i = 0; i < count; i++) await h.deliver(plainMessage({ from: "Fernhill <deals@fernhill.example>", to: USER, subject: `Offer ${i}`, messageId: messageId(i) }).raw);
     const state = await syncAll(h.provider, null);
     const refs = [...state.view.values()].sort((a, b) => decodeRef(a.ref)!.uid - decodeRef(b.ref)!.uid).map(({ ref }) => ref);
     await work({ h, state, refs, apply: (ops) => applyTracked(h.provider, state, ops) });
@@ -86,6 +86,20 @@ describe("IMAP, a move whose answer never came", () => {
       assert.equal(new Set(results.map((result) => result.ref)).size, 9);
       assert.deepEqual(await folders(h), { Trash: 9 });
     });
+  });
+
+  it("loses neither of two copies of one mail when it reached only the first", async () => {
+    // One came straight, one through a list: nothing in Archive says which of them arrived.
+    const sameId = (i: number) => (i < 2 ? "both@fernhill.example" : `offer-${i}@fernhill.example`);
+    for (const reached of [[0], [0, 2]]) {
+      await withMails(MODERN, 4, async ({ h, refs, apply }) => {
+        loseAnswer(h.server, "UID MOVE", () => reached.map((i) => decodeRef(refs[i]!)!.uid).join(","));
+        const results = await apply(refs.map((ref) => ({ ...ARCHIVE, ref })));
+        assert.deepEqual(await folders(h), { Archive: 4 }, `reached ${reached}`);
+        // The one that had gone is no longer where it was asked for; the next sync brings its new place.
+        assert.deepEqual(results.map((result) => result.ok), [false, true, true, true]);
+      }, sameId);
+    }
   });
 
   it("on a server that copies and then deletes, leaves one copy", async () => {
