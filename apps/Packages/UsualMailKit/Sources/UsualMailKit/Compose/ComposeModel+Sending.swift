@@ -56,9 +56,9 @@ extension ComposeModel {
 
     private func sendNow(at date: Date?) async -> Bool {
         let pressed = store.now
-        await uploading?.value
-        if let missing = pendingFiles.first {
-            return stay("“\(missing.name)” isn't on the mail yet. Take it off, or add it again.")
+        if missingFile == nil { await uploading?.value }
+        if let missingFile {
+            return stay("“\(missingFile.name)” isn't on the mail. Take it off, or add it again.")
         }
         guard await save(anyway: true), let draftId else {
             if case .failed(let words) = saved { return stay(words) }
@@ -66,7 +66,7 @@ extension ComposeModel {
         }
         // It became a draft of its own as it was saved, maybe without its files: to be looked at first.
         if let replaced, replaced.at >= pressed { return stay(replaced.words) }
-        // A file that didn't fit after all: not without it.
+        // Such as a file that couldn't be taken off.
         if let problem { return stay(problem) }
         switch await handOver(draftId, at: date) {
         case .onItsWay:

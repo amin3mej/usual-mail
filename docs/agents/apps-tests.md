@@ -73,12 +73,12 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
     `SendingFormTests`, `AddressListTests` and `ReplyDraftTests`.
   - UI: `AnswerTests` (which answers a mail offers), `SendTimeTests` (the times offered, over midnight and time zones),
     `SendStripTests`, `DraftWordsTests`, `ComposeWordsTests`, `ComposeDeskTests`, `LeavingMailTests` (quitting with a
-    server that doesn't answer), and `ComposeFieldsHostedTests`, which
-    lays the people line out in a hidden window and measures that suggestions hang under it and lines keep their height.
-    `ComposeKeysTests` types in a window: Return, Tab and the arrows on the people line, ⌘Return twice and held down in
-    a session, and which keys the question before Send takes. It runs one test at a time, since the windows of two would
-    take the keyboard from each other, against `ComposeServer`, which keeps drafts, writes answers and has a clock moved
-    by hand.
+    server that doesn't answer), and `ComposeFieldsHostedTests`, which lays the people line out in a hidden window and
+    measures that suggestions hang under it and lines keep their height. `ComposeKeysTests` types in a window: Return,
+    Tab and the arrows on the people line, ⌘Return twice and held down in a session, and which keys the question before
+    Send takes. It runs one test at a time, since the windows of two would take the keyboard from each other, against
+    `ComposeServer`, which keeps drafts, writes answers and has a clock moved by hand. `DroppedFilesTests` belongs to
+    the same suite and hands a window drags of its own; `FileStripTests` lays out the iPhone's line of files.
   - A suite that calls a view's static function with a closure is `@MainActor`: off the main actor the whole test process
     stops, and every test after it with it.
 

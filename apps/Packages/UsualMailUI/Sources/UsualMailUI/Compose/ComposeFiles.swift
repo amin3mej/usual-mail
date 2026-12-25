@@ -27,12 +27,7 @@ struct ComposeFiles: View {
 
     @ViewBuilder private var files: some View {
         #if os(iOS)
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) { chips }
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .defaultScrollAnchor(.trailing, for: .sizeChanges)
+            FileStrip(model: model)
         #else
             ViewThatFits(in: .vertical) {
                 wrapped
@@ -43,27 +38,51 @@ struct ComposeFiles: View {
         #endif
     }
 
-    private var chips: some View {
-        ForEach(model.files) { file in
-            FileChip(file: file) { Task { await model.remove(file) } }
-        }
-    }
-
     #if os(macOS)
         private var wrapped: some View {
-            FlowLayout { chips }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            FlowLayout {
+                ForEach(model.files) { file in
+                    ComposeFileChip(file: file) { Task { await model.remove(file) } }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     #endif
 }
 
-private struct FileChip: View {
+/// The iPhone's line of files. It shows its end, as files come and as one tells why it isn't on the mail: those are last.
+struct FileStrip: View {
+    let model: ComposeModel
+    @State private var seen = ScrollPosition()
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(model.files) { file in
+                    // As tall as its words are at its width: a line that scrolls sideways would ask for one line.
+                    FlowLayout {
+                        ComposeFileChip(file: file) { Task { await model.remove(file) } }
+                    }
+                }
+            }
+        }
+        .scrollPosition($seen)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        // Once it has grown: asked for as a file comes, it goes to where that one would have been.
+        .onScrollGeometryChange(for: CGFloat.self) {
+            $0.contentSize.width
+        } action: { _, _ in
+            seen.scrollTo(edge: .trailing)
+        }
+        // The composer moves as files come. A line that still grows is scrolled no further than it has come.
+        .animation(nil, value: model.files)
+    }
+}
+
+struct ComposeFileChip: View {
     let file: ComposeFile
     let remove: () -> Void
-
-    private var failure: String? {
-        if case .failed(let words) = file.state { words } else { nil }
-    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -71,7 +90,7 @@ private struct FileChip: View {
                 ProgressView().controlSize(.mini).grownFrame(width: 14, height: 14)
             } else {
                 (file.mimeType.hasPrefix("image/") ? Icon.image : .file)
-                    .view(size: 14, tint: failure == nil ? nil : UsualColor.danger)
+                    .view(size: 14, tint: file.failure == nil ? nil : UsualColor.danger)
             }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
@@ -85,7 +104,7 @@ private struct FileChip: View {
                             .fixedSize()
                     }
                 }
-                if let failure {
+                if let failure = file.failure {
                     Text(verbatim: failure)
                         .sans(ComposeType.note)
                         .foregroundStyle(UsualColor.danger)
@@ -93,6 +112,7 @@ private struct FileChip: View {
                 }
             }
             .sans(ComposeType.field)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: remove) {
                 Icon.close.view(size: 10, tint: Theme.secondary)
                     .contentShape(Rectangle().inset(by: -8))
@@ -139,7 +159,7 @@ struct AttachButton: View {
             .onChange(of: photos) { _, picked in
                 guard !picked.isEmpty else { return }
                 photos = []
-                Task { await add(photos: picked) }
+                model.add(photos: picked)
             }
         #else
             Button {
@@ -160,53 +180,59 @@ struct AttachButton: View {
         guard case .success(let urls) = result else { return }
         model.add(filesAt: urls)
     }
-
-    #if os(iOS)
-        private func add(photos picked: [PhotosPickerItem]) async {
-            var files: [NewFile] = []
-            for (index, item) in picked.enumerated() {
-                let type = item.supportedContentTypes.first { $0.preferredMIMEType != nil }
-                let kind = type?.conforms(to: .movie) == true ? "Video" : "Photo"
-                let name = "\(kind) \(index + 1).\(type?.preferredFilenameExtension ?? "jpg")"
-                guard let data = try? await item.loadTransferable(type: Data.self) else {
-                    model.refuse(.unreadable(name))
-                    continue
-                }
-                files.append(NewFile(name: name, mimeType: type?.preferredMIMEType, data: data))
-            }
-            model.add(files)
-        }
-    #endif
 }
 
-extension ComposeModel {
-    /// Puts the files at `urls` on the mail; a folder, or one that can't be read, is said.
-    func add(filesAt urls: [URL]) {
-        var files: [NewFile] = []
-        var refused: NewFile.Refused?
-        for url in urls {
-            do throws(NewFile.Refused) {
-                files.append(try NewFile(at: url))
-            } catch {
-                refused = error
+#if os(iOS)
+    extension NewFile {
+        /// One of the photos and videos picked together, the `number`th.
+        init(_ item: PhotosPickerItem, number: Int) {
+            let type = item.supportedContentTypes.first { $0.preferredMIMEType != nil }
+            let kind = type?.conforms(to: .movie) == true ? "Video" : "Photo"
+            let name = "\(kind) \(number).\(type?.preferredFilenameExtension ?? "jpg")"
+            self.init(name: name, mimeType: type?.preferredMIMEType) {
+                guard let file = try await item.loadTransferable(type: HandedFile.self) else {
+                    throw Refused.unreadable(name)
+                }
+                return file.data
             }
         }
-        add(files)
-        if let refused { refuse(refused) }
+    }
+
+    extension ComposeModel {
+        /// Puts photos and videos picked together on the mail, numbered on from those there.
+        func add(photos picked: [PhotosPickerItem]) {
+            let there = files.count { $0.name.hasPrefix("Photo ") || $0.name.hasPrefix("Video ") }
+            add(picked.enumerated().map { NewFile($1, number: there + $0 + 1) })
+        }
+    }
+#endif
+
+extension ComposeModel {
+    /// Puts the files at `urls` on the mail. A folder, or one that can't be read, says so in its place.
+    func add(filesAt urls: [URL]) {
+        for url in urls {
+            do throws(NewFile.Refused) {
+                add([try NewFile(at: url)])
+            } catch {
+                refuse(error)
+            }
+        }
     }
 }
 
-/// A file dropped on the composer, read while the system hands it over: the copy it gives is gone right after.
-struct DroppedFile: Transferable, Sendable {
-    let file: NewFile
+/// A file the system hands over, from the photo library or dropped on the composer. The copy it gives is gone right
+/// after, so its bytes are taken at once; mapped, as a long video that is too large for a mail needn't be read for that.
+struct HandedFile: Transferable, Sendable {
+    let name: String
+    let mimeType: String?
+    let data: Data
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .item) { received in
             let type = try? received.file.resourceValues(forKeys: [.contentTypeKey]).contentType
-            return DroppedFile(
-                file: NewFile(
-                    name: received.file.lastPathComponent, mimeType: type?.preferredMIMEType,
-                    data: try Data(contentsOf: received.file)))
+            return HandedFile(
+                name: received.file.lastPathComponent, mimeType: type?.preferredMIMEType,
+                data: try Data(contentsOf: received.file, options: .mappedIfSafe))
         }
     }
 }

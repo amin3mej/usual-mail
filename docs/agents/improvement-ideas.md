@@ -88,6 +88,8 @@ cross parts.
 - Pasting files and pictures into a mail; the camera on the iPhone; formatting; Backspace taking a chip off on the
   iPhone's own keyboard (SwiftUI hears hardware keys only).
 - A size to shrink photos to before sending.
+- **Files another app only promises** (a picture dragged straight out of Mail or Photos) aren't taken on the Mac: the
+  composer takes files that exist.
 
 ## Tasks (2026-12-05, server side built; server-tasks.md)
 

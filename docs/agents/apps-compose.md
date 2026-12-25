@@ -24,7 +24,9 @@ one) is in [apps-drafting.md](apps-drafting.md).
   leaves little room; the words, the files and the answered mail under them do. On the iPhone everyone folds to one line
   while the words are written (`FoldedPeople`).
 - **Files** (`ComposeFiles`): picked, dropped or, on the iPhone, from the photo library as JPEG. Real attachments, never
-  inline.
+  inline. Each shows at once, before it is read, and Send waits for all of them. One that doesn't get onto the mail (too
+  large, a folder, a photo that can't be read) stays in red with the reason, and Send says to take it off or add it
+  again. On the Mac a file is taken wherever it is dropped, on the words too (`FileCatcher`).
 - **After Send** (`SendStrip`): "Sending to Maya Kim…" with Undo for ten seconds, which opens the mail again as it was;
   then "Sent."; a planned mail says when; one that failed says why and stays until it is opened or put away, whichever
   device sent it. While a mail can still be taken back it shows before one that failed.
@@ -90,10 +92,20 @@ one) is in [apps-drafting.md](apps-drafting.md).
 - SwiftUI reads a field's keys from `NSApp.currentEvent`: a test that hands a window an arrow key has to say it is the
   current event (`ClickedWindow.strike`), or `onKeyPress` isn't called.
 - `onKeyPress` hears hardware keyboards only: on the iPhone a chip goes by its x, not by Backspace.
+- **A file dropped on the Mac's text was written in as its path:** AppKit gives a drag to the deepest view in front that
+  is registered for its type, and a `TextEditor`'s view registers for files itself, a moment after something is typed.
+  `FileCatcher` lies over the composer, is registered for files only and answers no click.
+- **A line that scrolls sideways asks its views for their ideal width,** so words that wrap run over their chip: each
+  chip stands in a `FlowLayout`, which measures its height at its real width.
+- **Scrolling such a line to its end** (iOS): asked for as the item comes, it goes to where that one would have been,
+  and inside an animation of the layout only as far as the line has grown by then. `FileStrip` asks once its content is
+  wider, and keeps the composer's animation out. The Mac's scroll view doesn't show either, so look on the iPhone.
 
 ## Checked
 
 Kit 719 tests and UI 693 on 2026-12-23. Seen on the Mac (preview copy) and on an iPhone simulator (iPhone Duo, iOS 27.1)
 against the demo server: a new mail with its company asked for, suggestions, two photos attached, Send, Undo with
 everything back, a planned mail, Drafts, a failed mail with its reason, a reply left half-written and found again under
-its mail, the signature saved. Not seen: a real mailbox, and dropping files.
+its mail, the signature saved. On an iPhone 18 Pro (iOS 27.0) on 2026-12-25: photos and videos from the library as real
+JPEG and MOV, and one too large with its reason. Not seen: a real mailbox, and a file dropped by hand on the Mac (tests
+hand the window a drag of their own).

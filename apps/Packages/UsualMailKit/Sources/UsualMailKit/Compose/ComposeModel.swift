@@ -121,6 +121,8 @@ public final class ComposeModel: Identifiable {
     /// Removes the draft of an emptied mail, after it closed.
     @ObservationIgnored var clearing: Task<Void, Never>?
     @ObservationIgnored var waitingFiles: [(id: String, file: NewFile)] = []
+    /// The file being read off this device, and the way to stop that.
+    @ObservationIgnored var reading: (id: String, file: NewFile, stop: () -> Void)?
     @ObservationIgnored var uploading: Task<Void, Never>?
     @ObservationIgnored var lookup: Task<Void, Never>?
     @ObservationIgnored var opening: Task<Void, Never>?
@@ -308,7 +310,7 @@ public final class ComposeModel: Identifiable {
     /// Whether there is anything worth keeping: the person's words, files, people or subject. What the composer filled
     /// in itself, and which company writes, is none.
     public var hasContent: Bool {
-        guard serverFiles.allSatisfy({ $0.forwarded == true }), pendingFiles.isEmpty else { return true }
+        guard serverFiles.allSatisfy({ $0.forwarded == true }), !isAddingFiles else { return true }
         guard let blank else { return !recipients.isEmpty || !subject.isEmpty || !body.isEmpty || forwardOf != nil }
         return Set(to) != Set(blank.to) || Set(cc) != Set(blank.cc ?? []) || Set(bcc) != Set(blank.bcc ?? [])
             || subject != blank.subject || (body != blank.body && (keepsUnchangedAnswer || !isAsDrafted))

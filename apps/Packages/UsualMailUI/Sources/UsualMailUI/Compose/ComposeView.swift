@@ -182,14 +182,25 @@ struct ComposeView: View {
                     .allowsHitTesting(false)
             }
         }
-        // Files dragged from anywhere, on the Mac and between apps on the iPhone.
-        .dropDestination(for: DroppedFile.self) { dropped, _ in
+        // What another app drags here that isn't a file yet, such as a picture.
+        .dropDestination(for: HandedFile.self) { dropped, _ in
             guard model.phase == .writing else { return false }
-            model.add(dropped.map(\.file))
+            model.add(dropped.map { NewFile(name: $0.name, mimeType: $0.mimeType, data: $0.data) })
             return true
         } isTargeted: {
             dropping = $0 && model.phase == .writing
         }
+        #if os(macOS)
+            .overlay {
+                FileCatcher(takes: model.phase == .writing) {
+                    dropping = $0
+                } drop: {
+                    model.add(filesAt: $0)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        #endif
     }
 
     /// What lies between the notes on top and the foot.

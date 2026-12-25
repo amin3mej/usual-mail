@@ -184,7 +184,7 @@ struct GoogleSetupLayoutTests {
             local: try! LocalStore())
     }
 
-    private func loadedSetup(path: GoogleClientSetup.Path) async throws -> GoogleClientSetup {
+    func loadedSetup(path: GoogleClientSetup.Path) async throws -> GoogleClientSetup {
         let setup = GoogleClientSetup(
             client: APIClient(
                 server: try ServerAddress(parsing: "http://127.0.0.1:8484"), token: "tok", transport: SetupServer())

@@ -44,8 +44,17 @@ extension ComposeModel {
     public func discard() async -> Bool {
         let before = phase
         saveTimer?.cancel()
-        waitingFiles = []
+        let files = stopFiles()
         phase = .sending
+        guard await throwAway(from: before) else {
+            goOn(with: files)
+            return false
+        }
+        finish()
+        return true
+    }
+
+    private func throwAway(from before: Phase) async -> Bool {
         await uploading?.value
         while let running = saving { _ = await running.value }
         if let draftId, !store.isSample {
@@ -77,7 +86,6 @@ extension ComposeModel {
                 return false
             }
         }
-        finish()
         return true
     }
 

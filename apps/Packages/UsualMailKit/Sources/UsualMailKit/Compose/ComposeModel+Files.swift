@@ -18,6 +18,11 @@ public struct ComposeFile: Identifiable, Hashable, Sendable {
     /// One of the forwarded mail's own.
     public var forwarded = false
     public var state: State
+
+    /// Why it isn't on the mail, once that is known.
+    public var failure: String? {
+        if case .failed(let words) = state { words } else { nil }
+    }
 }
 
 extension ComposeModel {
@@ -35,35 +40,46 @@ extension ComposeModel {
 
     public var isAddingFiles: Bool { pendingFiles.contains { $0.state == .adding } }
 
-    /// Puts files on the mail, one after another. One that would make it too heavy isn't added, and the problem says so
-    /// before anything goes up.
+    /// One that isn't on the mail, and why. The mail doesn't go out while there is one: whoever put a file on it means it
+    /// to go along.
+    var missingFile: ComposeFile? { pendingFiles.first { $0.failure != nil } }
+
+    /// Puts files on the mail, one after another. Each shows at once. One that can't come along says why, before anything
+    /// goes up if its size is known, and stays until the person takes it off.
     public func add(_ new: [NewFile]) {
         guard phase == .writing else { return }
         problem = nil
         for file in new {
-            if let refusal = refusal(of: file.name, size: file.size ?? 0) {
-                problem = refusal
-                continue
-            }
+            let refusal = refusal(size: file.size ?? 0)
             let item = ComposeFile(
-                id: UUID().uuidString, name: file.name, mimeType: file.mimeType, size: file.size ?? 0, state: .adding)
+                id: UUID().uuidString, name: file.name, mimeType: file.mimeType, size: file.size ?? 0,
+                state: refusal.map { .failed($0) } ?? .adding)
             pendingFiles.append(item)
-            waitingFiles.append((item.id, file))
+            if refusal == nil { waitingFiles.append((item.id, file)) }
         }
         upload()
     }
 
     /// Something the person picked that can't be a file on a mail.
     public func refuse(_ refused: NewFile.Refused) {
-        problem = refused.words
+        guard phase == .writing else { return }
+        pendingFiles.append(
+            ComposeFile(
+                id: UUID().uuidString, name: refused.name, mimeType: NewFile.mimeType(named: refused.name), size: 0,
+                state: .failed(refused.words)))
     }
 
     /// Takes a file off. One on its way up stays until it is there.
     public func remove(_ file: ComposeFile) async {
         switch file.state {
         case .adding:
-            guard let index = waitingFiles.firstIndex(where: { $0.id == file.id }) else { return }
-            waitingFiles.remove(at: index)
+            if let index = waitingFiles.firstIndex(where: { $0.id == file.id }) {
+                waitingFiles.remove(at: index)
+            } else if reading?.id == file.id {
+                reading?.stop()
+            } else {
+                return
+            }
             pendingFiles.removeAll { $0.id == file.id }
         case .failed:
             pendingFiles.removeAll { $0.id == file.id }
@@ -83,20 +99,34 @@ extension ComposeModel {
         }
     }
 
-    /// Why a file can't come along, or nil.
-    private func refusal(of name: String, size: Int) -> String? {
-        let there = files.filter { if case .failed = $0.state { false } else { true } }
+    /// Why one more file, of `size` bytes, can't come along, or nil.
+    private func refusal(size: Int, id: String? = nil) -> String? {
+        let there = files.filter { $0.failure == nil && $0.id != id }
         if there.count >= Self.mostFiles { return "A mail carries at most \(Self.mostFiles) files." }
         let limit = store.maxFilesBytes
         guard there.map(\.size).reduce(size, +) > limit else { return nil }
         let most = Self.megabytes(limit)
-        return there.isEmpty
-            ? "“\(name)” is \(Self.megabytes(size)). A mail carries at most \(most) of files."
-            : "“\(name)” doesn't fit: a mail carries at most \(most) of files together."
+        return size > limit
+            ? "It is too large: a mail carries at most \(most) of files."
+            : "It doesn't fit: a mail carries at most \(most) of files together."
     }
 
     static func megabytes(_ bytes: Int) -> String {
         bytes.formatted(.byteCount(style: .file, allowedUnits: [.kb, .mb, .gb]))
+    }
+
+    /// Stops putting files on the mail, for one being thrown away. Returns those whose turn hadn't come, for `goOn`.
+    func stopFiles() -> [(id: String, file: NewFile)] {
+        let left = (reading.map { [($0.id, $0.file)] } ?? []) + waitingFiles
+        waitingFiles = []
+        reading?.stop()
+        return left
+    }
+
+    func goOn(with files: [(id: String, file: NewFile)]) {
+        guard phase == .writing else { return }
+        waitingFiles = files
+        upload()
     }
 
     private func upload() {
@@ -113,22 +143,21 @@ extension ComposeModel {
 
     private func put(_ id: String, _ file: NewFile) async {
         // A sample has no server to keep it.
-        guard !store.isSample else { return finish(id, .failed(Onboarding.Sample.noServer)) }
+        guard !store.isSample else { return set(id, .failed(Onboarding.Sample.noServer)) }
+        let data: Data
+        switch await read(id, file) {
+        case .bytes(let bytes): data = bytes
+        case .unreadable: return set(id, .failed(NewFile.Refused.unreadable(file.name).words))
+        case .stopped: return
+        }
+        guard let index = pendingFiles.firstIndex(where: { $0.id == id }) else { return }
+        // Its size may not have been known before.
+        pendingFiles[index].size = data.count
+        if let refusal = refusal(size: data.count, id: id) { return set(id, .failed(refusal)) }
         // The draft it goes on has to be there first.
         guard await save(anyway: true), let draftId else {
-            if case .failed(let words) = saved { return finish(id, .failed(words)) }
-            return finish(id, .failed("“\(file.name)” couldn't be added."))
-        }
-        guard let data = try? await Task.detached(operation: { try file.read() }).value else {
-            return finish(id, .failed(NewFile.Refused.unreadable(file.name).words))
-        }
-        // Its size may not have been known before.
-        if file.size != data.count {
-            pendingFiles.removeAll { $0.id == id }
-            if let refusal = refusal(of: file.name, size: data.count) {
-                problem = refusal
-                return
-            }
+            if case .failed(let words) = saved { return set(id, .failed(words)) }
+            return set(id, .failed("It couldn't be added."))
         }
         do {
             let draft = try await store.client.addDraftFile(
@@ -138,8 +167,32 @@ extension ComposeModel {
             takeFiles(draft)
             await store.keep(draft)
         } catch {
-            finish(id, .failed(words(for: error)))
+            set(id, .failed(words(for: error)))
         }
+    }
+
+    private enum Read: Sendable {
+        case bytes(Data)
+        case unreadable
+        /// The person took it off, or throws the mail away.
+        case stopped
+    }
+
+    /// Reads a file. Stopped, it ends at once, however long the reading itself still goes on.
+    private func read(_ id: String, _ file: NewFile) async -> Read {
+        let (answers, answer) = AsyncStream.makeStream(of: Read.self)
+        let task = Task.detached {
+            let bytes = try? await file.read()
+            answer.yield(bytes.map { .bytes($0) } ?? .unreadable)
+        }
+        let stop = {
+            task.cancel()
+            answer.yield(.stopped)
+        }
+        reading = (id, file, stop)
+        defer { reading = nil }
+        for await first in answers { return first }
+        return .stopped
     }
 
     /// The draft as a change of its files left it. With words in it that haven't shown here, only the files are taken:
@@ -151,7 +204,7 @@ extension ComposeModel {
         newer = draft
     }
 
-    private func finish(_ id: String, _ state: ComposeFile.State) {
+    private func set(_ id: String, _ state: ComposeFile.State) {
         guard let index = pendingFiles.firstIndex(where: { $0.id == id }) else { return }
         pendingFiles[index].state = state
     }

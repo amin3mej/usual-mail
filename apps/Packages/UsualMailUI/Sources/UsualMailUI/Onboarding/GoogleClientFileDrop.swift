@@ -110,6 +110,16 @@ struct ClientFileDrop: View {
             } isTargeted: {
                 targeted = $0
             }
+            // The Finder drags a file by its address, which isn't JSON.
+            .overlay {
+                FileCatcher(takes: !sending) {
+                    targeted = $0
+                } drop: { files in
+                    Task { await setup.give(fileAt: files[0]) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .animation(.easeOut(duration: 0.15), value: targeted)
         #else
             choose
