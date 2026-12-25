@@ -116,9 +116,9 @@ the server refuses, and the tool says that a person has to do it.
 | `act_on_threads` | `act` | All fifteen action kinds, flattened (`category`, `stack`, `comeBackAt`, `ifNoReply`, and for `task` since 2026-12-05 `taskKind`, `taskAction`, `dueDate`, `dueTime`; `not_task`; since 0.4.0 `no_answer`); `categorize` replaces `move`; reason required; times made whole-second UTC. The lead counts silent records ("1 applied (1 silently)"). The corrections log isn't offered: it is a person's (server-tasks.md) |
 | `undo_action` | `undo`, or `undoBatch` with `batch` | One record by its `actionId`, or since 0.4.0 everything one call did by the `batch` its records share (every record says it, in Handled too). Exactly one of the two. A batch answers with how many were taken back and the threads left as they are; no view reads that, so it has no `structuredContent` |
 | `list_handled` | `handled` | Default states from the service; `includeSilent` and `attentionOnly` pass through (default off). The server's AI is an actor, "Usual Mail's AI (categorize with <model>)"; its records are silent, so they show only with `includeSilent` (or `attentionOnly` when something went wrong). With `attentionOnly` the service also gives the person's own refused changes (`actor: "person"`), only in inboxes the agent may see. Each record with its thread's subject and state (`trashed` too), and `silent`, `error`, `note` when set |
-| `write_draft` | `thread`, `listInboxes`, `saveDraft` | Replies only, to where the sender asks for answers (Reply-To) and never to one of the inbox's own addresses; with `draftId`, only the body of a draft an agent wrote (the server answers `needs_person` for a person's). See Decisions |
+| `write_draft` | `thread`, `listInboxes`, `saveDraft` | Replies only, to where the sender asks for answers (Reply-To) and never to one of the inbox's own addresses; with `draftId`, only the body of a draft an agent wrote and no person changed since (the server answers `needs_person` for any other). See Decisions |
 | `list_drafts` | `listDrafts` | Drafts not sent yet, those a person sent that wait for their time (`queued`, with `sendAt`, since 0.4.0) and failed ones, with who wrote each, the address it goes out `from`, its `files`' names, `error` and `note`; default 20, at most 50 |
-| `delete_draft` | `deleteDraft` | Only a draft an agent wrote: the server answers `needs_person` for a person's. See Decisions |
+| `delete_draft` | `deleteDraft` | Only a draft an agent wrote and no person changed since: the server answers `needs_person` for any other. See Decisions |
 | `write_brief` | `writeBrief` | Times normalised; `from` before `to`. The server fills in counts and each highlight's `subject` |
 | `get_brief` | `latestBrief` or `brief`, `listInboxes` | Each highlight's `subject` as the brief carries it; no thread is read. Has the brief view |
 
@@ -212,11 +212,11 @@ the server refuses, and the tool says that a person has to do it.
 - **Recipients from the thread, replies only:** an injected "reply to this other address" can't choose who a draft
   goes to. New mail to new people isn't offered. Sending stays a person's.
 - **A person's drafts are left alone, by the server.** Since the fourth revision the contract says an agent may
-  change or delete only a draft an agent wrote, and the service enforces it, so `delete_draft` calls `deleteDraft`
-  straight away (no lookup of its own any more) and `write_draft` with `draftId` gets `needs_person` for a person's
-  draft. The connector's earlier own guard (a lookup in `listDrafts`, up to 10 pages) is gone. The reason stands:
-  a deletion leaves nothing for the person to review, so an agent tricked by a message can't remove what the person
-  wrote.
+  change or delete only a draft an agent wrote, since 0.4.0 only until a person changes it, and the service enforces it:
+  `delete_draft` calls `deleteDraft` straight away (no lookup of its own any more) and `write_draft` with `draftId` gets
+  `needs_person` for a person's draft. The connector's earlier own guard (a lookup in `listDrafts`, up to 10 pages) is
+  gone. The reason stands: a deletion leaves nothing for the person to review, so an agent tricked by a message can't
+  remove what the person wrote.
 - **Rules for lists from a thread id:** `Message.listId` is stored by the server, so the agent names the thread
   and the connector reads the list id; no text from the mail body is copied.
 - **Not offered, though the contract allows agents them:** `me` (the connector already knows the agent from its

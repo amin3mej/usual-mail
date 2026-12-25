@@ -16,7 +16,7 @@ An agent has a level in every inbox it was given (`Device.levels`), each includi
 | Level | It may |
 |---|---|
 | `read` | Read the inbox: its lists, threads, files, rules, guide, counts, search, briefs and events |
-| `draft` | Also write drafts there, and change or delete drafts an agent wrote. A person sends them |
+| `draft` | Also write drafts there, and change or delete drafts an agent wrote, until a person changes them. A person sends them |
 | `act` | Also act on mail and decide, under [the inbox's trust](contract.md#trust), undo what it could have done itself, suggest rules, change the guide and write the inbox's part of a brief |
 
 - **An inbox without a level is one the agent doesn't see:** everything about it answers `not_found`.

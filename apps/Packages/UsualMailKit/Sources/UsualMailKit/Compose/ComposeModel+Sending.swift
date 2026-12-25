@@ -29,6 +29,7 @@ extension ComposeModel {
             return await saveNow()
         }
         saving = task
+        defer { followWaiting() }
         return await task.value
     }
 
@@ -41,11 +42,11 @@ extension ComposeModel {
             do {
                 draft = try await store.client.saveDraft(input)
             } catch let error as APIError where error.code == .notFound && input.id != nil {
-                // Deleted on another device: what is written here is kept as a new draft. Its files went with the old
-                // one.
+                // Deleted somewhere else: what is written here is kept as a new draft. Its files went with the old one.
                 input.id = nil
                 version = 0
                 draft = try await store.client.saveDraft(input)
+                if hasAddedFiles { problem = Self.filesGone }
             }
             if draftId == nil { madeDraft = true }
             take(draft)
@@ -59,13 +60,19 @@ extension ComposeModel {
         }
     }
 
+    private var hasAddedFiles: Bool { serverFiles.contains { $0.forwarded != true } }
+
     // MARK: Sending
+
+    static let filesGone = "This draft was deleted somewhere else, and its files with it. Add them again."
+    static let deleted = "This draft was deleted somewhere else. Send it again if it should still go out."
 
     /// Sends it: held about ten seconds so it can be taken back, or at `date`. False when it stays here, with the
     /// reason in `problem`. The files still going up go first.
     @discardableResult
     public func send(at date: Date? = nil) async -> Bool {
         guard phase == .writing else { return false }
+        if let replaced, store.now.timeIntervalSince(replaced.at) < Self.justReplaced { return stay(replaced.words) }
         stopDrafting()
         for field in Field.allCases where !takeTyped(in: field) {
             problem = "“\(typed[field] ?? "")” isn't an email address."
@@ -89,18 +96,47 @@ extension ComposeModel {
             if case .failed(let words) = saved { return stay(words) }
             return stay("This mail couldn't be saved, so it wasn't sent.")
         }
-        let input = SendInput(
-            at: date, undoSeconds: date == nil ? SendInput.undoHold : nil, tz: TimeZone.current.identifier)
-        do {
-            _ = try await store.sendDraft(draftId, input)
-        } catch let error as APIError where error.code == .conflict && !(inbox?.isPaused ?? false) {
-            // Sent already: an answer that got lost, or another device. The window shows how it goes.
-            store.startRefresh()
-        } catch {
-            return stay(words(for: error))
-        }
+        // A file that didn't fit after all, or went with a draft deleted somewhere else: not without it.
+        if let problem { return stay(problem) }
+        if let words = await handOver(draftId, at: date) { return stay(words) }
         finish()
         return true
+    }
+
+    /// Asks the server to send the draft as it stands here. Answers why it doesn't go, or nil once it is on its way.
+    private func handOver(_ id: String, at date: Date?, again: Bool = false) async -> String? {
+        let input = SendInput(
+            at: date, undoSeconds: date == nil ? SendInput.undoHold : nil, tz: TimeZone.current.identifier,
+            version: version)
+        do {
+            _ = try await store.sendDraft(id, input)
+            return nil
+        } catch let error as APIError where error.code == .conflict && inbox?.isPaused != true {
+            let listed: [Draft]
+            do { listed = try await store.client.listDrafts(ListQuery(limit: 200)).items } catch {
+                return words(for: error)
+            }
+            guard let draft = listed.first(where: { $0.id == id }), draft.state == .draft || draft.state == .failed
+            else {
+                // Sent already: an answer that got lost, or another device. The window shows how it goes.
+                store.startRefresh()
+                return nil
+            }
+            // Something else stands in the way, such as a pause this device hasn't heard of.
+            guard draft.version != version else { return words(for: error) }
+            // Changed since. When it still says the same it goes, else it is to be read again.
+            if replace(with: draft) || again { return Self.changed(draft) }
+            return await handOver(id, at: date, again: true)
+        } catch let error as APIError where error.code == .notFound {
+            let words = hasAddedFiles ? Self.filesGone : Self.deleted
+            draftId = nil
+            version = 0
+            savedRevision = -1
+            serverFiles = []
+            return words
+        } catch {
+            return words(for: error)
+        }
     }
 
     /// Back to writing, with the reason.

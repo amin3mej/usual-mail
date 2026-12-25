@@ -327,6 +327,7 @@ export const SendInputSchema = v.strictObject({
   at: v.optional(time),
   undoSeconds: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(UNDO_SEND_MAX_SECONDS))),
   tz: v.optional(timeZone),
+  version: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
 });
 
 export const PeopleQuerySchema = v.strictObject({

@@ -93,6 +93,10 @@ public final class ComposeModel: Identifiable {
     @ObservationIgnored var savedRevision = 0
     /// While the fields are being filled, which is no change of the person's.
     @ObservationIgnored var filling = false
+    /// A copy the server had newer while something of this one was on its way (`ComposeModel+Following`).
+    @ObservationIgnored var newer: Draft?
+    /// When somebody else's words last took the place of what stood here, and what to say of it.
+    @ObservationIgnored var replaced: (at: Date, words: String)?
     @ObservationIgnored var saveTimer: Task<Void, Never>?
     @ObservationIgnored var saving: Task<Bool, Never>?
     @ObservationIgnored var waitingFiles: [(id: String, file: NewFile)] = []

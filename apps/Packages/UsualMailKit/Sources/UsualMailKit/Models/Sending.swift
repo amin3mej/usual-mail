@@ -31,11 +31,14 @@ public struct SendInput: Codable, Hashable, Sendable {
     public var undoSeconds: Int?
     /// The person's time zone (IANA), for the date in the line over a quoted mail.
     public var tz: String?
+    /// The draft's version as the person saw it: one changed since isn't sent (`conflict`).
+    public var version: Int?
 
-    public init(at: Date? = nil, undoSeconds: Int? = nil, tz: String? = nil) {
+    public init(at: Date? = nil, undoSeconds: Int? = nil, tz: String? = nil, version: Int? = nil) {
         self.at = at
         self.undoSeconds = undoSeconds
         self.tz = tz
+        self.version = version
     }
 
     /// How long the apps hold a send so it can be taken back (`UNDO_SEND_SECONDS` in core).

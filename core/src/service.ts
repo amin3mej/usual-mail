@@ -434,7 +434,8 @@ export interface MailService {
   decide(caller: Caller, decisions: TriageDecision[]): Promise<ActResult>;
 
   // Drafts (docs/contract-sending.md). Anyone with access may write one. An agent may change or delete only a draft an
-  // agent wrote (`needs_person` otherwise), and none that is `queued`. Only a person may send, or take a send back.
+  // agent wrote and no person changed since (`needs_person` otherwise), and none that is `queued`. Only a person may
+  // send, or take a send back.
   /** Drafts in state `draft`, `queued` or `failed`. */
   listDrafts(caller: Caller, query: ListQuery): Promise<Page<Draft>>;
   saveDraft(caller: Caller, input: DraftInput): Promise<Draft>;
@@ -448,8 +449,9 @@ export interface MailService {
    */
   askDraft(caller: Caller, input: DraftAskInput): Promise<DraftAskResult>;
   /**
-   * Sends a draft now, or `queued` when `input` holds it. A paused inbox sends nothing: `conflict`. A draft left
-   * `sending` by a stop is `failed` after the next start, saying it may have gone out.
+   * Sends a draft now, or `queued` when `input` holds it. A paused inbox sends nothing, nor does a draft changed since
+   * the `version` that `input` names: `conflict`. A draft left `sending` by a stop is `failed` after the next start,
+   * saying it may have gone out.
    */
   sendDraft(caller: Caller, id: Id, input?: SendInput): Promise<Draft>;
   /** Takes a `queued` draft back: it is a `draft` again. `conflict` once it is being sent or was. */

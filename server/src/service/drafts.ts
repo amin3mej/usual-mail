@@ -72,11 +72,14 @@ export async function requireDraft(ctx: Ctx, caller: Caller, id: string): Promis
   return row;
 }
 
-/** An agent may change or delete only a draft an agent wrote, where it may write drafts; a person any. */
+/**
+ * An agent may change or delete only a draft that holds an agent's words, where it may write drafts; a person any. A draft
+ * belongs to whoever changed it last, so no agent writes over what a person changed.
+ */
 async function assertMayChange(ctx: Ctx, caller: Caller, row: DraftRow, doing: string): Promise<void> {
   if (isPerson(caller)) return;
   requireLevel(caller, await requireInbox(ctx, caller, row.inboxId), "draft", `${doing} this draft`);
-  if (row.createdBy.kind !== "agent") throw new ServiceError("needs_person", `Only a person can ${doing} a draft a person wrote`);
+  if (row.createdBy.kind !== "agent") throw new ServiceError("needs_person", `Only a person can ${doing} a draft a person wrote or changed`);
 }
 
 /** A draft being sent, or held for sending, stays as it is. */
@@ -141,6 +144,7 @@ export async function saveDraft(ctx: Ctx, caller: Caller, input: DraftInput): Pr
     sendAt: null,
     sentBy: null,
     sentTz: null,
+    createdBy: caller.actor,
     updatedAt: ctx.now(),
   };
   if (existing) {
@@ -150,7 +154,7 @@ export async function saveDraft(ctx: Ctx, caller: Caller, input: DraftInput): Pr
     if (moved) ctx.emit({ type: "draft.removed", draftId: existing.id, inboxId: existing.inboxId });
     return announce(ctx, row);
   }
-  const row: DraftRow = { id: ctx.id("drf"), ...fields, createdBy: caller.actor, createdAt: ctx.now(), version: 1 };
+  const row: DraftRow = { id: ctx.id("drf"), ...fields, createdAt: ctx.now(), version: 1 };
   await ctx.db.insert(drafts).values(row);
   return announce(ctx, row);
 }
@@ -179,7 +183,7 @@ export async function addDraftFile(ctx: Ctx, caller: Caller, id: string, file: D
   assertOpen(row);
   assertFits(ctx, [...(await filesOf(ctx, [row])).get(id)!, { size: file.content.byteLength }]);
   await storeFile(ctx, id, file);
-  return changed(ctx, row, {});
+  return changed(ctx, caller, row, {});
 }
 
 /** Takes a file off a draft: an added one is deleted, a forwarded mail's is left behind. Under the lock. */
@@ -189,14 +193,14 @@ export async function removeDraftFile(ctx: Ctx, caller: Caller, id: string, file
   assertOpen(row);
   const file = (await filesOf(ctx, [row])).get(id)!.find((f) => f.id === fileId);
   if (!file) throw new ServiceError("not_found", "No such file on this draft");
-  if (file.forwarded) return changed(ctx, row, { droppedFiles: [...row.droppedFiles, fileId] });
+  if (file.forwarded) return changed(ctx, caller, row, { droppedFiles: [...row.droppedFiles, fileId] });
   await runBatch(ctx, fileDeletions(ctx, [id], fileId));
-  return changed(ctx, row, {});
+  return changed(ctx, caller, row, {});
 }
 
 /** A change to a draft's files is a change to the draft: a new version, and a failed one is a draft again. */
-async function changed(ctx: Ctx, row: DraftRow, patch: Partial<DraftRow>): Promise<Draft> {
-  const fields = { ...patch, state: "draft" as const, error: null, note: null, updatedAt: ctx.now(), version: row.version + 1 };
+async function changed(ctx: Ctx, caller: Caller, row: DraftRow, patch: Partial<DraftRow>): Promise<Draft> {
+  const fields = { ...patch, createdBy: caller.actor, state: "draft" as const, error: null, note: null, updatedAt: ctx.now(), version: row.version + 1 };
   await ctx.db.update(drafts).set(fields).where(eq(drafts.id, row.id));
   return announce(ctx, { ...row, ...fields });
 }

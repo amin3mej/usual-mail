@@ -53,6 +53,10 @@ mailbox said); `drafts` has `from_email`, `quote`, `forward_of`, `dropped_files`
 
 - **The person's words stay plain text** and the server makes the HTML. An app has nothing to get wrong, an agent's draft
   can't carry markup, and the text part always says the same.
+- **A draft is its last writer's** (`createdBy` changes with every save, `drafts.ts`, `changed`), so an agent can't put
+  other words under what a person has begun to change. **A send names the version the person saw** (`SendInput.version`,
+  checked under the lock in `sendDraft`), so nothing that came after it goes out, whoever wrote it. Without a version it
+  sends what there is, for a caller that doesn't show it to anyone.
 - **A forwarded mail's files stay in the mailbox** until the send. They have no rows of their own: they are the stored
   mail's attachments less `dropped_files`, so opening a forward costs nothing and the store holds only what the person
   added.
@@ -67,7 +71,8 @@ mailbox said); `drafts` has `from_email`, `quote`, `forward_of`, `dropped_files`
 
 ## Tests
 
-`test/sending.test.ts` (addresses, names, signatures, what goes out), `sending-queue.test.ts` (undo, later, late, paused,
-stopped, restarts), `sending-files.test.ts` (files, forwards, limits, the routes) and `cloudflare/sending.test.ts` (a held
-send across the object's alarm; the smaller limit). `src/testing/memory-provider.ts` can hold a send (`sendGate`), send
-as something else than asked (`sendAs`) and refuse an address (`failSendAs`).
+`test/sending.test.ts` (addresses, names, signatures, what goes out), `sending-queue.test.ts` (undo, later, late,
+paused, stopped, restarts, only the version the person saw), `sending-files.test.ts` (files, forwards, limits, the
+routes; whose a draft is after a file) and `cloudflare/sending.test.ts` (a held send across the object's alarm; the
+smaller limit). `src/testing/memory-provider.ts` can hold a send (`sendGate`), send as something else than asked
+(`sendAs`) and refuse an address (`failSendAs`).

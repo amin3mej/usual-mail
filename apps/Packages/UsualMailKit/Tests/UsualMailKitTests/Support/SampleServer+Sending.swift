@@ -58,6 +58,17 @@ extension SampleServer {
 
     func draft(_ id: String) -> Draft? { data.drafts.first { $0.id == id } }
 
+    /// Changes a draft as somebody else would, and returns the copy its event carries.
+    func changeDraft(_ id: String, by doer: Doer, _ change: (inout Draft) -> Void) -> Draft {
+        state.withLock { state in
+            let index = state.data.drafts.firstIndex { $0.id == id }!
+            change(&state.data.drafts[index])
+            state.data.drafts[index].createdBy = doer
+            state.data.drafts[index].version += 1
+            return state.data.drafts[index]
+        }
+    }
+
     /// The answer the AI wrote last for a thread.
     func drafted(_ thread: String) -> String? { state.withLock { $0.drafted[thread] } }
 
@@ -86,7 +97,7 @@ extension SampleServer {
                         DraftFile(
                             id: $0.id, filename: $0.filename, mimeType: $0.mimeType, size: $0.size, forwarded: true)
                     },
-                createdBy: existing?.createdBy ?? .person(deviceId: "dev_test"), state: .draft,
+                createdBy: .person(deviceId: "dev_test"), state: .draft,
                 updatedAt: state.data.now, version: (existing?.version ?? 0) + 1)
             state.data.drafts.removeAll { $0.id == draft.id }
             state.data.drafts.append(draft)
@@ -102,6 +113,9 @@ extension SampleServer {
             guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else { return Self.noDraft }
             guard state.data.drafts[index].state != .queued else {
                 return .error("conflict", "This mail is already waiting to be sent", status: 409)
+            }
+            if let seen = input.version, seen != state.data.drafts[index].version {
+                return .error("conflict", "This draft was changed since you saw it, so it wasn't sent.", status: 409)
             }
             let now = state.data.now
             guard let sendAt = input.at ?? input.undoSeconds.map({ now.addingTimeInterval(TimeInterval($0)) }),

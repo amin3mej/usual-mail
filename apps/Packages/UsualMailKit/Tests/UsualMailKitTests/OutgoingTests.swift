@@ -80,7 +80,7 @@ struct OutgoingTests {
     /// The phone is locked right after Send: the events are missed, and the refresh on coming back says how it went.
     @Test func aRefreshSaysHowItWentWhenTheEventsWereMissed() async throws {
         let server = SampleServer()
-        let time = Clock(SampleData.bundled.now)
+        let time = HandClock()
         let store = MailStore(client: server.client(), local: try await LocalStore.sample(), clock: { time.now })
         await store.loadFromDisk()
         let model = await composer(.reply(threadId: "thr_7"), store)
@@ -90,7 +90,7 @@ struct OutgoingTests {
         await store.refresh()
         #expect(store.shownOutgoing?.canBeTakenBack == true)  // still held
         _ = server.letGo(id)
-        time.now += 60
+        time.advance(by: 60)
         await store.refresh()
         #expect(store.shownOutgoing?.state == .sent(note: nil))
         // One that failed is listed with why.
@@ -101,7 +101,7 @@ struct OutgoingTests {
         await second.send()
         let other = try #require(store.shownOutgoing?.id)
         _ = server.letGo(other)
-        time.now += 60
+        time.advance(by: 60)
         await store.refresh()
         #expect(store.shownOutgoing?.state == .failed("The mailbox is full."))
     }
@@ -185,18 +185,5 @@ struct OutgoingTests {
         _ = try await server.client().sendDraft(id: id, SendInput(undoSeconds: 10))
         #expect(await model.send())
         #expect(model.phase == .finished && server.draft(id)?.state == .queued)
-    }
-}
-
-/// A clock a test moves.
-private final class Clock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var time: Date
-
-    init(_ time: Date) { self.time = time }
-
-    var now: Date {
-        get { lock.withLock { time } }
-        set { lock.withLock { time = newValue } }
     }
 }

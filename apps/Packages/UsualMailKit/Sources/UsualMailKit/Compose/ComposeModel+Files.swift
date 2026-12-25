@@ -106,6 +106,7 @@ extension ComposeModel {
                 await put(next.id, next.file)
             }
             self?.uploading = nil
+            self?.followWaiting()
         }
     }
 

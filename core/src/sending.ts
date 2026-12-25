@@ -70,7 +70,10 @@ export interface Draft {
   forwardOf?: Id;
   /** The files it carries, in order. Absent from a server before 0.4.0. */
   files?: DraftFile[];
-  /** An agent may change or delete only a draft an agent wrote. A person may change or delete any. */
+  /**
+   * Whose words it holds: whoever changed it last. An agent may change or delete only a draft an agent wrote and no
+   * person changed since. A person may change or delete any.
+   */
   createdBy: Actor;
   state: DraftState;
   /** When a `queued` draft goes out. Only with that state. */
@@ -117,6 +120,11 @@ export interface SendInput {
   undoSeconds?: number;
   /** The person's time zone (IANA), for the date in the line over a quoted mail. Default: the server's. */
   tz?: string;
+  /**
+   * The draft's `version` as the person saw it. One changed since isn't sent (`conflict`), so only what they read goes
+   * out. Without it the draft goes out as the server has it.
+   */
+  version?: number;
 }
 
 /** A file to add to a draft. */

@@ -310,10 +310,10 @@ A token belongs to a person's device or to an agent.
   everything about other devices, connecting an assistant, changing an agent's levels and reading its log included. An
   agent that tries gets `needs_person`.
 - **An agent may,** by its level in the inbox: with any, read what it can see (counts and the AI's status included);
-  with `draft`, write drafts, and change or delete drafts an agent wrote; with `act`, act and decide under the trust
-  table, write briefs, change the inbox's `guide`, create rules (they start disabled, with source `agent`), and change
-  or delete rules an agent made. Whatever its levels it may ask which device it is (`me`) and revoke its own token.
-  Changing or deleting a draft a person wrote answers `needs_person`.
+  with `draft`, write drafts, and change or delete drafts an agent wrote that no person has changed since; with `act`,
+  act and decide under the trust table, write briefs, change the inbox's `guide`, create rules (they start disabled,
+  with source `agent`), and change or delete rules an agent made. Whatever its levels it may ask which device it is
+  (`me`) and revoke its own token. Changing or deleting any other draft answers `needs_person`.
 - **Undo by an agent:** only where it could have applied the opposite itself, so not in a `suggest` inbox and
   never for `trash` or `block_sender`. Otherwise `needs_person`.
 - **The chat connector (`mcp/`) accepts agents' tokens only.** It refuses a person's token with `403`, because an

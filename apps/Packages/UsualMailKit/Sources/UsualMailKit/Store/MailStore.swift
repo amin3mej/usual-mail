@@ -280,6 +280,7 @@ public final class MailStore {
             lastListsFailed = !loaded
             if loaded, !lastFetchFailed {
                 await settleOutgoing()
+                await followDrafts()
                 senderPages.all.forEach { $0.refreshed() }
             }
             // Level again once a fetch started after it fell behind has ended well and its lists are loaded, with the

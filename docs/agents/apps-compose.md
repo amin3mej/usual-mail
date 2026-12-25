@@ -37,6 +37,14 @@ one) is in [apps-drafting.md](apps-drafting.md).
 - `ComposeModel` is a mail being written, apart from any window. It saves itself to the server a second after each
   change (so every device has it) and carries `threadId` and `inReplyToMessageId` on every save, as the server takes a
   draft whole.
+- **What goes out is what stands on the screen** (`ComposeModel+Following`). An open mail follows its draft: an event,
+  or a refresh that brings a newer version, shows it where nothing typed here is unsaved; what is unsaved stays and is
+  saved over it. An agent's change is said on the red line ("Claude Code just changed this draft. Read it again before
+  you send it."), and Send does nothing for two seconds after any change, as a press that soon was about the words
+  before. Every send names the version (`SendInput.version`). A `conflict` is looked up rather than taken for "sent
+  already": changed since, it shows and says so, or goes out at once when it still says the same; still a draft of this
+  version, the server's own words stay (a pause this device hadn't heard of). A draft deleted elsewhere is sent only
+  when Send is pressed once more, as a new one, and not without its files.
 - `ComposeDesk` keeps a model whose window closed before the server had its words, and opens it again. Quitting the Mac
   app waits up to six seconds for saves (`MacDelegate`); the iPhone saves on its way to the background.
 - `OutgoingMail` follows a send by the server's events, and by a refresh when they were missed.

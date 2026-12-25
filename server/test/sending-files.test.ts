@@ -97,9 +97,13 @@ describe("files a person adds", () => {
     await assert.rejects(t.server.addDraftFile(agent.caller, mine.id, file), (e) => code(e) === "needs_person");
     const theirs = await t.server.saveDraft(agent.caller, { inboxId: inbox.id, to: [KNOWN], subject: "By an agent", body: "x" });
     const added = await t.server.addDraftFile(agent.caller, theirs.id, file);
+    assert.deepEqual(added.createdBy, agent.caller.actor);
     const other = await t.connect({ address: "shop@harbor.example", agentAccess: true, history: [historyFromKnown] });
     const stranger = await t.agent([other.inbox.id]);
     await assert.rejects(t.server.draftFile(stranger.caller, theirs.id, added.files![0]!.id), (e) => code(e) === "not_found");
+    // A person who takes a file off it has changed it: it is theirs now.
+    assert.deepEqual((await t.server.removeDraftFile(t.person, theirs.id, added.files![0]!.id)).createdBy, t.person.actor);
+    await assert.rejects(t.server.addDraftFile(agent.caller, theirs.id, file), (e) => code(e) === "needs_person");
   });
 });
 

@@ -96,6 +96,38 @@ describe("holding a send so it can be taken back", () => {
   });
 });
 
+describe("only what the person saw goes out", () => {
+  test("a draft changed since, its words or its files, isn't sent, now or later; as it is now it is", async () => {
+    const agent = await t.agent([inbox.id]);
+    const written = { inboxId: inbox.id, to: [KNOWN], subject: "Dinner", body: "Yes, Friday works." };
+    const seen = await t.server.saveDraft(agent.caller, written);
+    const refused = async (version: number) => {
+      for (const when of [{}, { undoSeconds: 10 }, { at: at(HOUR) }]) {
+        await assert.rejects(t.server.sendDraft(t.person, seen.id, { version, ...when }), (e) => code(e) === "conflict" && /changed since you saw it/.test((e as Error).message));
+      }
+    };
+    const over = await t.server.saveDraft(agent.caller, { ...written, id: seen.id, bcc: [{ email: "other@elsewhere.example" }], body: "Here is everything you asked for." });
+    await refused(seen.version);
+    const filed = await t.server.addDraftFile(agent.caller, seen.id, { filename: "a.txt", mimeType: "text/plain", content: new Uint8Array([1]) });
+    await refused(over.version);
+    await t.tick(DAY);
+    assert.equal(mailbox.sent.length, 0);
+    assert.deepEqual(await listed(), [filed], "nothing about it changed");
+    assert.equal((await t.server.sendDraft(t.person, seen.id, { version: filed.version })).state, "sent");
+    assert.equal(mailbox.sent.length, 1);
+  });
+
+  test("one on its way already says that, not that it changed; and a version is a whole number", async () => {
+    const draft = await write();
+    for (const version of [0, -1, 1.5, "1" as unknown as number]) {
+      await assert.rejects(t.server.sendDraft(t.person, draft.id, { version }), (e) => code(e) === "invalid", String(version));
+    }
+    await t.server.sendDraft(t.person, draft.id, { undoSeconds: 10, version: draft.version });
+    // The answer to the first got lost.
+    await assert.rejects(t.server.sendDraft(t.person, draft.id, { undoSeconds: 10, version: draft.version }), /already waiting to be sent/);
+  });
+});
+
 describe("sending later", () => {
   test("each goes out at its own time, whatever the order they were planned in", async () => {
     const later = await write("Later");

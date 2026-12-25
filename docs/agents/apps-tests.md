@@ -66,8 +66,9 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
 - **Writing mail** (2026-12-23; [apps-compose.md](apps-compose.md)):
   - Kit: `ComposeTests` and `ComposePeopleTests` (what each kind of answer starts with, saving a second after a change,
     one save at a time, a mail closed while the server can't be reached, who is suggested), `ComposeFileTests` (files up
-    and down), `OutgoingTests` (a send followed by events and by a refresh), `MailStoreDraftTests`, `SendingFormTests`,
-    `AddressListTests` and `ReplyDraftTests`.
+    and down), `OutgoingTests` (a send followed by events and by a refresh), `ComposeFollowingTests` (an open draft an
+    agent or another device changes, sends or deletes), `MailStoreDraftTests`, `SendingFormTests`, `AddressListTests`
+    and `ReplyDraftTests`.
   - UI: `AnswerTests` (which answers a mail offers), `SendTimeTests` (the times offered, over midnight and time zones),
     `SendStripTests`, `DraftWordsTests`, `ComposeWordsTests`, `ComposeDeskTests`, and `ComposeFieldsHostedTests`, which
     lays the people line out in a hidden window and measures that suggestions hang under it and lines keep their height.

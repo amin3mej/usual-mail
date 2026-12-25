@@ -399,7 +399,7 @@ describe("drafts", () => {
     heard.stop();
   });
 
-  test("an agent changes or deletes only drafts an agent wrote; a person any; a paused inbox sends nothing", async () => {
+  test("an agent changes or deletes only drafts an agent wrote and nobody changed since; a person any; a paused inbox sends nothing", async () => {
     const { inbox } = await t.connect({ address: "me@acme.example", agentAccess: true, history: [historyFromKnown] });
     const agent = await t.agent([inbox.id], "Agent A");
     const other = await t.agent([inbox.id], "Agent B");
@@ -409,11 +409,18 @@ describe("drafts", () => {
 
     await assert.rejects(t.server.saveDraft(agent.caller, change(mine, "Changed by an agent")), (e) => code(e) === "needs_person");
     await assert.rejects(t.server.deleteDraft(agent.caller, mine.id), (e) => code(e) === "needs_person");
-    assert.equal((await t.server.saveDraft(other.caller, change(theirs, "Another agent may change it"))).body, "Another agent may change it");
-    const byPerson = await t.server.saveDraft(t.person, change(theirs, "A person may change it"));
-    assert.deepEqual(byPerson.createdBy, agent.caller.actor, "who wrote it stays");
-    assert.equal((await t.server.saveDraft(agent.caller, change(theirs, "Still an agent's draft"))).body, "Still an agent's draft");
-    await t.server.deleteDraft(agent.caller, theirs.id);
+    assert.deepEqual((await t.server.saveDraft(other.caller, change(theirs, "Another agent may change it"))).createdBy, other.caller.actor, "whose words it holds");
+    assert.equal((await t.server.saveDraft(agent.caller, change(theirs, "So may the first"))).body, "So may the first");
+    const byPerson = await t.server.saveDraft(t.person, change(theirs, "A person changed it"));
+    assert.deepEqual(byPerson.createdBy, t.person.actor);
+    // Their words now: no agent writes over them or throws them away.
+    for (const caller of [agent.caller, other.caller]) {
+      await assert.rejects(t.server.saveDraft(caller, change(theirs, "Written over")), (e) => code(e) === "needs_person");
+      await assert.rejects(t.server.deleteDraft(caller, theirs.id), (e) => code(e) === "needs_person");
+    }
+    assert.equal((await t.server.listDrafts(agent.caller, {})).items.find((d) => d.id === theirs.id)?.body, "A person changed it");
+    const another = await t.server.saveDraft(agent.caller, { inboxId: inbox.id, to: [KNOWN], subject: "Not wanted", body: "An agent wrote this." });
+    await t.server.deleteDraft(agent.caller, another.id);
     assert.equal((await t.server.saveDraft(t.person, change(mine, "Mine, changed"))).body, "Mine, changed");
 
     await t.server.updateInbox(t.person, inbox.id, { paused: true });

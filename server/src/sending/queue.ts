@@ -41,6 +41,9 @@ export async function sendDraft(ctx: Ctx, caller: Caller, id: string, input: Sen
     if (row.state !== "draft" && row.state !== "failed") {
       throw new ServiceError("conflict", row.state === "queued" ? "This mail is already waiting to be sent" : `This draft is already ${row.state}`);
     }
+    if (data.version !== undefined && data.version !== row.version) {
+      throw new ServiceError("conflict", "This draft was changed since you saw it, so it wasn't sent. Read it again first");
+    }
     if (row.to.length + row.cc.length + row.bcc.length === 0) throw new ServiceError("invalid", "A draft needs at least one recipient");
     const inbox = await requireInbox(ctx, caller, row.inboxId);
     assertNotPaused(inbox, "send mail");

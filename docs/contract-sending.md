@@ -6,8 +6,9 @@ no writing.
 
 ## Drafts
 
-- Anyone with access to an inbox may write drafts in it. A person may change or delete any draft; an agent only a draft
-  an agent wrote (`needs_person` otherwise), and none that is `queued` (`conflict`).
+- Anyone with access to an inbox may write drafts in it. **A draft is whoever changed it last's** (`createdBy`): a
+  person may change or delete any; an agent only one that an agent wrote and no person has changed since (`needs_person`
+  otherwise), and none that is `queued` (`conflict`).
 - **Only a person may send,** or take a send back. A refused send isn't an error response: the call returns the draft in
   state `failed`, with `error`.
 - **States:** `draft`; `queued` (sent by the person, held until `sendAt`); `sending`; then `sent` or `failed`.
@@ -36,6 +37,11 @@ no writing.
   a time already past sends now) the draft is `queued` and `sendAt` says when it goes out. The server holds it, so it
   goes out with every app closed. Both together are `invalid`.
 - The apps send with `undoSeconds: 10` (`UNDO_SEND_SECONDS`) and show "Undo" for as long.
+- **What goes out is what the person saw.** `version` names the draft as it stood on their screen; one changed since,
+  words, people or files, isn't sent (`conflict`). The apps always say it. A draft open in an app shows what an agent or
+  another device changes in it as it comes, unless something typed there isn't saved yet, which is then saved over that.
+  The app says so when it was an agent, and takes no Send for two seconds after such a change: a press that close was
+  about the words before.
 - `POST /v1/drafts/:id/unsend` takes a queued draft back: it is a `draft` again, unchanged. Once it is `sending`, `failed`
   or `sent` it is `conflict`; once a sent draft is gone, `not_found`.
 - Deleting a queued draft cancels its send.

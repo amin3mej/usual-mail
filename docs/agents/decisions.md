@@ -88,8 +88,9 @@ From the coordinator's decisions that close the first milestone's contract. The 
   `rule.removed` events, so the apps and the dashboard needn't refresh to learn of a rule an agent suggested.
   **Hits send one event per rule per batch of new mail,** not one per thread: a large sync would otherwise double
   its events, while a person still sees the count move.
-- **The service guards a person's drafts.** An agent may change or delete only a draft an agent wrote. The
-  connector did this on its own before; safety lives in the server, so every interface gets it.
+- **The service guards a person's drafts.** An agent may change or delete only a draft an agent wrote, and since 0.4.0
+  only until a person changes it. The connector did this on its own before; safety lives in the server, so every
+  interface gets it.
 - **A provider's note on a send is kept for a day** on the sent draft in its thread, so a person can see that no
   copy was saved; a sent draft without a note isn't kept, so drafts don't pile up.
 - **"What needs you" is a question the server answers** (`attentionOnly`), instead of each interface scanning a

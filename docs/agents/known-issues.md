@@ -1039,6 +1039,14 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **Send could send words the person hadn't seen** (server and apps, never released; found by the review of
+  2026-12-25). An agent could still change its draft after the person had changed it or while they had it open, and
+  Send sent whatever the server held. A draft is its last writer's now, every send names the version on the screen, and
+  an open mail shows what changes in it ([apps-compose.md](apps-compose.md)).
+- **A mail the server refused to send closed as if it had gone** (apps, never released; found with the one above): any
+  `conflict` was taken for "sent already", so a mail from an inbox paused on another device was lost from sight, still a
+  draft. And one whose draft had been deleted elsewhere, or a file of which proved too large while it went up, was sent
+  without its files and without a word.
 - **An agent could read a code while the batch it came in was being stored** (server, never released; found by the
   review of 2026-12-25). A message was stored first and its thread marked at the end of the batch, and reads take no
   lock: an agent asking all the time read the code in the thread, a list's snippet or a search. The mark goes in the

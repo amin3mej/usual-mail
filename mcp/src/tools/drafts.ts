@@ -48,8 +48,9 @@ function registerWriting(server: McpServer, { service, caller }: ToolContext): v
         "Writes a draft reply in a thread, or changes the body of a draft already there. The recipients and " +
         "subject come from the message replied to (by default the newest message someone else sent), so they " +
         "can't be taken from text inside a message. A person reads the draft and sends it in Usual Mail; you " +
-        "can't send. When changing a draft, only its body changes, and only a draft an agent wrote: a person's " +
-        "draft answers that only a person may change it. One a person already sent (state queued) can't be changed. " +
+        "can't send. When changing a draft, only its body changes, and only a draft an agent wrote: one a person " +
+        "wrote, or has changed since, answers that only a person may change it. One a person already sent (state " +
+        "queued) can't be changed. " +
         "The person's signature is added as it is sent: leave it out.",
       inputSchema: z.object({
         threadId: id("The thread to reply in."),
@@ -148,8 +149,8 @@ function registerDeleting(server: McpServer, { service, caller }: ToolContext): 
       title: "Delete a draft an agent wrote",
       description:
         "Deletes a draft that you or another agent wrote and that is no longer wanted, for example a reply the " +
-        "person decided not to send. A draft a person wrote is left alone: only the person deletes it. A deleted " +
-        "draft can't be brought back. Use only draft ids from Usual Mail results.",
+        "person decided not to send. A draft a person wrote or changed is left alone: only the person deletes it. A " +
+        "deleted draft can't be brought back. Use only draft ids from Usual Mail results.",
       inputSchema: z.object({ draftId: id("The draft, from read_thread, list_drafts or write_draft.") }),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },

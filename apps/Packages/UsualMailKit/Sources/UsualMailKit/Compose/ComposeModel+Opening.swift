@@ -76,7 +76,6 @@ extension ComposeModel {
             load(draft)
             if let answered = draft.inReplyToMessageId ?? draft.forwardOf { original = await message(answered) }
             if let thread = draft.threadId { conversation = try? await store.local.detail(threadId: thread) }
-            failure = draft.state == .failed ? draft.error : nil
             phase = draft.state == .queued ? .planned(draft.sendAt ?? store.now) : .writing
         }
     }
@@ -132,11 +131,12 @@ extension ComposeModel {
     }
 
     /// Shows a draft the server has.
-    private func load(_ draft: Draft) {
+    func load(_ draft: Draft) {
         start(from: DraftInput(editing: draft))
         kind = draft.forwardOf != nil ? .forward : draft.threadId != nil ? .reply : .new
         if kind == .reply { fill { quote = draft.quote ?? false } }
         blank = nil
+        failure = draft.state == .failed ? draft.error : nil
         drafting.gaps = Self.gaps(in: draft.body)
         saved = .saved
         savedRevision = revision
