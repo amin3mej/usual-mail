@@ -54,6 +54,8 @@ struct AnsweredMail: View {
                             .toggleStyle(.switch)
                             .controlSize(.mini)
                             .fixedSize()
+                            // It is drawn a little wider than it says, and the composer cuts what stands out.
+                            .padding(.trailing, 2)
                         #endif
                         .help("Puts the mail you answer under your answer.")
                     }
