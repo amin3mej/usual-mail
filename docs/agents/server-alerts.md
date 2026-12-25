@@ -54,4 +54,7 @@ purpose.
 `test/alerts.test.ts` (what raises one, the wait for the AI, each inbox's choice, hours, who hears it),
 `alerts-push.test.ts` (registering, sealing, retries, sizes, the routes) and `alerts-relay.test.ts` (the real relay's code
 between the real server and a stand-in for Apple, up to what the phone opens). `ctx.relayFetch` is the seam. With the
-manual clock, `whenIdle()` comes before a tick, or the work the tick should time hasn't started.
+manual clock, `whenIdle()` comes before a tick, or the work the tick should time hasn't started. While a test holds the
+AI's answer, `whenIdle()` never comes: it waits with `until(...)` (`test/helpers.ts`), never for a number of event loop
+turns, because the AI key is read on another thread. Fifty turns were enough on a Mac and too few on GitHub's runner
+(2026-12-25); the whole server suite passes with 8 ms added to every WebCrypto call.

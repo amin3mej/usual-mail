@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 import { ServiceError, withinAlertHours, type AlertHours, type Inbox, type MailAlert, type MailEvent } from "@usualmail/core";
 import { AiServiceError } from "../src/ai/models.ts";
 import type { DeliverInput, MemoryMailbox } from "../src/testing/index.ts";
-import { at, DAY, HOUR, historyFromKnown, KNOWN, listen, makeServer, type TestServer } from "./helpers.ts";
+import { at, DAY, HOUR, historyFromKnown, KNOWN, listen, makeServer, until, type TestServer } from "./helpers.ts";
 
 const errorCode = (error: unknown) => (error instanceof ServiceError ? error.code : String(error));
 
@@ -133,7 +133,7 @@ describe("waiting for the AI", () => {
     t.models.write = () => "Dana asks you to sign by Friday";
     mailbox.deliver(MAIL);
     await t.server.syncInbox(t.person, inbox.id);
-    for (let i = 0; i < 50 && !t.models.requests.length; i++) await new Promise((resolve) => setImmediate(resolve));
+    await until("the AI is asked", () => t.models.requests.length);
     assert.deepEqual(kinds(), []);
     answer();
     await t.server.whenIdle();
@@ -150,12 +150,12 @@ describe("waiting for the AI", () => {
     t.models.choose = () => "conversation";
     mailbox.deliver(MAIL);
     await t.server.syncInbox(t.person, inbox.id);
-    for (let i = 0; i < 50 && !t.models.requests.length; i++) await new Promise((resolve) => setImmediate(resolve));
+    await until("the AI is asked", () => t.models.requests.length);
     t.clock.advance(44_000);
     for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(kinds(), []);
     t.clock.advance(1_000);
-    for (let i = 0; i < 50 && !raised().length; i++) await new Promise((resolve) => setImmediate(resolve));
+    await until("an alert is raised", () => raised().length);
     assert.deepEqual(kinds(), ["person"]);
     answer();
     await t.server.whenIdle();

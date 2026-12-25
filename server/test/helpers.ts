@@ -191,6 +191,18 @@ export async function makeServer(options: MakeOptions = {}): Promise<TestServer>
   return t;
 }
 
+/**
+ * Waits for what `whenIdle` can't be asked for, because something is held on purpose. By the clock on the wall, as long as
+ * a slow machine needs: some of the server's work (reading the AI key) ends on another thread, after any number of turns.
+ */
+export async function until(what: string, holds: () => unknown): Promise<void> {
+  const end = performance.now() + 10_000;
+  while (!await holds()) {
+    if (performance.now() > end) throw new Error(`Not within 10 seconds: ${what}`);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
 export function at(offsetMs: number): string {
   return new Date(Date.parse(START) + offsetMs).toISOString();
 }

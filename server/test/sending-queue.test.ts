@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { ServiceError, type Draft, type Inbox, type MailEvent, type OutgoingMessage, type SendResult } from "@usualmail/core";
 import type { MemoryMailbox } from "../src/testing/index.ts";
-import { at, DAY, HOUR, historyFromKnown, KNOWN, listen, makeServer, type TestServer } from "./helpers.ts";
+import { at, DAY, HOUR, historyFromKnown, KNOWN, listen, makeServer, until, type TestServer } from "./helpers.ts";
 
 const code = (error: unknown) => (error instanceof ServiceError ? error.code : String(error));
 const states = (events: MailEvent[]) => events.filter((e) => e.type.startsWith("draft.")).map((e) => (e.type === "draft.changed" ? e.draft.state : e.type));
@@ -65,7 +65,7 @@ describe("holding a send so it can be taken back", () => {
     mailbox.sendGate = new Promise((resolve) => { open = resolve; });
     t.clock.advance(10_000);
     // On its way out: the mailbox hasn't answered yet.
-    for (let i = 0; i < 50 && (await t.server.listDrafts(t.person, {})).items.length; i++) await new Promise((resolve) => setImmediate(resolve));
+    await until("the draft goes out", async () => !(await t.server.listDrafts(t.person, {})).items.length);
     await assert.rejects(t.server.unsendDraft(t.person, draft.id), (e) => code(e) === "conflict" && /going out now/.test((e as Error).message));
     await assert.rejects(t.server.deleteDraft(t.person, draft.id), (e) => code(e) === "conflict");
     open();
@@ -202,7 +202,7 @@ describe("one draft looked up", () => {
     mailbox.sendGate = new Promise((resolve) => { open = resolve; });
     await t.server.whenIdle();
     t.clock.advance(10_000);
-    for (let i = 0; i < 50 && (await t.server.draft(t.person, draft.id)).state === "queued"; i++) await new Promise((resolve) => setImmediate(resolve));
+    await until("the draft goes out", async () => (await t.server.draft(t.person, draft.id)).state !== "queued");
     assert.equal((await t.server.draft(t.person, draft.id)).state, "sending");
     mailbox.failSend = "550 no such mailbox";
     open();

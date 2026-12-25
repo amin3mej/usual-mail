@@ -51,8 +51,10 @@ describe("a draft: a writer's own words, the request, and the check of the answe
 describe("a mail quoted and passed on, of 1 MB", () => {
   for (const name of Object.keys(BODIES)) {
     test(name, { timeout: 15_000 }, async () => {
+      // Quoted and passed on, as text, as HTML and as both: six times the work, so more time than one reading. A megabyte of
+      // "<" took 2 seconds on a Mac and 4 on GitHub's runner; a pattern that scans back and forth takes minutes.
       const took = await within(10_000, "sending", name);
-      assert.ok(took < 3_000, `${name}: ${took.toFixed(0)} ms`);
+      assert.ok(took < 8_000, `${name}: ${took.toFixed(0)} ms`);
     });
   }
 });
