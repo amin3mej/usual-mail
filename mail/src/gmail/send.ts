@@ -27,15 +27,17 @@ export async function sendGmail(client: GmailClient, message: OutgoingMessage): 
   }
   const metadata = threadId ? { threadId } : {};
   const large = composed.rawWithBcc.byteLength > UPLOAD_OVER_BYTES;
-  const sent = await client.request<{ id: string }>("POST", "/messages/send", {
+  const response = await client.response("POST", "/messages/send", {
     cost: COST.messagesSend,
     once: true,
     ...(large
       ? { query: { uploadType: "multipart" }, upload: multipartRelated(metadata, composed.rawWithBcc) }
       : { body: { raw: composed.rawWithBcc.toString("base64url"), ...metadata } }),
   });
-  // Gmail may put its own Message-ID on the sent message; report the one it kept.
+  // Gmail may put its own Message-ID on the sent message; report the one it kept. Taken is taken: nothing that goes wrong
+  // from here on, not even the rest of this answer, may make it look otherwise.
   try {
+    const sent = (await response.json()) as { id: string };
     const meta = await client.request<{ payload?: { headers?: { name: string; value: string }[] } }>("GET", `/messages/${encodeURIComponent(sent.id)}`, {
       cost: COST.messagesGet,
       query: { format: "metadata", metadataHeaders: ["Message-ID"] },
@@ -44,7 +46,7 @@ export async function sendGmail(client: GmailClient, message: OutgoingMessage): 
     const kept = header?.trim().replace(/^<|>$/g, "");
     if (kept) return { messageId: kept, content: composed.content };
   } catch {
-    // The message is sent; fall back to the id it was sent with.
+    // Fall back to the id it was sent with.
   }
   return { messageId: composed.messageId, content: composed.content };
 }

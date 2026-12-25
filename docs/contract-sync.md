@@ -244,7 +244,8 @@ Since 0.4.0 that is made for thousands of mails at once (`server/src/sync/writeb
   two parts, so what a stopped process left unsent still goes out.
 - **What the provider refuses is put back, thread by thread,** and told on the record of each action that asked for it:
   the read flag, or where the mail is kept (labels, folder, trash). The newest such action first, so each finds its
-  thread as it left it. Every other thread stands. What did go through of a refused thread's mail is put back in the
+  thread as it left it. Every other thread stands. A change that was carried out although its answer got lost counts as
+  done where the mailbox can be asked. What did go through of a refused thread's mail is put back in the
   mailbox by a run of its own, whose refusals are only logged.
 - **A provider's note** goes on the newest record that moved or labelled the mail.
 - **A provider takes changes that are alike together,** where that costs it less: Gmail up to 1,000 messages in one
@@ -618,7 +619,7 @@ folder, which may be the person's own filing, so a thread's messages move one by
 - **New mail is polled for:** Graph's notifications need a public address, so there is no `watch`.
 - **Searching the mailbox and opening a conversation from it** work as Gmail's do, in Outlook's own search language.
 - **Only the account's own address** is offered to send from. Graph names a work account's other addresses, but not
-  whether it may send from them, so they are left out and a person adds the ones they use.
+  whether it may send from them, so they are left out.
 - **Credentials** are `OutlookCredentials`: the app registration's id, its secret when it has one, a refresh token, and
   the tenant (`common` when left out). The sign-in asks for `offline_access User.Read Mail.ReadWrite Mail.Send`.
   **Microsoft gives a new refresh token with every refresh and the old one ages out (90 days),** so the server must keep

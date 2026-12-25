@@ -5,11 +5,12 @@
  * and the server sends it back there. Refs are immutable ids, so a move keeps them.
  *
  * All changes to one message are worked out together from where it is now, then written in at most one update and one
- * move; the messages go through in batches.
+ * move. The messages go through all of that twenty at a time, so what one twenty was told stands whatever breaks after
+ * it, and what somebody changes in Outlook meanwhile is seen by those still to come.
  */
 import type { ProviderOp, ProviderOpResult } from "@usualmail/core";
 import type { Names } from "../names.ts";
-import { errorOf, hasCode, isOk, messageUrl, queryOf, type GraphAnswer, type GraphCall, type GraphClient } from "./client.ts";
+import { BATCH_SIZE, errorOf, hasCode, isOk, messageUrl, queryOf, type GraphAnswer, type GraphCall, type GraphClient } from "./client.ts";
 import type { FolderBook, Role } from "./folders.ts";
 import type { GraphMessage } from "./messages.ts";
 import { categoriesFor } from "./placement.ts";
@@ -65,11 +66,13 @@ export async function applyOutlook(context: ApplyContext, ops: readonly Provider
   try {
     // A folder mail goes back to may have been deleted since, or thrown away: then it isn't one to file mail in.
     if (ops.some((op) => "folder" in op && op.folder !== undefined)) await context.book.read();
-    const again = await write(context, ops, [...byRef.values()], finish, true);
+    const works = [...byRef.values()];
+    const again: Work[] = [];
+    for (let from = 0; from < works.length; from += BATCH_SIZE) again.push(...await write(context, ops, works.slice(from, from + BATCH_SIZE), finish, true));
     // Changed by someone else in between: once more from where they are now.
     if (again.length) {
       await context.book.read();
-      await write(context, ops, again, finish, false);
+      for (let from = 0; from < again.length; from += BATCH_SIZE) await write(context, ops, again.slice(from, from + BATCH_SIZE), finish, false);
     }
   } catch (error) {
     // Nothing more can be reached: whatever isn't written yet failed for that.
@@ -78,7 +81,7 @@ export async function applyOutlook(context: ApplyContext, ops: readonly Provider
   return ops.map((_, index) => results.get(index) ?? failed(why));
 }
 
-/** Writes the ops of each message; returns those to try once more. What became of the others is said through `finish`. */
+/** Writes the ops of at most twenty messages; returns those to try once more. What became of the others is said through `finish`. */
 async function write(context: ApplyContext, ops: readonly ProviderOp[], works: readonly Work[], finish: Finish, again: boolean): Promise<Work[]> {
   const { client } = context;
   const retry: Work[] = [];

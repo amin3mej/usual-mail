@@ -57,6 +57,12 @@ real provider's server.
 - `trash` moves the message to the trash folder. It leaves no marks; nothing remembers where it came from.
 - A move returns the new ref: from COPYUID (UIDPLUS), else by searching the target's new UIDs for the
   Message-ID. Without either, `ok: true` with no ref, and the next sync reports the new location.
+- **A move that broke off is looked into** (`looked` in `move.ts`, 0.4.0). imapflow answers `false` for a refusal and
+  for a dropped connection alike, and either may leave the move done, or, without the MOVE extension, copied and not
+  deleted. When something new is in the target, the mails found there by Message-ID count as moved, those still in their
+  folder too are taken out of it, and only the rest is asked for again, each alone. A copy the server won't let go of is
+  `ok: false` and isn't tried again, since each try would copy it once more.
+- **A flag the server refuses** is `ok: false`; a stack's keyword it refuses is the note that the folder can't keep it.
 - **Moves it made itself** (`OwnMoves`): each new ref a move returns is remembered, in memory and bounded (10,000),
   except a move out of the junk folder: a message that leaves spam is always sent whole (contract, "Providers"),
   since the server ignored it while it was there. To tell, an `apply` call that moved a message lists the folders
@@ -138,6 +144,13 @@ of a first sync; typically a few kilobytes.
 Bcc to Sent with `\Seen`, unless the credentials say `saveSent: false`. If saving the copy fails, `send` still
 succeeds, since the message went out, and `note` says no copy was saved and why. `threadKey` isn't needed: the
 thread key comes from the headers.
+
+**Whether it went** (0.4.0): nodemailer's error says nothing about how far it got, so `send` watches for the message
+beginning to flow, which is only once the server answered DATA with "go on". An error after that without an answer of
+the server's is `SendUnsure` ("this mail may have gone out"); any other says the server didn't take it. Reading the
+message can't be the sign: nodemailer reads ahead from the start. **People the server refused** while it took the mail
+for the others are named in `note`, each with the server's words. Tests: `test/imap/send.test.ts`, against a server
+that breaks off at each step, with commands sent one by one and together (PIPELINING).
 
 ## Watching
 

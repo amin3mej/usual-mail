@@ -1,7 +1,8 @@
 /**
  * What `apply` asks of messages in one IMAP folder: their `\Seen` flag, or another folder with a stack's keyword.
  * However many are named, each step is one command, and what became of each message is told by its UID. A message that
- * isn't there any more says so and the others go on; an error stands for all of them.
+ * isn't there any more says so and the others go on; an error stands for all of them. A move that broke off part way is
+ * looked into first: what is in its new folder has moved, and only the rest is left open (`Outcomes` lacks it).
  */
 import type { ImapFlow } from "imapflow";
 import { STACKS, type ProviderOpResult, type Stack } from "@usualmail/core";
@@ -22,22 +23,25 @@ export interface Messages {
   uids: readonly number[];
 }
 
-/** What became of each message, by its UID before. */
+/** What became of each message, by its UID before; one that isn't named was not reached, and may be asked for again. */
 export type Outcomes = Map<number, ProviderOpResult>;
 
 export async function flagSeen(connection: ImapConnection, from: Messages, seen: boolean): Promise<Outcomes> {
   const there = await inFolder(connection, from, async (client, uids) => {
-    if (seen) await client.messageFlagsAdd(encodeUids(uids), ["\\Seen"], { uid: true });
-    else await client.messageFlagsRemove(encodeUids(uids), ["\\Seen"], { uid: true });
+    // imapflow throws nothing here: a refusal and a connection that dropped are both `false`.
+    const done = seen
+      ? await client.messageFlagsAdd(encodeUids(uids), ["\\Seen"], { uid: true })
+      : await client.messageFlagsRemove(encodeUids(uids), ["\\Seen"], { uid: true });
+    if (!done) throw new Error(`The server refused to mark the message as ${seen ? "read" : "unread"}.`);
     return uids;
   });
   return outcomesOf(from, there ?? [], (uid) => stayed(from, uid));
 }
 
 export async function moveTo(connection: ImapConnection, from: Messages, target: string): Promise<Outcomes> {
-  const moved = await inFolder(connection, from, (client, uids) => moveSelected(client, uids, target));
+  const moved = await looked(connection, from, target, inFolder(connection, from, (client, uids) => moveSelected(client, uids, target)));
   const refs = await newRefs(connection, target, moved);
-  return outcomesOf(from, moved?.uids ?? [], (uid) => went(refs.get(uid)));
+  return outcomesOf(from, moved?.uids ?? [], (uid) => went(refs.get(uid)), moved);
 }
 
 /**
@@ -47,31 +51,41 @@ export async function moveTo(connection: ImapConnection, from: Messages, target:
  * have taken them. Where the target can't keep keywords, the result says so in `note`.
  */
 export async function placeIn(connection: ImapConnection, from: Messages, target: string, stack: Stack | undefined, names: Names): Promise<Outcomes> {
-  const here = await inFolder(connection, from, async (client, uids) => {
-    const allowed = Boolean(client.mailbox && allowsKeywords(client.mailbox, names));
-    if (allowed) await setStackKeywords(client, uids, stack, names);
-    return { uids, allowed, moved: target === from.path ? undefined : await moveSelected(client, uids, target) };
-  });
-  if (!here?.moved) return outcomesOf(from, here?.uids ?? [], (uid) => stayed(from, uid, stack && !here!.allowed ? NO_KEYWORDS_NOTE : undefined));
-
-  const refs = await newRefs(connection, target, here.moved);
-  if (!stack) return outcomesOf(from, here.uids, (uid) => went(refs.get(uid)));
-  const allowed = await connection.withMailbox(target, async (client, mailbox) => {
+  let allowedHere = false;
+  const setHere = async (client: ImapFlow, uids: readonly number[]) => {
+    allowedHere = Boolean(client.mailbox && allowsKeywords(client.mailbox, names)) && await setStackKeywords(client, uids, stack, names);
+  };
+  if (target === from.path) {
+    const there = await inFolder(connection, from, async (client, uids) => {
+      await setHere(client, uids);
+      return uids;
+    });
+    return outcomesOf(from, there ?? [], (uid) => stayed(from, uid, stack && !allowedHere ? NO_KEYWORDS_NOTE : undefined));
+  }
+  const moved = await looked(connection, from, target, inFolder(connection, from, async (client, uids) => {
+    await setHere(client, uids);
+    return moveSelected(client, uids, target);
+  }));
+  const refs = await newRefs(connection, target, moved);
+  if (!moved || !stack) return outcomesOf(from, moved?.uids ?? [], (uid) => went(refs.get(uid)), moved);
+  const allowedThere = await connection.withMailbox(target, async (client, mailbox) => {
     if (!allowsKeywords(mailbox, names)) return false;
     const uids = [...refs.values()].flatMap((ref) => decodeRef(ref)?.uid ?? []);
-    if (uids.length) await setStackKeywords(client, uids, stack, names);
-    return true;
+    return uids.length === 0 || setStackKeywords(client, uids, stack, names);
   });
-  return outcomesOf(from, here.uids, (uid) => {
+  return outcomesOf(from, moved.uids, (uid) => {
     const ref = refs.get(uid);
-    return went(ref, allowed && (ref || here.allowed) ? undefined : NO_KEYWORDS_NOTE);
-  });
+    return went(ref, allowedThere && (ref || allowedHere) ? undefined : NO_KEYWORDS_NOTE);
+  }, moved);
 }
 
-/** The answer for each message asked about: the same for every one that was there, or its own by its UID. */
-function outcomesOf(from: Messages, there: readonly number[], result: (uid: number) => ProviderOpResult): Outcomes {
-  const found = new Set(there);
-  return new Map(from.uids.map((uid) => [uid, found.has(uid) ? result(uid) : { ok: false, error: STALE }]));
+/** The answer for each message asked about: its own when it was there, stale when it wasn't, none when it is still open. */
+function outcomesOf(from: Messages, there: readonly number[], result: (uid: number) => ProviderOpResult, { left, twice }: Pick<Moved, "left" | "twice"> = {}): Outcomes {
+  const outcomes: Outcomes = new Map(from.uids.map((uid) => [uid, { ok: false, error: STALE }]));
+  for (const uid of there) outcomes.set(uid, result(uid));
+  for (const uid of twice?.uids ?? []) outcomes.set(uid, { ok: false, error: twice!.error });
+  for (const uid of left ?? []) outcomes.delete(uid);
+  return outcomes;
 }
 
 /** A message that stayed where it is, under the ref it had. */
@@ -84,19 +98,24 @@ function went(ref: string | undefined, note?: string): ProviderOpResult {
   return { ok: true, ...(ref && { ref }), ...(note && { note }) };
 }
 
-/** Puts the stack's keyword on and the other one off, sending only what differs. The folder is selected. */
-async function setStackKeywords(client: ImapFlow, uids: readonly number[], stack: Stack | undefined, names: Names): Promise<void> {
+/**
+ * Puts the stack's keyword on and the other one off, sending only what differs; false when the server refused some of
+ * it. The folder is selected.
+ */
+async function setStackKeywords(client: ImapFlow, uids: readonly number[], stack: Stack | undefined, names: Names): Promise<boolean> {
+  let done = true;
   const flags = new Map<number, Set<string>>();
   for await (const item of client.fetch(encodeUids(uids), { uid: true, flags: true }, { uid: true })) flags.set(item.uid, item.flags ?? new Set());
   for (const each of STACKS) {
     const keyword = keywordFor(names[each]);
     const having = uids.filter((uid) => hasFlag(flags.get(uid) ?? new Set(), keyword));
     if (each !== stack) {
-      if (having.length) await client.messageFlagsRemove(encodeUids(having), [keyword], { uid: true });
+      if (having.length && !await client.messageFlagsRemove(encodeUids(having), [keyword], { uid: true })) done = false;
     } else if (having.length < uids.length) {
-      await client.messageFlagsAdd(encodeUids(uids.filter((uid) => !having.includes(uid))), [keyword], { uid: true });
+      if (!await client.messageFlagsAdd(encodeUids(uids.filter((uid) => !having.includes(uid))), [keyword], { uid: true })) done = false;
     }
   }
+  return done;
 }
 
 interface Moved {
@@ -107,6 +126,50 @@ interface Moved {
   messageIds: Map<number, string>;
   /** The target's next UID before the move. */
   uidNextBefore?: number;
+  /** Those a move that broke off didn't reach. */
+  left?: number[];
+  /** Those it copied and then couldn't take out of their folder. Not to be asked again: each time would copy them. */
+  twice?: { uids: number[]; error: string };
+}
+
+/** A move the server refused, or whose answer never came: some of it may be done. */
+class MoveBroke extends Error {
+  readonly begun: Moved;
+
+  constructor(target: string, begun: Moved) {
+    super(`The server refused to move the message to ${target}.`);
+    this.begun = begun;
+  }
+}
+
+/**
+ * The move's result, also when it broke off: its answer may be all that was lost, and a server without MOVE copies
+ * before it deletes. What the target has now is what was moved; copied but still here, it is taken out, so asking again
+ * doesn't leave a second copy. When nothing arrived there, the error stands.
+ */
+async function looked(connection: ImapConnection, from: Messages, target: string, move: Promise<Moved | undefined>): Promise<Moved | undefined> {
+  try {
+    return await move;
+  } catch (error) {
+    if (!(error instanceof MoveBroke) || error.begun.uidNextBefore === undefined) throw error;
+    const { uids, messageIds, uidNextBefore } = error.begun;
+    const status = await connection.run((client) => client.status(target, { uidNext: true })).catch(() => undefined);
+    if (!status || status.uidNext === undefined || status.uidNext <= uidNextBefore) throw error;
+    // Only mail with a Message-ID can be told apart from what arrived there meanwhile.
+    const refs = await newRefs(connection, target, { uids: uids.filter((uid) => messageIds.has(uid)), messageIds, uidNextBefore });
+    if (!refs.size) throw error;
+    const twice = await inFolder(connection, from, async (client, there) => {
+      const copied = there.filter((uid) => refs.has(uid));
+      return copied.length && !await client.messageDelete(encodeUids(copied), { uid: true }) ? copied : [];
+    }) ?? [];
+    return {
+      uids: uids.filter((uid) => refs.has(uid) && !twice.includes(uid)),
+      messageIds,
+      uidNextBefore,
+      left: uids.filter((uid) => !refs.has(uid)),
+      twice: { uids: twice, error: `The server copied the message to ${target} but refused to take it out of ${from.path}.` },
+    };
+  }
 }
 
 /** Moves messages out of the selected folder. */
@@ -116,11 +179,11 @@ async function moveSelected(client: ImapFlow, uids: readonly number[], target: s
     if (item.envelope?.messageId) messageIds.set(item.uid, item.envelope.messageId);
   }
   const status = await client.status(target, { uidNext: true });
-  const result = await client.messageMove(encodeUids(uids), target, { uid: true });
-  if (!result) throw new Error(`The server refused to move the message to ${target}.`);
   const moved: Moved = { uids: [...uids], messageIds };
-  if (result.uidMap?.size && result.uidValidity !== undefined) moved.now = { uidValidity: result.uidValidity.toString(), uids: result.uidMap };
   if (status && status.uidNext !== undefined) moved.uidNextBefore = status.uidNext;
+  const result = await client.messageMove(encodeUids(uids), target, { uid: true });
+  if (!result) throw new MoveBroke(target, moved);
+  if (result.uidMap?.size && result.uidValidity !== undefined) moved.now = { uidValidity: result.uidValidity.toString(), uids: result.uidMap };
   return moved;
 }
 

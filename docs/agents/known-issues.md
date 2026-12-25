@@ -1048,6 +1048,15 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **A mail said not to have gone although it had, or gone although one of its people never got it** (mail, IMAP
+  inboxes, every release before 0.4.0; found by the review of 2026-12-25). An SMTP server that lost the connection after
+  taking the mail counted as a refusal, so a person sent it again; an address it refused beside others was never
+  mentioned. Both are said now ([mail-imap.md](mail-imap.md#sending)).
+- **A flag the IMAP server refused counted as set** (mail, every release before 0.4.0; same review): imapflow answers
+  `false` and throws nothing. **Whatever asks imapflow to change something has to look at its answer.**
+- **One dropped line failed a hundred moves** (mail, IMAP and Outlook, never released; same review), though the mailbox
+  had carried them out, and on a server without MOVE each was copied twice. Gmail, offline, tried each change to the
+  end of its patience.
 - **The repair after a start held the whole inbox in memory** (server, every release before 0.4.0; found by the review
   of 2026-12-25): from about 30,000 mails on, more than a Durable Object has, so it could be restarted again and again.
   It reads 500 threads at a time now (`server/src/sync/writebacks.ts`).

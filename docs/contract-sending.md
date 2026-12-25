@@ -31,7 +31,10 @@ no writing.
   `failed` at the next start, with an `error` that says the server stopped while sending it, that it may have gone out,
   and to check the Sent folder before sending it again. It can then be changed, deleted or sent again like any failed
   draft.
-- If the provider sends it but adds a note, for example that no copy was saved to Sent, the draft is `sent` with `note`.
+- **"It didn't go" is said only where that is certain.** When the connection broke off once the mail was on its way, the
+  `error` says it may have gone out and to check the Sent folder first.
+- If the provider sends it but adds a note, for example that no copy was saved to Sent or that the mail server refused
+  one of the people it goes to (IMAP), the draft is `sent` with `note`.
   **A sent draft with a note is kept for a day** from its `updatedAt` (when it was sent), so the note can be shown:
   `thread(id)` includes it in `drafts`, and `draft.changed` carries it. Then it is deleted with `draft.removed`.
 - **A sent draft without a note isn't kept:** `draft.changed` carries it as `sent`, then `draft.removed` follows. The

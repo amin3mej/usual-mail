@@ -61,7 +61,9 @@ reasons are [Gmail's](mail-gmail-large.md), and one gate serves both kinds.
   429 or 509 the whole mailbox waits as long as Microsoft says (five minutes at most), or 1, 2, 4 … 32 s when it says
   nothing. 408, 500, 502, 503, 504 and broken connections are tried again after such a wait too.
 - **Batches of twenty** for folders' changes, for looking messages up and for writing. Each part has its own answer, and
-  only the parts that failed are sent again.
+  only the parts that failed are sent again. **Writing takes twenty messages through all of it** (read, update, move)
+  before the next twenty, so what was done counts when Microsoft stops answering, and categories somebody changes in
+  Outlook meanwhile are read just before they are written.
 - **What must not happen twice** (making a draft, adding a file, sending) is tried again only after an answer that says
   it wasn't taken (408, 429, 509), or when the connection was never made.
 - **Times are judged by Microsoft's clock** (the `Date` of its answers), so a server whose own is wrong still tells new
@@ -251,6 +253,8 @@ Assumed, because no page says it, or pages disagree. The first try on a real mai
   draft keeps its id (one page says so, another names sending as an exception; the check after an unclear send works
   either way); whether 3 MB means 3,000,000 bytes or 3 MiB; where a deleted draft goes; whether Outlook keeps a From that
   is another address of the account's.
+- **Read receipts:** whether marking a mail read here sends the receipt its sender asked for. Outlook's own apps go by
+  the mailbox's setting (always, never, ask); no page says what Graph does.
 - **Filters and search:** filtering by `conversationId` and `internetMessageId`; asking for `contentId` by its type;
   how quotes are escaped inside `$search`, and a search made only of words to leave out.
 - **Categories:** that Outlook shows ones that aren't in the mailbox's own list, with a `/` in the name, and takes two

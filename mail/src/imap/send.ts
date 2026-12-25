@@ -4,11 +4,13 @@
  * (Gmail, Outlook.com, some hosted servers), the credentials say `saveSent: false` to avoid a second copy.
  */
 import { createTransport } from "nodemailer";
+import type { SentMessageInfo } from "nodemailer/lib/smtp-transport/index.js";
 import type { ImapCredentials, OutgoingMessage, SendResult } from "@usualmail/core";
 import { isLoopback, type ConnectionTimeouts, type ImapConnection } from "./connection.ts";
 import { CREATE_NAMES, createFolder, discoverFolders } from "./folders.ts";
 import { composeMessage } from "../message/compose.ts";
 import type { Names } from "../names.ts";
+import { SendUnsure } from "../web-api.ts";
 
 export function smtpTransport(smtp: ImapCredentials["smtp"], timeouts: ConnectionTimeouts) {
   return createTransport({
@@ -35,9 +37,22 @@ export async function sendImap(
 ): Promise<SendResult> {
   const composed = await composeMessage(message);
   const transport = smtpTransport(smtp, options.timeouts);
+  const notes: string[] = [];
+  /** Whether the server had said to go on with the message itself (DATA). */
+  let handedOver = false;
+  transport.use("stream", (mail, next) => {
+    // nodemailer lets the message flow only then; what it reads ahead of that stays in this stream.
+    mail.message.processFunc((stream) => stream.once("resume", () => void (handedOver = true)));
+    next();
+  });
   try {
-    await transport.sendMail({ envelope: { from: message.from.email, to: composed.recipients }, raw: composed.raw });
+    const info = await transport.sendMail({ envelope: { from: message.from.email, to: composed.recipients }, raw: composed.raw });
+    if (info.rejected.length) notes.push(`Sent, but not to ${refusedOf(info)}`);
   } catch (error) {
+    // Without an answer to the message, the server may have taken it before the connection broke off.
+    if (handedOver && (error as { responseCode?: number }).responseCode === undefined) {
+      throw new SendUnsure(`The connection to the SMTP server at ${smtp.host} broke off while sending`);
+    }
     throw new Error(`The SMTP server at ${smtp.host} didn't take the message: ${(error as Error).message}`);
   } finally {
     transport.close();
@@ -56,8 +71,17 @@ export async function sendImap(
     } catch (error) {
       // The message went out; failing here would invite sending it twice. Say that its Sent copy is missing.
       const reason = (error as { responseText?: string; message?: string })?.responseText || (error as Error)?.message || String(error);
-      return { messageId: composed.messageId, content: composed.content, note: `Sent, but no copy was saved to the Sent folder: ${reason}` };
+      notes.push(`Sent, but no copy was saved to the Sent folder: ${reason}`);
     }
   }
-  return { messageId: composed.messageId, content: composed.content };
+  return { messageId: composed.messageId, content: composed.content, ...(notes.length && { note: notes.join(" ") }) };
+}
+
+/** Whom the server refused although it took the mail for the others, each with its words. */
+function refusedOf(info: SentMessageInfo): string {
+  const words = new Map((info.rejectedErrors ?? []).map((error) => [(error as { recipient?: string }).recipient, error.response]));
+  return info.rejected.map((address) => {
+    const why = words.get(address)?.trim();
+    return why ? `${address}: ${why}` : address;
+  }).join("; ");
 }

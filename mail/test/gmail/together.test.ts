@@ -147,6 +147,20 @@ describe("Gmail, many changes at once", () => {
     assert.ok(results.every((result) => !result.ok && /unavailable/i.test(result.error ?? "")), JSON.stringify(results[0]));
   });
 
+  it("one by one, they stop at the first that says nothing would go through, and not at one Gmail chokes on", async () => {
+    const { fake, provider, messages, asked } = await setup(8);
+    const ops = messages.map(({ id }): ProviderOp => ({ op: "seen", ref: id, seen: true }));
+    const about = (id: string) => (_method: string, path: string) => path === `/messages/${id}/modify`;
+    fake.failNext(7, { status: 500, reason: "backendError", message: "Internal error", match: about(messages[2]!.id) });
+    assert.deepEqual((await provider.apply(ops)).map(({ ok }) => ok), [true, true, false, true, true, true, true, true]);
+    assert.deepEqual(asked(), ["/messages/…/modify × 14"], "the one and its retries, and the others");
+    fake.failNext(100, { status: 503, reason: "backendError", message: "Service unavailable", match: (_method, path) => path.endsWith("/modify") && !path.includes(messages[0]!.id) });
+    const results = await provider.apply([...ops, { op: "trash", ref: messages[7]!.id }]);
+    assert.deepEqual(asked(), ["/messages/…/modify × 8"], "the first, then the second and its retries");
+    assert.deepEqual(results.map(({ ok }) => ok), [true, ...Array(8).fill(false)]);
+    assert.ok(results.slice(1).every(({ error }) => /unavailable/i.test(error!)));
+  });
+
   it("what Gmail refuses to make a label for is said on each op that wanted it", async () => {
     const { fake, provider, messages, labels, asked } = await setup(24);
     fake.refusedLabelNames.add("usual mail/snoozed").add("usual mail/tasks");

@@ -34,50 +34,58 @@ type Planned = Asked & { change: Change };
 export async function applyGmail(client: GmailClient, labels: LabelBook, ops: ProviderOp[]): Promise<ProviderOpResult[]> {
   labels.reset();
   const results = new Array<ProviderOpResult>(ops.length);
+  /** Set by what would stop any request: nothing after it would go through, and each try waits long. */
+  let stopped: { error: unknown } | undefined;
+  /** Runs `work` unless all is stopped; what stopped it or went wrong with it, or nothing. */
+  const attempt = async (work: () => Promise<void>): Promise<{ error: unknown } | undefined> => {
+    if (stopped) return stopped;
+    try {
+      await work();
+      return undefined;
+    } catch (error) {
+      if (stopsAll(error)) stopped = { error };
+      return { error };
+    }
+  };
   for (const stretch of stretches(ops)) {
     const planned: Planned[] = [];
     for (const { op, at } of stretch) {
-      try {
-        planned.push({ op, at, change: await changeOf(labels, op) });
-      } catch (error) {
-        results[at] = failed(error);
-      }
+      const refused = await attempt(async () => void planned.push({ op, at, change: await changeOf(labels, op) }));
+      if (refused) results[at] = failed(refused.error);
     }
     const alike = ({ op, change }: Planned) => JSON.stringify([op.op, change.add, change.remove]);
     for (const group of groupsBy(planned, alike, BATCH)) {
-      for (const [at, result] of await applyGroup(client, group)) results[at] = result;
+      if (group.length * costAlone(group[0]!.op) > COST.messagesBatchModify) {
+        const refused = await attempt(() => applyTogether(client, group));
+        // What would stop any request stops these. Anything else may be about one of the messages: asked for each, only
+        // that one is refused.
+        if (!refused || failsTheBatch(refused.error)) {
+          for (const one of group) results[one.at] = refused ? failed(refused.error) : done(one);
+          continue;
+        }
+      }
+      for (const one of group) {
+        const refused = await attempt(() => applyOne(client, one));
+        results[one.at] = refused ? failed(refused.error) : done(one);
+      }
     }
   }
   return results;
 }
 
-/** Applies ops that change the same labels, together where that costs less; each op's result by its place. */
-async function applyGroup(client: GmailClient, group: readonly Planned[]): Promise<Array<[number, ProviderOpResult]>> {
+/** Whether nothing asked after this error would go through. An internal error (500) may be about the one message. */
+function stopsAll(error: unknown): boolean {
+  return failsTheBatch(error) && !(error instanceof GmailApiError && error.status === 500);
+}
+
+/** Applies ops that change the same labels in one request. */
+async function applyTogether(client: GmailClient, group: readonly Planned[]): Promise<void> {
   const { op, change } = group[0]!;
-  if (group.length * costAlone(op) > COST.messagesBatchModify) {
-    try {
-      const { add, remove } = together(op, change);
-      await client.request("POST", "/messages/batchModify", {
-        cost: COST.messagesBatchModify,
-        body: { ids: group.map((one) => one.op.ref), addLabelIds: add, removeLabelIds: remove },
-      });
-      return group.map((one) => [one.at, done(one)]);
-    } catch (error) {
-      // What would stop any request stops these. Anything else may be about one of the messages: asked for each, only
-      // that one is refused.
-      if (failsTheBatch(error)) return group.map((one) => [one.at, failed(error)]);
-    }
-  }
-  const results: Array<[number, ProviderOpResult]> = [];
-  for (const one of group) {
-    try {
-      await applyOne(client, one);
-      results.push([one.at, done(one)]);
-    } catch (error) {
-      results.push([one.at, failed(error)]);
-    }
-  }
-  return results;
+  const { add, remove } = together(op, change);
+  await client.request("POST", "/messages/batchModify", {
+    cost: COST.messagesBatchModify,
+    body: { ids: group.map((one) => one.op.ref), addLabelIds: add, removeLabelIds: remove },
+  });
 }
 
 async function applyOne(client: GmailClient, { op, change }: Planned): Promise<void> {

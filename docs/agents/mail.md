@@ -313,9 +313,12 @@ request, and each change still gets a result of its own.
   the quota than asking for each (50 units against 5 a message, 20 for the trash). Trash is the `TRASH` label there.
 - **IMAP:** messages of one folder that change alike go in one command, a hundred at a time
   ([mail-imap.md](mail-imap.md#folders-keywords-and-placement)).
-- **Outlook:** twenty to a batch, as before ([mail-outlook.md](mail-outlook.md)).
+- **Outlook:** twenty messages are read, updated and moved before the next twenty
+  ([mail-outlook.md](mail-outlook.md#signing-in-and-requests)).
 - **Refused together, they are asked one by one,** so only the message at fault is refused. What would stop any request
-  (no connection, a sign-in that ended, too many requests) stops them all at once.
+  (no connection, a sign-in that ended, too many requests) stops them all at once, and all that is still to come:
+  without a connection each would wait a minute and more for nothing. An error Gmail calls internal (500) may be about
+  the one message, so the next is still asked for.
 
 Not verified: what Gmail answers when one message of a `batchModify` no longer exists.
 
@@ -402,7 +405,8 @@ The Message-ID Gmail kept is read back (metadata form) and returned. Since 0.4.0
   `SendResult.content` is the mail read back through the parser, so the server knows a copy of it that returns.
 - Over 1 MB the raw message is uploaded (`multipart/related`) instead of sent as base64 in JSON.
 - **A send is tried once.** A connection that broke off, or an error of Gmail's own, throws `SendUnsure` ("it may have
-  gone out"); only a try that never reached Google is made again. IMAP's SMTP was so already.
+  gone out"); only a try that never reached Google is made again. Once Gmail answered that it took the mail it is sent,
+  also when the rest of that answer is lost. IMAP's SMTP says the same ([mail-imap.md](mail-imap.md#sending)).
 - `sendAddresses` reads `settings/sendAs`: the account's own address and the ones Gmail has confirmed.
 
 ### Searching the mailbox (2026-11-20)

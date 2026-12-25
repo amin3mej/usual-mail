@@ -305,6 +305,26 @@ describe("Outlook: changes that can't be written, or not at once", () => {
     assert.ok(messages.every(({ isRead }) => isRead));
   });
 
+  it("each twenty is done with before the next: what was moved counts, and what is changed meanwhile stays", async () => {
+    const { fake, open, deliver } = setup();
+    const messages: FakeMessage[] = [];
+    for (let i = 0; i < 45; i++) messages.push(await deliver(`Mail ${i}`));
+    let moves = 0;
+    const provider = open({
+      maxRetries: 1,
+      fetch: async (input, init) => {
+        const moving = /\/move"/.test(String(init?.body));
+        if (moving && ++moves === 2) messages[44]!.categories = ["Clients"];
+        if (moving && moves > 2) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+        return fake.fetch(input, init);
+      },
+    });
+    const results = await provider.apply(messages.map((message) => place(message, false, { category: "newsletter" })));
+    assert.deepEqual(results.map(({ ok }) => ok), messages.map((_, i) => i < 40));
+    assert.deepEqual(messages.map((message) => folderOf(fake, message)), messages.map((_, i) => (i < 40 ? "Archive" : "Inbox")));
+    assert.deepEqual(messages[44]!.categories, ["Clients", "Usual Mail/Newsletters"], "set by somebody in Outlook while the first ones moved");
+  });
+
   it("one that Microsoft asks to wait for is waited for, alone", async () => {
     const { clock, fake, provider, deliver } = setup();
     const [first, second] = [await deliver("First"), await deliver("Second")];

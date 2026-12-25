@@ -52,7 +52,12 @@ export async function applyImap(connection: ImapConnection, ops: ProviderOp[], n
       else await finish(group[0]!, { ok: false, error: describe(error) });
       return;
     }
-    for (const one of group) await finish(one, outcomes.get(one.location.uid)!);
+    for (const one of group) {
+      const outcome = outcomes.get(one.location.uid);
+      if (outcome) await finish(one, outcome);
+      // A move that broke off didn't reach it.
+      else await run([one]);
+    }
   };
 
   for (const stretch of stretches(ops)) {

@@ -355,6 +355,20 @@ describe("Gmail sending large mail, and never twice", () => {
     assert.equal(sends(), 5, "never connected: sent on the next try, once");
   });
 
+  it("is sent once Gmail said so, though the rest of that answer is lost", async () => {
+    const { fake } = setup();
+    const cut: typeof fake.fetch = async (input, init) => {
+      const answer = await fake.fetch(input, init);
+      if (!String(input).endsWith("/messages/send")) return answer;
+      const body = new ReadableStream({ start: (stream) => stream.error(new TypeError("terminated")) });
+      return new Response(body, { status: answer.status, headers: { "content-type": "application/json" } });
+    };
+    const provider = createGmailProvider(fake.credentials, { fetch: cut, quotaPerSecond: 1_000_000 });
+    const { messageId } = await provider.send(offer);
+    assert.match(messageId, /@/);
+    assert.equal(fake.requests.filter((r) => r.path === "/messages/send").length, 1);
+  });
+
   it("lists the addresses Gmail sends from, its own first, without one still to be confirmed", async () => {
     const { fake, provider } = setup();
     fake.sendAs = [
