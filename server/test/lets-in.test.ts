@@ -85,6 +85,32 @@ describe("a machine's mail", () => {
     for (const subject of subjects) assert.equal(machine(subject, LINK), says, subject);
   });
 
+  const back = [
+    "Recover your account", "Recover access to your Lumen account", "Get back into your account", "Regain access to your account",
+    "Unlock your account", "Your account was locked", "Your account has been unlocked", "Account recovery", "Your recovery link",
+    "New device or location", "Someone signed up from a new location", "New device detected", "Unrecognized browser",
+    "Approve this device", "Authorise your new device", "Was this you?", "Is that really you?", "Your secure link", "Your one-time link",
+    "Dein Konto entsperren", "Konto wiederherstellen", "Neues Gerät", "Warst du das?", "Recupera tu cuenta", "Nuevo dispositivo",
+    "Recupere sua conta", "Récupérez votre compte", "Débloquer votre compte", "Nouvel appareil", "Recupera il tuo account",
+    "Nuovo dispositivo", "Account herstellen", "Ontgrendel je account", "Nieuw apparaat",
+  ];
+
+  test("a way back into an account, or a device let in, beside a link", () => {
+    for (const subject of back) {
+      assert.equal(machine(subject, LINK), says, subject);
+      assert.equal(machine(subject, "Nothing to open here."), nothing, `${subject}, without a link`);
+      assert.equal(machine("Hello from Acme", `${subject}. ${LINK}`), may, `${subject}, in the text`);
+    }
+  });
+
+  test("not a shop's, a bank's or a calendar's mail that sounds a little like one", () => {
+    const subjects = [
+      "Your new device has shipped", "A new location near you", "Your account statement", "Your meeting link", "Track your parcel with this link",
+      "Neues von deinem Konto", "Recover from a long week", "Unlock 20% off", "Thank you for your order", "Your account manager",
+    ];
+    for (const subject of subjects) assert.equal(machine(subject, LINK), nothing, subject);
+  });
+
   test("and in the text alone, where they only may mean it, and nothing without a link", () => {
     const texts = [
       "Choose a new password", "You asked for a password reset", "Forgotten password", "Here is your magic link", "Your login link",
@@ -92,6 +118,7 @@ describe("a machine's mail", () => {
       "Bitte E-Mail-Adresse bestätigen", "Konto zu aktivieren", "¿Olvidaste tu contraseña?", "Confirma tu correo", "Changer de mot de passe",
       "Mot de passe oublié", "Confirmez votre adresse", "Reimposta la tua password", "Password dimenticata", "Esqueceu sua senha?",
       "Wachtwoord wijzigen",
+      "Open Lumen with this link and don’t share it with anyone", "Never forward this link",
     ];
     for (const words of texts) {
       assert.equal(machine("Hello from Acme", `${words}. ${LINK}`), may, words);

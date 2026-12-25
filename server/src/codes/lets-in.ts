@@ -1,5 +1,5 @@
 // Whether a mail can let whoever reads it into an account (docs/contract-agents.md, "Kept from agents"): a one-time code,
-// a sign-in link, a link that confirms an address, a password reset. By fixed rules, as the mail is stored, so it is
+// a sign-in link, a link that confirms an address, a password reset, a way back into an account. By fixed rules, as the mail is stored, so it is
 // known before the server's AI has looked and while the AI is off. No agent sees such a thread (service/kept.ts).
 //
 // Two strengths. "Says so": the subject names it and the mail holds what it names, which settles it. "May": only the text
@@ -37,8 +37,28 @@ const between = (most: number): string => `(?:[\\s-]{1,3}\\p{L}{1,20}){0,${most}
 const ADDRESS = "(?:e mail(?: address)?|address|account|sign up|registration|subscription|identity|device)";
 
 /**
- * Words in a subject for a password, for signing in, and for confirming an address or an account, in English, German,
- * Spanish, French, Italian, Portuguese and Dutch. Not a noun a shop's mail uses too ("order confirmation").
+ * A way back into an account one is locked out of, and a device or a place let in: "Recover your account", "Unlock your
+ * account", "New device or location", "Was this you?". Such a mail's link opens the account as a password reset's does.
+ */
+const WAY_BACK = [
+  `(?:recover|restore|unlock|unblock|regain|reactivate|reclaim)${between(3)} accounts?`, `(?:back in ?to|access to)${between(2)} account`,
+  "account (?:recovery|reactivation)", `account${between(2)} (?:un)?locked`, "recovery (?:link|code|key)s?",
+  "(?:new|unknown|unrecogni[sz]ed|unfamiliar|another|different) (?:device|browser|location) (?:or|and) (?:device|browser|location)",
+  "(?:from|on|using|with) an? (?:new|unknown|unrecogni[sz]ed|unfamiliar) (?:device|browser|location)",
+  "new (?:device|browser) (?:detected|added|connected|used|request)", "(?:unknown|unrecogni[sz]ed) (?:device|browser)",
+  "(?:approve|authori[sz]e|trust|allow|confirm|verify)(?: (?:your|this|the|a|new)){0,2} (?:device|browser)",
+  "(?:was|is) (?:this|that|it) (?:really )?you", "(?:access|one time|secure|personal|private|temporary|unique) link",
+  `konto${between(2)} (?:wiederherstellen|entsperren|gesperrt|freischalten)`, "neues ger[äa]t", "warst du das", "waren sie das",
+  `(?:recupera|recuperar|desbloquea|desbloquear|desbloquei[ae]|recupere)${between(2)} (?:cuenta|conta)`, "nuevo dispositivo", "novo dispositivo",
+  `(?:r[ée]cup[ée]rer|r[ée]cup[ée]rez|d[ée]bloquer|d[ée]bloquez)${between(2)} compte`, "nouvel appareil",
+  `(?:recupera|recuperare|sblocca|sbloccare)${between(2)} account`, "nuovo dispositivo",
+  `account${between(2)} (?:herstellen|ontgrendelen|deblokkeren)`, `(?:herstel|ontgrendel|deblokkeer)${between(2)} account`, "nieuw apparaat",
+];
+
+/**
+ * Words in a subject for a password, for signing in, for a way back into an account, and for confirming an address or an
+ * account, in English, German, Spanish, French, Italian, Portuguese and Dutch. Not a noun a shop's mail uses too ("order
+ * confirmation").
  */
 const WAY_IN = phrases([
   // A password, whatever about it: "Reset your password", "Your password was changed", "Dein Passwort".
@@ -49,6 +69,7 @@ const WAY_IN = phrases([
   "sign ins?", "signing in", "sign on", "log ins?", "log on", "logging in", "magic link", "anmeld(?:en|ung|elink)", "einloggen",
   "inici(?:ar|a|e|o)(?: de)? sesi[oó]n", "connexion", "se connecter", "connectez vous", "accedi", "accesso",
   "iniciar sess[aã]o", "entrar", "inlog(?:gen|link|poging)",
+  ...WAY_BACK,
   // Confirming who it is, an address or an account: "Confirm your email", "Activate your account", "Verificación".
   "v[ée]rification", "verifizierung", "verificaci[oó]n", "verifica", "verifica[cç][aã]o", "verificatie",
   `(?:confirm|verify|validate|activate)(?: (?:your|the|this|my|new))? ${ADDRESS}`, "(?:confirm|verify) it'?s you",
@@ -67,6 +88,8 @@ const CODICE = phrases(["codic[ei]"]);
 
 /** In the text alone: words that such mail uses and others seldom do, which count beside a link. */
 const TEXT_MAY = phrases([
+  ...WAY_BACK,
+  "(?:do not|don['’]?t|never) (?:share|forward) (?:this|the|your|it)(?: (?:link|e mail|message|with anyone))?",
   "(?:reset|set|change|choose|create)(?: (?:your|a|the|my|new)){0,2} password", "password reset", "forgot(?:ten)?(?: (?:your|my))? password",
   "magic link", "(?:sign|log) in link", "link to (?:sign|log) in", "(?:sign|log) in (?:with|using) (?:this|the) link",
   `(?:confirm|verify|validate|activate) (?:your|this|the|my) ${ADDRESS}`,

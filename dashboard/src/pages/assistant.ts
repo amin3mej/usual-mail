@@ -86,7 +86,7 @@ ${local ? alert(view, "attention", `Any app on this computer can say that it is 
 /** What holds whatever is chosen, and what this doesn't protect from. */
 function limits(app: AgentApp): Html {
   return html`<ul class="sent">
-<li><b>It never sees</b> one-time codes, sign-in links and password resets.</li>
+<li><b>It never sees</b> mail this server recognises as a one-time code, a sign-in link or a password reset.</li>
 <li><b>It can't</b> send, sort, delete or approve anything.</li>
 <li><b>What it reads leaves this server:</b> it goes to ${app.company ?? "whoever runs the app"}, under their terms.</li>
 <li><b>A mail can hold words meant to mislead an assistant.</b> Give it only the inboxes it needs.</li>

@@ -1048,6 +1048,10 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **An assistant could read mail that recovers an account** (server, never released; found by the review of 2026-12-25):
+  "Recover your account", "Unlock your account" and "New device or location" were none of the fixed rules' words
+  (`server/src/codes/lets-in.ts`). They are now, in seven languages, and every promise says "mail this server recognises
+  as".
 - **Undoing a category lost the amount of an archived receipt** (server, every release before 0.4.0 for a single mail;
   found by the review of 2026-12-25): the details went as the thread left receipts, and the AI doesn't read a done
   thread. The same with a notification's event. **And receipts a rule files and archives never got one.** Both in

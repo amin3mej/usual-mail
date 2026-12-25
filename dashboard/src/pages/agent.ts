@@ -86,7 +86,7 @@ function accessForm(view: View, agent: Device, inboxes: Inbox[], levels: AgentLe
     agentPath(agent.id, "/access"),
     html`<h2>What it may do</h2>
 ${levelList(AGENT_LEVELS)}
-<p class="hint">Whatever you choose, it never sees one-time codes, sign-in links and password resets, and it can't send mail, approve its own proposals or change settings.</p>
+<p class="hint">Whatever you choose, it never sees mail this server recognises as a one-time code, a sign-in link or a password reset, and it can't send mail, approve its own proposals or change settings.</p>
 ${inboxes.length
   ? html`${levelChoices(inboxes, AGENT_LEVELS, levels, "(closed to agents; a choice here opens it for this one only)")}
 <div class="actions"><button class="button primary" type="submit">Save</button></div>`

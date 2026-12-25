@@ -8,8 +8,8 @@ extension AgentWords {
         "None yet. Claude, ChatGPT or another assistant can look things up in your mail for you, and leave you drafts, in "
         + "the inboxes you choose."
     static let always =
-        "Whatever you let them do, they never see one-time codes, sign-in links and password resets, and they can't send "
-        + "mail."
+        "Whatever you let them do, they never see mail your server recognises as a one-time code, a sign-in link or a "
+        + "password reset, and they can't send mail."
 
     // MARK: One agent
 
@@ -21,8 +21,8 @@ extension AgentWords {
     static let acrossInboxes = "Across its inboxes"
     static let closed = "Closed to agents. A choice here opens it for this one only."
     static let limits =
-        "Whatever you choose, it never sees one-time codes, sign-in links and password resets, and it can't send mail, "
-        + "approve its own proposals or change settings."
+        "Whatever you choose, it never sees mail your server recognises as a one-time code, a sign-in link or a password "
+        + "reset, and it can't send mail, approve its own proposals or change settings."
     static let kept =
         "Newest first, kept for \(AgentLogEntry.days) days. The same thing done again in the same hour is one line."
 

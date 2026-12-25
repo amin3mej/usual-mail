@@ -110,7 +110,7 @@ ${postForm(
 ${apps.length ? html`<ul class="list">${apps.map((device) => appCard(view, device, ownId, apps.length === 1))}</ul>` : html`<p class="meta">None.</p>`}
 </section>
 <section class="block" aria-labelledby="agents-title"><h2 id="agents-title">Agents</h2>
-<p class="note">An agent sees only the inboxes you give it, and never one-time codes, sign-in links and password resets. It can't send mail, approve its own proposals, connect or remove inboxes, or change settings other than the guide.</p>
+<p class="note">An agent sees only the inboxes you give it, and never mail this server recognises as a one-time code, a sign-in link or a password reset. It can't send mail, approve its own proposals, connect or remove inboxes, or change settings other than the guide.</p>
 ${agents.length ? html`<ul class="list">${agents.map((agent) => agentCard(view, agent, inboxes))}</ul>` : html`<p class="meta">No agents yet.</p>`}
 ${assistantCard(connect)}
 ${postForm(

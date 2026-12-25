@@ -38,9 +38,10 @@ An agent has a level in every inbox it was given (`Device.levels`), each includi
 
 ## Kept from agents
 
-**No agent sees mail that can let whoever reads it into an account:** one-time codes, sign-in links, links that confirm
-an address, password resets. An assistant that reads mail can be talked into passing such a thing on by the next mail it
-reads, and it has no use for it.
+**No agent sees mail the server recognises as one that can let whoever reads it into an account:** one-time codes,
+sign-in links, links that confirm an address, password resets, ways back into an account and devices to let in. An
+assistant that reads mail can be talked into passing such a thing on by the next mail it reads, and it has no use for
+it.
 
 A thread is kept from agents when any of these holds:
 
@@ -159,7 +160,8 @@ Only the hashes of codes and tokens are kept.
   the levels limit the harm: one that may only read can change nothing here. It can still be misled in what it says, or
   in what it does with other tools it has.
 - **The fixed rules can miss one:** a code in a picture, or in a language they don't know, is hidden once the AI has
-  filed it, and not before.
+  filed it, and not before; a link that lets somebody in under words the rules don't know isn't hidden at all. So every
+  place that promises this says "mail this server recognises as".
 - **A mailbox provider's own terms.** Google's for its APIs limit whom Gmail's mail may be handed to and say how AI
   tools may use it, and they bind the person whose Google client the server uses
   ([the guide](self-hosting.md#8-connect-claude-or-chatgpt)).

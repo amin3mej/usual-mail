@@ -12,7 +12,8 @@ import { pick } from "../lookup.ts";
 /** The levels in a command's --help. */
 export const LEVEL_HELP = `${AGENT_LEVELS.map((level) => `${level.padEnd(7)} ${AGENT_LEVEL_WORDS[level].explain}`).join("\n")}
 
-Whatever its level, an agent never sees one-time codes, sign-in links and password resets, and can't send mail.`;
+Whatever its level, an agent never sees mail the server recognises as a one-time code, a sign-in link or a
+password reset, and can't send mail.`;
 
 /** Whether the server limits what an agent does in an inbox, and keeps what it did: since 0.4.0. */
 export const hasLimits = async (client: Client): Promise<boolean> => (await client.call<ServerInfo>("info")).agents !== undefined;

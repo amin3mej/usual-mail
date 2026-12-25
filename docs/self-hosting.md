@@ -271,15 +271,15 @@ service asks it to slow down, it waits and goes on. From the command line:
 usual-mail ai set
 ```
 
-asks which service, shows exactly what is sent and to whom, asks for your yes, and only then asks for the key
-(unseen). **Saving the key is your yes for every inbox's mail, now and later:** there is no switch per inbox. In
-short, for each thread: to sort it, the subject, the newest incoming message's sender and its text (up to 4,000
-characters); to sum it up, the subject and the messages' text (up to 8,000 characters), with every email address
-removed. Never attachments, pictures, other
-recipients, your passwords, your rules, anything from a sender you blocked, spam, or threads that are done or in the
-trash. One-time codes are never summed up. The whole list is in the contract's
-[what leaves the server](contract-ai.md#what-leaves-the-server). `usual-mail ai status` says how the AI is doing;
-`usual-mail ai pause` stops sending for a while; `usual-mail ai remove` removes the key, and nothing more is sent.
+asks which service, shows exactly what is sent and to whom, asks for your yes, and only then asks for the key (unseen).
+**Saving the key is your yes for every inbox's mail, now and later:** there is no switch per inbox. In short, for each
+thread: to sort it, the subject, the newest incoming message's sender and its text (up to 4,000 characters); to sum it
+up, the subject and the messages' text (up to 8,000 characters), with every email address removed. Never attachments,
+pictures, other recipients, your passwords, your rules, anything from a sender you blocked, spam, threads in the trash,
+or threads that are done, except the receipts and invoices of the last two months, whose amounts it reads, and one you
+ask for a draft on. One-time codes are never summed up. The whole list is in the contract's [what leaves the
+server](contract-ai.md#what-leaves-the-server). `usual-mail ai status` says how the AI is doing; `usual-mail ai pause`
+stops sending for a while; `usual-mail ai remove` removes the key, and nothing more is sent.
 
 ## 8. Connect Claude or ChatGPT
 
@@ -295,8 +295,9 @@ signed in to it and out again.
 
 - **What an assistant reads leaves your server.** It goes to the company that runs it, under that company's terms. Give
   it only the inboxes it needs.
-- **What it never does:** send mail, or see one-time codes, sign-in links and password resets. Letting it sort mail and
-  mark it done is a third choice, **Read, draft and act**, given later, if at all, where the assistant is listed.
+- **What it never does:** send mail, or see mail your server recognises as a one-time code, a sign-in link or a password
+  reset. Letting it sort mail and mark it done is a third choice, **Read, draft and act**, given later, if at all, where
+  the assistant is listed.
 - **You can look up what it did.** In the apps under **Settings**, **AI**, **Agents**, and on the dashboard under
   **Devices and agents**: what it listed, searched, opened and wrote in the last 90 days. There you also change what it
   may do, or remove it, which locks it out at once.
