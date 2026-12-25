@@ -1,11 +1,10 @@
 import SwiftUI
 import UsualMailKit
 
-/// Everything one sender sent to an inbox, opened from a mail of theirs (research of 2026-12-23: "it allows you to
-/// delete all emails from the sender in question too. I was able to get rid of like 4k emails across two accounts"):
-/// who they are, how much it is and what can be done to all of it at once, over the mail itself, newest first. That is
-/// what the server holds, done and screened mail too, on Home's rows, the archived ones dimmed. Each page of it is
-/// asked for as the end comes near.
+/// Everything one sender sent to an inbox, opened from a mail of theirs (the owner's order of 2026-12-23): who they are,
+/// how much it is and what can be done to all of it at once, over the mail itself, newest first. That is what the
+/// server holds, done and screened mail too, on Home's rows, the archived ones dimmed. Each page of it is asked for as
+/// the end comes near.
 struct SenderPageView: View {
     let page: SenderPage
     /// As the mail it was opened from names them.

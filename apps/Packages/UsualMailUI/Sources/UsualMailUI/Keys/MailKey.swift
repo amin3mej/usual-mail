@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// What a key asks for in the Mac's mail window. The letters are Gmail's, which many hands know
-/// (https://support.google.com/mail/answer/6594), where the app does the same thing: the research of 2026-12-23 found
-/// people choosing their mail app by them ("Gmail style keyboard shortcuts for triage"). The app's own are T for To reply
+/// (https://support.google.com/mail/answer/6594), where the app does the same thing. The app's own are T for To reply
 /// and, in Screening, Y and N.
 enum MailKey: Hashable, Sendable {
     case next, previous, open, back

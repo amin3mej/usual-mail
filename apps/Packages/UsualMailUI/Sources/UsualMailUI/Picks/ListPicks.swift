@@ -1,11 +1,11 @@
 import SwiftUI
 import UsualMailKit
 
-/// The rows the person has picked in the list on show, to do one thing to all of them (research of 2026-12-23: "find
-/// myself doing it one page of 50 emails at a time, having to check off boxes to select"). On the Mac a click on a
-/// row's sender picture picks it, as ⌘ and a click anywhere on it does, ⇧ and a click every row up to it, and so do X,
-/// ⇧ with the arrows and ⌘A. On the iPhone a tap on a picture picks it, and pressing one and dragging picks every row
-/// the finger passes. While any is picked, the window's bar is theirs (`PicksBar`).
+/// The rows the person has picked in the list on show, to do one thing to all of them (the owner's order of
+/// 2026-12-23). On the Mac a click on a row's sender picture picks it, as ⌘ and a click anywhere on it does, ⇧ and a
+/// click every row up to it, and so do X, ⇧ with the arrows and ⌘A. On the iPhone a tap on a picture picks it, and
+/// pressing one and dragging picks every row the finger passes. While any is picked, the window's bar is theirs
+/// (`PicksBar`).
 ///
 /// Mails are picked, not places: a row that moves in the list (read on the phone, so from New to Seen) stays picked,
 /// one that goes is let go, and mail that joins a picked group later isn't acted on. Another list, a mail opened, and
