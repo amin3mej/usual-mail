@@ -465,22 +465,23 @@ owner's own server when a capture is done.
 In zsh, pass each launch option as its own words; a variable holding `-UsualMailSample YES` arrives as one argument
 and the app then shows pairing. The app's data lives in its container, `~/Library/Containers/labs.usual.UsualMail`.
 
-**A download outside the App Store** (since 0.2.0): `scripts/mac-download.sh` archives the Mac app in Release,
-exports it signed with the team's Developer ID (the resource bundles' development signatures taken off first and
-every signature checked to be the app's own afterwards, as for TestFlight: `scripts/mac-signing.sh`, which both
-scripts source), has Apple notarize it with an App Store Connect API key (`ASC_KEY_PATH`, `ASC_KEY_ID`,
-`ASC_ISSUER_ID`), staples the ticket, asks Gatekeeper (`spctl`), and zips it as `build/Download/UsualMail-<version>.zip`
-with its SHA-256, for the GitHub release and the Homebrew cask. First run for 0.2.0 (2026-12-03) from `8c616cb`, the
-commit tagged `v0.2.0`: build 202612032158, every signature the Developer ID's own, notarization accepted, the ticket
-stapled, Gatekeeper "accepted, source=Notarized Developer ID"; a 17 MB zip of a universal app (arm64, x86_64,
-sandboxed, hardened runtime, macOS 26 or later), on the release with its checksum. The cask `usual-mail` in
-`usual-labs/homebrew-tap` installs it (`brew install --cask usual-labs/tap/usual-mail`); its address and checksum were
-checked with curl, `brew style` passed, and nothing was installed on this Mac. Not yet opened on a Mac that downloaded
-it. For 0.3.0 (2026-12-05) from `3ddbf3d`, the commit tagged `v0.3.0`: build 202612052014, notarization accepted, the
-ticket stapled, Gatekeeper "accepted, source=Notarized Developer ID"; the same kind of 17 MB universal zip, on the
-release with its checksum (SHA-256 `cd16175367e55420d72270ec36560f2813108aa9cfe4b44130334078fb6e0b46`). The cask
-moved to 0.3.0 in `usual-labs/homebrew-tap` (`23b44c3`): the release's address checked with curl, the downloaded zip
-matching the checksum, `brew style` passed; nothing installed on this Mac.
+**A download outside the App Store** (since 0.2.0): `scripts/mac-download.sh` archives the Mac app in Release, exports
+it signed with the team's Developer ID (the resource bundles' development signatures taken off first and every
+signature checked to be the app's own afterwards, as for TestFlight: `scripts/mac-signing.sh`, which both scripts
+source), has Apple notarize it through the account Xcode is signed in with (since 0.4.0; an App Store Connect API key
+in `ASC_KEY_PATH`, `ASC_KEY_ID` and `ASC_ISSUER_ID` does it too, for a machine without that account), staples the
+ticket, asks Gatekeeper (`spctl`), and zips it as `build/Download/UsualMail-<version>.zip` with its SHA-256, for the
+GitHub release and the Homebrew cask. First run for 0.2.0 (2026-12-03) from `8c616cb`, the commit tagged `v0.2.0`:
+build 202612032158, every signature the Developer ID's own, notarization accepted, the ticket stapled, Gatekeeper
+"accepted, source=Notarized Developer ID"; a 17 MB zip of a universal app (arm64, x86_64, sandboxed, hardened runtime,
+macOS 26 or later), on the release with its checksum. The cask `usual-mail` in `usual-labs/homebrew-tap` installs it
+(`brew install --cask usual-labs/tap/usual-mail`); its address and checksum were checked with curl, `brew style`
+passed, and nothing was installed on this Mac. Not yet opened on a Mac that downloaded it. For 0.3.0 (2026-12-05) from
+`3ddbf3d`, the commit tagged `v0.3.0`: build 202612052014, notarization accepted, the ticket stapled, Gatekeeper
+"accepted, source=Notarized Developer ID"; the same kind of 17 MB universal zip, on the release with its checksum
+(SHA-256 `cd16175367e55420d72270ec36560f2813108aa9cfe4b44130334078fb6e0b46`). The cask moved to 0.3.0 in
+`usual-labs/homebrew-tap` (`23b44c3`): the release's address checked with curl, the downloaded zip matching the
+checksum, `brew style` passed; nothing installed on this Mac.
 
 Earlier check runs are in [apps-tests.md](apps-tests.md).
 

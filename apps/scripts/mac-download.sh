@@ -3,12 +3,13 @@
 # Developer ID, notarized by Apple, the ticket stapled, and zipped as build/Download/UsualMail-<version>.zip with its
 # SHA-256 beside it, ready for a GitHub release and the Homebrew cask (usual-labs/homebrew-tap, Casks/usual-mail.rb).
 #
-# Needs: Xcode signed in to the team (Settings > Accounts), the team's "Developer ID Application" certificate in this
-# Mac's keychain, and an App Store Connect API key that may notarize (the Developer role or higher), given as
+# Needs: Xcode signed in to the team (Settings > Accounts) and the team's "Developer ID Application" certificate in this
+# Mac's keychain. Apple notarizes through the account Xcode is signed in with, or, where it can't (a build machine),
+# through an App Store Connect API key that may notarize (the Developer role or higher), given as
 #   ASC_KEY_PATH=/path/to/AuthKey_XXXXXXXXXX.p8 ASC_KEY_ID=XXXXXXXXXX ASC_ISSUER_ID=<uuid>
 # Never printed, never kept: notarytool reads the key file itself.
 #
-# Usage: DEVELOPMENT_TEAM=ABCDE12345 ASC_KEY_PATH=… ASC_KEY_ID=… ASC_ISSUER_ID=… scripts/mac-download.sh
+# Usage: DEVELOPMENT_TEAM=ABCDE12345 scripts/mac-download.sh
 #
 # BUNDLE_ID_PREFIX (default labs.usual) is the reverse-DNS prefix of the bundle ID.
 set -eu
@@ -16,9 +17,11 @@ cd "$(dirname "$0")/.."
 . scripts/mac-signing.sh
 
 team="${DEVELOPMENT_TEAM:?Set DEVELOPMENT_TEAM to your team ID.}"
-key="${ASC_KEY_PATH:?Set ASC_KEY_PATH to the App Store Connect API key file.}"
-key_id="${ASC_KEY_ID:?Set ASC_KEY_ID.}"
-issuer="${ASC_ISSUER_ID:?Set ASC_ISSUER_ID.}"
+key="${ASC_KEY_PATH:-}"
+if [ -n "$key" ]; then
+    key_id="${ASC_KEY_ID:?Set ASC_KEY_ID.}"
+    issuer="${ASC_ISSUER_ID:?Set ASC_ISSUER_ID.}"
+fi
 prefix="${BUNDLE_ID_PREFIX:-labs.usual}"
 version=$(sed -n 's/^MARKETING_VERSION = //p' Config/Shared.xcconfig)
 build=$(date -u +%Y%m%d%H%M)
@@ -36,6 +39,8 @@ xcodebuild archive -quiet -project UsualMail.xcodeproj -scheme UsualMail -config
 # The resource bundles' development signatures come off before the export, as for TestFlight (mac-signing.sh).
 unsign_resource_bundles "$archive/Products/Applications/UsualMail.app"
 
+# Without a key, Xcode's own account sends the app to be notarized as it exports it.
+if [ -n "$key" ]; then destination=export; else destination=upload; fi
 options="$out/ExportOptions.plist"
 cat > "$options" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -45,13 +50,24 @@ cat > "$options" <<PLIST
   <key>method</key><string>developer-id</string>
   <key>teamID</key><string>$team</string>
   <key>signingStyle</key><string>automatic</string>
-  <key>destination</key><string>export</string>
+  <key>destination</key><string>$destination</string>
 </dict>
 </plist>
 PLIST
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/app" -exportOptionsPlist "$options" -allowProvisioningUpdates
 
 app="$out/app/UsualMail.app"
+if [ -z "$key" ]; then
+    # It fails until Apple is done, a few minutes as a rule. The app it then exports has its ticket stapled.
+    echo "Waiting for Apple to notarize it"
+    tries=0
+    until xcodebuild -exportNotarizedApp -archivePath "$archive" -exportPath "$out/notarized" >"$out/notarized.log" 2>&1; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 60 ]; then cat "$out/notarized.log" >&2; exit 1; fi
+        sleep 30
+    done
+    app="$out/notarized/UsualMail.app"
+fi
 check_one_signer "$app"
 case "$(signer "$app")" in
   "Developer ID Application:"*) ;;
@@ -59,9 +75,12 @@ case "$(signer "$app")" in
 esac
 
 # Apple notarizes a zip of the app; the ticket is then stapled to the app itself, so it opens offline too.
-ditto -c -k --keepParent "$app" "$out/notarize.zip"
-xcrun notarytool submit "$out/notarize.zip" --key "$key" --key-id "$key_id" --issuer "$issuer" --wait
-xcrun stapler staple "$app"
+if [ -n "$key" ]; then
+    ditto -c -k --keepParent "$app" "$out/notarize.zip"
+    xcrun notarytool submit "$out/notarize.zip" --key "$key" --key-id "$key_id" --issuer "$issuer" --wait
+    xcrun stapler staple "$app"
+    rm -f "$out/notarize.zip"
+fi
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
 
@@ -69,5 +88,4 @@ zip="UsualMail-$version.zip"
 ditto -c -k --keepParent "$app" "$out/$zip"
 # The checksum names the zip alone, so `shasum -c` checks it in whatever folder both were downloaded to.
 (cd "$out" && shasum -a 256 "$zip" | tee "$zip.sha256")
-rm -f "$out/notarize.zip"
 echo "Ready: $out/$zip"
