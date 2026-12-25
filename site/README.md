@@ -11,10 +11,10 @@ follows the reader's light or dark appearance.
 
 - `public/`: everything that is served, as is.
   - `index.html`: the landing page. The wallpaper, the wordmark and a line on what Usual Mail is; the Mac app drawn in
-    HTML with made-up mail, whose tabs (Home, Feed, Receipts, Notifications, Screening) switch with radio inputs and
+    HTML with made-up mail, whose tabs (Home, Feed, Receipts, Updates, Screening) switch with radio inputs and
     CSS; what it does today; how it uses Gmail; where it stands; the footer with the Limited Use statement.
-  - `privacy/index.html` and `terms/index.html`: the privacy policy (effective 5 December 2026, with Tasks, Updates
-    and the corrections log; first published 19 November 2026) and terms of service (effective 19 November 2026).
+  - `privacy/index.html` and `terms/index.html`: the privacy policy (its first lines say since when it holds and what
+    changed; first published 19 November 2026) and terms of service (effective 19 November 2026).
   - `assets/base.css` (every page: tokens, wallpaper, glass, header, footer, the policy pages), `home.css` (the
     landing page's hero and sections), `app.css` (the drawn app), `motion.css` (the landing page's motion).
   - `img/`: the wallpaper as two layers, `sky-*` (the hills and tree filled with sky) and `hills-*` (cut out), in
@@ -75,7 +75,9 @@ page is dark.
 
 ## Copy
 
-Say only what is true of Usual Mail today, from its README and docs: early, in development, nothing to download, no
-hosted version. Names and addresses in the drawn app are made up (addresses end in `.example`). The privacy policy
-follows `../docs/contract-ai.md` ("What leaves the server"), `contract-sync.md`, `contract-pictures.md`,
-`contract-avatars.md` and `self-hosting.md`; change it when they change what the server reads, stores or sends.
+Say only what is true of Usual Mail today, from its README and docs: early software, no hosted version, and what no
+real mailbox or service has been through yet. Names and addresses in the drawn app are made up (addresses end in
+`.example`). The privacy policy follows `../docs/contract-ai.md` ("What leaves the server"), `contract-sync.md`,
+`contract-sending.md`, `contract-drafting.md`, `contract-answers.md`, `contract-alerts.md`, `contract-agents.md`,
+`contract-papers.md`, `contract-pictures.md`, `contract-avatars.md` and `self-hosting.md`; change it when they change
+what the server reads, stores or sends.

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Usual Mail</title>
-    <meta name="description" content="Usual Mail is a mail app for people with many inboxes. Your own server keeps a synced copy of each mailbox, sorts every mail with your own AI key and writes what it works out back to your mailbox. Gmail first. Early and in development.">
+    <meta name="description" content="Usual Mail is a mail app for people with many inboxes. Your own server keeps a synced copy of each mailbox, sorts every mail with your own AI key and writes what it works out back to your mailbox. For Gmail, Outlook and any mailbox with IMAP. Early and in development.">
     <link rel="canonical" href="https://mail.usual.dev/">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#c6d8e3" media="(prefers-color-scheme: light)">
@@ -44,6 +44,9 @@
       <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3.95631 10.5829L3.03254 9.07084C2.74505 8.60024 2.7389 8.00978 3.01652 7.5333L3.63533 6.47124C3.90953 6.00064 4.41721 5.71571 4.96162 5.7269L6.69131 5.76245C6.92616 5.76728 7.15379 5.68727 7.34333 5.54846C7.79531 5.21745 8.28334 4.93276 8.80042 4.70139C9.01191 4.60675 9.19222 4.45165 9.30469 4.24903L10.1203 2.77965C10.3847 2.30328 10.8865 2.00781 11.4312 2.00781H12.6937C13.2384 2.00781 13.7403 2.30329 14.0047 2.77966L14.8202 4.24902C14.9327 4.45165 15.113 4.60675 15.3245 4.70139C15.8416 4.93274 16.3296 5.2174 16.7815 5.54838C16.9711 5.68718 17.1987 5.76718 17.4336 5.76235L19.1634 5.72676C19.7078 5.71557 20.2155 6.00049 20.4897 6.47111L21.1085 7.53314C21.3862 8.00963 21.38 8.60009 21.0925 9.07068L20.1687 10.5828C20.0481 10.7803 20.002 11.0134 20.0235 11.2439C20.0707 11.7486 20.0707 12.267 20.0235 12.7717C20.002 13.0022 20.0481 13.2353 20.1687 13.4329L21.0924 14.9448C21.3799 15.4154 21.3861 16.0058 21.1084 16.4823L20.4896 17.5444C20.2154 18.015 19.7077 18.2999 19.1633 18.2887L17.4338 18.2531C17.1989 18.2483 16.9713 18.3283 16.7817 18.4671C16.3297 18.7982 15.8416 19.0829 15.3245 19.3142C15.113 19.4089 14.9327 19.564 14.8202 19.7666L14.0047 21.236C13.7403 21.7123 13.2384 22.0078 12.6937 22.0078H11.4312C10.8866 22.0078 10.3847 21.7123 10.1203 21.236L9.30468 19.7665C9.19222 19.5639 9.01191 19.4088 8.80042 19.3142C8.28329 19.0828 7.79519 18.798 7.34316 18.467C7.15362 18.3282 6.92597 18.2482 6.69111 18.253L4.96175 18.2886C4.41733 18.2998 3.90963 18.0148 3.63543 17.5442L3.01663 16.4822C2.739 16.0057 2.74515 15.4152 3.03264 14.9446L3.95631 13.4327C4.07699 13.2351 4.12309 13.002 4.10154 12.7715C4.05437 12.267 4.05438 11.7486 4.10154 11.244C4.12308 11.0135 4.07699 10.7805 3.95631 10.5829Z"/><circle cx="12.0625" cy="12.0078" r="3.5"/></symbol>
       <symbol id="i-letin" viewBox="0 0 24 24"><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z"/><path d="M8 12.5L10.5 15L16 9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-block" viewBox="0 0 24 24"><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z" stroke-linejoin="round"/><path d="M16 8L12 12M12 12L8 16M12 12L16 16M12 12L8 8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-write" viewBox="0 0 24 24"><path d="M15.5 2V5M6.5 2V5M11 2V5" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 12V10.5C19 7.20017 19 5.55025 17.9749 4.52512C16.9497 3.5 15.2998 3.5 12 3.5H10C6.70017 3.5 5.05025 3.5 4.02513 4.52513C3 5.55025 3 7.20017 3 10.5V15C3 18.2998 3 19.9497 4.02513 20.9749C5.05025 22 6.70017 22 10 22H11" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 15H11M7 11H15" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.7367 21.6527L14 22L14.3473 20.2633C14.4179 19.9106 14.5913 19.5866 14.8456 19.3323L18.9111 15.2668C19.2668 14.9111 19.8437 14.9111 20.1995 15.2668L20.7332 15.8005C21.0889 16.1563 21.0889 16.7332 20.7332 17.0889L16.6677 21.1544C16.4134 21.4087 16.0894 21.5821 15.7367 21.6527Z" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M11 6L21 6" stroke-linecap="round"/><path d="M11 12L21 12" stroke-linecap="round"/><path d="M11 18L21 18" stroke-linecap="round"/><path d="M3 7.39286C3 7.39286 4 8.04466 4.5 9C4.5 9 6 5.25 8 4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 18.3929C3 18.3929 4 19.0447 4.5 20C4.5 20 6 16.25 8 15" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-agent" viewBox="0 0 24 24"><path d="M13.001 6.99805H11.001C7.70114 6.99805 6.05123 6.99805 5.0261 8.02317C4.00098 9.0483 4.00098 10.6982 4.00098 13.998C4.00098 17.2979 4.00098 18.9478 5.0261 19.9729C6.05123 20.998 7.70114 20.998 11.001 20.998L13.001 20.998C16.3008 20.998 17.9507 20.998 18.9759 19.9729C20.001 18.9478 20.001 17.2979 20.001 13.998C20.001 10.6982 20.001 9.0483 18.9759 8.02317C17.9507 6.99805 16.3008 6.99805 13.001 6.99805Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 14.0059H2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.001 17.0059H14.001" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 14.0059H20" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.0005 11.0059V13.0059" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.00049 11.0059V13.0059" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 7.00195C12 5.11633 12 4.17353 11.4142 3.58774C10.8284 3.00195 9.88562 3.00195 8 3.00195" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     </svg>
     <a class="skip" href="#main">Skip to content</a>
 
@@ -75,7 +78,7 @@
         <p class="pill glass status">Early and in development</p>
         <h1 id="title" class="wordmark" aria-label="Usual Mail">Usual<span>mail</span></h1>
         <p class="tagline">One app for all your inboxes, each sorted the way that inbox needs, on a server you run yourself.</p>
-        <p class="lede">Usual Mail is a mail app for people with many inboxes. Your own server keeps a synced copy of each mailbox, sorts every mail by what it is, sums it up in a line with your own AI key, and writes what it works out back to your mailbox. Gmail first, with a Mac app.</p>
+        <p class="lede">Usual Mail is a mail app for people with many inboxes. Your own server keeps a synced copy of each mailbox, sorts every mail by what it is, sums it up in a line with your own AI key, and writes what it works out back to your mailbox. For Gmail, IMAP and now Outlook mailboxes, with apps for Mac and iPhone.</p>
 
         <figure class="demo" aria-labelledby="demo-caption">
           <div class="app">
@@ -198,7 +201,7 @@
         <div class="grid">
           <div class="feature panel glass reveal">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>Your inboxes, as they are</h3>
-            <p>Connect the mailboxes you already have: Gmail, or any mailbox with IMAP. No new address. Your mailbox stays the main copy of your mail; your server keeps in step with it and writes what it works out back as labels.</p>
+            <p>Connect the mailboxes you already have: Gmail, Outlook and Microsoft 365, or any mailbox with IMAP. No new address. Your mailbox stays the main copy of your mail; your server keeps in step with it and writes what it works out back as labels.</p>
           </div>
           <div class="feature panel glass reveal">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Sorted by what it is</h3>
@@ -209,7 +212,31 @@
             <p>Mail from someone you haven’t let in waits in Screening until you decide: let them in, or block them.</p>
           </div>
           <div class="feature panel glass reveal">
-            <h3><svg class="icon" aria-hidden="true"><use href="#i-reply"/></svg>Nothing behind your back</h3>
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-write"/></svg>The right address, always</h3>
+            <p>A reply goes out from the address the mail came to, with that company’s name and signature. You have ten seconds to take it back, or send it later.</p>
+          </div>
+          <div class="feature panel glass reveal">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-reply"/></svg>Who is waiting for whom</h3>
+            <p>To reply lists the mail you owe an answer and the answers others owe you. Ask for a draft, and your AI writes one the way you write, for you to read, change and send.</p>
+          </div>
+          <div class="feature panel glass reveal">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>Alerts for mail that matters</h3>
+            <p>The Mac app tells you when a person writes or a code you are waiting for arrives, and stays quiet about the rest. You decide by inbox, by hours and by sender.</p>
+          </div>
+          <div class="feature panel glass reveal">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>Sorted by hand, quickly</h3>
+            <p>Single keys on the Mac, many mails at once, a sender’s whole mail in one step, and rules you make from a mail. One Undo takes any of it back.</p>
+          </div>
+          <div class="feature panel glass reveal">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-receipts"/></svg>The month’s receipts</h3>
+            <p>Choose an inbox and a month and save every receipt and invoice in one folder, with a list of the amounts for your bookkeeping.</p>
+          </div>
+          <div class="feature panel glass reveal">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-agent"/></svg>Assistants, within limits</h3>
+            <p>Let Claude or ChatGPT in by signing in at your server. You choose for each inbox whether it may read or write drafts, codes and password resets are kept from it, and you can look up what it read.</p>
+          </div>
+          <div class="feature panel glass reveal">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-letin"/></svg>Nothing behind your back</h3>
             <p>Every action is recorded with who did it and can be undone. Correct a category and that inbox learns a rule.</p>
           </div>
           <div class="feature panel glass reveal">
@@ -217,7 +244,7 @@
             <p>You run the server, on your own computer or your own Cloudflare account, and you hold the AI key: Vercel’s AI Gateway, OpenRouter, OpenAI or Anthropic. Before you save it, you see exactly what is sent, to whom, and roughly what it costs.</p>
           </div>
           <div class="feature panel glass reveal">
-            <h3><svg class="icon" aria-hidden="true"><use href="#i-letin"/></svg>Pictures without trackers</h3>
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-block"/></svg>Pictures without trackers</h3>
             <p>Pictures in mail load through your server, with known trackers and invisible pictures taken out first, and only from senders you’ve let in.</p>
           </div>
         </div>
@@ -228,12 +255,12 @@
           <div>
             <h2 id="gmail">How Usual Mail uses your Gmail</h2>
             <p>You connect Gmail by signing in with Google. Usual Mail asks for one permission, <code>gmail.modify</code>, which lets it read, compose, send and label your mail. It can’t delete mail for good, and it asks for nothing else in your Google Account.</p>
-            <p>Your mail goes to your own Usual Mail server, never to us. If you add an AI key, parts of each mail go to the AI service you chose, so it can sort the mail and sum it up; you see exactly which parts before you save the key.</p>
+            <p>Your mail goes to your own Usual Mail server, never to us. If you add an AI key, parts of each mail go to the AI service you chose, so it can sort the mail, sum it up and, when you ask, draft an answer; you see exactly which parts before you save the key.</p>
           </div>
           <ul>
             <li><strong>Reads</strong> your messages and labels, to show them in your apps and keep your server’s copy in step.</li>
             <li><strong>Writes</strong> labels under “Usual Mail/” for each kind of mail, without moving it out of your inbox; archives mail when you mark it done, marks it read or unread, and moves it to the trash when you ask.</li>
-            <li><strong>Sends</strong> only the mail you write and choose to send.</li>
+            <li><strong>Sends</strong> only what you choose to send. Nothing goes out by itself.</li>
             <li><strong>Stops</strong> when you remove the inbox, which also asks Google to revoke its access, or when you remove Usual Mail’s access in your Google Account.</li>
           </ul>
           <p class="wide-foot">Read the details in the <a href="/privacy/">Privacy Policy</a> and the <a href="/terms/">Terms of Service</a>.</p>
@@ -246,7 +273,7 @@
             <h2 id="stands">Where it stands</h2>
             <p>Usual Mail is early: free software you run yourself, in the open on <a href="https://github.com/usual-labs/usual-mail">GitHub</a>.</p>
           </div>
-          <p>Its server runs with Docker on a computer of your own or in your own Cloudflare account, and its dashboard walks you through setting it up. Gmail connects by signing in with Google; other mailboxes connect with IMAP. The Mac app is a download, signed and notarized by Apple, from the <a href="https://github.com/usual-labs/usual-mail/releases/latest">latest release</a> or with Homebrew (<code>brew install --cask usual-labs/tap/usual-mail</code>); the iPhone app is in testing on TestFlight. Both can look around with sample mail before you have a server. Outlook comes later. <a href="https://github.com/usual-labs/usual-mail#run-your-server">Run your server</a>.</p>
+          <p>Its server runs with Docker on a computer of your own or in your own Cloudflare account, and its dashboard walks you through setting it up. Gmail connects by signing in with Google; other mailboxes connect with IMAP. Outlook and Microsoft 365 connect by signing in with Microsoft: that is new, and no real mailbox has been through it yet. The Mac app is a download, signed and notarized by Apple, from the <a href="https://github.com/usual-labs/usual-mail/releases/latest">latest release</a> or with Homebrew (<code>brew install --cask usual-labs/tap/usual-mail</code>); the iPhone app is in testing on TestFlight. Both can look around with sample mail before you have a server; alerts on the iPhone come later. <a href="https://github.com/usual-labs/usual-mail#run-your-server">Run your server</a>.</p>
         </div>
       </section>
       <div class="after"></div>

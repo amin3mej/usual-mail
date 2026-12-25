@@ -22,4 +22,5 @@ repeats core's few names (`RelaySend`, `RelaySent`, `SEALED_ALERT_MAX`) rather t
   runs it behind the real server up to what the phone opens. On 2026-12-23 it also ran once in workerd through Miniflare
   with its rate limits, and `wrangler deploy --dry-run` took its config.
 - **Not deployed yet.** `APNS_KEY_ID` and `APNS_TEAM_ID` are empty in `wrangler.jsonc` until the maintainer sets them with
-  the APNs key.
+  the APNs key. Before the first app that uses it goes out, the website's privacy policy must name it (what to say:
+  [site.md](site.md), "The privacy policy for 0.4.0").

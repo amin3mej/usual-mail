@@ -49,6 +49,16 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /through Browser Use, which is sent only the sender's page and the inbox's address/);
   });
 
+  test("the privacy policy says what 0.4.0 added: Outlook and its permissions, a draft's files, and agents with their log", async () => {
+    const text = textOf((await setup().page("/privacy", { token: "" })).body);
+    assert.match(text, /to send mail when its owner chooses to\. It never deletes mail for good\./);
+    assert.match(text, /connect through Microsoft Graph, with the permissions their owner accepts when signing in \( Mail\.ReadWrite , Mail\.Send , User\.Read , offline_access \)/);
+    assert.match(text, /done mail moves to the archive folder and trashed mail to Deleted Items\./);
+    assert.match(text, /Files its owner adds to a draft are kept until it is sent or deleted\./);
+    assert.match(text, /the server keeps what that agent read and did, for 90 days\./);
+    assert.match(text, /it sees only the mailboxes its owner allows, never mail this server recognises as a one-time code, a sign-in link or a password reset, and what it reads goes to whoever runs it\./);
+  });
+
   test("every page's footer links them and the source code", async () => {
     const { body } = await setup().page("/inboxes");
     for (const path of ["/about", "/privacy", "/terms"]) assert.match(body, new RegExp(`<a href="${path}">`), path);

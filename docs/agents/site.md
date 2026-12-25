@@ -30,6 +30,18 @@ hold the files, preview, deploy, design and copy rules.
   OpenRouter and its routing (effective 2026-12-03). The clips play whatever the visitor's reduced-motion setting: no
   script can pause them. "Where it stands" points to the Mac app's notarized download (the latest release, or
   `brew install --cask usual-labs/tap/usual-mail`) and says the iPhone app is in testing on TestFlight.
+- **For 0.4.0:** the first lines name Outlook; six new cards in "What it does today" (the right address, who waits for
+  whom, alerts, sorting by hand, the month's receipts, assistants within limits), three new icons from the set the apps
+  use; "Where it stands" says that no real Outlook mailbox has been through it yet and that the iPhone's alerts come
+  later. Change the second once the relay runs ([relay.md](relay.md)).
+- **The privacy policy for 0.4.0** adds: mailboxes at Microsoft and the four permissions, what "done" and "delete" do
+  there, and where a person takes the permission back; the addresses Gmail lets one send from; sending at once or later,
+  with files, and the ten seconds to take it back; the two new requests to the AI (who waits for an answer, a draft on
+  request); alerts on the Mac and the day their ids are kept; a draft's files; the month's folder; files opened from the
+  app; and a section on agents and assistants: levels, what none of them sees, the log of 90 days, that what they read
+  goes to whoever runs them. It says nothing of the relay for the iPhone's alerts: **before that runs, the policy must
+  say** that sealed alerts pass through it to Apple, that it can't read them, and what it learns (the server's address,
+  the phone's token, when and how large an alert is, and whether two are of one thread).
 - **The privacy policy** (`public/privacy/`, first published 2026-11-19; on the `tasks` branch, not deployed, effective
   "6 December 2026" as a placeholder for the next release's day, the owner's "update it" of 2026-12-05: the labels as
   `mail/src/names.ts` has them (Updates for Notifications, Snoozed, Tasks), labelling without moving mail out of the

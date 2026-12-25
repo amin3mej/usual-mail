@@ -13,10 +13,10 @@ covers the files, preview, deployment, design and copy. The project's note is
   in `assets/app.css` keeps the Mac app's own light colours.
 - Keep each file under about 500 lines; split by responsibility, as the four stylesheets are.
 - **Copy is a promise to Google and to readers.** The pages say only what the code and docs say today. Check
-  `../README.md`, `../docs/contract-ai.md` ("What leaves the server"), `../docs/contract-sync.md`,
-  `../docs/contract-pictures.md`, `../docs/contract-avatars.md` and `../docs/self-hosting.md` before changing a claim,
-  and update the privacy policy when the server reads, stores or sends something new. Made-up names and addresses
-  only; addresses end in `.example`. No download button or repository link until they exist.
+  `../README.md`, `../docs/self-hosting.md` and the contract's pages the README's "Copy" lists before changing a claim,
+  and update the privacy policy when the server reads, stores or sends something new. The dashboard's own `/privacy`
+  (`../dashboard/src/pages/legal.ts`) says the same in short: change both. Made-up names and addresses only; addresses
+  end in `.example`.
 - Pictures come from the Mac app's wallpaper through `scripts/layers.sh`; check every result by eye.
 - Don't test in a browser unless asked. For a static look, copy `public/` to a scratch folder, make the root paths
   relative (`/assets/`, `/fonts/`, `/img/`, and `url('/fonts/` in `base.css`), add a style that turns animations and
