@@ -73,7 +73,7 @@ export function agentLogWords(entry: AgentLogEntry): string {
     case "opened":
       return `Opened ${subject(entry)}${times}`;
     case "file":
-      return `Opened the file ${quoted(words)}${times}`;
+      return `Opened ${words ? `the file ${quoted(words)}` : "a file"}${times}`;
     case "followed":
       return "Listened for new mail and changes";
     case "drafted":

@@ -76,5 +76,7 @@
   {"entry": {"id": "log_75", "at": "2026-11-16T09:12:00Z", "kind": "rule", "words": "Mail from Fernway is read", "count": 2, "inboxId": "inb_northwind"}, "words": "Changed the rules: “Mail from Fernway is read”"},
   {"entry": {"id": "log_76", "at": "2026-11-16T09:12:00Z", "kind": "guide", "count": 1, "inboxId": "inb_northwind"}, "words": "Changed the guide"},
   {"entry": {"id": "log_77", "at": "2026-11-16T09:12:00Z", "kind": "brief", "count": 1}, "words": "Wrote a brief"},
-  {"entry": {"id": "log_78", "at": "2026-11-16T09:12:00Z", "kind": "something_new", "count": 1}, "words": "Did something this version can't name"}
+  {"entry": {"id": "log_78", "at": "2026-11-16T09:12:00Z", "kind": "something_new", "count": 1}, "words": "Did something this version can't name"},
+  {"entry": {"id": "log_79", "at": "2026-11-16T09:12:00Z", "kind": "file", "count": 1, "inboxId": "inb_northwind", "threadId": "thr_1"}, "words": "Opened a file"},
+  {"entry": {"id": "log_80", "at": "2026-11-16T09:12:00Z", "kind": "file", "count": 2, "inboxId": "inb_northwind", "threadId": "thr_1"}, "words": "Opened a file, 2 times"}
 ]

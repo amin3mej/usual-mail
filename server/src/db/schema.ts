@@ -792,6 +792,8 @@ export const agentLog = sqliteTable("agent_log", {
 }, (t) => [
   index("agent_log_agent").on(t.agentId, t.at),
   index("agent_log_inbox").on(t.inboxId).where(sql`inbox_id IS NOT NULL`),
+  // What an entry says of a thread goes with the thread's mail (src/sync/forget.ts).
+  index("agent_log_thread").on(t.threadId).where(sql`thread_id IS NOT NULL`),
 ]);
 
 /**

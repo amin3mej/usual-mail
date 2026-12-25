@@ -35,7 +35,7 @@ public enum AgentWords {
             let asked = words.isEmpty ? "Searched" : "Searched for \(quoted(words))"
             return "\(asked): \(entry.count == 0 ? "nothing found" : amount(entry.count))"
         case .opened: return "Opened \(subject(entry))\(times)"
-        case .file: return "Opened the file \(quoted(words))\(times)"
+        case .file: return "Opened \(words.isEmpty ? "a file" : "the file \(quoted(words))")\(times)"
         case .followed: return "Listened for new mail and changes"
         case .drafted: return words.isEmpty ? "Wrote a draft" : "Wrote a draft, \(quoted(words))"
         case .undrafted: return words.isEmpty ? "Deleted a draft" : "Deleted a draft, \(quoted(words))"

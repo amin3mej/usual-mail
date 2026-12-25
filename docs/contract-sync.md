@@ -213,7 +213,8 @@ new mail are on the contract's main page.
   reason it is where it is, its search rows, its corrections' words ([the server's AI](contract-ai.md#corrections)),
   and the words its action records kept (each `before` picture's summary, reason, AI task and a choice's words; its own
   `task` record's action line and date, and its own records' `reason`; its sender's allow and block records too, which
-  picture every thread from the sender, found by the `actions_sender` index), and the briefs' highlights of it. It is
+  picture every thread from the sender, found by the `actions_sender` index), the names of its files and drafts in the
+  agents' log ([what it read and did](contract-agents.md#what-it-read-and-did)), and the briefs' highlights of it. It is
   one batch with the thread's row last, and deleting its last message is in the same batch (the narrow review of
   7b8d1a6): a failure part way changes nothing, and the next sync finds the message and forgets the thread again. It
   keeps its ids and provider key, its category and who decided it, where it was (done, screened, a stack, a come-back

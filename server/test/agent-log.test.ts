@@ -305,6 +305,51 @@ describe("reading it", () => {
     assert.equal("subject" in entry!, false);
   });
 
+  const withFile = (subject: string, filename: string) => newMail({ subject, attachments: [{ id: "a", filename, mimeType: "text/plain", size: 2, inline: false, data: new TextEncoder().encode("hi") }] });
+  const gone = async (subject: string): Promise<void> => {
+    const mailbox = t.mailboxes.get(box.address)!;
+    mailbox.remove(mailbox.messages().find((message) => message.subject === subject)!.ref);
+    await t.sync(box);
+  };
+
+  test("the names of a thread's files and drafts go with its mail; what was done stays, and other mail's names", async () => {
+    const [going, staying] = [await withFile("Severance", "severance.txt"), await withFile("Lunch", "menu.txt")];
+    for (const thread of [going, staying]) {
+      const message = await detail(thread);
+      await t.server.fetchAttachment(agent, message.id, message.attachments[0]!.id);
+      const draft = await t.server.saveDraft(agent, { inboxId: box.id, threadId: thread.id, to: [KNOWN], subject: `Re: ${thread.subject}`, body: "Yes" });
+      await t.server.deleteDraft(agent, draft.id);
+      await t.server.act(agent, { threadIds: [thread.id], action: { kind: "stack", stack: "reply_later" } });
+    }
+    await gone("Severance");
+    const about = { inboxId: box.id, threadId: going.id, count: 1 };
+    const kept = { inboxId: box.id, threadId: staying.id, subject: "Lunch", count: 1 };
+    assert.deepEqual(await said(), [
+      { kind: "file", ...about },
+      { kind: "drafted", ...about },
+      { kind: "undrafted", ...about },
+      { kind: "acted", ...about, words: "stack:reply_later" },
+      { kind: "file", ...kept, words: "menu.txt" },
+      { kind: "drafted", ...kept, words: "Re: Lunch" },
+      { kind: "undrafted", ...kept, words: "Re: Lunch" },
+      { kind: "acted", ...kept, words: "stack:reply_later" },
+    ]);
+    const stored = JSON.stringify(await t.host.db.select().from(agentLog));
+    assert.ok(stored.includes("menu.txt") && !/severance/i.test(stored), "no word of it is left in the store");
+  });
+
+  test("a file handed over while its thread's mail goes is noted without its name", async () => {
+    const message = await detail(await withFile("Severance", "severance.txt"));
+    const mailbox = t.mailboxes.get(box.address)!;
+    const fetch = mailbox.fetchAttachment.bind(mailbox);
+    // The provider's own call is async, so what this returns is waited for.
+    mailbox.fetchAttachment = ((ref: string, id: string) => {
+      const data = fetch(ref, id);
+      return gone("Severance").then(() => data);
+    }) as unknown as typeof mailbox.fetchAttachment;
+    await t.server.fetchAttachment(agent, message.id, message.attachments[0]!.id);
+    assert.deepEqual(await said(), [{ kind: "file", inboxId: box.id, threadId: message.threadId, count: 1 }]);
+  });
 });
 
 describe("what is dropped", () => {

@@ -3,14 +3,16 @@
 // screened, a stack, a come-back time), what the AI last said it needs and whether it skipped Screening, and its
 // timestamps. Everything worked out from its mail goes: the subject, snippet, participants and sender, the summary,
 // payment details and event, its task, the picture, the reason it is where it is, its search rows, its corrections'
-// words, the words its action records kept, and the briefs' highlights of it. In one batch, the thread's row last (the
-// narrow review of 7b8d1a6): a failure or a reset part way changes nothing, and the next sync tries again. Mail joining
-// it again starts it anew, as a new thread (`reviveThread`).
+// words, the words its action records kept, the names of its files and drafts in the agents' log, and the briefs'
+// highlights of it. In one batch, the thread's row last (the narrow review of 7b8d1a6): a failure or a reset part way
+// changes nothing, and the next sync tries again. Mail joining it again starts it anew, as a new thread
+// (`reviveThread`).
 
 import type { ActionInput } from "@usualmail/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { actions, searchDocs, searchPeople, threads, type ActionRow, type TaskChoice, type ThreadRow } from "../db/index.ts";
+import { logWordsClearing } from "../service/agent-log.ts";
 import { highlightsForgetting } from "../service/briefs.ts";
 import { correctionWordsClearing } from "../service/corrections.ts";
 import type { Ctx } from "../service/context.ts";
@@ -63,6 +65,7 @@ export async function forgetThread(ctx: Ctx, row: ThreadRow, options: { briefs?:
     ...(options.with ?? []),
     ...await correctionWordsClearing(ctx, { threadId: row.id }),
     ...records.map(({ id, patch }) => ctx.db.update(actions).set({ ...patch, version: sql`${actions.version} + 1` }).where(eq(actions.id, id))),
+    logWordsClearing(ctx, row.id),
     ...(options.briefs === false ? [] : await highlightsForgetting(ctx, [row.id])),
     ctx.db.delete(searchPeople).where(eq(searchPeople.threadId, row.id)),
     ctx.db.delete(searchDocs).where(eq(searchDocs.threadId, row.id)),

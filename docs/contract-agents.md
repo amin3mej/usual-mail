@@ -93,6 +93,8 @@ newest first, with `cursor` and `limit`):
   its start hands out the same mail, so its longest answer counts; further pages add up.
 - Each entry names its inbox and thread where there is one, with the subject as it is now. Every interface says it in
   the same words (`agentLogWords` in `core/src/agent-words.ts`).
+- When a thread's mail is gone from the mailbox, its entries lose what they took from it, with everything else the
+  server worked out from that mail: a file's name and a draft's subject. "Opened a file" stays, and when.
 - What an action did to each mail, and undoing it, is in Handled as before; the log says that it happened.
 - Entries are kept for 90 days, at most the newest 10,000 of each agent. They go with an inbox that is removed, and stay
   when the agent is, so a person can still look at what one they removed had read.

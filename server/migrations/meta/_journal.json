@@ -267,6 +267,13 @@
       "when": 1798185844334,
       "tag": "0037_sent_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1798188531683,
+      "tag": "0038_agent_log_thread",
+      "breakpoints": true
     }
   ]
 }

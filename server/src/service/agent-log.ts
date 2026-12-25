@@ -21,7 +21,7 @@ import {
   type SearchResult,
   type UndoBatchResult,
 } from "@usualmail/core";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { actions, agentLog, devices, threads } from "../db/index.ts";
 import { decodeCursor, encodeCursor, iso, pageLimit, unique } from "../util.ts";
 import { requirePerson } from "./access.ts";
@@ -31,6 +31,8 @@ import { AgentLogQuerySchema, check } from "./schemas.ts";
 const HOUR_MS = 60 * 60_000;
 /** The newest entries kept of each agent, whatever their age. */
 export const KEPT_OF_EACH = 10_000;
+/** The kinds whose words come from the mail: a file's name, a draft's subject. The others' name an action or a list. */
+const FROM_MAIL: AgentLogKind[] = ["file", "drafted", "undrafted"];
 
 /** What an agent did, as it is noted. */
 export interface Deed {
@@ -68,7 +70,11 @@ export async function note(ctx: Ctx, caller: Caller, deed: Deed): Promise<void> 
     .set({ at, count: deed.fresh ? sql`max(${agentLog.count}, ${count})` : sql`${agentLog.count} + ${count}` })
     .where(sql`${agentLog.id} = ${same}`).returning({ id: agentLog.id });
   if (merged) return;
-  await ctx.db.insert(agentLog).values({ id: ctx.id("log"), agentId, at, kind: deed.kind, inboxId, threadId, words, count });
+  // The thread's mail may have gone while the agent was given its file: an entry then keeps no words of it either.
+  const kept = threadId && words && FROM_MAIL.includes(deed.kind)
+    ? sql<string | null>`(SELECT ${words} WHERE NOT EXISTS (SELECT 1 FROM ${threads} WHERE ${threads.id} = ${threadId} AND ${threads.removed}))`
+    : words;
+  await ctx.db.insert(agentLog).values({ id: ctx.id("log"), agentId, at, kind: deed.kind, inboxId, threadId, words: kept, count });
   if (at - ctx.agentLogPrunedAt > HOUR_MS) await pruneAgentLog(ctx);
 }
 
@@ -76,6 +82,11 @@ export async function note(ctx: Ctx, caller: Caller, deed: Deed): Promise<void> 
 function cut(text: string): string {
   const line = text.replace(/[\s\p{Cc}]+/gu, " ").trim();
   return line.length <= AGENT_LOG_WORDS_MAX ? line : `${line.slice(0, AGENT_LOG_WORDS_MAX - 1).replace(/[\ud800-\udbff]$/, "").trimEnd()}…`;
+}
+
+/** What clears the words entries took from a thread's mail, for the batch that forgets it (src/sync/forget.ts). */
+export function logWordsClearing(ctx: Ctx, threadId: string) {
+  return ctx.db.update(agentLog).set({ words: null }).where(and(eq(agentLog.threadId, threadId), inArray(agentLog.kind, FROM_MAIL)));
 }
 
 /** Drops entries that are too old, and an agent's oldest beyond its newest `KEPT_OF_EACH`. */

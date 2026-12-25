@@ -23,7 +23,10 @@ connector is [mcp.md](mcp.md), the page a person answers on is [dashboard.md](da
 | `demo/agents.ts` | The demo's three agents and their logs |
 
 In the database: `messages.letsIn` and `threads.letsIn`, `devices.levels` and `devices.app`, `pairing_codes.levels`, and
-the tables `agent_log`, `agent_codes` and `agent_tokens`.
+the tables `agent_log`, `agent_codes` and `agent_tokens` (migration 0036), with `agent_log_thread` (0038): forgetting a
+thread clears its entries' words in the same batch (`logWordsClearing`, for `sync/forget.ts`), and a store may forget
+thousands of threads at one start. An entry written after that, for a file still being fetched, looks at the thread as
+it is written.
 
 ## How a mail is kept from agents
 

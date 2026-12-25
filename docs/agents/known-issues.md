@@ -1048,6 +1048,10 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **The agents' log kept the names of a deleted mail's files and drafts** for its 90 days (server, never released; found
+  by the review of 2026-12-25), while both privacy pages say everything worked out from that mail goes. They go in the
+  batch that forgets the thread (`server/src/sync/forget.ts`). **Whatever new table keeps words of a mail belongs
+  there.**
 - **A mail went out twice when the answer to Send was lost** (server and apps, never released; found by the review of
   2026-12-25), as when a phone changes from Wi-Fi to mobile at that moment. Pressed again after the ten seconds, Send
   found no draft, took it for one deleted elsewhere and sent the words as a new mail, without the files. The server
