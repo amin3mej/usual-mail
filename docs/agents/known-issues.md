@@ -1048,6 +1048,11 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **After an update the old server kept running, and the command said all was well** (cli, every release before 0.4.0;
+  found by the review of 2026-12-25): a container keeps the image it was made from, and a Node server the file it
+  started with, while `init` compared only the image's name and the settings. Both are compared now ([cli.md](cli.md),
+  "Docker mode"), and the guide has a chapter on updating. On Cloudflare the guide left out `--name`, so a server of
+  another name than `usual-mail` would have got an empty second one beside it.
 - **A reply being written could vanish while its mail loaded** (apps, every release before 0.4.0; found by the review of
   2026-12-25): the mail had been asked for before the draft was first saved, so the answer didn't have it and took it
   off the device. The server kept it. An older answer could also bring a sent draft back, or take a newer message away.

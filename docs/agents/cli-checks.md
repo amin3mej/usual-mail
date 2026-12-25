@@ -3,6 +3,11 @@
 What each pass ran and saw on this Mac (Node 22.23.2, npm 10.9.8), newest first, split out of [cli.md](cli.md) on
 2026-11-24. Commands are in cli.md, "Run and check".
 
+- **Updating (2026-12-25, for 0.4.0):** `npm run check`: type check clean, 218 tests pass. New, `test/update.test.ts`:
+  an image built since under the same name (`init`, `start`, a stopped container), a server's file built since, and a
+  server older or newer than the command. The stand-in now answers with the command's own version, so a needless word
+  about it would show.
+
 - **What an agent may do and did (2026-12-24, for 0.4.0):** `npm run check`: type check clean, 211 tests pass. New,
   `test/agent-limits.test.ts`: `agent add` with a level for each inbox, `agent access`, `agent log` with its older pages
   and `--json`, an older server, and a mail's subject with terminal codes in it, which are taken out. Run against the

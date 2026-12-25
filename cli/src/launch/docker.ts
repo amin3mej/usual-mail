@@ -39,19 +39,34 @@ export function dockerLauncher(ctx: Context, run: RunSettings): Launcher {
     return null;
   }
 
-  async function inspect(): Promise<{ state: RunState; settings?: string; detail?: string }> {
-    const format = `{{.State.Status}}|{{index .Config.Labels "${SETTINGS_LABEL}"}}`;
+  async function inspect(): Promise<{ state: RunState; settings?: string; madeFrom?: string; detail?: string }> {
+    const format = `{{.State.Status}}|{{index .Config.Labels "${SETTINGS_LABEL}"}}|{{.Image}}`;
     const result = await call(["container", "inspect", "--format", format, name]);
     if (result.code !== 0) {
       if (/no such (container|object)/i.test(result.stderr)) return { state: "missing" };
       return { state: "unknown", detail: (await answers()) ?? failed("docker container inspect", result) };
     }
-    const [status = "", given = ""] = result.stdout.trim().split("|");
+    const [status = "", given = "", madeFrom = ""] = result.stdout.trim().split("|");
     const label = given === "<no value>" ? "" : given;
     if (status === "running" || status === "restarting") {
-      return { state: "running", settings: label, detail: status === "restarting" ? "restarting after it stopped" : undefined };
+      return { state: "running", settings: label, madeFrom, detail: status === "restarting" ? "restarting after it stopped" : undefined };
     }
-    return { state: "stopped", settings: label };
+    return { state: "stopped", settings: label, madeFrom };
+  }
+
+  /** The id of the image that has the name now, or null when none does. */
+  async function imageId(): Promise<string | null> {
+    const found = await call(["image", "inspect", "--format", "{{.Id}}", image]);
+    return found.code === 0 ? found.stdout.trim() : null;
+  }
+
+  /**
+   * Whether the container was made from another image than the one that has the name now: a container keeps the image
+   * it was made from, so an image built or pulled since is used only by a new one. Not when no image has the name.
+   */
+  async function isOlderThanImage(madeFrom: string | undefined): Promise<boolean> {
+    const now = await imageId();
+    return Boolean(now && madeFrom && now !== madeFrom);
   }
 
   async function create(): Promise<void> {
@@ -107,8 +122,7 @@ export function dockerLauncher(ctx: Context, run: RunSettings): Launcher {
     async prepare({ build = true } = {}) {
       const problem = await answers();
       if (problem) throw new Failure(problem, "failed");
-      const found = await call(["image", "inspect", "--format", "{{.Id}}", image]);
-      if (found.code === 0) return;
+      if (await imageId()) return;
       const source = findCheckout(ctx);
       if (!build || !source) {
         throw new Failure(
@@ -126,6 +140,11 @@ export function dockerLauncher(ctx: Context, run: RunSettings): Launcher {
       return detail ? { state, detail } : { state };
     },
 
+    async isOutdated() {
+      const now = await inspect();
+      return Boolean(now.settings) && (await isOlderThanImage(now.madeFrom));
+    },
+
     async start() {
       const now = await inspect();
       if (now.state === "unknown") throw new Failure(now.detail ?? "Docker isn't answering.");
@@ -134,9 +153,9 @@ export function dockerLauncher(ctx: Context, run: RunSettings): Launcher {
           `A container named "${name}" exists that usual-mail didn't make. Remove it, or pick another name with --container.`,
         );
       }
-      if (now.state !== "missing" && now.settings !== settings) {
-        // Made by an earlier `init` with other settings (or by hand): make it again. The data stays on disk. Stopped
-        // first, since `rm --force` kills a running server at once.
+      if (now.state !== "missing" && (now.settings !== settings || (await isOlderThanImage(now.madeFrom)))) {
+        // Made by an earlier `init` with other settings (or by hand), or from an image that has been replaced since:
+        // make it again. The data stays on disk. Stopped first, since `rm --force` kills a running server at once.
         if (now.state === "running") await stopRunning();
         const removed = await call(["rm", "--force", name], 60_000);
         if (removed.code !== 0) throw new Failure(failed("docker rm", removed));

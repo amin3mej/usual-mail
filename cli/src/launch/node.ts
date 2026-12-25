@@ -49,6 +49,16 @@ export function nodeLauncher(ctx: Context, run: RunSettings): Launcher {
   }
 
   /**
+   * Whether the server's file was built after its process started, which the pid file's own time says: it is written
+   * right after the start, and again only while the server stops.
+   */
+  function isOlderThanFile(): boolean {
+    const server = run.serverFile;
+    if (!server || !existsSync(server) || !existsSync(file())) return false;
+    return statSync(server).mtimeMs > statSync(file()).mtimeMs;
+  }
+
+  /**
    * Stops the server's process, giving it as long as the Compose files give the server to store the mail in hand, and
    * kills it after that. First the file is marked with this command's own process, and only while it still names this
    * server: another command may have finished the stop and recorded the next server meanwhile. The server ignores a
@@ -87,10 +97,16 @@ export function nodeLauncher(ctx: Context, run: RunSettings): Launcher {
       return found.stoppedBy === undefined ? { state: "running" } : { state: "running", detail: STOPPING };
     },
 
+    async isOutdated() {
+      return (await running()) !== null && isOlderThanFile();
+    },
+
     async start() {
       const found = await running();
-      if (found && found.stoppedBy === undefined) return false;
-      if (found) {
+      if (found && found.stoppedBy === undefined) {
+        if (!isOlderThanFile()) return false;
+        await stopProcess(found.pid);
+      } else if (found) {
         // A stop that hasn't finished: the server still stores the mail in hand. Let it finish, so two servers never
         // share the data folder. The command that marked it may still be waiting for it in another terminal.
         const by = found.stoppedBy;

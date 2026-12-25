@@ -58,9 +58,11 @@ export interface Launcher {
    * with `STOPPING`, still a running server.
    */
   state(): Promise<{ state: RunState; detail?: string }>;
+  /** Whether what runs was started from an older build than the one that is here now (its image, or its built file). */
+  isOutdated(): Promise<boolean>;
   /**
-   * Starts the server unless it runs with these settings already. True when it started something. A server still
-   * stopping is let finish first, then started again.
+   * Starts the server unless it runs with these settings and the build that is here now already. True when it started
+   * something. A server still stopping is let finish first, then started again.
    */
   start(): Promise<boolean>;
   /** Stops the server. True when it was running. */

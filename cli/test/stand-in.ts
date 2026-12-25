@@ -31,6 +31,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { VERSION } from "../src/version.ts";
 import { AiRefusal, StandInAi } from "./stand-in-ai.ts";
 
 export interface Recorded {
@@ -85,7 +86,7 @@ export class StandIn {
   readonly ai = new StandInAi(this.inboxes);
   /** The first sync's window, as `GET /v1/first-sync` answers it. */
   firstSync: FirstSyncWindow = { days: 30, setBy: "default", changeable: true };
-  version = "0.0.0-stand-in";
+  version = VERSION;
   /** What the server can do for agents, as `GET /v1/info` says it; undefined on one from before 0.4.0. */
   agents: AgentsInfo | undefined = {};
   /** Each agent's log by its id, the newest first; a removed one's stays. */

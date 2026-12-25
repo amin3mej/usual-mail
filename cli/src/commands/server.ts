@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { Client, clientFor, whoAmI } from "../client.ts";
 import { flag, text, type Command } from "../command.ts";
 import { readConfig, serverUrl, shown, type Config, type RunSettings } from "../config.ts";
-import { printJson, say, type Context } from "../context.ts";
+import { note, printJson, say, type Context } from "../context.ts";
 import { Failure, UsageError } from "../errors.ts";
 import { launcherFor } from "../launch/index.ts";
 import { portIsFree, STOPPING } from "../launch/launcher.ts";
@@ -39,6 +39,7 @@ export const start: Command = {
 --wait SECONDS   how long to wait for it to answer (default 60)
 
 In Docker it starts the container again; it also starts by itself when Docker starts, until \`usual-mail stop\`.
+A server that runs from an older build than the one that is here now is started again with the new one.
 In Node mode it starts the server in the background, with its output in ~/.local/state/usual-mail/server.log.`,
   options: { wait: { type: "string" } },
   maxPositionals: 0,
@@ -49,10 +50,12 @@ In Node mode it starts the server in the background, with its output in ~/.local
     await launcher.prepare({ build: false });
     const now = await launcher.state();
     // A server still stopping counts as running, but isn't left to run: the launcher lets it finish, then starts it.
-    if (now.state === "running" && now.detail !== STOPPING) {
+    const runs = now.state === "running" && now.detail !== STOPPING;
+    if (runs && !(await launcher.isOutdated())) {
       return say(ctx, `It runs already, at ${client.server}.`);
     }
-    if (!(await portIsFree(run.port))) {
+    if (runs) note(ctx, "What runs is an older build than the one here now, so the server is started again with it.");
+    else if (!(await portIsFree(run.port))) {
       throw new Failure(`Port ${run.port} is in use by another program. Stop it, or run \`usual-mail init --port <other>\`.`);
     }
     await launcher.start();

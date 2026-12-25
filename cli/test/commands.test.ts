@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { run, savedConfig, scratch, type Options } from "./helpers.ts";
+import { VERSION } from "../src/version.ts";
 import { StandIn } from "./stand-in.ts";
 
 let home: { dir: string; remove: () => void };
@@ -345,14 +346,14 @@ describe("status", () => {
     assert.equal(ran.code, 0, ran.stderr);
     assert.match(ran.stdout, new RegExp(`Server     ${server.url}`));
     assert.match(ran.stdout, /Runs with  set up elsewhere/);
-    assert.match(ran.stdout, /Answers    yes, version 0\.0\.0-stand-in/);
+    assert.match(ran.stdout, new RegExp(`Answers    yes, version ${VERSION}`));
     assert.match(ran.stdout, /Paired as  usual-mail on test-machine/);
     const json = JSON.parse((await run(["status", "--json"], options)).stdout);
     assert.deepEqual(json, {
       server: server.url,
       mode: "elsewhere",
       answers: true,
-      version: "0.0.0-stand-in",
+      version: VERSION,
       paired: { id: me.device.id, name: "usual-mail on test-machine", kind: "person" },
       syncDays: 30,
     });

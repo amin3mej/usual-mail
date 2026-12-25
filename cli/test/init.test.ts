@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 import { closeAll, FakeDocker, FakeNode, serverFor } from "./fakes.ts";
 import { configPath, freePort, mode, run, scratch } from "./helpers.ts";
 import { OWNER_FILE, StandIn } from "./stand-in.ts";
+import { VERSION } from "../src/version.ts";
 
 let home: { dir: string; remove: () => void };
 let port: number;
@@ -164,7 +165,7 @@ describe("init with Docker", () => {
   test("won't take over a container it didn't make", async () => {
     const docker = new FakeDocker();
     docker.images.add("usual-mail");
-    docker.containers.set("usual-mail", { state: "exited", exitCode: 0, oomKilled: false, label: "", port, dataDir, args: [] });
+    docker.containers.set("usual-mail", { state: "exited", exitCode: 0, oomKilled: false, label: "", port, dataDir, madeFrom: "", args: [] });
     const ran = await run(dockerFlags(), { home: home.dir, runner: docker });
     assert.equal(ran.code, 1);
     assert.match(ran.stderr, /A container named "usual-mail" exists that usual-mail didn't make/);
@@ -286,7 +287,7 @@ describe("init with Node", () => {
     assert.match(doctor.stdout, /ok    settings: ~\/\.config\/usual-mail\/config\.json, readable only by you/);
     assert.match(doctor.stdout, /ok    process: runs with Node/);
     assert.match(doctor.stdout, /ok    server: answers at http:\/\/127\.0\.0\.1:\d+/);
-    assert.match(doctor.stdout, /ok    version: Usual Mail 0\.0\.0-stand-in, API 1/);
+    assert.match(doctor.stdout, new RegExp(`ok    version: Usual Mail ${VERSION}, API 1`));
     assert.match(doctor.stdout, /ok    pairing: paired as "usual-mail on test-machine"/);
     assert.match(doctor.stdout, /ok    data: ~\/data, readable only by you/);
     assert.match(doctor.stdout, /warn  inboxes: none yet\n {6}Run `usual-mail inbox add`\./);

@@ -31,12 +31,16 @@ interface Container {
   label: string;
   port: number;
   dataDir: string;
+  /** The id of the image it was made from. */
+  madeFrom: string;
   args: string[];
 }
 
 export class FakeDocker implements Runner {
   readonly calls: string[][] = [];
   readonly images = new Set<string>();
+  /** Which build has an image's name: each one built or pulled under the same name has another id. */
+  build = 1;
   readonly containers = new Map<string, Container>();
   /** False makes `docker version` time out, as a stuck Docker Desktop does. */
   answering = true;
@@ -65,14 +69,14 @@ export class FakeDocker implements Runner {
       case "version":
         return ok("27.3.1\n");
       case "image":
-        return this.images.has(rest.at(-1)!) ? ok("sha256:abc\n") : no(`Error: No such image: ${rest.at(-1)}`);
+        return this.images.has(rest.at(-1)!) ? ok(`${this.#imageId}\n`) : no(`Error: No such image: ${rest.at(-1)}`);
       case "container": {
         const container = this.containers.get(rest.at(-1)!);
         if (!container) return no(`Error: No such container: ${rest.at(-1)}`);
         const format = rest[rest.indexOf("--format") + 1] ?? "";
         if (format === "{{.State.ExitCode}} {{.State.OOMKilled}}") return ok(`${container.exitCode} ${container.oomKilled}\n`);
         if (format === "{{.State.ExitCode}}") return ok(`${container.exitCode}\n`);
-        return ok(`${container.state}|${container.label}\n`);
+        return ok(`${container.state}|${container.label}|${container.madeFrom}\n`);
       }
       case "run":
         return this.#run(rest);
@@ -142,6 +146,10 @@ export class FakeDocker implements Runner {
     return null;
   }
 
+  get #imageId(): string {
+    return `sha256:build-${this.build}`;
+  }
+
   async #run(args: string[]): Promise<RunResult> {
     const value = (flag: string) => args[args.indexOf(flag) + 1]!;
     const name = value("--name");
@@ -152,7 +160,7 @@ export class FakeDocker implements Runner {
     const dataDir = value("--volume").replace(/:\/data$/, "");
     const label = value("--label").split("=")[1]!;
     await serverFor(dataDir).listen(port);
-    this.containers.set(name, { state: "running", exitCode: 0, oomKilled: false, label, port, dataDir, args });
+    this.containers.set(name, { state: "running", exitCode: 0, oomKilled: false, label, port, dataDir, madeFrom: this.#imageId, args });
     return ok("0123456789abcdef\n");
   }
 

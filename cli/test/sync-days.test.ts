@@ -23,11 +23,13 @@ afterEach(async () => {
   home.remove();
 });
 
+/** Written once: written again, it is a newer build. */
 function serverFile(): string {
-  const root = join(home.dir, "usual-mail");
-  mkdirSync(join(root, "server/dist"), { recursive: true });
-  writeFileSync(join(root, "server/dist/server.mjs"), "// the server\n");
-  return join(root, "server/dist/server.mjs");
+  const dist = join(home.dir, "usual-mail/server/dist");
+  const file = join(dist, "server.mjs");
+  mkdirSync(dist, { recursive: true });
+  if (!existsSync(file)) writeFileSync(file, "// the server\n");
+  return file;
 }
 const settingsFile = () => join(dataDir, "settings.json");
 const saved = () => JSON.parse(readFileSync(settingsFile(), "utf8")) as { syncDays?: number };

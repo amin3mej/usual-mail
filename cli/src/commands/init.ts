@@ -24,11 +24,12 @@ import {
 import { note, printJson, say, warn, type Context } from "../context.ts";
 import { ApiError, explain, Failure, UsageError } from "../errors.ts";
 import { launcherFor } from "../launch/index.ts";
-import { portIsFree } from "../launch/launcher.ts";
+import { findCheckout, portIsFree } from "../launch/launcher.ts";
 import { defaultServerFile } from "../launch/node.ts";
 import { readOwnerCode, waitUntilAnswering } from "../launch/wait.ts";
 import { askNumber, askText, choose, type Prompter } from "../prompt.ts";
 import { DEFAULT_SYNC_DAYS, envSyncDays, MAX_SYNC_DAYS, saveSyncDays, savedSyncDays, SYNC_DAYS_WORDS, syncDaysFrom } from "../server-settings.ts";
+import { VERSION } from "../version.ts";
 
 export const init: Command = {
   name: "init",
@@ -39,7 +40,7 @@ In a terminal it asks how to run the server, where to keep its data and which po
 server, waits until it answers, reads the owner's pairing code from the data directory and pairs this command
 with it. The server writes that code whenever no app or browser is paired, and a new one when it expires, so
 \`init\` also pairs this command again after its device was removed. Running it again with the same settings
-changes nothing.
+changes nothing, except that a newer image or built server that is here by then takes the older one's place.
 
 --mode docker|node    run the server in Docker, or directly with Node on this machine
 --data-dir DIR        where the server keeps its data (default ~/.local/share/usual-mail)
@@ -120,6 +121,7 @@ you. The token is never printed.`,
       if (started) note(ctx, `Started the server with ${launcher.label}. Waiting for it to answer…`);
       await waitUntilAnswering(ctx, client, launcher, waitSeconds);
       const info = await serverInfo(client);
+      if (info.version !== VERSION) warn(ctx, otherVersion(ctx, run, info.version));
 
       const paired = await pairIfNeeded(
         ctx,
@@ -150,6 +152,19 @@ you. The token is never printed.`,
     }
   },
 };
+
+/** What to say when the server is another version than this command: an update that reached only one of the two. */
+function otherVersion(ctx: Context, run: RunSettings, version: string): string {
+  const said = `The server is version ${version}, and this command is ${VERSION}.`;
+  if (version.localeCompare(VERSION, "en", { numeric: true }) > 0) return `${said} Build the command of the server's version too.`;
+  const checkout = findCheckout(ctx);
+  const from = checkout ? shown(ctx, checkout) : "<a checkout of Usual Mail>";
+  const how =
+    run.mode === "docker"
+      ? `build the image again (\`docker build -t ${run.image} ${from}\`, or \`docker pull\` for one from a registry)`
+      : `build the server again (\`npm ci && npm run build\` in ${from}/server)`;
+  return `${said} To bring the server up to date, ${how} and run \`usual-mail init\` once more.`;
+}
 
 /** Flags first, then what an earlier `init` chose, then questions (in a terminal, the first time), then defaults. */
 async function settings(ctx: Context, previous: RunSettings | undefined, values: Values, p: Prompter | null): Promise<RunSettings> {

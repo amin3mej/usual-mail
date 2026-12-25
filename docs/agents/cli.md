@@ -32,8 +32,8 @@ All commands run in `cli/` after `npm install`.
 
 | Command | What it does |
 |---|---|
-| `init` | Sets up a server on this machine (Docker or Node), starts it, waits until it answers, pairs this command with the owner's pairing code, and says what to do next. Also keeps how many days of mail a new inbox's first sync takes (`--sync-days`, or asked) in the data directory's `settings.json`. Safe to run again |
-| `start` | Starts the server `init` set up, and waits until it answers |
+| `init` | Sets up a server on this machine (Docker or Node), starts it, waits until it answers, pairs this command with the owner's pairing code, and says what to do next. Also keeps how many days of mail a new inbox's first sync takes (`--sync-days`, or asked) in the data directory's `settings.json`. Safe to run again; since 0.4.0 a newer build takes the older one's place, and a server of another version than the command is pointed out |
+| `start` | Starts the server `init` set up, and waits until it answers. One that runs from an older build than the one here now is started again with it (0.4.0) |
 | `stop` | Stops it |
 | `status` | Says how it runs, whether it answers, its version, which device the token in use belongs to (`GET /v1/me`), and how many days a new inbox's first sync takes (the server's `GET /v1/first-sync`, else the saved number; `syncDays` in `--json`). Exit 1 when it doesn't answer |
 | `logs` | Shows the server's log (`--follow`, `--lines N`). Its help says to read the owner's code from its file, not the log |
@@ -211,9 +211,12 @@ command can read the owner's code and `doctor` can check its permissions; the co
 so the files stay the person's own. The label holds a hash of the image, port, data directory, user, public address
 and time to stop. The launcher's `start` compares it, so whichever command starts the container makes it again when
 the hash differs (a changed setting, or a container an older `usual-mail` made: the time to stop joined the hash
-on 2026-11-24, so every container made before is made again once); the data stays on disk. `init` does that to a
-running container too, stopped first as `stop` does, since `docker rm --force` kills it; `sync-days` stops a running
-one and starts it, so it is made again then; `start` makes again only a stopped one (a running one "runs already").
+on 2026-11-24, so every container made before is made again once); the data stays on disk. **It is also made again when
+its image isn't the one that has the name now** (0.4.0: the container's `.Image` against `docker image inspect`'s id),
+since a container keeps the image it was made from, so before, an update left the old server running and `init` said
+"already runs". `init` does either to a running container too, stopped first as `stop` does, since `docker rm --force`
+kills it; `sync-days` stops a running one and starts it, so it is made again then; `start` makes a running one again for
+a newer image only, and says so.
 A container with that name but without the label is refused, never removed. `start` and `logs` are `docker start` and
 `docker logs`; `stop` is `docker stop -t 180` (as long as the Compose files give the server, whose stop stores the
 mail in hand; `-t` because Docker 29 warns that `--time` is deprecated and older Docker lacks `--timeout`), and says
@@ -234,6 +237,14 @@ appended to the log. `stop` sends SIGTERM and waits up to 180 seconds by the clo
 Compose files do; 10 before 2026-11-24, which could cut off a first sync's batch), saying after two seconds that it is
 waiting for the server to store the mail in hand; then SIGKILL, with a line saying so (`waitForStop` in
 `src/launch/launcher.ts`).
+
+**A server's file built after the server started** (its time against the pid file's, which is written right after a
+start) is a newer build: `init` and `start` stop the running server and start that one (0.4.0). `Launcher.isOutdated`
+says it for both modes.
+
+**After either, `init` compares the server's version** (`GET /v1/info`) **with the command's** and says how to build the
+one that is behind: it never rebuilds an image that is there by itself, since that takes minutes and the image may be
+somebody's own.
 
 **The pid file** (`src/launch/pid-file.ts`) holds the server's process id; once a command has sent it SIGTERM, a
 second line, `stopping <pid>`, names that command's own process. 0.1.0 wrote the first line only, which still reads
