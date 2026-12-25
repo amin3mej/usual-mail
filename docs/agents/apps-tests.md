@@ -24,6 +24,10 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
 - **Never press a control with `performClick`** (2026-12-25): it runs the main loop inside itself, and a run of many
   tests then ends without a word and with exit code 0. `ClickedWindow.click` presses as a mouse does. A run that
   doesn't say how many tests passed didn't pass.
+- **A press can be lost while the suites start** (2026-12-25): the main thread stands still for up to some 14 seconds
+  then, and SwiftUI drops a press torn in two by it. "Archive all" failed so, only with all 1,190 tests in one process.
+  `ClickedWindow.click(…, until:)` presses again when nothing came of it. A pause is `pause(_:)`, counted in turns of
+  the main actor, not `Task.sleep`.
 - **On a busy Mac** the suites hold the main actor for seconds, and a test that waits by the clock ends too soon
   (2026-12-25). `waitUntil`, `holds` and `pause` count turns of the main actor instead; what has a time of its own gets
   a long one (`ListCursor(settlesAfter:)`, `UndoStrip(stays:)`); a layout is read without its animations

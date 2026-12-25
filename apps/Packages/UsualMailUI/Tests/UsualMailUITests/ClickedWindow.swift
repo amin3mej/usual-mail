@@ -30,6 +30,16 @@ final class ClickedWindow {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { try mouse(type, x, y) }
     }
 
+    /// The same until `condition` holds, pressing again when nothing came of it. While the suites start, the main
+    /// thread can stand still for seconds right after a press, and SwiftUI drops one that is torn in two like that.
+    func click(_ x: CGFloat, _ y: CGFloat, until what: String, _ condition: () -> Bool) async throws {
+        for _ in 0..<20 {
+            try click(x, y)
+            if try await holds(within: .milliseconds(500), every: .milliseconds(5), condition) { return }
+        }
+        try await waitUntil(what, condition)
+    }
+
     /// One of the events of a click or a drag there.
     func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws {
         let point = host.convert(NSPoint(x: x, y: host.isFlipped ? y : host.bounds.height - y), to: nil)

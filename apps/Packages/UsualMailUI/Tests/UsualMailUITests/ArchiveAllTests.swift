@@ -65,8 +65,9 @@ struct ArchiveAllTests {
         let window = window(LongListTests.view(list), store)
         defer { window.close() }
         try await pause(.milliseconds(700))
-        try window.click(first.x, first.y)
-        try await waitUntil("\(list)'s section is archived") { !self.touched(store).isEmpty }
+        try await window.click(first.x, first.y, until: "\(list)'s section is archived") {
+            !self.touched(store).isEmpty
+        }
         #expect(Set(touched(store)) == Set(expected) && touched(store).count == expected.count)
         #expect(store.lastAction?.action == .done)
         for id in expected { #expect(store.lists.thread(id: id)?.done ?? true) }
@@ -98,8 +99,7 @@ struct ArchiveAllTests {
         #expect(store.lastAction == nil)
         picks.clear()
         try await pause(.milliseconds(300))
-        try window.click(400 - 30, 30)
-        try await waitUntil("both are archived") { self.touched(store) == ["thr_1", "thr_2"] }
+        try await window.click(400 - 30, 30, until: "both are archived") { self.touched(store) == ["thr_1", "thr_2"] }
     }
 
     // MARK: The Feed
@@ -123,8 +123,9 @@ struct ArchiveAllTests {
             FeedView(inboxId: nil, posts: FeedPosts(), seen: FeedSeen(), open: { _ in }), store)
         defer { window.close() }
         try await pause(.milliseconds(700))
-        try window.click(first.x, Theme.page.top + words)
-        try await waitUntil("they are archived") { !self.touched(store).isEmpty }
+        try await window.click(first.x, Theme.page.top + words, until: "they are archived") {
+            !self.touched(store).isEmpty
+        }
         #expect(Set(touched(store)) == posts && posts.count > 1)
     }
 }
