@@ -29,7 +29,8 @@ extension ComposeModel {
     /// reason in `problem`. The files still going up go first.
     @discardableResult
     public func send(at date: Date? = nil) async -> Bool {
-        guard phase == .writing, !isEmptyAnswer, !comesTooSoon() else { return false }
+        // The sample's clock stands still, and nothing is sent there.
+        guard phase == .writing, !isEmptyAnswer, store.isSample || !comesTooSoon() else { return false }
         if let replaced, store.now.timeIntervalSince(replaced.at) < Self.justReplaced { return stay(replaced.words) }
         stopDrafting()
         for field in Field.allCases where !takeTyped(in: field) {

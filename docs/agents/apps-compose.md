@@ -65,19 +65,28 @@ one) is in [apps-drafting.md](apps-drafting.md).
     the mail stands. `conflict` for a draft of this very version leaves the server's own words (a pause this device
     hadn't heard of). One deleted elsewhere is kept as a draft of its own first, and sent only when Send is pressed once
     more.
+  - **Files** changed elsewhere (`noticeFiles`): a save that goes over an agent's change, and a file put on or taken
+    off here, answer with the draft as it stands. Has it other files than show here, those show, the red line says so
+    ("The files on this draft were just changed. Look at them before you send it.") and Send waits as after any change.
+    A file still going up from here is known by its size and is no news.
   - **Closing** a mail that was emptied, or throwing one away, removes its draft only while it says what it said here.
+    One closed before its first save was answered (a forward is saved as it opens) goes once that save says its id.
 - **A draft is open in one composer.** A second one for it (Reply under a mail whose draft is open from Drafts) hands
-  over to the first (`Phase.elsewhere`, `ComposeHost`).
+  over to the first (`Phase.elsewhere`, `ComposeHost`). While the first is closing (`leaving`), the second waits, then
+  opens the draft as it was left. One whose window goes while it loads, or shows a planned mail, lets go of its draft
+  too (`ComposeDesk.closed`), and opens nothing later.
 - **A press on Send is about the mail that stands there** (`comesTooSoon`): one that has just come up in "Answer one by
   one", or an answer the AI has just written, takes none for a second, and none from a key held down since before. An
   answer without words or files can't be sent at all; a new mail and a forward can.
 - `ComposeDesk` keeps a model whose window closed before the server had its words, and opens it again. An app about to
   go finishes every open mail at once (`MailStore.saveOpenMail`): words, files going up, and a mail Send was pressed on,
-  which waits for its files. The Mac app gives that six seconds, then asks and says what is missing (`MacDelegate`,
+  which waits for its files. One being thrown away then isn't kept after all (`isThrownAway`), unless the server
+  couldn't be asked. The Mac app gives that six seconds, then asks and says what is missing (`MacDelegate`,
   `UnsavedMail`); the iPhone has the time iOS gives a leaving app.
 - `OutgoingMail` follows a send by the server's events, and by a refresh when they were missed.
 - `EnvironmentValues.compose` is nil on a server older than 0.4.0, whose inboxes don't say how they send
-  (`MailStore.canWrite`), and nothing offers to write. In the sample the composer opens; Send says there is no server.
+  (`MailStore.canWrite`), and nothing offers to write. In the sample the composer opens; Send says there is no
+  server, also one by one, where the sample's clock stands still.
 - `-UsualMailCompose new|reply|replyAll|forward|draft:<id>|all` opens it at launch, to look at without clicking.
 
 ## Gotchas

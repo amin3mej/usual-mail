@@ -89,6 +89,7 @@ extension ComposeModel {
             serverFiles.removeAll { $0.id == file.id }
             do {
                 let draft = try await store.client.removeDraftFile(draftId: draftId, fileId: file.id)
+                noticeFiles(of: draft)
                 takeFiles(draft)
                 await store.keep(draft)
                 followWaiting()
@@ -162,6 +163,7 @@ extension ComposeModel {
         do {
             let draft = try await store.client.addDraftFile(
                 draftId: draftId, filename: file.name, mimeType: file.mimeType, data: data)
+            noticeFiles(of: draft)
             // In one step, so it never leaves the list between the two.
             pendingFiles.removeAll { $0.id == id }
             takeFiles(draft)

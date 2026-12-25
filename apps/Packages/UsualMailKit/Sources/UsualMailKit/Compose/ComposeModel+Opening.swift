@@ -53,17 +53,33 @@ extension ComposeModel {
                 && DraftInput(editing: $0).recipients == reply.recipients
         }
         if let unfinished {
-            guard !isOpenElsewhere(unfinished) else { return }
-            load(unfinished)
+            switch await hold(on: unfinished) {
+            case .none: load(unfinished)
+            case .leaving: return await openAnswer(all: all)
+            case .elsewhere: return
+            }
         }
         phase = .writing
     }
 
-    /// Whether another composer has this draft open: two would save over each other. That one is shown instead.
-    private func isOpenElsewhere(_ draft: Draft) -> Bool {
-        guard let other = store.composers.composer(ofDraft: draft.id), other !== self else { return false }
+    /// Who else has a draft open.
+    private enum Hold {
+        case none
+        /// A composer that was just closing. It is gone now, so the draft is looked at again: it may say more, or be
+        /// gone too.
+        case leaving
+        /// Two would save over each other: the other one is shown instead.
+        case elsewhere
+    }
+
+    private func hold(on draft: Draft) async -> Hold {
+        guard let other = store.composers.composer(ofDraft: draft.id), other !== self else { return .none }
+        if let leaving = other.leaving {
+            _ = await leaving.value
+            return phase == .loading ? .leaving : .elsewhere
+        }
         phase = other.target == target ? .gone(Self.openAlready) : .elsewhere(other.target)
-        return true
+        return .elsewhere
     }
 
     private func openForward() async {
@@ -76,7 +92,9 @@ extension ComposeModel {
     }
 
     private func openDraft() async {
-        guard let id = target.draftId, let draft = try? await store.local.draft(id: id) else {
+        let found = await localDraft()
+        guard phase == .loading else { return }
+        guard let draft = found else {
             phase = .gone(Self.draftGone)
             return
         }
@@ -84,12 +102,21 @@ extension ComposeModel {
         case .sending: phase = .gone(Self.onItsWay)
         case .sent: phase = .gone(Self.alreadySent)
         case .draft, .queued, .failed, .unknown:
-            guard !isOpenElsewhere(draft) else { return }
-            load(draft)
+            switch await hold(on: draft) {
+            case .none: load(draft)
+            case .leaving: return await openDraft()
+            case .elsewhere: return
+            }
             if let answered = draft.inReplyToMessageId ?? draft.forwardOf { original = await message(answered) }
             if let thread = draft.threadId { conversation = try? await store.local.detail(threadId: thread) }
+            guard phase == .loading else { return }
             phase = draft.state == .queued ? .planned(draft.sendAt ?? store.now) : .writing
         }
+    }
+
+    private func localDraft() async -> Draft? {
+        guard let id = target.draftId else { return nil }
+        return try? await store.local.draft(id: id)
     }
 
     /// Takes a planned mail back, to change it. It stays a draft until it is sent again.
@@ -114,6 +141,8 @@ extension ComposeModel {
             if detail?.holdsNewest != true { detail = await store.detail(threadID: id) }
             let usual = target.newest == true ? detail?.messages.last : detail?.answered
             let found = target.messageId.map { wanted in detail?.messages.first { $0.id == wanted } } ?? usual
+            // Closed meanwhile: nothing opens any more.
+            guard phase == .loading else { return nil }
             if let detail, let found { return (detail, found) }
         }
         phase = .gone(Self.mailGone)

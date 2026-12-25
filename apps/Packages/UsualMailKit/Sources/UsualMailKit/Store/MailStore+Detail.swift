@@ -35,14 +35,18 @@ extension MailStore {
     }
 
     /// Fetches the open thread's detail again after a newer copy of it arrived (`thread.changed`), or the server is
-    /// back, as `open` does but without marking it read: its messages, and their sender pictures, come only with the
-    /// detail. Nothing happens once the thread is closed; failing quietly, as `detail(threadID:)` does, leaves the copy
-    /// shown.
+    /// back, as `open` does but without marking it read, unless it hadn't shown yet: its messages, and their sender
+    /// pictures, come only with the detail. Nothing happens once the thread is closed; failing quietly, as
+    /// `detail(threadID:)` does, leaves the copy shown.
     func reloadOpenThread(_ threadID: String) async {
         guard openThreadID == threadID, await detail(threadID: threadID) != nil, openThreadID == threadID else {
             return
         }
         try? await showOpenThread()
+        // Opened while the server couldn't be asked, it is read now that it shows.
+        guard unreadOnceShown == threadID, let shown = openThread?.thread, shown.id == threadID else { return }
+        unreadOnceShown = nil
+        if Self.opensUnread(shown) { await markRead(threadID) }
     }
 
     /// Shows the open thread as the copy has it now; one it doesn't have stays as it shows.

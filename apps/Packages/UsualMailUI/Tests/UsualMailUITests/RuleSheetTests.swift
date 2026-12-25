@@ -262,7 +262,7 @@ struct RuleSheetTests {
         var done: [RuleForm?] = []
         let window = open(form, store) { done.append($0) }
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(900))
+        try await pause(.milliseconds(900))
         func remove() async throws {
             // The last row of what scrolls.
             let scroll = try #require(window.views(NSScrollView.self).first)
@@ -281,7 +281,7 @@ struct RuleSheetTests {
         }
         try await remove()
         try await waitUntil("it says why not") { form.refusal == "Not now." }
-        try await Task.sleep(for: .milliseconds(900))
+        try await pause(.milliseconds(900))
         #expect(done.isEmpty)
         server.refuse(nil)
         try await remove()
@@ -300,7 +300,7 @@ struct RuleSheetTests {
         defer { window.close() }
         try await waitUntil("the mail here is counted") { form.present != nil }
         form.sortsPresent = true
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         try window.press(.enter)
         try await waitUntil("it is kept") { !done.isEmpty }
         #expect(done.count == 1 && done[0] === form)
@@ -317,10 +317,10 @@ struct RuleSheetTests {
         let window = open(form, store) { _ in done += 1 }
         defer { window.close() }
         try await waitUntil("the mail here is counted") { form.present != nil }
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         // Its button is off, not only without an effect.
         #expect(try !window.press(.enter))
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         #expect(done == 0 && server.routes.isEmpty && !form.isSaving)
     }
 
@@ -332,7 +332,7 @@ struct RuleSheetTests {
         form.place = .archive
         let window = open(form, store) { done.append($0) }
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         try window.press(.escape)
         try await waitUntil("it is left") { !done.isEmpty }
         #expect(done.count == 1 && done[0] == nil && server.routes.isEmpty)
@@ -347,7 +347,7 @@ struct RuleSheetTests {
         form.place = .archive
         let window = open(form, store) { _ in done += 1 }
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(500))
+        try await pause(.milliseconds(500))
         let height = window.height
         try window.press(.enter)
         try await waitUntil("it was refused") { form.refusal != nil }
@@ -365,7 +365,7 @@ struct RuleSheetTests {
             let window = open(form, store, window: size)
             defer { window.close() }
             try await waitUntil("the mail here is counted") { form.present != nil }
-            try await Task.sleep(for: .milliseconds(700))
+            try await pause(.milliseconds(700))
             #expect(window.host.fittingSize.width == 420)
             return window.height
         }

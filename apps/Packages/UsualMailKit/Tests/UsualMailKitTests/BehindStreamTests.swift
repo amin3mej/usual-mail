@@ -50,6 +50,31 @@ struct BehindStreamTests {
         try await waitUntil("it is there") { store.openThread?.messages.map(\.id) == ["msg_8a"] }
     }
 
+    /// Opened without a connection it wasn't read, as nothing showed; it is once it shows, unless it was opened so as
+    /// to stay unread.
+    @Test(arguments: [true, false]) func aMailOpenedOfflineIsReadOnceItShows(_ marks: Bool) async throws {
+        let server = SampleServer()
+        let store = try await makeStore(server, local: try LocalStore())
+        let unread = try #require(server.data.threads.first { $0.unread && !$0.trashed && !$0.screened }?.id)
+        server.failOnce("GET /v1/threads/\(unread)", with: .noConnection)
+        await store.open(threadID: unread, markingRead: marks)
+        #expect(store.openThread == nil && server.thread(unread)?.unread == true)
+        _ = await store.follow(.connected(isReconnect: true, restarts: 0))
+        try await waitUntil("it shows") { store.openThread != nil }
+        guard marks else {
+            for _ in 0..<50 { await Task.yield() }
+            #expect(server.thread(unread)?.unread == true)
+            return
+        }
+        try await waitUntil("and is read") { server.thread(unread)?.unread == false }
+        #expect(store.lists.thread(id: unread)?.unread != true)
+        // Once: marked unread again while it is open, it stays so when it is asked for again.
+        await store.markUnread([unread])
+        await store.reloadOpenThread(unread)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(server.thread(unread)?.unread == true)
+    }
+
     @Test func aRefreshThatEndsBeforeTheStreamConnectsLeavesItBehind() async throws {
         let server = SampleServer()
         server.script(StreamFeed())

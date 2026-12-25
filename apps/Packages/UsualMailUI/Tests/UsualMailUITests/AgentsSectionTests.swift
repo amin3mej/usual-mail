@@ -22,7 +22,7 @@ struct AgentsSectionTests {
                 \.windowSize, CGSize(width: 1512, height: 982)
             )
             .environment(\.appearsActive, inFront), width: 440, height: 700)
-        try await Task.sleep(for: .milliseconds(400))
+        try await pause(.milliseconds(400))
         return window
     }
 
@@ -69,7 +69,7 @@ struct AgentsSectionTests {
         try await waitUntil("a row shows it") { window.scrolledHeight > empty + 30 }
         #expect(server.asked("GET /v1/devices") == 1)
         front.isIn = false
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         #expect(server.asked("GET /v1/devices") == 1)
         front.isIn = true
         try await waitUntil("they are asked for again") { server.asked("GET /v1/devices") == 2 }
@@ -155,7 +155,7 @@ struct AgentsSectionTests {
             "GET /v1/devices/dev_claude/log?limit=50", "GET /v1/devices/dev_claude/log?cursor=1&limit=50"
         )
         try await waitUntil("the newest are asked for") { server.asked(first) == 1 }
-        try await Task.sleep(for: .milliseconds(400))
+        try await pause(.milliseconds(400))
         let before = window.scrolledHeight
         try await press(window) { server.asked(next) == 1 }
         #expect(server.asked(next) == 1)
@@ -173,7 +173,7 @@ struct AgentsSectionTests {
         defer { window.close() }
         let route = "GET /v1/devices/dev_claude/log?limit=50"
         try await waitUntil("it is asked for") { server.asked(route) == 1 }
-        try await Task.sleep(for: .milliseconds(400))
+        try await pause(.milliseconds(400))
         let refused = window.scrolledHeight
         // Why, beside the button: more than the one row there is while it comes.
         let coming = try await open(try await heldStore()) { AgentLogSection(agent: claude) }

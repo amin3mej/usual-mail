@@ -35,6 +35,26 @@ struct ComposeDeskTests {
         #expect(await desk.closed(model) == false)
     }
 
+    /// Closed by the window's own button, one that shows a planned mail lets go of it like any other.
+    @Test func aPlannedMailOpensAgainAfterItsWindowClosed() async throws {
+        let desk = ComposeDesk()
+        desk.take(try await unreachableStore())
+        let model = try #require(desk.model(for: .draft("drf_3")))
+        await model.open()
+        guard case .planned = model.phase else {
+            Issue.record("drf_3 isn't planned: \(model.phase)")
+            return
+        }
+        #expect(await desk.closed(model) == false && model.phase == .finished)
+        let again = try #require(desk.model(for: .draft("drf_3")))
+        await again.open()
+        #expect(again !== model)
+        guard case .planned = again.phase else {
+            Issue.record("It says \(again.phase)")
+            return
+        }
+    }
+
     @Test func anotherServerNeverGetsThem() async throws {
         let desk = ComposeDesk()
         desk.take(try await unreachableStore())

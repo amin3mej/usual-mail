@@ -251,7 +251,7 @@ struct FeedViewSeenTests {
         let feed = try await hosted(store, seen, marks: marks)
         defer { feed.close() }
         seen.inFront(true)
-        try await Task.sleep(for: .milliseconds(500))
+        try await pause(.milliseconds(500))
         // Moved down without the person, a step at a time, until both new posts are off the top: seen leaving while
         // still built (with the headers stuck, a post above the screen isn't kept built for long, and one jumped past
         // reads `ahead`).
@@ -403,7 +403,7 @@ struct FeedViewSeenTests {
         places.top(key).wrappedValue = "thr_30"
         // Back from the mail: at the top, the new post first.
         shown.on = true
-        try await Task.sleep(for: .milliseconds(800))
+        try await pause(.milliseconds(800))
         try await waitFor(seconds: 3) {
             feed.host.layoutSubtreeIfNeeded()
             return feed.offset < 1 && feed.offset >= 0

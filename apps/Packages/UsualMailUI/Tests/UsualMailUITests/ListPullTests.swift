@@ -134,7 +134,7 @@ struct ListPullTests {
                 guard let scroll = scrollView else { return }
                 scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
                 scroll.reflectScrolledClipView(scroll.contentView)
-                try await Task.sleep(for: .milliseconds(150))
+                try await pause(.milliseconds(150))
             }
 
             /// Fingers on the trackpad moving the content `delta` points a step for `steps` steps, then off.
@@ -151,7 +151,7 @@ struct ListPullTests {
                     try await Task.sleep(for: .milliseconds(16))
                 }
                 if lift { scroll.scrollWheel(with: Self.wheel(phase: 4, delta: 0, at: at(steps))) }
-                try await Task.sleep(for: .milliseconds(120))
+                try await pause(.milliseconds(120))
             }
 
             /// A brisk stroke and the fingers off at once: `steps` events of `delta` 16 milliseconds apart by their
@@ -163,7 +163,7 @@ struct ListPullTests {
                 scroll.scrollWheel(with: Self.wheel(phase: 1, delta: 0, at: at(0)))
                 for step in 1...steps { scroll.scrollWheel(with: Self.wheel(phase: 2, delta: delta, at: at(step))) }
                 scroll.scrollWheel(with: Self.wheel(phase: 4, delta: 0, at: at(steps)))
-                try await Task.sleep(for: .milliseconds(120))
+                try await pause(.milliseconds(120))
             }
 
             /// Waits, at most ten seconds, until the main thread has been free for a while: AppKit's glide runs on it,
@@ -184,7 +184,7 @@ struct ListPullTests {
                     try await Task.sleep(for: .milliseconds(50))
                 }
                 // SwiftUI's scroll callbacks can come a little after the band, on a busy machine.
-                try await Task.sleep(for: .milliseconds(150))
+                try await pause(.milliseconds(150))
             }
 
             func close() { window.contentView = nil }
@@ -338,7 +338,7 @@ struct ListPullTests {
             #expect(gate.syncs == asked, "still checking")
             gate.open()
             try await waitUntil("the check is over") { !store.isRefreshing }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             try await hosted.settle()
             try await hosted.pull(30, steps: 24)
             try await waitUntil("the next pull asked again") { gate.syncs > asked }
@@ -412,7 +412,7 @@ struct ListPullTests {
             let hosted = Hosted(Self.list(checks))
             defer { hosted.close() }
             try await hosted.pull(-30)
-            try await Task.sleep(for: .milliseconds(500))
+            try await pause(.milliseconds(500))
             #expect(checks.count == 0)
         }
     #endif

@@ -107,7 +107,7 @@ struct PickPressTests {
         if onceGone { try await waitUntil("the others are gone") { picks.frames.count == 1 } }
         shown.names = ["a", "b", "c", "d"]
         try await waitUntil("all are back") { picks.frames.mapValues(\.minY) == all }
-        try await Task.sleep(for: .milliseconds(600))
+        try await pause(.milliseconds(600))
         #expect(picks.frames.mapValues(\.minY) == all, "whatever was still leaving")
     }
 
@@ -134,7 +134,7 @@ struct PickPressTests {
         let old = try #require(picks.places[.row("a")])
         shown.names = ["a"]
         try await waitUntil("the new page's row is") { picks.places[.row("a")].map { $0 !== old } ?? false }
-        try await Task.sleep(for: .milliseconds(600))
+        try await pause(.milliseconds(600))
         #expect(picks.frames[.row("a")] != nil)
     }
 

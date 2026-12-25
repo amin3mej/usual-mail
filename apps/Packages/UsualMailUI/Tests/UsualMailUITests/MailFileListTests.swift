@@ -147,7 +147,7 @@ struct MailFileListTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let files = MailFiles(directory: folder) { file in
             // The first one pressed is the slow one.
-            if file.name == "Slow.pdf" { try await Task.sleep(for: .milliseconds(150)) }
+            if file.name == "Slow.pdf" { try await pause(.milliseconds(150)) }
             return AttachmentData(data: Data(), mimeType: "application/pdf")
         }
         let list = MailFileList.files(of: mail("m1", [file("Slow.pdf", id: "a"), file("Quick.pdf", id: "b")]))

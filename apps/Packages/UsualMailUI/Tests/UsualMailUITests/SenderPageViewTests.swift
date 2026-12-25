@@ -50,7 +50,7 @@ struct SenderPageViewTests {
         let window = window(page, store, picks: ListPicks())
         defer { window.close() }
         try await waitUntil("it says how much it is") { page.mail?.open == 4 }
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         let offers = Theme.page.top + 32 + 14 + 15 + 14
         try window.click(Theme.pageInset + 40, offers + 14)
         try await waitUntil("it counts as archived at once") { page.mail?.open == 0 }
@@ -70,7 +70,7 @@ struct SenderPageViewTests {
         defer { window.close() }
         try await waitUntil("it says why") { page.failure != nil }
         #expect(page.mail == nil && page.threads.isEmpty)
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         // Asked once, not again and again; and once more by the button under the words, in the middle.
         let asked = transport.asked
         try #require(asked == 2, "how much, and the first of it")
@@ -165,7 +165,7 @@ struct SenderPageViewTests {
         defer { window.close() }
         #expect(place.open == nil, "nothing is known of the server yet")
         store.serverInfo = ServerInfo(name: "usual-mail", version: "0.3.0", apiVersion: 1)
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         #expect(place.open == nil, "an older one has no such page")
         store.serverInfo = ServerInfo(name: "usual-mail", version: "0.4.0", apiVersion: 1, senderMail: true)
         try await waitUntil("it can be opened") { place.open != nil }

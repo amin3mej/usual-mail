@@ -69,7 +69,7 @@ struct KeyHandTests: KeyHandTesting {
         #expect(window.press(PressedKey(key: .types("?"), repeats: true)) == [true])
         #expect(window.press(PressedKey(key: .return, repeats: true)) == [true])
         #expect(window.desk.panel == nil && window.nav.reading == nil)
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         #expect(!isArchived("thr_2", in: window))
     }
 
@@ -190,7 +190,7 @@ struct KeyHandTests: KeyHandTesting {
         // A mail alone is the reading page's to mark, once it shows.
         #expect(window.type("j"))
         #expect(window.nav.reading == "thr_11")
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         #expect(try thread("thr_11", in: window).unread)
         #expect(window.store.lastAction == nil, "nothing to undo")
     }
@@ -251,7 +251,7 @@ struct KeyHandTests: KeyHandTesting {
         _ = window.type("j")
         #expect(window.type("g"))
         #expect(!window.type("e"))
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         #expect(!isArchived("thr_1", in: window))
         // And the one after it is itself again.
         #expect(window.type("s"))
@@ -328,7 +328,7 @@ struct KeyHandTests: KeyHandTesting {
         #expect(window.desk.panel == .keys && window.cursor.chosen == .row("thr_1"))
         #expect(window.type("?"))
         #expect(window.desk.panel == nil)
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         #expect(!isArchived("thr_1", in: window))
     }
 

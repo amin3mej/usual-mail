@@ -89,6 +89,7 @@ extension ComposeModel {
             case .open(let draft):
                 guard draft.version != version, tries > 1 else { throw error }
                 guard isOurs(draft) || draft.isAnAgents else { return try await part(input, .changed) }
+                noticeFiles(of: draft)
                 take(draft)
                 return try await put(input, tries: tries - 1)
             case .going(let draft):

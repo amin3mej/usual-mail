@@ -29,7 +29,7 @@ struct RailOpeningTests {
         let rail = RailOpening(delay: .milliseconds(60))
         rail.pointerOnRail(true)
         rail.pointerOnRail(false)
-        try await Task.sleep(for: .milliseconds(150))
+        try await pause(.milliseconds(150))
         #expect(!rail.isOpen)
         // Coming back starts the wait again.
         rail.pointerOnRail(true)

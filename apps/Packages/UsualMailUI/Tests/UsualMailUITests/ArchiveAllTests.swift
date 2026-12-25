@@ -64,7 +64,7 @@ struct ArchiveAllTests {
         try #require(expected.count > 1, "\(list)")
         let window = window(LongListTests.view(list), store)
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         try window.click(first.x, first.y)
         try await waitUntil("\(list)'s section is archived") { !self.touched(store).isEmpty }
         #expect(Set(touched(store)) == Set(expected) && touched(store).count == expected.count)
@@ -76,9 +76,9 @@ struct ArchiveAllTests {
         let store = try await MailStore.sample(.bundled, keepsActions: true)
         let window = window(LongListTests.view(.screening), store)
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         try window.click(first.x, first.y)
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         #expect(store.lastAction == nil)
     }
 
@@ -92,12 +92,12 @@ struct ArchiveAllTests {
                 .environment(store), width: 400, height: 60)
         defer { window.close() }
         picks.toggle(.row("thr_1"))
-        try await Task.sleep(for: .milliseconds(300))
+        try await pause(.milliseconds(300))
         try window.click(400 - 30, 30)
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         #expect(store.lastAction == nil)
         picks.clear()
-        try await Task.sleep(for: .milliseconds(300))
+        try await pause(.milliseconds(300))
         try window.click(400 - 30, 30)
         try await waitUntil("both are archived") { self.touched(store) == ["thr_1", "thr_2"] }
     }
@@ -122,7 +122,7 @@ struct ArchiveAllTests {
         let window = window(
             FeedView(inboxId: nil, posts: FeedPosts(), seen: FeedSeen(), open: { _ in }), store)
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         try window.click(first.x, Theme.page.top + words)
         try await waitUntil("they are archived") { !self.touched(store).isEmpty }
         #expect(Set(touched(store)) == posts && posts.count > 1)

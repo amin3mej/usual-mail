@@ -60,7 +60,7 @@ struct RulesTabTests {
         let window = ClickedWindow(
             RulesTab(inboxId: inbox).environment(store).environment(\.windowSize, CGSize(width: 1512, height: 982)),
             width: 700, height: 900)
-        try await Task.sleep(for: .milliseconds(400))
+        try await pause(.milliseconds(400))
         return window
     }
 
@@ -130,7 +130,7 @@ struct RulesTabTests {
         let first = try #require(switches(in: window).first)
         first.performClick(nil)
         try await waitUntil("the server is asked") { !server.routes.isEmpty }
-        try await Task.sleep(for: .milliseconds(300))
+        try await pause(.milliseconds(300))
         #expect(first.state == .off && enabled("rul_2", in: store) == true)
         server.hold(false)
         try await waitUntil("it is off") { self.enabled("rul_2", in: store) == false }
@@ -143,7 +143,7 @@ struct RulesTabTests {
         let rule = try #require(SampleData.bundled.rules.first { $0.id == id })
         let row = RuleRow(rule: rule, open: open).environment(store).frame(width: 600)
         let window = ClickedWindow(row, width: 600, height: NSHostingView(rootView: row).fittingSize.height)
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         return window
     }
 

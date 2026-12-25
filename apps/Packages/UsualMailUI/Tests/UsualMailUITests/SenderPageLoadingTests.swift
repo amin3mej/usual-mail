@@ -39,7 +39,7 @@ struct SenderPageLoadingTests {
         let window = window(page, store)
         defer { window.close() }
         try await waitUntil("the newest are there") { page.threads.count == 50 }
-        try await Task.sleep(for: .milliseconds(400))
+        try await pause(.milliseconds(400))
         #expect(server.asked(.threads) == 1, "its end is far away")
         let list = try #require(list(in: window.host))
         for _ in 0..<60 where page.threads.count == 50 {
@@ -108,7 +108,7 @@ struct SenderPageLoadingTests {
         let window = window(page, store, picks: picks)
         defer { window.close() }
         try await waitUntil("its rows are there") { picks.rows.count == 3 }
-        try await Task.sleep(for: .milliseconds(300))
+        try await pause(.milliseconds(300))
         #expect(server.asked(.mail) == 1 && server.asked(.threads) == 1)
     }
 
@@ -121,17 +121,17 @@ struct SenderPageLoadingTests {
         await page.load()
         let window = window(page, store)
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         try window.press(.archive, on: page)
         try await waitUntil("the server is archiving it") { server.asked(.actions) == 1 }
         try #require(page.acting == .done)
-        try await Task.sleep(for: .milliseconds(400))
+        try await pause(.milliseconds(400))
         try window.press(.block, on: page)
-        try await Task.sleep(for: .milliseconds(200))
+        try await pause(.milliseconds(200))
         #expect(server.asked(.block) == 0)
         server.letGo()
         try await waitUntil("it is archived") { page.acting == nil }
-        try await Task.sleep(for: .milliseconds(400))
+        try await pause(.milliseconds(400))
         try window.press(.block, on: page)
         try await waitUntil("now they are blocked") { server.asked(.block) == 1 }
     }
@@ -157,7 +157,7 @@ struct SenderPageLoadingTests {
         try #require(page.mail?.threads == 2)
         let window = window(page, store)
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         try window.press(.trash, on: page)
         func buttons(in view: NSView) -> [NSButton] {
             (view as? NSButton).map { [$0] } ?? view.subviews.flatMap { buttons(in: $0) }

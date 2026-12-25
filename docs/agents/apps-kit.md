@@ -342,7 +342,8 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
       mail.
   - **Opening a thread marks it read** (`open(threadID:)`), as the person's own `read` action, without an Undo strip.
     `markingRead: false` only looks (the previews use it). A mail left again before its messages came (J held down) is
-    neither shown nor marked.
+    neither shown nor marked. One opened without a connection that this device hasn't got (from an alert) is marked
+    once it shows (`unreadOnceShown`, `reloadOpenThread`).
   - **Silent records:** the copy holds them; Handled leaves them out until `showSilent(true)`.
   - **Rules** (`Store/MailStore+Rules.swift`, `Store/RuleForm.swift`, `Models/RuleWords.swift`; 0.4.0;
     [apps-rules.md](apps-rules.md)): `keepRule` makes or changes one, takes the place of the person's others for the

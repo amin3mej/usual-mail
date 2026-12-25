@@ -51,7 +51,11 @@ public final class ComposeDesk {
         while model.phase == .sending {
             guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
         }
-        guard model.phase == .writing else { return false }
+        guard model.phase == .writing else {
+            // One that was still loading, or showed a planned mail, lets go of its draft.
+            await model.close()
+            return false
+        }
         if !wasSending, await model.close() { return false }
         guard store === model.store else { return false }
         kept[model.target] = model

@@ -51,7 +51,8 @@ no writing.
 - **What goes out is what the person saw.** `version` names the draft as it stood on their screen; one changed since,
   words, people or files, isn't sent (`conflict`). The apps always say it. A draft open in an app shows what an agent or
   another device changes in it as it comes, unless something typed there isn't saved yet. The app says so when it was an
-  agent, and takes no Send for two seconds after such a change: a press that close was about the words before.
+  agent, and takes no Send for two seconds after such a change: a press that close was about the words before. Files
+  changed elsewhere while something typed is unsaved show, and are said, before the mail goes.
 - **A mail goes out once, however often it is asked for.** A second send of a draft that is on its way or sent is
   `conflict`. An app whose send got no answer (the connection broke as it was asked) looks the draft up and shows how it
   goes; if it can't, it says that the mail may be on its way, and Send can be pressed again.

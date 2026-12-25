@@ -50,7 +50,7 @@ extension MailStore {
 
     /// What of the mails being written isn't on the server yet. Nil when it has them all.
     public var unsavedMail: UnsavedMail? {
-        let open = composers.all
+        let open = composers.all.filter { !$0.isThrownAway }
         if open.contains(where: { $0.phase == .sending }) { return .unsent }
         if open.contains(where: { $0.needsSaving || $0.saving != nil }) { return .words }
         return open.contains(where: \.isAddingFiles) ? .files : nil

@@ -20,6 +20,9 @@ public final class MailStore {
     public internal(set) var openThreadID: String?
     /// The open thread with its messages, from the copy, then from the server.
     public internal(set) var openThread: ThreadDetail?
+    /// The open thread, while the server couldn't be asked for it and this device hasn't got it: to mark read once it
+    /// shows.
+    @ObservationIgnored var unreadOnceShown: String?
     /// A question to turn the person's correction into a rule.
     public internal(set) var teachPrompt: TeachPrompt?
     public internal(set) var lastAction: RecentAction?
@@ -365,6 +368,7 @@ public final class MailStore {
     /// it read (not a trashed one, which takes no action but its undo); `markingRead: false` only looks.
     public func open(threadID: String?, markingRead: Bool = true) async {
         openThreadID = threadID
+        unreadOnceShown = nil
         guard let threadID else {
             openThread = nil
             return
@@ -390,6 +394,7 @@ public final class MailStore {
                 await markRead(threadID)
             }
         } catch {
+            if markingRead, openThreadID == threadID, openThread == nil { unreadOnceShown = threadID }
             report(error, quietlyIfOffline: true)
         }
     }

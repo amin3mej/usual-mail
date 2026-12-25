@@ -174,7 +174,7 @@ struct ListCursorTests {
 
         // Open, it is being read however long; back in the list, it settles.
         cursor.opened("b")
-        try await Task.sleep(for: .milliseconds(150))
+        try await pause(.milliseconds(150))
         show("acbdefgh", in: cursor)
         #expect(cursor.chosen == .row("b"), "the same row, wherever it is")
         cursor.showAgain()
@@ -189,7 +189,7 @@ struct ListCursorTests {
         _ = cursor.move(1)
         cursor.acted(on: row("b"))
         cursor.opened("b")
-        try await Task.sleep(for: .milliseconds(150))
+        try await pause(.milliseconds(150))
         cursor.show([row("a"), row("c"), row("b", section: "Seen")], in: Self.home)
         #expect(cursor.chosen == .row("c"))
     }

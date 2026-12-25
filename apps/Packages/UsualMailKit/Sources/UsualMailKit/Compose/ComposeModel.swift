@@ -118,6 +118,9 @@ public final class ComposeModel: Identifiable {
     @ObservationIgnored var saveTimer: Task<Void, Never>?
     @ObservationIgnored var saving: Task<Bool, Never>?
     @ObservationIgnored var sending: Task<Bool, Never>?
+    /// Closing it, or throwing it away.
+    @ObservationIgnored var leaving: Task<Bool, Never>?
+    @ObservationIgnored var isThrownAway = false
     /// Removes the draft of an emptied mail, after it closed.
     @ObservationIgnored var clearing: Task<Void, Never>?
     @ObservationIgnored var waitingFiles: [(id: String, file: NewFile)] = []

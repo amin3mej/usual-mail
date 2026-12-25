@@ -60,7 +60,7 @@ import Testing
 
         private func check(_ page: Page) async throws {
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(page.y == 0)
             #expect(try await page.press(.page(down: false)) == false, "already at the top")
             #expect(try await page.press(.page(down: true)))
@@ -92,7 +92,7 @@ import Testing
         @Test func twoPressesGoTwoPagesAndAnotherKeyHoldsThePageStill() async throws {
             let page = Page(ScrollView { VStack(spacing: 0) { Self.lines } })
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(page.scroller.scroll(.page(down: true), in: page.window))
             try await Task.sleep(for: .milliseconds(60))
             #expect(page.y < 552)
@@ -109,7 +109,7 @@ import Testing
             try await page.stands()
             #expect(abs(page.y - (held + KeyScroller.lines)) < 2, "\(page.y)")
             #expect(!page.scroller.scroll(nil, in: page.window))
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(abs(page.y - (held + KeyScroller.lines)) < 2, "nothing was moving it: \(page.y)")
         }
 
@@ -127,7 +127,7 @@ import Testing
                     }
                 })
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(page.scroller.scroll(.end(down: true), in: page.window))
             // Pressed again on the way, it is on the way already: no beep.
             #expect(page.scroller.scroll(.end(down: true), in: page.window))
@@ -136,7 +136,7 @@ import Testing
             // On a very busy Mac the list may go on taking itself for shorter than it is, its last row at its end.
             let known = (page.scroll?.documentView?.frame.height ?? 0) - 600
             #expect(abs(page.y - known) <= 1 && sight.last, "\(page.y) of \(known)")
-            try await Task.sleep(for: .milliseconds(700))
+            try await pause(.milliseconds(700))
             #expect(!page.scroller.scroll(.end(down: true), in: page.window), "there")
         }
 
@@ -162,10 +162,10 @@ import Testing
             let growing = Growing()
             let page = Page(GrowingPage(growing: growing))
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(page.scroller.scroll(.end(down: true), in: page.window))
             for _ in 0..<500 where page.y < 1_399 { try await Task.sleep(for: .milliseconds(2)) }
-            try await Task.sleep(for: .milliseconds(100))
+            try await pause(.milliseconds(100))
             growing.rows = 200
             for _ in 0..<100 where page.y < 3_399 { try await Task.sleep(for: .milliseconds(20)) }
             #expect(abs(page.y - 3_400) < 2, "\(page.y)")
@@ -175,13 +175,13 @@ import Testing
         @Test func aHandAtTheEndIsNotPulledBack() async throws {
             let page = Page(ScrollView { VStack(spacing: 0) { Self.lines } })
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(page.scroller.scroll(.end(down: true), in: page.window))
             for _ in 0..<500 where page.y < 1_399 { try await Task.sleep(for: .milliseconds(2)) }
             #expect(page.y >= 1_399)
             #expect(!page.scroller.scroll(nil, in: page.window))
             page.scroll?.pageUp(nil)
-            try await Task.sleep(for: .milliseconds(600))
+            try await pause(.milliseconds(600))
             #expect(page.y < 1_000, "\(page.y)")
         }
 
@@ -189,11 +189,11 @@ import Testing
         @Test func threePressesGoThreePages() async throws {
             let page = Page(ScrollView { VStack(spacing: 0) { ForEach(0..<2, id: \.self) { _ in Self.lines } } })
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             // The third after the first has got there, and before the second has.
             for _ in 0..<2 {
                 #expect(page.scroller.scroll(.page(down: true), in: page.window))
-                try await Task.sleep(for: .milliseconds(130))
+                try await pause(.milliseconds(130))
             }
             #expect(try await page.press(.page(down: true)))
             #expect(abs(page.y - 3 * (600 - 48)) < 2, "\(page.y)")
@@ -206,7 +206,7 @@ import Testing
                 .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 60) }
             let page = Page(view)
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(page.scroll?.contentInsets.top == 100 && page.y == 0)
             #expect(try await page.press(.page(down: true)))
             #expect(abs(page.y - (440 - 48)) < 2, "\(page.y)")
@@ -228,7 +228,7 @@ import Testing
             }
             let page = Page(view)
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             #expect(try await page.press(.lines(down: true)))
             let moved = Page.scrolls(page.host).filter { $0.contentView.bounds.origin.y > 1 }
             #expect(moved.map(\.frame.width) == [380])
@@ -251,16 +251,16 @@ import Testing
             }
             let page = Page(list)
             defer { page.window.close() }
-            try await Task.sleep(for: .milliseconds(200))
+            try await pause(.milliseconds(200))
             phases.seen = []
             #expect(try await page.press(.page(down: true)))
             #expect(phases.seen == [.interacting, .idle])
             let down = page.y
             withAnimation(.linear(duration: 0.6)) { proxies.last?.scrollTo(0, anchor: .top) }
-            try await Task.sleep(for: .milliseconds(100))
+            try await pause(.milliseconds(100))
             #expect(page.y < down)
             #expect(try await page.press(.end(down: true)))
-            try await Task.sleep(for: .milliseconds(400))
+            try await pause(.milliseconds(400))
             #expect(page.y > 1_000, "it stays there: \(page.y)")
             #expect(try await page.press(.end(down: true)) == false)
         }

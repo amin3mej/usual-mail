@@ -29,8 +29,9 @@ extension ComposeModel {
                 return
             }
             showGoing(draft)
-        // Taken back, or given another time, on another device.
-        case (.planned, .draft), (.planned, .failed):
+        // Taken back, or given another time, on another device; or taken back in the strip while this still said it
+        // goes out.
+        case (.planned, .draft), (.planned, .failed), (.gone(Self.onItsWay), .draft), (.gone(Self.onItsWay), .failed):
             load(draft)
             phase = .writing
         case (.planned, .queued), (.planned, .sending), (.planned, .sent): showGoing(draft)
@@ -77,6 +78,25 @@ extension ComposeModel {
     /// Whether this is the mail as it stands here, its files too.
     func shows(_ draft: Draft) -> Bool {
         input()?.isSaid(by: draft) == true && serverFiles == (draft.files ?? [])
+    }
+
+    static let filesChanged = "The files on this draft were just changed. Look at them before you send it."
+
+    /// Says so when the draft has other files than show here, as a save or a file going up over it finds. What Send was
+    /// pressed on had others, so it waits for the person to look. A file this composer is putting on it is no news.
+    func noticeFiles(of draft: Draft) {
+        let there = draft.files ?? []
+        let shown = Set(serverFiles.map(\.id))
+        var own = pendingFiles.filter { $0.state == .adding }.map(\.size)
+        let hasOthers = there.contains { file in
+            guard !shown.contains(file.id) else { return false }
+            guard let index = own.firstIndex(of: file.size) else { return true }
+            own.remove(at: index)
+            return false
+        }
+        guard hasOthers || !shown.isSubset(of: there.map(\.id)) else { return }
+        replaced = (store.now, Self.filesChanged)
+        problem = Self.filesChanged
     }
 
     static func changed(_ draft: Draft) -> String {

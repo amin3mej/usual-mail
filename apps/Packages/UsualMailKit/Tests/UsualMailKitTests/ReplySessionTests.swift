@@ -114,6 +114,17 @@ struct ReplySessionTests {
         #expect(session.item?.threadId == "thr_2")
     }
 
+    /// The sample has no server to send with, and says so at the first press, however soon it comes.
+    @Test func theSampleSaysItCantSend() async throws {
+        let store = try await MailStore.sample()
+        let session = ReplySession([items[0]], store: store)
+        session.start()
+        try await waitUntil("the mail is there") { session.composer?.phase == .writing }
+        session.composer?.body = "Sounds good."
+        await session.send()
+        #expect(session.item?.threadId == "thr_7" && session.composer?.problem == Onboarding.Sample.noSending)
+    }
+
     /// ⌘Return pressed twice, or once more while the answer goes: the second press isn't about the mail that comes up.
     @Test func aSecondPressDoesntSendTheNextMail() async throws {
         let server = SampleServer(data)
