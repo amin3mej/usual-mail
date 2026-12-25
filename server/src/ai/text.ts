@@ -21,12 +21,17 @@ const HTML_SOURCE = /^\s*<(?:!doctype\s+html|html|head|body|meta|table|div|p|spa
  * when the text part is HTML source itself.
  */
 export function modelText(text: string | null, html: string | null): string {
-  if (text && HTML_SOURCE.test(text)) return readableHtml(html ?? text);
+  if (text && isHtmlSource(text)) return readableHtml(html ?? text);
   const own = cleanText(text ?? "");
   if (!html) return own;
   if (!own) return readableHtml(html);
   const fromHtml = readableHtml(html);
   return stub(own, fromHtml) ? fromHtml : own;
+}
+
+/** Whether a text part is HTML source itself. */
+export function isHtmlSource(text: string): boolean {
+  return HTML_SOURCE.test(text);
 }
 
 /** Whether a message's text part is a stub of its HTML (under 300 characters cleaned, the HTML three times as long). */

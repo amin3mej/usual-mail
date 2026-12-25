@@ -48,6 +48,15 @@ describe("a draft: a writer's own words, the request, and the check of the answe
   }
 });
 
+describe("a mail quoted and passed on, of 1 MB", () => {
+  for (const name of Object.keys(BODIES)) {
+    test(name, { timeout: 15_000 }, async () => {
+      const took = await within(10_000, "sending", name);
+      assert.ok(took < 3_000, `${name}: ${took.toFixed(0)} ms`);
+    });
+  }
+});
+
 describe("cutting before taking addresses out", () => {
   test("an address across the limit is taken out whole, never cut and left", () => {
     const text = `${"x".repeat(195)} victim@inbox.example and more`;

@@ -209,6 +209,55 @@ describe("what goes out", () => {
     assert.notEqual((await t.threadBySubject("Fwd: Contract <2027>")).id, thread.id);
   });
 
+  test("a mail that is only text goes on as it came: links whole, indentation, columns and tabs kept, in both forms", async () => {
+    const { inbox, mailbox } = await connect();
+    const link = "https://docs.example/d/1AbC/edit?usp=sharing&x=2";
+    const text = `\n\n  Hi,\nthe plan: ${link}.\n\n    if (a) {\n        run();\n    }\n\nName      Price\nDesk\t120\n-----------------\n\nDana\n`;
+    const thread = await t.receive(inbox, { from: KNOWN, subject: "The plan", text });
+    const message = (await t.server.thread(t.person, thread.id)).messages[0]!;
+    const forward = await t.server.saveDraft(t.person, { inboxId: inbox.id, forwardOf: message.id, to: [KNOWN], subject: "Fwd: The plan", body: "" });
+    await t.server.sendDraft(t.person, forward.id);
+    const reply = await t.server.saveDraft(t.person, { inboxId: inbox.id, threadId: thread.id, inReplyToMessageId: message.id, quote: true, to: [KNOWN], subject: "Re: The plan", body: "Thanks" });
+    await t.server.sendDraft(t.person, reply.id);
+    const [passedOn, answer] = mailbox.sent;
+    const own = text.slice(2, -1);
+    assert.ok(passedOn!.text.endsWith(`\n\n${own}`), passedOn!.text);
+    assert.ok(answer!.text.endsWith(`wrote:\n${own.split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n")}`), answer!.text);
+    for (const { html } of [passedOn!, answer!]) {
+      assert.ok(html!.includes(`the plan: <a href="${link.replace("&", "&amp;")}">${link.replace("&", "&amp;")}</a>.</p>`), html);
+      assert.ok(html!.includes(`&nbsp;&nbsp;&nbsp; if (a) {<br>${"&nbsp;".repeat(7)} run();<br>`), html);
+      assert.ok(html!.includes(`Name${"&nbsp;".repeat(5)} Price<br>Desk&nbsp;&nbsp;&nbsp; 120<br>-----------------</p>`), "a tab goes on at the eighth column");
+    }
+  });
+
+  test("the text beside a mail's HTML is its own text part, or its HTML's words with each link's address after them", async () => {
+    const { inbox, mailbox } = await connect();
+    const html = '<p>Hi, <a href="https://docs.example/d/1">here is the plan</a>.</p><p>And https://acme.example/x</p>';
+    const words = "Hi, here is the plan <https://docs.example/d/1>.\n\nAnd https://acme.example/x";
+    const passOn = async (mail: { text?: string; html: string }) => {
+      const thread = await t.receive(inbox, { from: KNOWN, subject: `The plan, ${mailbox.sent.length}`, ...mail });
+      const message = (await t.server.thread(t.person, thread.id)).messages[0]!;
+      const draft = await t.server.saveDraft(t.person, { inboxId: inbox.id, forwardOf: message.id, to: [KNOWN], subject: "Fwd", body: "" });
+      await t.server.sendDraft(t.person, draft.id);
+      const sent = mailbox.sent.at(-1)!;
+      assert.ok(sent.html!.includes(mail.html), "the HTML goes on as it was");
+      return sent.text.slice(sent.text.indexOf("To: hello@acme.example") + 24);
+    };
+    assert.equal(await passOn({ html }), words, "no text part");
+    assert.equal(await passOn({ html, text: "Hi, here is the plan.\n\nAnd https://acme.example/x" }), words, "one that says the same without the link, as one is stored");
+    assert.equal(await passOn({ html, text: "<html><body><p>Hi</p></body></html>" }), words, "one that is HTML source");
+    assert.equal(await passOn({ html, text: "View online" }), words, "a stub");
+    const own = "Hi, here is the plan: https://docs.example/d/1\n\n> what you asked";
+    assert.equal(await passOn({ html, text: own }), own, "its own words, in its own way");
+    assert.equal(await passOn({ html: "<p>One  two</p>", text: "One\n    two" }), "One\n    two", "nothing gained from the HTML: as it came");
+  });
+
+  test("a very long text goes out as one block, so it can't grow to many times its length", () => {
+    const html = textHtml("a\n\n<b>\n\n".repeat(30_000));
+    assert.match(html, /^<pre dir="auto" style="margin:0;font:inherit;white-space:pre-wrap">a\n\n&lt;b&gt;/);
+    assert.ok(html.length < 700_000, `${html.length}`);
+  });
+
   test("a mail without words of its own is still a mail: a forward alone, an empty reply", async () => {
     const { inbox, mailbox } = await connect();
     const thread = await t.receive(inbox, { from: KNOWN, subject: "Photos", text: "Look.", date: at(-HOUR) });
@@ -232,6 +281,10 @@ describe("what goes out", () => {
     assert.match(textHtml("Write to ann@people.example."), /<a href="mailto:ann@people\.example">ann@people\.example<\/a>\./);
     assert.match(textHtml("(see https://acme.example/x)"), /\(see <a href="https:\/\/acme\.example\/x">https:\/\/acme\.example\/x<\/a>\)/);
     assert.match(textHtml("a   b"), /a&nbsp;&nbsp; b/);
+    assert.match(textHtml("https://acme.example/x or"), /<\/a> or</, "a space after a link breaks like any other");
+    assert.match(textHtml("(https://acme.example/a_(b)) and https://acme.example/c)."), /a_\(b\)\)<\/a> and <a href="https:\/\/acme\.example\/c">https:\/\/acme\.example\/c<\/a>\)\./);
+    assert.match(textHtml("-ann@people.example"), />-<a href="mailto:ann@people\.example">/);
+    for (const none of ["https://.", "--@people.example", "a@b", `${"x".repeat(65)}@people.example`]) assert.ok(!textHtml(none).includes("<a "), none);
     assert.ok(!/<script/i.test(textHtml(`<script>alert(1)</script> https://x.example/"onmouseover="alert(1)`)));
     assert.ok(!/ onmouseover=/.test(textHtml(`https://x.example/"onmouseover="alert(1)`)));
   });

@@ -20,7 +20,9 @@ import { acceptSummary } from "../src/ai/prompt.ts";
 import { ownWords } from "../src/answers/words.ts";
 import { checkDraft } from "../src/drafting/check.ts";
 import { draftRequest, type DraftQuestion } from "../src/drafting/prompt.ts";
+import type { MessageRow } from "../src/db/index.ts";
 import { PicturePlans } from "../src/pictures/present.ts";
+import { textHtml, writeMail } from "../src/sending/write.ts";
 import { normalizeListId } from "../src/service/match.ts";
 
 const MB = 1024 * 1024;
@@ -60,6 +62,10 @@ export const BODIES: Record<string, string> = {
   "capitals without digits": "ABCDEFGH-".repeat(MB / 9),
   "words ending in code": "postcode zipcode 4242 ".repeat(MB / 22),
   "card and currency words before numbers": "ending in EUR 1500 •••• 4242 code ".repeat(MB / 35),
+  "a link and full stops": `https://a${".".repeat(MB)}x`,
+  "spaces between letters": `a${" ".repeat(MB)}b`,
+  "tabs": "\t".repeat(MB),
+  "blocks of one letter": "a\n\n".repeat(MB / 3),
 };
 
 /** What reads a message: the one-time code check, the requests and snippets, the answers (most under the server's lock). */
@@ -131,6 +137,14 @@ const WORK = {
     checkDraft({ answer: body, check: [body], instead: [body] }, question);
     checkDraft({ answer: body.slice(0, 5_000), check: [], instead: [] }, question);
     checkDraft({ answer: `Hi, 4500 euros. ${body.slice(0, 5_000)}`, check: [], instead: [] }, { ...question, messages: [] });
+  },
+  /** A mail quoted and passed on: its text as it came, its HTML, and the longest text whose every line is read for links. */
+  sending(body: string): void {
+    for (const words of [{ text: body, html: null }, { text: null, html: body }, { text: body, html: body }]) {
+      const mail = { ...words, from: { name: body, email: "a@b.example" }, to: [{ email: body }], cc: [], subject: body, date: at } as unknown as MessageRow;
+      writeMail({ body: "", signature: "", tz: "UTC", quote: mail, forward: mail });
+    }
+    textHtml(body.slice(0, 199_999) + body.slice(-1));
   },
 };
 export type Work = keyof typeof WORK;

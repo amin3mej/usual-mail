@@ -72,6 +72,10 @@ no writing.
   as HTML, trackers taken out, pictures inside it included. Its files come along: they are listed in the draft's `files`
   with `forwarded: true`, may be taken off, and are read from the mailbox when the draft is sent. If one can't be read,
   nothing is sent and the draft is `failed`.
+- **The words of a quoted or forwarded mail are its own**, never cleaned or shortened: as text, its text part as it
+  came, with its links whole and its indentation and columns kept. Where it has none, or only a stub ("view this
+  online") or the HTML's words without their links, the text is made from its HTML, each link's address after its words
+  (`the plan <https://docs.example/d/1>`).
 - A quoted or forwarded mail's date is written in the time zone the app named (`SendInput.tz`), else the server's.
 - **Files** go as real attachments (`Content-Disposition: attachment`), never inline, so every mail program shows them as
   files.

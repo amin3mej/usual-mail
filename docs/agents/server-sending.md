@@ -10,7 +10,7 @@ workerd. Not run against a real mailbox yet.
 |---|---|
 | `src/service/drafts.ts` | Writing, changing, deleting and listing drafts; a draft's files as the service shows them; the sent draft kept a day for its note |
 | `src/sending/queue.ts` | `sendDraft`, `unsendDraft`; the sends held until their time (`nextHeldSend`, `startDue`); `deliver` (read the files, write the mail, hand it to the provider, `finish`); `failStoppedSends`; what the server remembers of its own mail (`sentByServer`, `pruneSentIds`) |
-| `src/sending/write.ts` | The mail's words as text and as HTML: the person's plain words, the signature, the quoted or forwarded mail |
+| `src/sending/write.ts` | The mail's words as text and as HTML: the person's plain words, the signature, the quoted or forwarded mail ([below](#a-quoted-or-forwarded-mails-words)) |
 | `src/sending/files.ts` | A draft's files: kept in rows of at most 1 MB (`draft_file_parts`, for Cloudflare's 2 MB row limit), the forwarded mail's read from the mailbox when it goes out |
 | `src/sending/names.ts` | `sendingOf` (an inbox's addresses and names), `sendAddress` (`invalid` for one it doesn't have), `replyFrom` (the address an answered mail came to) |
 | `src/sending/mailbox.ts` | Asking the mailbox which addresses it sends from, after a good sync, at most every `ADDRESSES_KEPT_MS` (6 h) |
@@ -35,6 +35,19 @@ mailbox said); `drafts` has `from_email`, `quote`, `forward_of`, `dropped_files`
   `SendResult.content`), lets the recipients in, deletes the draft's files, and marks a To reply thread done as the
   person, unless somebody else's mail came into it after they pressed send. The reply itself may be back from the
   mailbox before the send has answered: it doesn't count (fixed 2026-12-24, when a held reply stayed on To reply).
+
+## A quoted or forwarded mail's words
+
+- They come from the mail as it is stored, never from `modelText`: that is the text cleaned for a model, its links cut
+  to their site and its spaces collapsed. Until the review of 2026-12-25 `write.ts` read that one, so forwarding a
+  plain-text mail broke every link in it (never released).
+- `mailText` takes the text part as it came. It takes the HTML's words with their links (`@usualmail/mail/text`) where
+  there is no text part, a stub or HTML source, and where the text part says exactly the HTML's words without its links:
+  that is what mail stores for a message that came without one.
+- In the HTML form of a text, runs of spaces are kept, a tab goes on at the next eighth column, and a text over 200,000
+  characters is one `<pre>` block, since a tag for each line could make it many times as long.
+- A stranger's text runs through these patterns as it came, so each reads it once: mail addresses are bounded and
+  punctuation after a link is taken off from its end. `ai-linear` runs `writeMail` on every 1 MB body.
 
 ## Choices
 

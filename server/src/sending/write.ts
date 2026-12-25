@@ -1,10 +1,12 @@
 // What a mail says as it goes out (docs/contract-sending.md, "What goes out"): the person's plain words, the inbox's
 // signature, and the mail being answered or passed on, as plain text and as the same in HTML. The HTML is made here from
-// escaped text and the stored mail's sanitized HTML; nothing a person typed is ever read as markup.
+// escaped text and the stored mail's sanitized HTML; nothing a person typed is ever read as markup. A stranger's mail runs
+// through every pattern here as it came, so each reads a text once, whatever it holds.
 
 import { MAX_SHOWN_HTML_LENGTH, type Address } from "@usualmail/core";
 import { rewritePictures } from "@usualmail/mail/pictures";
-import { modelText } from "../ai/text.ts";
+import { htmlToText } from "@usualmail/mail/text";
+import { isHtmlSource, isStubText } from "../ai/text.ts";
 import type { MessageRow } from "../db/index.ts";
 import { TRACKER_READ } from "../pictures/present.ts";
 import { trackers } from "../pictures/trackers.ts";
@@ -31,29 +33,56 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-const LINK = /\bhttps?:\/\/[^\s<>"]+|\b[\w.+-]+@[a-z\d](?:[a-z\d-]*[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?)+\b/gi;
+/**
+ * A web link, up to a space, a quote or an angle bracket, or a mail address. An address starts only where none of its
+ * characters stands before, and each part of it is bounded, so a megabyte of "a.a.a" is read once.
+ */
+const LINK = /\bhttps?:\/\/[^\s<>"]+|(?<![\w.+-])[\w.+-]{1,64}@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?){1,20}\b/gi;
+/** What a sentence puts right after a link or an address; a closing bracket too, unless one opens inside it. */
+const AFTER_LINK = ".,;:!?'\"]";
+
+/** The link or address in what LINK found, without the punctuation around it; undefined when that leaves none ("https://."). */
+function linkIn(found: string): { start: number; end: number; href: string } | undefined {
+  const web = /^https?:\/\//i.exec(found)?.[0];
+  let start = 0;
+  while (!web && ".+-".includes(found[start]!)) start++;
+  const opens = found.includes("(");
+  let end = found.length;
+  while (end > start && (AFTER_LINK.includes(found[end - 1]!) || (!opens && found[end - 1] === ")"))) end--;
+  const link = found.slice(start, end);
+  if (web ? link.length <= web.length : link.startsWith("@")) return undefined;
+  return { start, end, href: web ? link : `mailto:${link}` };
+}
+
+/** Each tab as the spaces up to the next eighth column, which is where plain text is shown to go on. */
+function withoutTabs(line: string): string {
+  return line.split("\t").reduce((out, part) => `${out}${" ".repeat(8 - (out.length % 8))}${part}`);
+}
 
 /** A line of plain text as HTML: escaped, its web and mail addresses as links, its runs of spaces kept. */
-function lineHtml(line: string): string {
+function lineHtml(text: string): string {
+  const line = withoutTabs(text);
   let out = "";
   let at = 0;
-  const plain = (text: string) => escapeHtml(text).replace(/^ | {2,}/g, (run) => "&nbsp;".repeat(run.length - 1) + (run.length > 1 ? " " : "&nbsp;"));
-  for (const match of line.matchAll(LINK)) {
-    // A full stop, a comma or a closing bracket after an address isn't part of it.
-    let found = match[0].replace(/[.,;:!?'"\]]+$/, "");
-    if (found.endsWith(")") && !found.includes("(")) found = found.replace(/\)+$/, "");
-    if (!found) continue;
-    const href = /^https?:/i.test(found) ? found : `mailto:${found}`;
-    out += `${plain(line.slice(at, match.index))}<a href="${escapeHtml(href)}">${escapeHtml(found)}</a>`;
-    at = match.index + found.length;
+  const plain = (to?: number) => escapeHtml(line.slice(at, to))
+    .replace(at === 0 ? /^ | {2,}/g : / {2,}/g, (run) => "&nbsp;".repeat(run.length - 1) + (run.length > 1 ? " " : "&nbsp;"));
+  for (const { 0: found, index } of line.matchAll(LINK)) {
+    const link = linkIn(found);
+    if (!link) continue;
+    out += `${plain(index + link.start)}<a href="${escapeHtml(link.href)}">${escapeHtml(found.slice(link.start, link.end))}</a>`;
+    at = index + link.end;
   }
-  return out + plain(line.slice(at));
+  return out + plain();
 }
+
+/** A text longer than this goes out as one block: a tag for each of its lines could make it many times as long. */
+const LONG_TEXT = 200_000;
 
 /** Plain text as HTML: a paragraph per block of lines, the direction of each read from its own words. */
 export function textHtml(text: string): string {
-  const blocks = lines(text).replace(/\s+$/, "").split(/\n{2,}/);
-  return blocks.filter((block, index) => block !== "" || index > 0)
+  const own = lines(text).trimEnd();
+  if (own.length > LONG_TEXT) return `<pre dir="auto" style="margin:0;font:inherit;white-space:pre-wrap">${escapeHtml(own)}</pre>`;
+  return own.split(/\n{2,}/).filter((block, index) => block !== "" || index > 0)
     .map((block) => `<p dir="auto" style="margin:0 0 1em">${block.split("\n").map(lineHtml).join("<br>") || "<br>"}</p>`).join("\n");
 }
 
@@ -93,9 +122,20 @@ export function shownPictures(html: string): Set<string> {
   }));
 }
 
-/** A stored mail's own text: its text part, or its HTML's where that is missing or a stub (as the AI and snippets read it). */
-function mailText(message: MessageRow): string {
-  return lines(modelText(message.text, message.html)).trim();
+/**
+ * A stored mail's own words, to go out again as text: its text part as it came, so its links, indentation and columns
+ * stay whole. Made from its HTML instead, each link's address after its words, where the text part is missing, a stub or
+ * HTML source, or says what the HTML says without its links (as a mail that came without a text part is stored).
+ */
+function mailText({ text, html }: MessageRow): string {
+  if (text && isHtmlSource(text)) return htmlToText(html ?? text, { links: true });
+  const own = lines(text ?? "").replace(/^(?:[ \t]*\n)+/, "").trimEnd();
+  if (!html) return own;
+  const linked = htmlToText(html, { links: true });
+  if (!own || isStubText(text, html)) return linked || own;
+  const words = (from: string) => from.replace(/\s+/g, "");
+  const plain = htmlToText(html);
+  return linked !== plain && words(own) === words(plain) ? linked : own;
 }
 
 /**
@@ -113,7 +153,7 @@ function mailHtml(message: MessageRow, keepOwnPictures: boolean): string {
 
 /** The whole mail, in both forms. */
 export function writeMail(mail: MailToWrite): Words {
-  const body = lines(mail.body).replace(/\s+$/, "");
+  const body = lines(mail.body).trimEnd();
   const signature = lines(mail.signature).trim();
   const text = [body];
   const html = [textHtml(body)];

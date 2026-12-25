@@ -10,6 +10,7 @@
     "./gmail": "./src/gmail/index.ts",
     "./outlook": "./src/outlook/index.ts",
     "./pictures": "./src/message/pictures.ts",
+    "./text": "./src/message/html-to-text.ts",
     "./testing": "./src/testing/index.ts"
   },
   "types": "./src/index.ts",

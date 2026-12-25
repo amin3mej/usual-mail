@@ -42,6 +42,9 @@ export const HTML: Record<string, (length: number) => string> = {
   "a script at the deepest, then <b>": (length) => `${DEEPEST}<script>${fill("<b>", length)}`,
   "a CDATA section, then <b>": (length) => `<![CDATA[${fill("<b>", length)}`,
   "an iframe, then <b>": (length) => `<iframe>${fill("<b>", length)}`,
+  "links inside links": (length) => fill('<a href="https://a.example/">a', length),
+  "links around spaces": (length) => fill('<a href="https://a.example/"> ', length),
+  "a link's address of spaces and brackets": (length) => `<a href="https://a.example/${fill("< ", length - 100)}">a</a>`,
   "tracking pixels between paragraphs": (length) =>
     fill('<p>Words in a paragraph between two pictures.</p><img src="https://track.example/p.gif" width="1" height="1">', length),
   // Under the cap, or the cut leaves the tag unfinished and no reader sees it.
@@ -97,6 +100,7 @@ const WORK: Record<"html" | "headers" | "rebuild" | "signed", (input: Input) => 
     };
     await time("sanitizeHtml", () => sanitizeHtml(html));
     await time("htmlToText", () => htmlToText(html));
+    await time("htmlToText with links", () => htmlToText(html, { links: true }));
     await time("remotePictures", () => remotePictures(html));
     await time("rewritePictures", () => rewritePictures(html, () => ({ kind: "remove" })));
     await time("parseMessage", () => parseMessage(htmlMessage(html), { ownAddresses: [] }));
