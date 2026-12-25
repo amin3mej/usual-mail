@@ -36,6 +36,7 @@ import {
   type OwnerSignInInput,
   type PairingCodeInput,
   type PairInput,
+  type PapersQuery,
   type PeopleQuery,
   type PushRegistration,
   type RouteName,
@@ -213,6 +214,7 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     senderThreads: async ({ c, caller }) => c.json(await server.senderThreads(caller, { ...senderQuery(c), ...pageQuery(c) })),
     actOnSender: async ({ c, caller }) => c.json(await server.actOnSender(caller, await body<SenderActInput>(c))),
     blockSender: async ({ c, caller }) => c.json(await server.blockSender(caller, await body<SenderRef>(c))),
+    papers: async ({ c, caller }) => c.json(await server.papers(caller, papersQuery(c))),
     act: async ({ c, caller }) => c.json(await server.act(caller, await body<ActInput>(c))),
     undo: async ({ c, caller }) => c.json(await server.undo(caller, c.req.param("id")!)),
     undoBatch: async ({ c, caller }) => c.json(await server.undoBatch(caller, field(await body(c), "batch") as string)),
@@ -356,6 +358,11 @@ function pageQuery(c: Ctx): Omit<ListQuery, "inboxId"> {
 /** `inboxId` and `address`, both needed, for one sender's mail. */
 function senderQuery(c: Ctx): SenderRef {
   return { inboxId: c.req.query("inboxId") ?? "", address: c.req.query("address") ?? "" };
+}
+
+/** `inboxId`, `after` and `before`, all needed, with `cursor` and `limit`, for `GET /v1/papers`. */
+function papersQuery(c: Ctx): PapersQuery {
+  return { inboxId: c.req.query("inboxId") ?? "", after: c.req.query("after") ?? "", before: c.req.query("before") ?? "", ...pageQuery(c) };
 }
 
 /** A rule's match, a field a parameter. Every parameter counts, so one this server doesn't know is refused, not left out. */

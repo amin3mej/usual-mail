@@ -85,6 +85,8 @@ import {
   type PairingCodeInput,
   type PairInput,
   type PairResult,
+  type PapersPage,
+  type PapersQuery,
   type PeopleQuery,
   type Person,
   type PushRegistered,
@@ -166,6 +168,7 @@ import * as inboxes from "./inboxes.ts";
 import * as rules from "./rules.ts";
 import * as pictures from "./pictures.ts";
 import { applyToMail, matchesOf } from "./rule-mail.ts";
+import { papers } from "./papers.ts";
 import { actOnSender, senderMail, senderThreads } from "./sender-mail.ts";
 import { listSenders } from "./senders.ts";
 import { Unsubscribes } from "../unsubscribe/queue.ts";
@@ -404,6 +407,7 @@ export class MailServer implements MailService {
       drafting: true,
       senderMail: true,
       ruleMatches: true,
+      papers: true,
       sending: { maxFilesBytes: ctx.limits.draftFileBytes },
       alerts: true,
       agents: signIn.agentsInfo(ctx),
@@ -582,6 +586,10 @@ export class MailServer implements MailService {
 
   actOnSender(caller: Caller, input: SenderActInput): Promise<SenderActResult> {
     return actOnSender(this.#ctx, caller, input);
+  }
+
+  papers(caller: Caller, query: PapersQuery): Promise<PapersPage> {
+    return papers(this.#ctx, caller, query);
   }
 
   act(caller: Caller, input: ActInput): Promise<ActResult> {

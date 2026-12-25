@@ -251,7 +251,7 @@ final class SampleServer: HTTPTransport {
                     providers: providers,
                     sending: SendingInfo(maxFilesBytes: most), alerts: alerts ? true : nil,
                     drafting: drafting ? true : nil, senderMail: bulk ? true : nil, ruleMatches: bulk ? true : nil,
-                    agents: agents))
+                    agents: agents, papers: bulk ? true : nil))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = try sendersReply(method: method, parts: parts, query: query, body: body) {
@@ -295,6 +295,8 @@ final class SampleServer: HTTPTransport {
             }
             guard let inbox = updateInbox(id, patch) else { return .error("not_found", "No inbox", status: 404) }
             return .json(inbox)
+        } else if route("GET v1/papers") != nil, state.withLock(\.bulk) {
+            return .json(SamplePapers(data: data).page(query))
         } else if route("GET v1/home") != nil {
             return .json(page(home(query), query))
         } else if let name = route("GET v1/categories/:category")?.first {

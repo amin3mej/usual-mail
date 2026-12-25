@@ -74,6 +74,12 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **A month's receipts and invoices** (2026-12-25, for 0.4.0; [the contract](../contract-papers.md),
+  [server-papers.md](server-papers.md), [apps-papers.md](apps-papers.md)): one inbox's, of a month, saved as one folder
+  with every file they brought, the mails without one as PDFs, and a list of the amounts any spreadsheet opens. What may
+  be missing is said, and nothing is saved short without a word. In both apps (no migration); no agent has it. Tried by
+  hand in the iPhone app, looked at and saved on the Mac, against a demo server with a full month; never on a real
+  mailbox.
 - **The size of the text** (2026-12-25, for 0.4.0; [apps-text-size.md](apps-text-size.md)): the iPhone app follows the
   system's text size, up to the largest; the Mac app has its own, ⌘+ and ⌘− or a slider in Settings, up to 235 %. Mails
   grow with it, lists, sheets and the first run make room. Only in the apps. Looked at in both at several sizes, against

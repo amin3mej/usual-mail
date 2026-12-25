@@ -27,6 +27,7 @@ export * from "./screening.ts";
 export * from "./mail-domains.ts";
 export * from "./unsubscribe.ts";
 export * from "./senders.ts";
+export * from "./papers.ts";
 export * from "./rules.ts";
 export * from "./agents.ts";
 export * from "./agent-words.ts";

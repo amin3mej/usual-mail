@@ -87,8 +87,8 @@ public final class MailFiles {
         url(of: file).flatMap { try? Self.duplicate($0, named: file.name, in: outside) }
     }
 
-    /// A new folder for one copy.
-    private var outside: URL {
+    /// A new folder for what goes out of the app together, one copy or a whole folder of them. It isn't there yet.
+    public var outside: URL {
         directory.appending(path: "Out/\(UUID().uuidString)", directoryHint: .isDirectory)
     }
 
@@ -181,11 +181,14 @@ public final class MailFiles {
 
     /// `name` in `folder`, or "name 2", "name 3" and so on, as the Finder numbers them.
     nonisolated static func freePlace(for name: String, in folder: URL) -> URL {
-        let (stem, ending) = MailFile.parts(of: name)
-        var place = folder.appending(path: name, directoryHint: .notDirectory)
+        freePlace(for: MailFile.parts(of: name), in: folder)
+    }
+
+    nonisolated static func freePlace(for name: (stem: String, ending: String), in folder: URL) -> URL {
+        var place = folder.appending(path: name.stem + name.ending, directoryHint: .notDirectory)
         var number = 2
         while (try? place.checkResourceIsReachable()) == true {
-            place = folder.appending(path: "\(stem) \(number)\(ending)", directoryHint: .notDirectory)
+            place = folder.appending(path: "\(name.stem) \(number)\(name.ending)", directoryHint: .notDirectory)
             number += 1
         }
         return place

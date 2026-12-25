@@ -221,3 +221,22 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **At the standard size nothing may change,** which was checked by comparing pictures of every page with the version
   before.
 - **Dark mode is a feature of its own** and not part of this.
+
+## A month's receipts and invoices (2026-12-25)
+
+- **One inbox at a time.** Each company has books of its own. Whoever has one inbox isn't asked which.
+- **A folder of files and a list,** not a report: it is for a bookkeeper, or a program that reads files. Each amount has
+  a document beside it, so a mail that brought none becomes a PDF.
+- **Nothing is saved short without a word.** A forgotten receipt is the fear here. One that doesn't come stops the
+  saving until the person says "without it", and the list then names it. What the list can't know (mail nobody sorted,
+  mail in Screening, mail older than the server's) is said beside it.
+- **Screened ones are left out,** though they may be real: a made-up invoice is a common trick, and what is in the
+  folder gets paid.
+- **No total.** An invoice and the receipt for it are two papers about one payment, and currencies differ.
+- **It opens on the month before until the 15th.** That is when people do it.
+- **A CSV, not an Excel file.** Every spreadsheet opens it, and it takes no library.
+- **Links in a printed mail work,** since many an invoice is behind "Download your invoice". The folder may go to
+  somebody else, and so do these links, as in a forwarded mail.
+- **The server only says which and how much;** the app fetches and prints. A server that kept such folders would store
+  everybody's invoices once more, and one on Cloudflare couldn't print a mail.
+- **No agent gets the list.** An assistant finds receipts with a search, and what it opens is in its log.

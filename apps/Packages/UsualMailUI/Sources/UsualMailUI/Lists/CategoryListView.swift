@@ -29,6 +29,12 @@ struct CategoryListView: View {
             // Lazy, so a tab with hundreds of threads builds only the rows near the screen (as Home's); one stack of
             // titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
+                if tab == .receipts {
+                    SavePapersButton(inboxId: inboxId)
+                        .frame(maxWidth: .infinity)
+                        .revealOnAppear()
+                        .id(ListRowID.words("papers"))
+                }
                 TitledRowsContent(rows: rows, archives: { [$0.id] }) { thread in
                     HomeItem(
                         thread: thread, inbox: store.lists.inbox(id: thread.inboxId),

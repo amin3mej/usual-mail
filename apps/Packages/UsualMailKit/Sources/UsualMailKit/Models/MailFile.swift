@@ -20,6 +20,16 @@ public struct MailFile: Identifiable, Hashable, Sendable {
         outgoing = message.outgoing
     }
 
+    /// A file of a receipt or an invoice.
+    init(_ meta: AttachmentMeta, of paper: Paper) {
+        messageId = paper.messageId
+        inboxId = paper.inboxId
+        self.meta = meta
+        from = paper.from
+        date = paper.date
+        outgoing = false
+    }
+
     public var id: String { "\(messageId)/\(meta.id)" }
 
     /// Its name, safe to show and to write (`safeName`). One without a name is called after its type.

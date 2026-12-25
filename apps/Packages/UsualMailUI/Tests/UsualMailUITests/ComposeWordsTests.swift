@@ -37,6 +37,17 @@ struct ComposeWordsTests {
         #expect(layout.arrange([field], width: 200).frames[0].width == 200)
     }
 
+    @Test func aSheetsButtonsEndAtTheRightOnEveryLine() {
+        let layout = FlowLayout(spacing: 12, trailing: true)
+        let sizes = [CGSize(width: 80, height: 30), CGSize(width: 70, height: 30), CGSize(width: 130, height: 30)]
+        let one = layout.arrange(sizes, width: 400)
+        #expect(one.frames.map(\.minX) == [96, 188, 270] && one.size == CGSize(width: 400, height: 30))
+        let two = layout.arrange(sizes, width: 250)
+        #expect(two.frames.map(\.origin) == [CGPoint(x: 88, y: 0), CGPoint(x: 180, y: 0), CGPoint(x: 120, y: 36)])
+        // Asked how wide it would like to be, it says so.
+        #expect(layout.arrange(sizes, width: .infinity).size == CGSize(width: 304, height: 30))
+    }
+
     // MARK: People
 
     @Test func aSeparatorOrASpaceAfterAWholeAddressEndsIt() {

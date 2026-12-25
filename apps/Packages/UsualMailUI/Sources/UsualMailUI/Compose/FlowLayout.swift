@@ -2,12 +2,13 @@ import SwiftUI
 
 /// Lays its views out as words are: side by side, and on the next line when a line has no more room. With `fillsLast`
 /// the last one, a text field after its chips, takes the rest of its line, or a line of its own when less than
-/// `leastLast` is left.
+/// `leastLast` is left. `trailing` lines end at the right, as a sheet's buttons do.
 struct FlowLayout: Layout {
     static let lineSpacing: CGFloat = 6
     var spacing: CGFloat = 6
     var fillsLast = false
     var leastLast: CGFloat = 120
+    var trailing = false
 
     struct Arrangement: Equatable {
         var frames: [CGRect] = []
@@ -44,8 +45,12 @@ struct FlowLayout: Layout {
         var widest: CGFloat = 0
         func close() {
             let height = line.map { result.frames[$0].height }.max() ?? 0
-            for index in line { result.frames[index].origin.y = y + (height - result.frames[index].height) / 2 }
-            widest = max(widest, x - spacing)
+            let left = trailing && width.isFinite ? width - (x - spacing) : 0
+            for index in line {
+                result.frames[index].origin.x += left
+                result.frames[index].origin.y = y + (height - result.frames[index].height) / 2
+            }
+            widest = max(widest, x - spacing + left)
             y += height + Self.lineSpacing
             x = 0
             line = []

@@ -3,6 +3,17 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## A month's receipts and invoices (0.4.0, server-papers.md, apps-papers.md)
+
+- **Saying when a month is over:** "November: 14 receipts to save", as an alert or a line on Receipts.
+- **Which ones were saved already,** so that a receipt sorted later is seen as new.
+- **Sending the folder on as a mail,** to the bookkeeper's address, each month the same.
+- **A quarter or a year,** as taxes go.
+- **The amount from the file itself,** where the mail doesn't say it: needs a model that reads PDFs.
+- **Fetching an invoice behind a link,** where that takes no sign-in.
+- **Older mail from the mailbox:** a month before the server's own mail is empty today, and says why.
+- **From the command line and for an agent,** if somebody asks.
+
 ## The size of the text (0.4.0, apps-text-size.md)
 
 - **The two largest sizes on the Mac,** if somebody asks: the steps end at 235 %, iOS goes on to 312 %.

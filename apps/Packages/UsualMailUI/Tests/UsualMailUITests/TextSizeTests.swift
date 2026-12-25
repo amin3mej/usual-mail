@@ -155,12 +155,12 @@ struct TextSizeTests {
         #expect(SheetWidth.grown(700, at: .accessibility3, window: window, widest: .infinity) == 1464)
     }
 
-    @Test func aLicencesSheetGrowsAsFarAsItsWindow() {
+    @Test func aSheetOfOneHeightGrowsAsFarAsItsWindow() {
         let window = CGSize(width: 1512, height: 982)
-        #expect(LicenceSheet.height(window: window, at: .large) == 640)
-        #expect(LicenceSheet.height(window: window, at: .accessibility3) == 934)
-        #expect(LicenceSheet.height(window: CGSize(width: 820, height: 560), at: .large) == 512)
-        #expect(LicenceSheet.height(window: .zero, at: .accessibility3) == 640)
+        #expect(SheetHeight.grown(640, at: .large, window: window) == 640)
+        #expect(SheetHeight.grown(640, at: .accessibility3, window: window) == 934)
+        #expect(SheetHeight.grown(640, at: .large, window: CGSize(width: 820, height: 560)) == 512)
+        #expect(SheetHeight.grown(640, at: .accessibility3, window: .zero) == 640, "no window known")
     }
 
     @Test func theWordmarkLeavesWhereACardWouldCoverIt() {

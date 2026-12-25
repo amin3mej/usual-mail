@@ -9,7 +9,6 @@ struct AgentSheet: View {
     let done: () -> Void
     @State private var isAsking = false
     @Environment(MailStore.self) private var store
-    @Environment(\.windowSize) private var window
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,7 +49,7 @@ struct AgentSheet: View {
         #if os(macOS)
             // As tall whatever the log holds, so it doesn't jump as that comes.
             .sheetWidth(440)
-            .frame(height: min(640, AddMailboxSheet.maxHeight(window: window) ?? 640))
+            .sheetHeight(640)
         #endif
     }
 

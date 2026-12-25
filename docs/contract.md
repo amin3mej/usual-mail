@@ -69,10 +69,11 @@ asked for twelve features** ("do all 12 in order"), in 0.4.0; those that changed
 (`Thread.answerOwedBy`, two lists that fill themselves, `no_answer`), [drafted answers](contract-drafting.md)
 (`askDraft`, the AI's third job), [one sender's mail](contract-senders.md) (with `ActionRecord.batch`, what one call did
 to many threads undone at once), [rules and the mail already here](contract-rules.md) (a rule now also sorts mail that
-joins a thread) and [agents and their limits](contract-agents.md) (`Device.levels`, what an agent may do in each inbox;
-mail no agent sees; a log of what each read and did; connecting an assistant such as Claude by signing in), beside
-Outlook in [sync and providers](contract-sync.md). Which parts follow it is in
-[agents/01-overview.md](agents/01-overview.md); open questions in [agents/contract-questions.md](agents/contract-questions.md).
+joins a thread), [agents and their limits](contract-agents.md) (`Device.levels`, what an agent may do in each inbox;
+mail no agent sees; a log of what each read and did; connecting an assistant such as Claude by signing in) and
+[a month's receipts and invoices](contract-papers.md) (`papers`, each with its amount and its files), beside Outlook in
+[sync and providers](contract-sync.md). Which parts follow it is in [agents/01-overview.md](agents/01-overview.md); open
+questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
 
@@ -90,6 +91,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-senders.md`](contract-senders.md) | One sender's mail: which threads are a sender's, how much it is, and one action for all of it |
 | [`docs/contract-rules.md`](contract-rules.md) | Rules and threads that already exist: which mail is a rule's, mail that joins a thread, what a person sorted by hand, how much of an inbox's mail a rule fits, and sorting that too |
 | [`docs/contract-agents.md`](contract-agents.md) | Agents and their limits: what an agent may do in each inbox, the mail kept from every agent, the log of what each read and did, connecting an assistant such as Claude or ChatGPT by signing in, and what none of this protects |
+| [`docs/contract-papers.md`](contract-papers.md) | An inbox's receipts and invoices of a month: which mails are one, what each says of the money, its files, and what may be missing |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
 | [`docs/contract-avatars.md`](contract-avatars.md) | Sender pictures: when an organisation's own icon is shown instead of initials (the provider's checker proved the From domain, the sender is let in), where it comes from and when it is fetched, the route, what it reveals and what it doesn't protect |
 | [`docs/contract-search.md`](contract-search.md) | Search: what a search takes (filters, Gmail's operators), what is searched, how text matches and results rank, what a result carries (excerpts as runs, people), keeping the index right, who may search, older mail in the mailbox (searching it, opening one, placement, limits, privacy), and asking in a sentence (what the AI is sent, what is kept of its answer, limits) |
@@ -304,8 +306,9 @@ A token belongs to a person's device or to an agent.
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
   ([search](contract-search.md#asking-in-a-sentence)), listing the blocked senders and letting one in by address
-  ([blocked senders](#blocked-senders)), and everything about other devices, connecting an assistant, changing an
-  agent's levels and reading its log included. An agent that tries gets `needs_person`.
+  ([blocked senders](#blocked-senders)), an inbox's receipts and invoices of a month ([papers](contract-papers.md)), and
+  everything about other devices, connecting an assistant, changing an agent's levels and reading its log included. An
+  agent that tries gets `needs_person`.
 - **An agent may,** by its level in the inbox: with any, read what it can see (counts and the AI's status included);
   with `draft`, write drafts, and change or delete drafts an agent wrote; with `act`, act and decide under the trust
   table, write briefs, change the inbox's `guide`, create rules (they start disabled, with source `agent`), and change
@@ -903,6 +906,7 @@ version rises.**
 | `GET /v1/senders/threads` | none (`inboxId`, `address`, both needed; `cursor`, `limit`) | `Page<Thread>`: the threads they began, newest first |
 | `POST /v1/senders/actions` | `SenderActInput` (`{ inboxId, address, action }`, the action `done`, `read` or `trash`) | `SenderActResult` (`{ batch?, changed, sender }`) |
 | `POST /v1/senders/block` | `{ inboxId, address }` | `ActResult`: the `block_sender` record, if one was made, and the threads it changed |
+| `GET /v1/papers` | none (`inboxId`, `after`, `before`, all needed; `cursor`, `limit`) | `PapersPage` (`{ items, nextCursor?, missing? }`): the inbox's receipts and invoices of that time, each with what it says of the money and its files; a person only ([papers](contract-papers.md)) |
 | `POST /v1/threads/:id/unsubscribe` | none | `Unsubscribe`, `working`: asking the thread's sender to stop, in the background ([unsubscribing](#unsubscribing)) |
 | `GET /v1/tasks` | none (`inboxId`, `cursor`, `limit`) | `Page<Thread>`: the Tasks list ([tasks](#tasks)) |
 | `GET /v1/answers` | none (`owedBy=you` or `owedBy=them`, needed; `inboxId`, `cursor`, `limit`) | `Page<Thread>`: one list of answers owed ([answers owed](contract-answers.md)) |
@@ -1021,7 +1025,8 @@ version rises.**
   `drafting: true` (since 0.4.0): its AI writes an answer when asked ([drafted answers](contract-drafting.md)). And
   `agents` (since 0.4.0): what the server can do for agents, with the address to give an assistant that signs in
   (`connect`, when it has one); without `agents` an interface shows neither levels nor logs
-  ([agents and their limits](contract-agents.md)).
+  ([agents and their limits](contract-agents.md)). And `papers: true` (since 0.4.0): it lists an inbox's receipts and
+  invoices of a month with their files ([papers](contract-papers.md)); without it an interface doesn't offer them.
 
 ### The owner's password
 

@@ -53,7 +53,8 @@ and 12 points everywhere, whatever anybody had set.
 - Two things on a line: `LineOrStack`. Which of them gives way: `.layoutPriority(1)` on the one that shows as much as it
   can, `.wholeLine()` on the one that is never cut.
 - A row's menu: `.rowContextMenu`, which gives a held row on the iPhone a ground of its own.
-- A sheet or popover: `.presentedTextSize()` on what it holds, and `.sheetWidth(…)` for its width.
+- A sheet or popover: `.presentedTextSize()` on what it holds, `.sheetWidth(…)` for its width, and `.sheetHeight(…)` for
+  one that is as tall whatever it holds.
 - Look at it in the smallest window at 235 %, and on the iPhone at the largest of all sizes (AX5).
 
 ## Gotchas
@@ -74,6 +75,10 @@ Of layouts:
   wants the room: `ButtonPill` fixes its height.
 - **A stack without anything in it** still gets its neighbour's spacing: the strip leaves out the row of its buttons
   when it has none.
+- **What a window's own modifiers open** sees only what is set outside them. `MailWindow` sets `\.windowSize` there
+  again: it was zero in the rule's and the receipts' sheets, which then grew taller than a small window.
+- **The iPhone's menu picker** in a form lets a value of two lines run past its row at the largest sizes, so at the
+  accessibility sizes `MenuPicker` has a row of its own there too.
 
 Of the Mac's controls (measured on macOS 27):
 

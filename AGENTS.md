@@ -28,6 +28,8 @@ the software. Private planning stays in the parent workspace.
     thread, what a person sorted by hand, how much a match fits, sorting it).
   - [docs/contract-agents.md](docs/contract-agents.md): the person's own agents and their limits (what one may do in
     each inbox, the mail no agent sees, the log of what each read and did, connecting Claude or ChatGPT by signing in).
+  - [docs/contract-papers.md](docs/contract-papers.md): an inbox's receipts and invoices of a month (which mails are
+    one, what each says of the money, its files, what may be missing).
   - [docs/contract-sending.md](docs/contract-sending.md): writing and sending (drafts, taking a send back and sending
     later, who a mail is from, replies and forwards, files, whom to write to).
   - [docs/contract-pictures.md](docs/contract-pictures.md): pictures from the web (shown through the server,
@@ -81,27 +83,28 @@ the software. Private planning stays in the parent workspace.
   (who, when, whether a mail asked something), `server-bulk.md`, many mails at once (batches, long work in turns,
   writing back together, one sender's mail), `server-drafting.md`, answers the AI writes when asked, `server-rules.md`,
   rules and the mail already here, `server-agents.md`, agents and their limits (what is kept from them, their levels,
-  the log, signing an assistant in), `server-microsoft.md`, signing in with Microsoft for Outlook, and
-  `server-cloudflare.md`, the Cloudflare side: all seven build steps built and tested in local workerd, deployed once to
-  a real account (the Worker, its Durable Object, the root `wrangler.jsonc` and `package.json`, the workerd tests;
-  `server-cloudflare-limits.md`: the host's limits, start-up, pictures and site icons; `server-cloudflare-access.md`:
-  the front Worker, the address, the Google client, the owner's code, the per-address pairing count, the variables, the
-  time zone); its public docs are `docs/self-hosting.md`'s "On Cloudflare" and the README's Deploy button, not tried
-  yet), `mail.md` (with `mail-checks.md`, its check runs, `mail-imap.md`, the IMAP provider's folders, cursor, sync,
-  sending, watching and connections, `mail-outlook.md`, the Outlook provider over Microsoft Graph, and
-  `mail-gmail-large.md`, Gmail's large messages and bounded memory: the size check, the full form, attachments, the
-  shared gate), `design.md`, `apps.md` (with `apps-agents.md`, Settings' agents and connecting an assistant,
-  `apps-keys.md`, the Mac's keys, `apps-kit.md`, the data layer, `apps-alerts.md`, alerts and the iPhone's notification
-  extension, `apps-answers.md`, To reply's lists of answers owed, `apps-bulk.md`, picking several mails, a section
-  archived at once, the undo strip and a sender's page, `apps-compose.md`, writing and sending mail, `apps-drafting.md`,
-  answers the AI writes and answering one by one, `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists,
-  `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`,
-  the iPhone app, `apps-rules.md`, making rules and Settings' page of them, `apps-runs.md`, what was seen when the Mac
-  app ran, `apps-search.md`, the search page, `apps-text-size.md`, the size of the text and how a view follows it, and
-  `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with
-  `cli-checks.md`, its check runs), `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run
-  one is in [relay/README.md](relay/README.md)), `site.md` (the static website for mail.usual.dev: landing page, privacy
-  policy, terms). The overview says which parts exist.
+  the log, signing an assistant in), `server-papers.md`, an inbox's receipts and invoices of a month,
+  `server-microsoft.md`, signing in with Microsoft for Outlook, and `server-cloudflare.md`, the Cloudflare side: all
+  seven build steps built and tested in local workerd, deployed once to a real account (the Worker, its Durable Object,
+  the root `wrangler.jsonc` and `package.json`, the workerd tests; `server-cloudflare-limits.md`: the host's limits,
+  start-up, pictures and site icons; `server-cloudflare-access.md`: the front Worker, the address, the Google client,
+  the owner's code, the per-address pairing count, the variables, the time zone); its public docs are
+  `docs/self-hosting.md`'s "On Cloudflare" and the README's Deploy button, not tried yet), `mail.md` (with
+  `mail-checks.md`, its check runs, `mail-imap.md`, the IMAP provider's folders, cursor, sync, sending, watching and
+  connections, `mail-outlook.md`, the Outlook provider over Microsoft Graph, and `mail-gmail-large.md`, Gmail's large
+  messages and bounded memory: the size check, the full form, attachments, the shared gate), `design.md`, `apps.md`
+  (with `apps-agents.md`, Settings' agents and connecting an assistant, `apps-keys.md`, the Mac's keys, `apps-kit.md`,
+  the data layer, `apps-alerts.md`, alerts and the iPhone's notification extension, `apps-answers.md`, To reply's lists
+  of answers owed, `apps-bulk.md`, picking several mails, a section archived at once, the undo strip and a sender's
+  page, `apps-compose.md`, writing and sending mail, `apps-drafting.md`, answers the AI writes and answering one by one,
+  `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes
+  and pull, `apps-papers.md`, saving a month's receipts and invoices, `apps-pills.md`, the code and link pills,
+  `apps-phone.md`, the iPhone app, `apps-rules.md`, making rules and Settings' page of them, `apps-runs.md`, what was
+  seen when the Mac app ran, `apps-search.md`, the search page, `apps-text-size.md`, the size of the text and how a view
+  follows it, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
+  `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run one is in
+  [relay/README.md](relay/README.md)), `site.md` (the static website for mail.usual.dev: landing page, privacy policy,
+  terms). The overview says which parts exist.
 
 ## Rules
 

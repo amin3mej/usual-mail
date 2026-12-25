@@ -10,6 +10,8 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   (`TrackpadHostedTests.escapeCancelsTheQuestionAndReturnPressesNothing`), throwing away all of a sender's mail
   (`SenderPageLoadingTests.throwingAllOfItAwayAsksFirst`), removing a rule
   (`RuleSheetTests.removingItAsksFirstAndClosesOnceItIsGone`) and opening one (`RulesTabTests.aRuleOpensToChange`).
+- **A month's receipts and invoices** (2026-12-25; [apps-papers.md](apps-papers.md)): the tests are listed there.
+  `PRINTED_MAILS=<folder> swift test --filter MailPrinterTests` keeps the PDFs they print, to look at.
 - **The size of the text** (2026-12-25; [apps-text-size.md](apps-text-size.md)): the tests are listed there. For a view
   that has to hold at every size:
   - `ClickedWindow` hosts it off the screen; `fit()` makes the window as large as what it shows asks to be, as a sheet's

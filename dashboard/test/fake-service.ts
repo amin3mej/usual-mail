@@ -663,6 +663,7 @@ export class FakeService implements MailService {
   senderThreads = notUsed("senderThreads");
   actOnSender = notUsed("actOnSender");
   blockSender = notUsed("blockSender");
+  papers = notUsed("papers");
   undoBatch = notUsed("undoBatch");
   ruleMatches = notUsed("ruleMatches");
   applyRule = notUsed("applyRule");

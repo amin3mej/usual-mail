@@ -8,6 +8,23 @@
         func sheetWidth(_ width: CGFloat, widest: CGFloat = SheetWidth.widestForm) -> some View {
             modifier(SheetWidth(width: width, widest: widest))
         }
+
+        /// The height of a sheet that is as tall whatever it holds, grown with the text as far as its window goes.
+        func sheetHeight(_ height: CGFloat) -> some View { modifier(SheetHeight(height: height)) }
+    }
+
+    struct SheetHeight: ViewModifier {
+        let height: CGFloat
+        @Environment(\.dynamicTypeSize) private var textSize
+        @Environment(\.windowSize) private var window
+
+        static func grown(_ height: CGFloat, at size: DynamicTypeSize, window: CGSize) -> CGFloat {
+            min(TextSize.grown(height, at: size), AddMailboxSheet.maxHeight(window: window) ?? height)
+        }
+
+        func body(content: Content) -> some View {
+            content.frame(height: Self.grown(height, at: textSize, window: window), alignment: .topLeading)
+        }
     }
 
     struct SheetWidth: ViewModifier {

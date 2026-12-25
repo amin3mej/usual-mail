@@ -240,6 +240,15 @@ export const SenderActSchema = v.strictObject({
   action: v.strictObject({ kind: v.picklist(SENDER_ACTIONS, `All of a sender's mail can only be acted on with ${SENDER_ACTIONS.join(", ")}`) }),
 });
 
+/** An inbox's receipts and invoices of some time (docs/contract-papers.md). */
+export const PapersQuerySchema = v.strictObject({
+  inboxId: id,
+  after: time,
+  before: time,
+  cursor: v.optional(v.pipe(v.string(), v.maxLength(500))),
+  limit: v.optional(v.number()),
+});
+
 export const HandledQuerySchema = v.strictObject({
   inboxId: v.optional(id),
   cursor: v.optional(v.pipe(v.string(), v.maxLength(500))),

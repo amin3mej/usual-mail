@@ -32,6 +32,18 @@ struct PresentedSizeTests {
         #expect(found >= 15 && without.isEmpty, "\(found) found, without a size: \(without)")
     }
 
+    /// What the Mac's window opens itself, over all it shows, is as much over that window as what a page opens: a
+    /// sheet that doesn't know its size runs past a small one.
+    @Test func whatTheWindowOpensItselfKnowsItsSize() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/UsualMailUI/Shell/MailWindow.swift")
+        let window = try String(contentsOf: file, encoding: .utf8)
+        let opens = window.ranges(of: /\.modifier\(\w+InWindow\(/)
+        // Outside them, so theirs too.
+        let after = window[try #require(opens.last).upperBound...]
+        #expect(opens.count >= 5 && after.contains(".environment(\\.windowSize, windowSize)"))
+    }
+
     /// A file's lines without those compiled for the iPhone alone.
     private static func onTheMac(_ text: String) -> String {
         /// Whether each condition around a line lets it through.
@@ -147,6 +159,18 @@ struct PresentedSizeTests {
         defer { sheet.close() }
         try expectWhole(sheet, over: size)
         // More than half of it, however small the window: the rule's words and its switch are the last of what scrolls.
+        #expect(try #require(sheet.views(NSScrollView.self).first).frame.height > size.height / 2)
+    }
+
+    @Test(arguments: windows)
+    func aMonthsReceiptsKeepTheirButtonsAndRoomForSome(over size: CGSize) async throws {
+        let store = try await MailStore.sample()
+        let month = try #require(store.monthPapers(of: "inb_personal", in: Month(year: 2026, month: 11)))
+        let saving = try PapersBench().saving()
+        let sheet = try await largest(PapersSheet(month, saving: saving) {}, store, over: size)
+        defer { sheet.close() }
+        #expect(month.papers?.count == 3)
+        try expectWhole(sheet, over: size)
         #expect(try #require(sheet.views(NSScrollView.self).first).frame.height > size.height / 2)
     }
 

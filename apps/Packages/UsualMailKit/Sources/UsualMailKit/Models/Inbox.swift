@@ -188,12 +188,15 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// a log of what it read and did, and signing one in. Nil from one before 0.4.0: the apps show nothing of agents
     /// there.
     public var agents: AgentsInfo?
+    /// True: this server lists an inbox's receipts and invoices of a month (docs/contract-papers.md). Nil from one before
+    /// 0.4.0: the apps don't offer to save them there.
+    public var papers: Bool?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
         providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
         microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil, drafting: Bool? = nil,
-        senderMail: Bool? = nil, ruleMatches: Bool? = nil, agents: AgentsInfo? = nil
+        senderMail: Bool? = nil, ruleMatches: Bool? = nil, agents: AgentsInfo? = nil, papers: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -210,6 +213,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.senderMail = senderMail
         self.ruleMatches = ruleMatches
         self.agents = agents
+        self.papers = papers
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

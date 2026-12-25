@@ -176,6 +176,9 @@ launch options.
 - **The size of the text against the demo server (2026-12-25):** the Mac's preview copy opened with
   `-UsualMailTextSize 0` to `6`, the iPhone app with the Simulator's own text-size setting, each page captured and laid
   beside the version before. What was seen, and what wasn't tried: [apps-text-size.md](apps-text-size.md), "Checked".
+- **A month's receipts against a demo server (2026-12-25)** whose Harbor & Pine had a full month: sixteen papers, two
+  slow files and one that failed twice. The iPhone app on the same Simulator, driven by touch, and the Mac's preview
+  copy opened with `-UsualMailPapers`. What was seen is under "Checked" in [apps-papers.md](apps-papers.md).
 
 ## Not verified
 

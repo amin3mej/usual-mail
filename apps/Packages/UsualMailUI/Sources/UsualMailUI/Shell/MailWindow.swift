@@ -148,9 +148,12 @@
             .modifier(PicksInWindow(picks: picks, nav: nav))
             .modifier(SendersInWindow(nav: $nav))
             .modifier(RulesInWindow(nav: $nav))
+            .modifier(PapersInWindow())
             .environment(\.compose, compose)
             .environment(\.answerAll, answerAll)
             .environment(\.railWindow, windowSize)
+            // For what the modifiers above open over the window.
+            .environment(\.windowSize, windowSize)
             .onGeometryChange(for: CGSize.self) {
                 $0.size
             } action: {

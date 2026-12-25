@@ -800,6 +800,11 @@ export interface ServerInfo {
    */
   ruleMatches?: boolean;
   /**
+   * True: this server lists an inbox's receipts and invoices of a month with their files (`papers`;
+   * docs/contract-papers.md). Since 0.4.0; a server that leaves it out is older, and an app then doesn't offer them.
+   */
+  papers?: boolean;
+  /**
    * This server gives agents a level in each inbox, keeps codes and password resets from them, keeps a log of what they
    * read and did, and lets an assistant such as Claude or ChatGPT sign in (docs/contract-agents.md). Since 0.4.0; a server
    * that leaves it out is older, and an app then shows nothing about agents.

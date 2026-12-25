@@ -54,6 +54,7 @@ import type { GoogleSetup } from "./google-setup.ts";
 import type { MicrosoftSignIn, MicrosoftSignInFinish, MicrosoftSignInInput, MicrosoftSignInStart } from "./microsoft.ts";
 import type { RemoteSearchResult, SearchAskInput, SearchAskResult, SearchQuery, SearchResult } from "./search.ts";
 import type { ApplyRuleInput, ApplyRuleResult, RuleMatches, RuleMatchesInput } from "./rules.ts";
+import type { PapersPage, PapersQuery } from "./papers.ts";
 import type { SenderActInput, SenderActResult, SenderMail, SenderRef, SenderThreadsQuery, UndoBatchResult } from "./senders.ts";
 import type { Draft, DraftFile, DraftFileInput, DraftInput, InboxSendingPatch, PeopleQuery, Person, SendInput } from "./sending.ts";
 
@@ -393,6 +394,14 @@ export interface MailService {
   actOnSender(caller: Caller, input: SenderActInput): Promise<SenderActResult>;
   /** Blocks a sender by address, as `allowSender` lets one in: `block_sender` on their newest thread, when one is left. */
   blockSender(caller: Caller, input: SenderRef): Promise<ActResult>;
+
+  /**
+   * Person only: the mails of one inbox and some time that are a receipt or an invoice, with what each says of the money
+   * and its files (docs/contract-papers.md). Done ones too; trashed ones and those waiting at Screening not. By their
+   * thread's newest mail, newest first, so a client that wants them by date sorts them; a page may be empty and still
+   * have a next one. `invalid` when `after` isn't before `before`.
+   */
+  papers(caller: Caller, query: PapersQuery): Promise<PapersPage>;
 
   // Actions.
   act(caller: Caller, input: ActInput): Promise<ActResult>;

@@ -27,7 +27,8 @@ mail's files: [apps-files.md](apps-files.md). Alerts, with the iPhone's notifica
 writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Going through mail by key, on the Mac:
 [apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md). "Always do this
 for this sender", and Settings' page of rules: [apps-rules.md](apps-rules.md). The person's agents, and connecting
-Claude or ChatGPT: [apps-agents.md](apps-agents.md). The size of the text, on both, and how a view follows it:
+Claude or ChatGPT: [apps-agents.md](apps-agents.md). A month's receipts and invoices as one folder:
+[apps-papers.md](apps-papers.md). The size of the text, on both, and how a view follows it:
 [apps-text-size.md](apps-text-size.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))

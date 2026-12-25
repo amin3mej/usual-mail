@@ -25,6 +25,8 @@ import {
   type ApplyRuleResult,
   type BlockedSender,
   type Page,
+  type PapersPage,
+  type PapersQuery,
   type SendersQuery,
   type RemoteSearchResult,
   type SenderActInput,
@@ -382,6 +384,11 @@ export class FakeMailService implements MailService {
   async blockSender(caller: Caller, input: SenderRef): Promise<ActResult> {
     this.enter("blockSender", caller, [input]);
     throw new ServiceError("needs_person", "Only a person can block a sender by address");
+  }
+  // So are a month's receipts and invoices with their files; a tool finds them by a search.
+  async papers(caller: Caller, query: PapersQuery): Promise<PapersPage> {
+    this.enter("papers", caller, [query]);
+    throw new ServiceError("needs_person", "Only a person can list an inbox's receipts and invoices");
   }
 
   private record(

@@ -313,6 +313,11 @@ struct KeyHandTests: KeyHandTesting {
         window.writes = false
         #expect(window.hand.commands.write == nil && window.hand.commands.answers.isEmpty)
         #expect(window.hand.commands.showKeys != nil)
+        // A month's receipts are those of the profile showing, whether or not the server lets it write.
+        window.hand.commands.savePapers?()
+        #expect(window.papers == ["inb_harbor"])
+        window.savesPapers = false
+        #expect(window.hand.commands.savePapers == nil)
     }
 
     @Test func theListOfTheKeysTakesEveryKeyUntilItCloses() async throws {

@@ -34,6 +34,7 @@ import UsualMailKit
 ///   the mails that wait on To reply one by one (`ReplySession`).
 /// - `-UsualMailRule new|<rule id>`: the sheet for a rule opens once the server is there: for the sender of
 ///   `-UsualMailThread`'s mail, or that rule to change.
+/// - `-UsualMailPapers inb_harbor/2026-11`: the sheet for that inbox's receipts and invoices of the month opens.
 /// - `-UsualMailAgent connect|<agent id>`: in Settings' AI tab, the sheet for connecting an assistant opens, or that
 ///   agent's.
 /// - `-UsualMailKeys "jj return"`: on the Mac, presses those keys in the window once the lists are here
@@ -198,6 +199,13 @@ public struct LaunchOptions: Sendable {
         if what == "new" { return mail.flatMap { mail in SenderLink(mail).map { .new($0, mail: mail) } } }
         let rule = store.lists.inboxes.lazy.flatMap { store.lists.rules(inbox: $0.id) }.first { $0.id == what }
         return rule.map { .change($0, mail: mail) }
+    }
+
+    /// `-UsualMailPapers`: whose receipts and invoices, and of which month.
+    @MainActor
+    func papers(in store: MailStore) -> MonthPapers? {
+        guard let parts = value("UsualMailPapers")?.split(separator: "/"), parts.count == 2 else { return nil }
+        return store.monthPapers(of: String(parts[0]), in: Month(String(parts[1])))
     }
 
     /// `-UsualMailCompose`: what the composer opens for; nil without it, or for an answer without a thread.

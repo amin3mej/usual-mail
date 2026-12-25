@@ -135,6 +135,9 @@ export const ROUTES = {
   /** Person only: blocks a sender by `{ inboxId, address }`, as `block_sender` on one of their threads would. */
   blockSender: { method: "POST", path: "/v1/senders/block", auth: "person", calls: "blockSender" },
 
+  /** Person only: an inbox's receipts and invoices of a month, `?inboxId=`, `?after=`, `?before=` (docs/contract-papers.md). */
+  papers: { method: "GET", path: "/v1/papers", auth: "person", calls: "papers" },
+
   act: { method: "POST", path: "/v1/actions", auth: "any", calls: "act" },
   undo: { method: "POST", path: "/v1/actions/:id/undo", auth: "any", calls: "undo" },
   /** `{ "batch" }`: undoes what one call did to several threads (`ActionRecord.batch`). */

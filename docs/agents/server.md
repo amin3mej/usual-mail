@@ -160,6 +160,7 @@ src/service/         MailServer and the service logic, one file per area
   access.ts          who may see an inbox and a thread, and what an agent may do there; agents.ts: whom a token stands
                      for, an agent's levels; kept.ts: the threads kept from agents; agent-log.ts: what each read and
                      did; hearing.ts: which events reach whom (all in server-agents.md)
+  papers.ts          an inbox's receipts and invoices of a time, with what may be missing (server-papers.md)
   records.ts         adding and changing action records (versions, events, retiring undo, notes)
   first-sync.ts      the first sync's window: GET and PATCH /v1/first-sync
   state.ts           ThreadState, which parts each action touches, pure state changes

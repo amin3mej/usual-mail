@@ -13,6 +13,7 @@ struct KeyHand {
     var taskRows = TaskRowIndex()
     var letters = true
     var compose: ComposeAction? = nil
+    var openPapers: OpenPapersAction? = nil
     /// Does something to the open mail, from the list it came from (`MailWindow.act`).
     let act: (ActionInput, String) -> Void
     /// Search, its field ready.
@@ -83,11 +84,13 @@ struct KeyHand {
         picks.list == cursor.list ? picks.mail(id, in: store) : store.lists.thread(id: id)
     }
 
-    /// What the menus do here: write from the profile showing, answer the open mail or the chosen row, and show the keys.
+    /// What the menus do here: write from the profile showing, answer the open mail or the chosen row, save a month's
+    /// receipts, and show the keys.
     var commands: MailCommands {
         var commands = MailCommands(showKeys: { desk.panel = .keys })
-        guard let compose else { return commands }
         let nav = nav.wrappedValue
+        if let openPapers { commands.savePapers = { [profile = nav.activeProfile] in openPapers(inbox: profile) } }
+        guard let compose else { return commands }
         commands.write = { [profile = nav.activeProfile] in compose(.new(inboxId: profile)) }
         // Read by the window's body, so the menus follow the choice.
         guard nav.reading != nil || cursor.chosen != nil else { return commands }

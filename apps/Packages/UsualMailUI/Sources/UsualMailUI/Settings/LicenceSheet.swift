@@ -7,9 +7,6 @@ import UsualMailKit
 struct LicenceSheet: View {
     let entry: Acknowledgement
     let done: () -> Void
-    /// The window the sheet is on, so it never grows taller than it.
-    @Environment(\.windowSize) private var window
-    @Environment(\.dynamicTypeSize) private var textSize
 
     /// The text's size: small enough that the licences' 80 columns fit the Mac's sheet.
     static let textSize: CGFloat = 10
@@ -47,14 +44,9 @@ struct LicenceSheet: View {
         .padding(24)
         #if os(macOS)
             .sheetWidth(600, widest: .infinity)
-            .frame(height: Self.height(window: window, at: textSize), alignment: .topLeading)
+            .sheetHeight(640)
         #else
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         #endif
-    }
-
-    /// On the Mac, 640 points, more with larger text, or the window's height less a margin when that is less.
-    static func height(window: CGSize, at textSize: DynamicTypeSize) -> CGFloat {
-        window.height > 0 ? min(TextSize.grown(640, at: textSize), window.height - 48) : 640
     }
 }

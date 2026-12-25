@@ -14,6 +14,7 @@ import UsualMailKit
         let openSearch: () -> Void
         @Environment(MailStore.self) private var store
         @Environment(\.compose) private var compose
+        @Environment(\.openPapers) private var openPapers
         @Environment(\.taskRows) private var taskRows
         @AppStorage(KeySettings.letters) private var letters = true
         @State private var desk = KeyDesk()
@@ -46,7 +47,7 @@ import UsualMailKit
         private var hand: KeyHand {
             KeyHand(
                 nav: $nav, store: store, cursor: cursor, picks: picks, desk: desk, taskRows: taskRows, letters: letters,
-                compose: compose, act: act, openSearch: openSearch, beep: { NSSound.beep() })
+                compose: compose, openPapers: openPapers, act: act, openSearch: openSearch, beep: { NSSound.beep() })
         }
     }
 #endif

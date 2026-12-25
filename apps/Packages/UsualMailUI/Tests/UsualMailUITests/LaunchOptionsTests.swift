@@ -79,6 +79,14 @@ struct LaunchOptionsTests {
                 == SampleData.tour.messages.filter { $0.threadId != "thr_16" })
     }
 
+    @Test func aMonthsReceiptsOpenForTheInboxGiven() async throws {
+        let store = try await MailStore.sample()
+        #expect(options([:]).papers(in: store) == nil)
+        #expect(options(["UsualMailPapers": "inb_harbor"]).papers(in: store) == nil)
+        let papers = try #require(options(["UsualMailPapers": "inb_harbor/2026-09"]).papers(in: store))
+        #expect(papers.inboxId == "inb_harbor" && papers.month == Month(year: 2026, month: 9))
+    }
+
     @Test func tooltipsShowOnlyWhenAsked() {
         #expect(options(["UsualMailShowTooltips": "YES"]).showsTooltips)
         #expect(!options(["UsualMailShowTooltips": "NO"]).showsTooltips)

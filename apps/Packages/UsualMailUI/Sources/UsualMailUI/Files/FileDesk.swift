@@ -119,7 +119,7 @@ struct FileShelf<Content: View>: View {
 }
 
 #if os(iOS)
-    private struct ShareSheet: UIViewControllerRepresentable {
+    struct ShareSheet: UIViewControllerRepresentable {
         let url: URL
 
         func makeUIViewController(context: Context) -> UIActivityViewController {

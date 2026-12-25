@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The system's own controls in Settings and its sheets, at the text size. The iPhone's follow it by themselves. The
-/// Mac draws their words at its standard size whatever font they are in: here a button's and a picker's take a font of
-/// their own that grows, a date's field is the app's (`DateField`), and switches take the larger sizes the system has.
-/// A form puts a picker's name where it belongs beside a menu of the standard size, too high beside a larger one: there
-/// the row is the app's (`MenuPicker`). At the standard text size every control and its row are the system's own.
+/// The system's own controls in Settings and its sheets, at the text size. The iPhone's follow it by themselves, but
+/// for a picker's row at the accessibility sizes (`MenuPicker`). The Mac draws their words at its standard size whatever
+/// font they are in: here a button's and a picker's take a font of their own that grows, a date's field is the app's
+/// (`DateField`), and switches take the larger sizes the system has. A form puts a picker's name where it belongs
+/// beside a menu of the standard size, too high beside a larger one: there the row is the app's too. At the standard
+/// text size every control and its row are the system's own.
 extension View {
     /// The size the system's controls in it are drawn at; `small` where the design has the Mac's small ones.
     @ViewBuilder func systemControls(small: Bool = false) -> some View {
@@ -64,7 +65,7 @@ struct MenuPicker<Choice: Hashable>: View {
                 picker
             }
         #else
-            picker
+            if textSize.isAccessibilitySize { stacked } else { picker }
         #endif
     }
 
@@ -74,13 +75,40 @@ struct MenuPicker<Choice: Hashable>: View {
 
     private var picker: some View {
         Picker(selection: $chosen) {
-            ForEach(choices, id: \.self) { SettingsView.choice(words($0)).tag($0) }
+            offered
         } label: {
             name
         }
         .pickerStyle(.menu)
         .tint(Theme.secondary)
     }
+
+    private var offered: some View {
+        ForEach(choices, id: \.self) { SettingsView.choice(words($0)).tag($0) }
+    }
+
+    #if os(iOS)
+        /// The system's row at these sizes, except that a value of two lines makes the row taller: the system's own
+        /// lets it run past the row's top and bottom.
+        private var stacked: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                name.accessibilityHidden(true)
+                Menu {
+                    Picker(title, selection: $chosen) { offered }.pickerStyle(.inline).labelsHidden()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(verbatim: words(chosen)).multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Theme.secondary)
+                    .contentShape(.rect)
+                }
+                .accessibilityLabel(title)
+                .accessibilityValue(words(chosen))
+            }
+        }
+    #endif
 }
 
 extension SettingsView {

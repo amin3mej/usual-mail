@@ -349,6 +349,8 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   - **Agents** (`Store/{AgentList,AgentLog,MailStore+Agents}.swift`, `Models/{Agents,AgentWords}.swift`; 0.4.0;
     [apps-agents.md](apps-agents.md)): not in the copy, asked for when they are shown. `limitsAgents` is false on a
     server before 0.4.0.
+  - **A month's receipts and invoices** (`Store/{MonthPapers,PaperFolder}.swift`, `Models/{Papers,Month}.swift`; 0.4.0;
+    [apps-papers.md](apps-papers.md)): not in the copy either. `hasPapers` is false on a server before 0.4.0.
   - **Inboxes:** `updateInbox(_:_:)` waits for the server and keeps its answer. `dashboardURL(inboxId:)` is the
     dashboard's inbox page, the contract's `DASHBOARD_PATHS.inbox`: `/inboxes/<id>` under the server's root, the id
     percent-encoded, a path prefix kept.

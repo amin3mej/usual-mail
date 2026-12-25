@@ -1,8 +1,8 @@
 import Foundation
 
 /// The sample's transport, with no server behind it: `GET /v1/search` and `POST /v1/search/ask` answered from the
-/// sample (`SampleSearch`); everything else refused with `APIError.sample`, which reads as offline, in the sample's
-/// words.
+/// sample (`SampleSearch`), and a month's receipts and invoices (`SamplePapers`); everything else refused with
+/// `APIError.sample`, which reads as offline, in the sample's words.
 ///
 /// With `keepsActions` (the sample a person chose to look around in), the person's actions are taken as a server would
 /// take them, so they stay on screen: `POST /v1/actions` answers with an applied, undoable record for each named thread
@@ -16,11 +16,13 @@ struct SampleTransport: HTTPTransport {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url else { throw APIError.sample }
         let body: Data
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let parameters = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, last in last })
         switch (request.httpMethod, url.path) {
         case ("GET", "/v1/search"):
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            let parameters = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, last in last })
             body = try MailJSON.encoder().encode(SampleSearch(data: data).result(parameters))
+        case ("GET", "/v1/papers"):
+            body = try MailJSON.encoder().encode(SamplePapers(data: data).page(parameters))
         case ("POST", "/v1/search/ask"):
             let input = try MailJSON.decoder().decode(SearchAskInput.self, from: request.httpBody ?? Data())
             body = try MailJSON.encoder().encode(SampleSearch(data: data).ask(input))

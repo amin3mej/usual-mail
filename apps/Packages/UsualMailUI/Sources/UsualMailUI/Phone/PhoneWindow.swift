@@ -173,6 +173,7 @@
             .modifier(PicksInWindow(picks: picks, nav: nav))
             .modifier(SendersInWindow(nav: $nav))
             .modifier(RulesInWindow(nav: $nav))
+            .modifier(PapersInWindow())
             // Another tab or profile in the mail stack starts its list at the top; the other lists stay where they
             // were left (`ScrollPlaces`).
             // Which threads are in a Tasks row, for every task control in the window.
