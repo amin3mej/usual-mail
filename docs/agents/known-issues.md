@@ -1032,6 +1032,14 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **Send pressed, or a composer closed, while it saved itself could hang the app for good** (apps' composer, never
+  released; found 2026-12-25 as a test run that never ended, fixed the same day). A call during a save waited with
+  `while let running = saving { _ = await running.value }`, and the save was taken from `saving` by the call that began
+  it, after its end. Those who wait for a task go on in no fixed order: one that came first still found the ended save,
+  and waiting for an ended task returns at once without letting go of the main actor, so nobody ever took it away. The
+  task clears `saving` itself now, as its last step (`ComposeModel.save`). **Never loop on a task another waiter
+  clears.** `ComposeTests.callsDuringASaveWaitForItAndTheAppGoesOn` has twenty wait at once; broken, it ends the test
+  run with words after five minutes, as nothing else can.
 - **A mail just archived could come back into its list until the next change** (apps, every release before 0.4.0; found
   2026-12-24 as a test that failed once in eight runs under load, fixed the same day): two readings of the copy on the
   device overlapped and the older one ended last. A reading that a later one has overtaken shows nothing now

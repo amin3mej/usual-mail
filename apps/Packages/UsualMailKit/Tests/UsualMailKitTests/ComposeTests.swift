@@ -125,6 +125,30 @@ struct ComposeTests {
         #expect(model.saved == .saved && model.draftId != nil)
     }
 
+    /// Pressing Send or closing the window while it saves itself. Many wait here, so that some hear of the save's end
+    /// before the call that began it does: one of those once asked for good whether it was over, and the app hung.
+    @Test func callsDuringASaveWaitForItAndTheAppGoesOn() async throws {
+        let stuck = DispatchWorkItem { fatalError("A save never let go of the main actor") }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 300, execute: stuck)
+        defer { stuck.cancel() }
+        let server = SampleServer()
+        let store = try await composingStore(server)
+        let model = await composer(.new(inboxId: "inb_harbor"), store)
+        let gate = server.hold("POST /v1/drafts")
+        model.body = "Hello"
+        let first = Task { await model.save() }
+        try await waitUntil("the first save asked the server") { model.saved == .saving }
+        let others = (0..<20).map { _ in Task { await model.save() } }
+        let closing = Task { await model.close() }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(server.answers("POST /v1/drafts") == 0 && model.phase == .writing)
+        await gate.open()
+        #expect(await first.value)
+        for other in others { #expect(await other.value) }
+        #expect(await closing.value && model.phase == .finished)
+        #expect(server.draftRequests == ["POST /v1/drafts"], "nothing was left for the others to save")
+    }
+
     @Test func closingKeepsWhatIsWrittenAndNothingElse() async throws {
         let server = SampleServer()
         let store = try await composingStore(server)

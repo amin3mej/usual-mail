@@ -22,11 +22,14 @@ extension ComposeModel {
         saveTimer?.cancel()
         while let running = saving { _ = await running.value }
         guard needsSaving || (anyway && draftId == nil && !store.isSample) else { return true }
-        let task = Task { await saveNow() }
+        let task = Task {
+            // Gone from here before it ends. A call that waits for it may hear of its end before this one does; still
+            // finding it, that call would ask it again and again without ever letting go of the main actor.
+            defer { saving = nil }
+            return await saveNow()
+        }
         saving = task
-        let done = await task.value
-        saving = nil
-        return done
+        return await task.value
     }
 
     private func saveNow() async -> Bool {
