@@ -30,8 +30,9 @@ may ask 20 times a minute (`rate_limited` with the wait).
 
 One request on the `draft` job's model, sent once and given up on after 45 seconds. It holds:
 
-- the conversation: its subject, and what each writer wrote themselves, without the mail quoted under it, newest first,
-  at most 8,000 characters in all, the answered message before the others;
+- the conversation: its subject, and what each writer wrote themselves, without the mail quoted under it (the whole
+  message when that is only what they passed on), newest first, at most 8,000 characters in all, the answered message
+  before the others;
 - up to eight mails the person sent ([below](#how-they-write));
 - the name people see on mail from that inbox, the date and time, and the person's `points`.
 

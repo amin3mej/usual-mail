@@ -40,8 +40,9 @@ hold the files, preview, deploy, design and copy rules.
   request); alerts on the Mac and the day their ids are kept; a draft's files; the month's folder; files opened from the
   app; and a section on agents and assistants: levels, what none of them sees, the log of 90 days, that what they read
   goes to whoever runs them. It says nothing of the relay for the iPhone's alerts: **before that runs, the policy must
-  say** that sealed alerts pass through it to Apple, that it can't read them, and what it learns (the server's address,
-  the phone's token, when and how large an alert is, and whether two are of one thread).
+  say** that sealed alerts pass through it to Apple, that it can't read them, and what it learns (the server's address
+  or its domain, the phone's address and token, when and how large an alert is, and whether two are of one thread). A
+  server's own `/privacy` says it already, since that page stays with a server that a later app may bring alerts to.
 - **The privacy policy** (`public/privacy/`, first published 2026-11-19; on the `tasks` branch, not deployed, effective
   "6 December 2026" as a placeholder for the next release's day, the owner's "update it" of 2026-12-05: the labels as
   `mail/src/names.ts` has them (Updates for Notifications, Snoozed, Tasks), labelling without moving mail out of the

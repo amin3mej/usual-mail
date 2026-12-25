@@ -35,6 +35,8 @@ account.
   proof claims it from anywhere, as before. Tests: `test/owner-claim-code.test.ts`, `test/unit.test.ts` (the
   locality and the log line), the workerd owner tests (claims with the owner's code from Data Studio's table), the
   dashboard's `test/owner.test.ts` (the code field, a set-up link filling it in, a refused code not typed back).
+- **The email is optional since then,** and the guides say so (2026-12-25): with the set-up code nobody else can claim
+  the server, while the email without a Google client closes the claim to everybody, the set-up link included.
 - No Better Auth: the owner's sessions are paired devices, as before.
 - Apps sign in with the address and the password too.
 

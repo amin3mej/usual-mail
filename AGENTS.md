@@ -89,7 +89,7 @@ the software. Private planning stays in the parent workspace.
   the root `wrangler.jsonc` and `package.json`, the workerd tests; `server-cloudflare-limits.md`: the host's limits,
   start-up, pictures and site icons; `server-cloudflare-access.md`: the front Worker, the address, the Google client,
   the owner's code, the per-address pairing count, the variables, the time zone); its public docs are
-  `docs/self-hosting.md`'s "On Cloudflare" and the README's Deploy button, not tried yet), `mail.md` (with
+  `docs/self-hosting.md`'s "On Cloudflare" and docs/deploy.md's Deploy button, not tried yet), `mail.md` (with
   `mail-checks.md`, its check runs, `mail-imap.md`, the IMAP provider's folders, cursor, sync, sending, watching and
   connections, `mail-outlook.md`, the Outlook provider over Microsoft Graph, and `mail-gmail-large.md`, Gmail's large
   messages and bounded memory: the size check, the full form, attachments, the shared gate), `design.md`, `apps.md`

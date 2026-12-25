@@ -918,6 +918,7 @@ version rises.**
 | `GET /v1/alerts` | none (`since`) | `MailAlert[]`: the last hour's alerts that still tell of something ([alerts](contract-alerts.md)) |
 | `GET /v1/alerts/senders`, `PUT /v1/alerts/senders` | none; `AlertSenderInput` (`{ inboxId, address, alerts: "always" \| "never" \| "default" }`) | `AlertSender[]`; the `AlertSender`, or `null` for `default` |
 | `PUT /v1/devices/me/push` | `PushRegistration` (`{ relay, ticket, key }`) | `PushRegistered` (`{ kept }`): whether the server had this very one already ([reaching an iPhone](contract-alerts.md#reaching-an-iphone)) |
+| `DELETE /v1/devices/me/push` | none | `204`: alerts no longer reach the caller's phone |
 | `POST /v1/devices/me/push/test` | none | `PushTest`: how handing one alert to the relay went |
 | `PATCH /v1/devices/:id` | `DevicePatch` (`{ levels }`, the whole map) | `Device`: an agent, with what it may do in each inbox from now on ([its level](contract-agents.md#what-it-may-do-in-each-inbox)) |
 | `GET /v1/devices/:id/log` | none (`cursor`, `limit`) | `Page<AgentLogEntry>`: what an agent read and did, newest first, also of one that was removed ([its log](contract-agents.md#what-it-read-and-did)) |
@@ -925,7 +926,9 @@ version rises.**
 | `POST /v1/google/sign-ins` | `GoogleSignInInput` | `GoogleSignInStart` |
 | `GET /v1/google/sign-ins/:id` | none | `GoogleSignIn` |
 | `GET /v1/google/callback` | none (Google's `state`, `code`, `scope` or `error` in the query) | a page, `200` or `400`; for a sign-in that proved the owner's email, `303` to the dashboard's `/claim?proof=<proof>` |
-| `POST /v1/owner/claim` | `OwnerClaimInput` (`{ password, name, email?, proof? }`) | `PairResult` ([the owner's password](#the-owners-password)) |
+| `POST /v1/microsoft/sign-ins` | `MicrosoftSignInInput` | `MicrosoftSignInStart`: Microsoft's address to open ([sync and providers](contract-sync.md#connecting-outlook-by-signing-in-with-microsoft)) |
+| `POST /v1/microsoft/sign-ins/:id/finish` | `MicrosoftSignInFinish` | `MicrosoftSignIn`: how it ended |
+| `POST /v1/owner/claim` | `OwnerClaimInput` (`{ password, name, email?, proof?, code? }`) | `PairResult` ([the owner's password](#the-owners-password)) |
 | `POST /v1/owner/claim/google` | none | `OwnerClaimStart`: Google's address, to prove the host's owner email |
 | `POST /v1/owner/sign-in` | `OwnerSignInInput` (`{ password, name }`) | `PairResult` |
 | `GET /v1/owner`, `PUT /v1/owner/password` | none; `{ password }` | `Owner`: the owner's email, whether a password is set and when, never the password |

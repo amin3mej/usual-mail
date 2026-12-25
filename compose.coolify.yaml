@@ -6,9 +6,9 @@
 #    Coolify server, followed by the server's port:  https://mail.example.org:8484
 #    The address Coolify makes up otherwise is plain HTTP (sslip.io): the server refuses a plain HTTP address that
 #    isn't this machine, and doesn't start.
-# 3. Strongly suggested: set USUAL_MAIL_OWNER_EMAIL to your email under Environment Variables, so that only signing in
-#    with Google as it sets the server up (docs/deploy.md, "Claiming your server").
-# 4. Deploy, then open https://mail.example.org and set the server's password. Or get in with the owner's code
+# 3. Optional, with a Google client of your own: set USUAL_MAIL_OWNER_EMAIL to your email under Environment Variables, so
+#    that only signing in with Google as it claims the server (docs/deploy.md, "Claiming your server").
+# 4. Deploy, then open the set-up link in the server's log and set its password. Or get in with the owner's code
 #    instead, until the server is claimed: in the usualmail container's terminal (cat /data/owner-pairing-code; it
 #    appears a few seconds after the server starts), then on your own computer:
 #      usual-mail init --server https://mail.example.org --code <that code>
@@ -35,8 +35,8 @@ services:
       - SERVICE_URL_USUALMAIL_8484
       - USUAL_MAIL_PUBLIC_URL=${SERVICE_URL_USUALMAIL}
       - USUAL_MAIL_SECRET_KEY=${SERVICE_REALBASE64_32_SECRETKEY}
-      # Your email (strongly suggested): only Google's proof of it sets the server up. Empty: whoever opens the address
-      # first owns the server (docs/deploy.md, "Claiming your server"). Needs the Google client below.
+      # Your email, optional and only with the Google client below: Google's proof of it then claims the server. Empty:
+      # the set-up code in the server's log does (docs/deploy.md, "Claiming your server").
       - USUAL_MAIL_OWNER_EMAIL=${USUAL_MAIL_OWNER_EMAIL:-}
       - USUAL_MAIL_SETUP_CODE=${USUAL_MAIL_SETUP_CODE:-}
       # Coolify's proxy, on its private Docker network, is the only way in: believe the client address it writes in

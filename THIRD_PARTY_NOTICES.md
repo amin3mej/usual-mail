@@ -134,9 +134,10 @@ on no copy of it.
 
 The Mac and iPhone apps use one Swift package: **GRDB.swift** 7.12.0, © 2015–2025 Gwendal Roué, MIT. Its own sources carry code from others under their notices: parts derived from the Swift.org open source project (`GRDB/Core/Cursor.swift`, `GRDB/Record/EncodableRecord.swift`, `GRDB/Record/FetchableRecord.swift`; © 2014–2020 Apple Inc. and the Swift project authors, Apache License 2.0 with Runtime Library Exception) and Rails' English inflections (`GRDB/Utils/Inflections+English.swift`; © 2005–2019 David Heinemeier Hansson, MIT). The apps carry those texts, the AGPL and the Unsplash License's words in `apps/Packages/UsualMailUI/Sources/UsualMailUI/Resources/Licences/`, and show them, with the fonts' and Hugeicons' texts from the design package, in Settings → About.
 
-The apps also draw a few of Apple's **SF Symbols** (chevrons, a check mark, an exclamation mark, a copy icon and a
-cross, in `UsualMailUI`'s onboarding and search chips). Apple licenses them for use on Apple platforms only; the system draws
-them and no file of them is in this repository. The dashboard, the connector and the website use none.
+The apps also draw a few of Apple's **SF Symbols** (an arrow, chevrons, a check mark, a cross, an exclamation mark, an
+eye, a folder, a photo, and the copy and share icons, in `UsualMailUI`). Apple licenses them for use on Apple platforms
+only; the system draws them and no file of them is in this repository. The dashboard, the connector and the website use
+none.
 
 ## The tracker list's sources
 

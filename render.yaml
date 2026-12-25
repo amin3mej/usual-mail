@@ -35,9 +35,8 @@ services:
       # and never change it: the data can't be read without it.
       - key: USUAL_MAIL_SECRET_KEY
         generateValue: true
-      # Your email (strongly suggested): the server is then set up only by signing in with Google as this address.
-      # Left empty, whoever opens the server's address first sets its password and owns it; scanners find new
-      # addresses within minutes (docs/deploy.md, "Claiming your server"). Needs the Google client below.
+      # Your email, optional and only with the Google client below: the server is then claimed only by signing in with
+      # Google as this address. Left empty, the set-up code in its log claims it (docs/deploy.md, "Claiming your server").
       - key: USUAL_MAIL_OWNER_EMAIL
         sync: false
       # Render's proxy is the only way in: believe the client address it writes in X-Forwarded-For, so wrong passwords

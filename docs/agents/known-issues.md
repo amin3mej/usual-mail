@@ -1053,6 +1053,10 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   started with, while `init` compared only the image's name and the settings. Both are compared now ([cli.md](cli.md),
   "Docker mode"), and the guide has a chapter on updating. On Cloudflare the guide left out `--name`, so a server of
   another name than `usual-mail` would have got an empty second one beside it.
+- **The guides said a stranger could claim a new server** (docs and the host files, 0.2.0 and 0.3.0; same review), and
+  so advised setting the owner's email first, which turns the set-up link off while the server has no Google client.
+- **Every server on Cloudflare would have shared one limit at the relay** (relay, never deployed; same review): they all
+  come from one address.
 - **A reply being written could vanish while its mail loaded** (apps, every release before 0.4.0; found by the review of
   2026-12-25): the mail had been asked for before the draft was first saved, so the answer didn't have it and took it
   off the device. The server kept it. An older answer could also bring a sent draft back, or take a newer message away.

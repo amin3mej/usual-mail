@@ -4,13 +4,12 @@
 #
 # 1. Point a DNS name at the server: an A record to its IPv4 address (and an AAAA record if it has IPv6). Let ports
 #    80 and 443 in through its firewall; Caddy needs both.
-# 2. Put this file on the server as compose.yaml, and beside it a file named .env with your domain and, strongly
-#    suggested, your email (then only signing in with Google as it sets the server up; that needs the Google client):
+# 2. Put this file on the server as compose.yaml, and beside it a file named .env with your domain:
 #      USUAL_MAIL_DOMAIN=mail.example.org
-#      USUAL_MAIL_OWNER_EMAIL=you@example.org
 # 3. docker compose up -d
 #    Caddy asks for the certificate on the first start; `docker compose logs caddy` shows how that went.
-# 4. Claim it: open https://mail.example.org and set the server's password (docs/deploy.md, "Claiming your server").
+# 4. Claim it: open the set-up link in `docker compose logs usual-mail` and set the server's password (docs/deploy.md,
+#    "Claiming your server").
 #    Or get in with the owner's code instead, until the server is claimed. The server writes it a few seconds after
 #    it starts (if `cat` finds no such file yet, wait a moment and try again):
 #      docker compose exec usual-mail cat /data/owner-pairing-code
@@ -33,8 +32,8 @@ services:
     environment:
       # The address people reach the server at. Google sends people back to it followed by /v1/google/callback.
       USUAL_MAIL_PUBLIC_URL: https://${USUAL_MAIL_DOMAIN:?Set USUAL_MAIL_DOMAIN in .env to the server's domain}
-      # Your email (strongly suggested): only Google's proof of it sets the server up. Empty: whoever opens the address
-      # first owns the server (docs/deploy.md, "Claiming your server"). Needs the Google client below.
+      # Your email, optional and only with the Google client below: Google's proof of it then claims the server. Empty:
+      # the set-up code in the server's log does (docs/deploy.md, "Claiming your server").
       USUAL_MAIL_OWNER_EMAIL: ${USUAL_MAIL_OWNER_EMAIL:-}
       USUAL_MAIL_SETUP_CODE: ${USUAL_MAIL_SETUP_CODE:-}
       # Caddy, on this file's private network, is the only way in: believe the client address it writes in

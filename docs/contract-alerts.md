@@ -101,8 +101,8 @@ service of the maker's, the relay (`relay/`), stands between a person's server a
 
 | | Learns | Doesn't learn |
 |---|---|---|
-| The relay | the server's network address, the phone's device token, when and how large an alert is, and whether two are about the same thread (a hash made with the key) | whose mail it is, anything in it, which inbox or kind |
-| Apple | the same, less the server's address | the same |
+| The relay | the server's network address, or its domain when it runs on Cloudflare (which may be the person's own name); the phone's network address, when it asks for a ticket; the phone's device token; when and how large an alert is; whether two are about the same thread (a hash made with the key) | anything in the mail, who wrote it, which inbox it is in, what kind of alert it is |
+| Apple | the phone's device token, when and how large an alert is, whether two are about the same thread | the same, and the server |
 
 - **The relay's address** is the app's: a build setting, so whoever builds the app under their own name runs their own
   ([relay](../relay/README.md)). The server takes `https` addresses only, follows no redirect and waits 10 seconds at

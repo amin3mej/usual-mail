@@ -90,8 +90,8 @@ with `http://127.0.0.1:<port>`.
 
 ## 3. Connect Gmail
 
-From the Mac app (**Sign in with Google** on its **Connect your Gmail** step, or **Add Gmail…** in **Settings**), the
-dashboard's Gmail page, or:
+From the Mac app (**Sign in with Google** on its **Connect your Gmail** step, or **Add a mailbox…** in **Settings**),
+the dashboard's Gmail page, or:
 
 ```
 usual-mail inbox add --provider gmail

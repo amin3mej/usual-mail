@@ -178,13 +178,11 @@ one since signed out, or an inbox) can never be claimed again.
 could have set things up for later: their own AI key (the server would then send your mail's text to their AI
 account), their own Google client (your Gmail sign-in would go through a client they control), agents or rules. So
 **wipe the server's data and deploy it again** (the safe default): delete its volume or disk, and its secret key if the
-host keeps one, then start again with `USUAL_MAIL_OWNER_EMAIL` set. **On Cloudflare** the data lives in the Worker's
+host keeps one, then start 0.2.0 or newer, which takes the set-up code. **On Cloudflare** the data lives in the Worker's
 Durable Object, and Cloudflare's documentation doesn't say whether deleting a Worker deletes that too, so deploy a new
-Worker under a new name, which always starts with nothing stored: from your copy of the repository,
-`npx wrangler deploy --name <a new name> --var USUAL_MAIL_OWNER_EMAIL:<your email>` sets the owner email in the deploy
-itself; with the Deploy button, give it the new name and set `USUAL_MAIL_OWNER_EMAIL` in the new Worker's settings
-before opening its address ([self-hosting.md](self-hosting.md#its-settings)). Give the new Worker its own
-`USUAL_MAIL_SECRET_KEY` and Google client, register its address at Google (or move your custom domain to it), then
+Worker under a new name, which always starts with nothing stored: `sh deploy/cloudflare/setup.sh <a new name>` in your
+copy of the repository gives it a sealing key and a set-up link of its own. Give it a Google client, register its
+address at Google (or move your custom domain to it), then
 delete the old Worker in the Cloudflare dashboard (Workers & Pages, the Worker, Settings, Delete) and check under
 Durable Objects that its `UsualMailServer` namespace went with it. If you keep it instead, choose **Forgot your
 password?**: the server writes a recovery code where only its host can read it (`/data/owner-pairing-code`, read as
@@ -282,20 +280,20 @@ image and stands alone: you don't need a copy of the repository on the server.
 
    ```
    USUAL_MAIL_DOMAIN=mail.example.org
-   # Strongly suggested: only signing in with Google as this address sets the server up (it needs the client below).
-   # Leave it out to set the password at once instead (Claiming your server, above).
-   USUAL_MAIL_OWNER_EMAIL=you@example.org
    # Optional, for Gmail by signing in with Google (docs/google-setup.md); or give the client from the Mac app.
    # USUAL_MAIL_GOOGLE_CLIENT_ID=…
    # USUAL_MAIL_GOOGLE_CLIENT_SECRET=…
+   # Optional, with that client: only signing in with Google as this address then claims the server, not the set-up
+   # code (Claiming your server, above).
+   # USUAL_MAIL_OWNER_EMAIL=you@example.org
    ```
 
 3. **Start it:** `docker compose up -d`. `docker compose logs caddy` shows the certificate being issued;
    `curl https://mail.example.org/healthz` answers `{"ok":true}`.
-4. **Claim it:** open your HTTPS address. If you set the owner email and Google client, sign in with that Google
-   account and set a password. If you set the owner email and plan to add Google later, read the owner's code with
-   `docker compose exec usual-mail cat /data/owner-pairing-code`, sign in to the dashboard with the code, then set
-   your password on **Account**. If you left the owner email empty, set a password as soon as the server starts. Sign in to the dashboard and the apps with it
+4. **Claim it:** open the set-up link in `docker compose logs usual-mail` and set a password. If you set the owner email
+   and the Google client, open your HTTPS address and sign in with that Google account instead. With the owner email but
+   no client yet, read the owner's code (below), sign in to the dashboard with it, then set your password on
+   **Account**. Sign in to the dashboard and the apps with that password
    ([self-hosting.md](self-hosting.md#5-pair-the-mac-app)). To pair the `usual-mail` command on your own computer
    afterwards, make a pairing code on the dashboard's **Devices and agents** page and run
    `usual-mail init --server https://mail.example.org --code <that code>`. Claiming ends the owner's code. Before
@@ -398,11 +396,10 @@ submissions to its [one-click service catalog](https://coolify.io/docs/contribut
    server's port: `https://mail.example.org:8484` (the port tells Coolify where to send requests; the address people
    use stays `https://mail.example.org`). **Don't keep the address Coolify makes up** (an `sslip.io` name): it is plain
    HTTP, which the server refuses, so the container would stop at every start.
-4. Under **Environment Variables**, set `USUAL_MAIL_OWNER_EMAIL` to your email. For Google sign-in, also set
-   `USUAL_MAIL_GOOGLE_CLIENT_ID` and `USUAL_MAIL_GOOGLE_CLIENT_SECRET`.
-5. Deploy and open your HTTPS domain. If you supplied a Google client, sign in as the owner. Otherwise run
-   `cat /data/owner-pairing-code` in the service terminal, choose **Sign in with a pairing code**, and set
-   your password under **Account**.
+4. For Google sign-in, set `USUAL_MAIL_GOOGLE_CLIENT_ID` and `USUAL_MAIL_GOOGLE_CLIENT_SECRET` under **Environment
+   Variables**, and `USUAL_MAIL_OWNER_EMAIL` if signing in with Google as that address shall claim the server.
+5. Deploy, open the set-up link in the service's log and set your password. With the owner email set, open your HTTPS
+   domain and sign in with Google instead.
 
 Coolify fills `USUAL_MAIL_PUBLIC_URL` from the domain without the port (`SERVICE_URL_USUALMAIL`). The file also
 names `SERVICE_URL_USUALMAIL_8484`, which tells Coolify's proxy the port, but that variable's value keeps the port
@@ -444,8 +441,9 @@ then **Blueprint**, and choose it.
    Google variables are optional.
 2. Render makes `USUAL_MAIL_SECRET_KEY` once (256 random bits in base64). **Copy it somewhere safe** and never
    change it: the disk's snapshots don't hold it.
-3. Once it is live, open `https://<your service>.onrender.com` and set the server's password (after signing in
-   with Google, when you gave `USUAL_MAIL_OWNER_EMAIL`: Render asks for it, strongly suggested). Before anyone claims
+3. Once it is live, open the set-up link in its log (`https://<your service>.onrender.com/claim?code=…`) and set the
+   server's password. When you gave `USUAL_MAIL_OWNER_EMAIL`, which Render asks for and only makes sense with the Google
+   client, sign in with Google at the service's address instead. Before anyone claims
    it, the owner's code also gets you in: in the log, or in the service's **Shell** with
    `cat /data/owner-pairing-code`, for `usual-mail init --server https://<your service>.onrender.com --code <that code>`.
    After claiming, pair the command with a code from the dashboard's **Devices and agents** page instead.

@@ -192,6 +192,16 @@ describe("limits", () => {
     assert.equal(pushes.length, 1);
   });
 
+  test("servers on Cloudflare share an address, so only the phone counts what they send", async () => {
+    const ticket = await ticketFor();
+    const workers = "2a06:98c0:3600::103";
+    assert.equal((await post("/v1/send", { ticket, sealed: SEALED }, workers)).said.result, "sent");
+    assert.deepEqual(asked, { TICKETS: ["192.0.2.7"], SENDERS: [], PHONES: [TOKEN] });
+    // Tickets are asked for by phones, never by a Worker, so there the shared address counts like any other.
+    await post("/v1/tickets", { token: TOKEN, environment: "production" }, workers);
+    assert.deepEqual(asked.TICKETS, ["192.0.2.7", "2a06:98c0:3600:0::/64"]);
+  });
+
   test("an IPv6 caller counts under its /64, however the address is written", () => {
     const key = (address: string) => clientKey(new Request("https://relay.example", { headers: { "cf-connecting-ip": address } }));
     assert.equal(key("192.0.2.7"), "192.0.2.7");

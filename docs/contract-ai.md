@@ -190,7 +190,9 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   thread at the screening gate at most one more on the categorize job's model: the gate's question, asked only when the
   server's own check could let the mail through (below); no summarize request for a one-time code, no categorize request
   for a thread in `conversation` once decided, and none at all for a done thread (but a recent receipt's or invoice's
-  details), a blocked sender or spam. Asking again costs one categorize request per thread it marks, once.
+  details), a blocked sender or spam. Since 0.4.0 also at most one short request for each newest message nobody answered
+  in time (who owes an answer), and one for each draft a person asks for. Asking again costs one categorize request per
+  thread it marks, once.
 
 ## First sync and history
 

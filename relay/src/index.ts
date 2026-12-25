@@ -4,7 +4,7 @@
 // this relay's own key.
 
 import { Apple, type AppleSettings } from "./apple.ts";
-import { clientKey, readJson, Refusal, type RateLimit } from "./requests.ts";
+import { clientKey, readJson, Refusal, WORKERS, type RateLimit } from "./requests.ts";
 import { openTicket, sealTicket, type Phone } from "./ticket.ts";
 
 export interface Env extends AppleSettings {
@@ -12,7 +12,7 @@ export interface Env extends AppleSettings {
   TICKET_KEY: string;
   /** Tickets, by the address that asks. */
   TICKETS: RateLimit;
-  /** Sends, by the address that asks. */
+  /** Sends, by the address that asks, unless it is the one every Worker shares. */
   SENDERS: RateLimit;
   /** Sends, by the phone they are for. */
   PHONES: RateLimit;
@@ -41,7 +41,10 @@ export function createRelay({ fetch: reach = (input, init) => fetch(input, init)
 
   /** What came of it is `result`, in core's words (`RelaySent`); a status other than 200 is a request that makes no sense. */
   async function send(request: Request, env: Env): Promise<Response> {
-    if (!(await env.SENDERS.limit({ key: clientKey(request) })).success) return json({ result: "limited" }, 429);
+    // Servers on Cloudflare share one address, so a count of it would have them wait for each other. What they send still
+    // counts by the phone.
+    const from = clientKey(request);
+    if (from !== WORKERS && !(await env.SENDERS.limit({ key: from })).success) return json({ result: "limited" }, 429);
     const { ticket, sealed, collapse } = await readJson(request);
     if (typeof ticket !== "string" || ticket.length > 1_000) throw new Refusal(400, "`ticket` is what `/v1/tickets` answered.");
     if (typeof sealed !== "string" || sealed.length > SEALED_MAX || !/^[A-Za-z0-9+/]+={0,2}$/.test(sealed)) {

@@ -206,7 +206,7 @@ export const AI_SENT_WORDS = {
   never:
     "attachments or their names, HTML, remote pictures, who else a message was sent or copied to, any credentials, " +
     "an inbox's guide, rules, anything from a sender you blocked, spam, threads in the trash, or threads that are done " +
-    "(except a receipt or an invoice of the last two months, to read its amount, and one you ask for a draft on). " +
+    "(except a receipt or an invoice of the last two months, to read its amount, and what a draft you ask for needs). " +
     "Testing the AI sends no mail.",
 } as const;
 

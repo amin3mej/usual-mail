@@ -23,7 +23,8 @@ The Mac app needs no relay: it hears of new mail from the server directly.
 a hash that says nothing about the mail. A request that makes no sense answers 400 with `{error}`.
 
 Limits, per minute and counted in each of Cloudflare's places, so they stop a flood, not a burst: 10 tickets and 300 sends
-per address (an IPv6 /64), 60 sends per phone.
+per address (an IPv6 /64), 60 sends per phone. Servers on Cloudflare share one address, so theirs count by the phone
+alone.
 
 ## Run your own
 

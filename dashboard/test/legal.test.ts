@@ -59,6 +59,15 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /it sees only the mailboxes its owner allows, never mail this server recognises as a one-time code, a sign-in link or a password reset, and what it reads goes to whoever runs it\./);
   });
 
+  test("both pages say what alerts on an iPhone hand to Usual Labs' relay and to Apple", async () => {
+    const about = textOf((await setup().page("/about", { token: "" })).body);
+    assert.match(about, /They receive nothing from it but what alerts on an iPhone need/);
+    const text = textOf((await setup().page("/privacy", { token: "" })).body);
+    assert.match(text, /They receive nothing from it but what alerts on an iPhone need \(below\)\./);
+    assert.match(text, /a relay run by whoever made that app \(Usual Labs, for their own\), which hands it to Apple/);
+    assert.match(text, /The server seals it first, so that only that phone can read it\. The relay learns the server's address, the phone's address and its device token at Apple/);
+  });
+
   test("every page's footer links them and the source code", async () => {
     const { body } = await setup().page("/inboxes");
     for (const path of ["/about", "/privacy", "/terms"]) assert.match(body, new RegExp(`<a href="${path}">`), path);

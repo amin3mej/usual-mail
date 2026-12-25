@@ -49,6 +49,12 @@ export async function readJson(request: Request): Promise<Record<string, unknown
   return said as Record<string, unknown>;
 }
 
+/**
+ * What a request from another site's Cloudflare Worker counts under. They all come from one address
+ * (2a06:98c0:3600::103, Cloudflare's "HTTP headers" page), every server on Cloudflare among them.
+ */
+export const WORKERS = "2a06:98c0:3600:0::/64";
+
 /** What a request counts under: its address, or for IPv6 its /64, which one household or server usually has whole. */
 export function clientKey(request: Request): string {
   const address = request.headers.get("cf-connecting-ip") ?? "unknown";

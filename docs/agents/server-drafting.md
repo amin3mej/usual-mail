@@ -29,7 +29,9 @@ The job `draft` stands beside the two that work on mail in `ai/models.ts` (what 
   mail.
 - **Its trouble is its own.** `askDraft` never calls `recordFailure`: a refused draft would stop the sorting of all mail
   for an hour. A failure the service gets over by itself is told to the person and not kept.
-- **A done thread may be drafted on.** The person opened it and pressed the button. Nothing else ever sends one.
+- **A done thread may be drafted on.** The person opened it and pressed the button. The mails that go along as samples
+  of how they write may be from done threads too. Nothing else of a done thread is sent, but what the details of a
+  recent receipt or invoice need.
 - **What a sample is about is taken out by rules,** after the model was told to leave it out: a name, number or link
   that stands in only one correspondent's mails belongs to that person. What stands in mails to two of them is the
   writer's own.

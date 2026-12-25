@@ -39,7 +39,8 @@ lists every command, and `usual-mail <command> --help` explains one.
 
 `usual-mail init` sets up a server on this computer, starts it, waits until it answers, and pairs the command with
 it. In a terminal it asks how to run the server, where to keep its data, which port to use, and how many days of mail
-a new inbox's first sync takes (below). Running it again with the same settings changes nothing.
+a new inbox's first sync takes (below). Running it again with the same settings changes nothing, unless a newer build of
+the server is there by then: that one takes the older one's place ([updating](#10-updating)).
 
 **With Node** (the way this project has tried):
 
@@ -226,8 +227,8 @@ when the server's address is `127.0.0.1`.
 **Every week:** while your Google client's consent screen is in Testing, Google ends the sign-in after seven days.
 The inbox then says it needs attention: the apps mark it with a warning and say it stopped syncing, with **Sign in
 again**. Sign in again in place: that button, or in the app's **Settings**, under **Inboxes**, **Sign in with Google
-again…** on that inbox, or `usual-mail inbox reconnect <inbox>`. Its rules and history stay. (**Add Gmail…** there
-connects another Gmail later.)
+again…** on that inbox, or `usual-mail inbox reconnect <inbox>`. Its rules and history stay. (**Add a mailbox…** there
+connects another one later.)
 
 Since 0.1.2 a short outage doesn't warn: a mailbox that can't be reached, times out or answers with errors needs
 attention only once that has gone on for ten minutes, with **Try again**. A refused sign-in, or your server's Google
@@ -274,12 +275,15 @@ usual-mail ai set
 asks which service, shows exactly what is sent and to whom, asks for your yes, and only then asks for the key (unseen).
 **Saving the key is your yes for every inbox's mail, now and later:** there is no switch per inbox. In short, for each
 thread: to sort it, the subject, the newest incoming message's sender and its text (up to 4,000 characters); to sum it
-up, the subject and the messages' text (up to 8,000 characters), with every email address removed. Never attachments,
-pictures, other recipients, your passwords, your rules, anything from a sender you blocked, spam, threads in the trash,
-or threads that are done, except the receipts and invoices of the last two months, whose amounts it reads, and one you
-ask for a draft on. One-time codes are never summed up. The whole list is in the contract's [what leaves the
-server](contract-ai.md#what-leaves-the-server). `usual-mail ai status` says how the AI is doing; `usual-mail ai pause`
-stops sending for a while; `usual-mail ai remove` removes the key, and nothing more is sent.
+up, the subject and the messages' text (up to 8,000 characters), with every email address removed; and once nobody has
+answered its newest mail for a working day (three, when that mail is yours), that mail's text again, to ask whether it
+waits for an answer. **When you ask for a draft,** and only then: the conversation (up to 8,000 characters), up to eight
+mails you sent from that inbox, so the draft reads like you, the name on your mail and what you typed. Never
+attachments, pictures, other recipients, your passwords, your rules, anything from a sender you blocked, spam, threads
+in the trash, or threads that are done, except the receipts and invoices of the last two months, whose amounts it reads,
+and what a draft you ask for needs. One-time codes are never summed up. The whole list is in the contract's [what leaves
+the server](contract-ai.md#what-leaves-the-server). `usual-mail ai status` says how the AI is doing; `usual-mail ai
+pause` stops sending for a while; `usual-mail ai remove` removes the key, and nothing more is sent.
 
 ## 8. Connect Claude or ChatGPT
 
@@ -363,6 +367,44 @@ days, the AI, Google sign-in and who can reach the port, and says what to fix. T
   gives it new credentials or signs it in with Google again;
 - `usual-mail ai status` when there are no summaries.
 
+## 10. Updating
+
+**Back up first.** At its first start a new version brings the database to its own form, and an older version may not
+read it afterwards: updates go forward only, unless the release's notes say how to go back. Stop the server
+(`usual-mail stop`), copy its data directory, and go on.
+
+- **With Compose, or on another host:** each one's steps are in [deploy.md](deploy.md).
+- **On Cloudflare:** [below](#deploy-it), under "Updating".
+- **With `usual-mail init`:** bring your copy of the repository up to date (`git pull`) and build the command again as
+  in section 1. Then build the server: with Node the two lines of section 2 (`npm install` in each part, `npm run build`
+  in `server`), with Docker `docker build -t usual-mail .` in the repository's folder. Then run `usual-mail init`. It
+  gives the running server time to store the mail in hand, stops it, and starts the new one on the same data. (Since
+  0.4.0: before, it left the older one running.) It says so when the server is still another version than the command,
+  and `usual-mail status` shows the server's.
+
+**The apps:** TestFlight brings the iPhone's; for the Mac it is `brew upgrade --cask usual-labs/tap/usual-mail`, or the
+new download. Apps and servers of different versions work together, and an app leaves out what the server doesn't have.
+
+### From 0.3.0 to 0.4.0
+
+No setting and no file of your host's has to change, and Gmail needs no new sign-in. What is different from then on
+without your doing anything:
+
+- **Your AI key is asked two more things.** Whether a mail waits for an answer: the newest mail of a thread once nobody
+  has answered it for a working day, also when you wrote it (after three), once for each such mail, and at the first
+  start for the mail of the last 30 days. And the amounts of receipts and invoices of the last two months that you have
+  archived. Section 7 has the whole list. Without a key the server's own rules see who waits.
+- **Agents you connected may do what they could:** act in each of their inboxes. Lower that where it is too much, under
+  **Agents**. They no longer see mail your server recognises as a one-time code, a sign-in link or a password reset, and
+  what each reads and does is listed for 90 days.
+- **Rules also sort mail that joins a thread,** not only a thread's first mail, when everything in that thread is the
+  rule's mail.
+- **Alerts are on in the Mac app,** for mail a person wrote and for sign-in codes, once macOS has asked you. Turn them
+  off, or choose by inbox, under **Settings**, **Alerts**.
+
+Going back works: 0.3.0 opens the same data. While it runs, mail you planned waits, Outlook inboxes stand still, and an
+agent you had limited may act in its inboxes again and sees codes.
+
 ## On Cloudflare
 
 Instead of a computer of your own, the server can run in your own Cloudflare account: one Worker in front of one
@@ -381,7 +423,7 @@ release. The set-up script below is how a new one starts; the Deploy button hasn
   GB a month; this is an estimate, not measured. The Free plan lets each wake-up use 10 ms of CPU and 50 requests to
   other sites, far less than a sync needs; deploying to it hasn't been tried.
 - **Node.js 22.18 or newer and a copy of the repository** on any computer, to deploy with Cloudflare's `wrangler`
-  command (below). Or the README's Deploy to Cloudflare button, which sets the Worker up from a copy of this
+  command (below). Or the [Deploy to Cloudflare button](deploy.md), which sets the Worker up from a copy of this
   repository in your own GitHub account and needs neither; it hasn't been tried yet.
 - **A Google Cloud project of your own** for the Google client (below), and the Mac app.
 
@@ -417,9 +459,17 @@ refused, the set-up link claimed it, and the same code was refused afterwards.
 `usual-mail` with its Durable Object, and prints its address. Without the script's set-up code, the server's own
 set-up code is the owner's code in [Data Studio](#the-first-pairing-code).
 
-**Updating:** bring your copy up to date with this repository and run `npx wrangler deploy` again. The deploy
-restarts the server, which upgrades its store when it starts. Variables you set in the Worker's settings survive each
-deploy.
+**Updating:** bring your copy up to date with this repository (`git pull`), then:
+
+```
+npm ci
+npx wrangler deploy --name usual-mail
+```
+
+with **your Worker's own name** after `--name`: the word you gave the script, or `usual-mail` if you gave none. Another
+name there deploys a second, empty server and leaves yours as it is. The deploy restarts the server, which upgrades its
+store when it starts; an older version may not read it afterwards. Variables you set in the Worker's settings survive
+each deploy. [What changes from 0.3.0 to 0.4.0](#from-030-to-040)
 
 ### Its settings
 
@@ -436,7 +486,8 @@ says why.
 | `USUAL_MAIL_TIME_ZONE` | variable | The server's time zone, a name like `Europe/Berlin`, instead of the one it takes when you pair (below) |
 | `USUAL_MAIL_SYNC_DAYS` | variable | How many days of mail a new inbox's first sync takes, 1 to 36,500. It wins over the number chosen in the app; with neither, 30 |
 | `USUAL_MAIL_GOOGLE_CLIENT_ID` and `USUAL_MAIL_GOOGLE_CLIENT_SECRET` | secrets | Your Google client, both or neither, instead of giving it from the app. While they're set, no app can give another |
-| `USUAL_MAIL_OWNER_EMAIL` | variable or secret | Your email, exactly as your Google account shows it: the server is then set up only by signing in with Google as this address (it needs the Google client). Strongly suggested; until it is set, whoever opens the address first can claim the server, so set it right after deploying. One that isn't an email address keeps the server from being set up at all (the owner's code still pairs) |
+| `USUAL_MAIL_SETUP_CODE` | secret | The set-up code: 20 to 200 letters, digits or signs (`openssl rand -hex 16`) that claim the server while nobody has. The set-up script makes one and puts it in the set-up link. Without it, the owner's code claims the server (below) |
+| `USUAL_MAIL_OWNER_EMAIL` | variable or secret | Your email, exactly as your Google account shows it: the server is then claimed only by signing in with Google as this address, no longer with the set-up link. Not needed, and only of use once the server has its Google client: until then nobody can claim it, and the owner's code is the way in. One that isn't an email address keeps the server from being claimed at all (the owner's code still pairs) |
 
 **The secret key.** Without `USUAL_MAIL_SECRET_KEY`, the server makes a key when it first starts and keeps it in its
 own storage, beside what it seals. **Set the secret before you first open the server's address** (that first request
@@ -461,16 +512,13 @@ keeps working.
 
 ### The first pairing code
 
-**The easier way:** set `USUAL_MAIL_OWNER_EMAIL` (below) to your email in the Worker's settings right after deploying,
-then open the server's address and set its password, and sign in to the apps with it. **From the deploy until that
-variable is set, whoever opens the address first, not only you, can claim the server**: the first request starts it,
-whoever sends it, and the default address, the Worker `usual-mail` on your `workers.dev` subdomain, is easy to guess,
-while new custom domains are found within minutes ([deploy.md](deploy.md#claiming-your-server)). The Deploy form can't
-ask for it: Cloudflare makes every value it asks for required. A fresh deploy has no Google client, so with the
-variable set claiming is closed and the owner's code below gets you in. A recovery code ("Forgot your password?") waits in the same table as the owner's code, and is never
-written to the log.
+**With the set-up link you don't need one.** Open the link the script printed, set your password, and sign in to the
+apps with it. Nobody else can claim the server meanwhile, though its address is easy to guess: it asks for the set-up
+code, which is in that link ([claiming your server](deploy.md#claiming-your-server)).
 
-The owner's code still works:
+**A server deployed by hand or with the button** has no set-up link. Its owner's code claims it instead (since 0.2.0),
+or signs you in without a password. A recovery code ("Forgot your password?") waits in the same table, and neither is
+ever written to the log:
 
 1. Open the server's address in a browser. The first request starts the server, which makes an owner's pairing
    code. The page, the dashboard's sign-in, says where the code waits; the code is never written to the log.
