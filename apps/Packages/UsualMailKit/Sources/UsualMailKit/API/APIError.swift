@@ -35,6 +35,28 @@ public enum APIError: Error, Hashable, Sendable {
         }
     }
 
+    /// Whether the server may have done what it was asked all the same: the request may have reached it, and no answer
+    /// says that it didn't.
+    var mayHaveArrived: Bool {
+        switch self {
+        case .server(_, _, let status, _): status >= 500
+        case .unexpectedResponse: true
+        case .unreachable(_, let cause): cause.map { !Self.neverArrived.contains($0) } ?? true
+        case .notPaired, .sample: false
+        }
+    }
+
+    /// Whether nothing came for as long as a request waits.
+    var ranOutOfTime: Bool { if case .unreachable(_, .timedOut) = self { true } else { false } }
+
+    /// The system's reasons with which a request never reaches a server.
+    private static let neverArrived: Set<URLError.Code> = [
+        .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive, .cannotConnectToHost,
+        .cannotFindHost, .dnsLookupFailed, .secureConnectionFailed, .serverCertificateUntrusted,
+        .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid,
+        .clientCertificateRejected, .clientCertificateRequired, .appTransportSecurityRequiresSecureConnection,
+    ]
+
     /// Why a request didn't reach the server, in words, for the common cases; empty otherwise, so no system error
     /// code ever shows.
     public static func reason(for error: URLError) -> String {

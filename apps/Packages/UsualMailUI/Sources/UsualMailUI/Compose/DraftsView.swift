@@ -63,6 +63,7 @@ struct DraftRow: View {
     @Environment(\.compose) private var compose
     @Environment(\.stacksLines) private var stacks
     @State private var hovering = false
+    @State private var deleting = false
 
     var body: some View {
         let first = (draft.to + draft.cc + draft.bcc).first
@@ -102,8 +103,9 @@ struct DraftRow: View {
                 }
             }
             Divider()
-            Button("Delete", role: .destructive) { Task { await store.deleteDraft(draft) } }
+            Button("Delete", role: .destructive) { deleting = true }
         }
+        .asksToDelete(draft, $deleting, in: store)
         .accessibilityElement(children: .combine)
     }
 

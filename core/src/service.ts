@@ -438,6 +438,12 @@ export interface MailService {
   // send, or take a send back.
   /** Drafts in state `draft`, `queued` or `failed`. */
   listDrafts(caller: Caller, query: ListQuery): Promise<Page<Draft>>;
+  /**
+   * One draft as it is now, in any state. Person only. One that went out and is gone is `conflict`, for 90 days, here
+   * and for everything else a person asks of it; one that was deleted `not_found`.
+   */
+  draft(caller: Caller, id: Id): Promise<Draft>;
+  /** Changing one (`id`) is `conflict` when it changed since the `version` that `input` names. */
   saveDraft(caller: Caller, input: DraftInput): Promise<Draft>;
   /** Deleting a `queued` draft cancels its send (a person only). */
   deleteDraft(caller: Caller, id: Id): Promise<void>;

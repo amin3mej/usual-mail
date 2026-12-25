@@ -5,6 +5,7 @@ extension ComposeModel {
     static let draftGone = "This draft isn't here any more. It was sent or deleted somewhere else."
     static let onItsWay = "This mail is going out now."
     static let alreadySent = "This mail has been sent."
+    static let openAlready = "You are writing this mail already."
 
     /// Fills the composer: with the mail it answers or passes on, or with the draft. Once; asked again meanwhile, it
     /// waits for that.
@@ -51,8 +52,18 @@ extension ComposeModel {
             return $0.state == .draft && $0.inReplyToMessageId == message.id
                 && DraftInput(editing: $0).recipients == reply.recipients
         }
-        if let unfinished { load(unfinished) }
+        if let unfinished {
+            guard !isOpenElsewhere(unfinished) else { return }
+            load(unfinished)
+        }
         phase = .writing
+    }
+
+    /// Whether another composer has this draft open: two would save over each other. That one is shown instead.
+    private func isOpenElsewhere(_ draft: Draft) -> Bool {
+        guard let other = store.composers.composer(ofDraft: draft.id), other !== self else { return false }
+        phase = other.target == target ? .gone(Self.openAlready) : .elsewhere(other.target)
+        return true
     }
 
     private func openForward() async {
@@ -73,6 +84,7 @@ extension ComposeModel {
         case .sending: phase = .gone(Self.onItsWay)
         case .sent: phase = .gone(Self.alreadySent)
         case .draft, .queued, .failed, .unknown:
+            guard !isOpenElsewhere(draft) else { return }
             load(draft)
             if let answered = draft.inReplyToMessageId ?? draft.forwardOf { original = await message(answered) }
             if let thread = draft.threadId { conversation = try? await store.local.detail(threadId: thread) }
@@ -140,6 +152,7 @@ extension ComposeModel {
         drafting.gaps = Self.gaps(in: draft.body)
         saved = .saved
         savedRevision = revision
+        known = [DraftInput(saying: draft)]
         take(draft)
     }
 

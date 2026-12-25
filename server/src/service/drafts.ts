@@ -4,12 +4,12 @@
 
 import { ServiceError, type Caller, type Draft, type DraftFile, type DraftFileInput, type DraftInput, type ListQuery, type Page } from "@usualmail/core";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notExists, or, sql, type SQL } from "drizzle-orm";
-import { attachments, draftFiles, drafts, messages, threads, type DraftRow, type MessageRow } from "../db/index.ts";
+import { attachments, draftFiles, drafts, messages, sentMessageIds, threads, type DraftRow, type MessageRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { assertFits, fileDeletions, filesOf, mailboxContent, storedContent, storeFile, toDraftFile } from "../sending/files.ts";
 import { replyFrom, sendAddress } from "../sending/names.ts";
 import { decodeCursor, encodeCursor, errorMessage, pageLimit, withoutNul } from "../util.ts";
-import { isPerson, listScope, mayOpen, mayRead, requireInbox, requireLevel } from "./access.ts";
+import { isPerson, listScope, mayOpen, mayRead, requireInbox, requireLevel, requirePerson } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import { assertNotPaused } from "./inboxes.ts";
 import { keptWhere } from "./kept.ts";
@@ -65,11 +65,24 @@ export async function listDrafts(ctx: Ctx, caller: Caller, input: ListQuery): Pr
   };
 }
 
+/** One draft as it is now, for an app that didn't hear how a save or a send went. */
+export async function oneDraft(ctx: Ctx, caller: Caller, id: string): Promise<Draft> {
+  requirePerson(caller, "look up one draft");
+  return (await draftsOut(ctx, [await requireDraft(ctx, caller, id)]))[0]!;
+}
+
+/** The draft, for whoever may see it. One that was sent is gone, and a person is told that it was. */
 export async function requireDraft(ctx: Ctx, caller: Caller, id: string): Promise<DraftRow> {
   const row = await ctx.db.select().from(drafts).where(and(eq(drafts.id, id), draftSeenBy(ctx, caller))).get();
   const inbox = row && await getInbox(ctx, row.inboxId);
-  if (!row || !inbox || !mayRead(caller, inbox)) throw new ServiceError("not_found", "No such draft");
-  return row;
+  if (row && inbox && mayRead(caller, inbox)) return row;
+  if (!row && isPerson(caller) && await wasSent(ctx, id)) throw new ServiceError("conflict", "This mail has been sent");
+  throw new ServiceError("not_found", "No such draft");
+}
+
+/** Whether this draft went out in the last 90 days (`pruneSentIds`). */
+async function wasSent(ctx: Ctx, id: string): Promise<boolean> {
+  return await ctx.db.select({ id: sentMessageIds.draftId }).from(sentMessageIds).where(eq(sentMessageIds.draftId, id)).get() !== undefined;
 }
 
 /**
@@ -115,6 +128,9 @@ export async function saveDraft(ctx: Ctx, caller: Caller, input: DraftInput): Pr
   if (existing) {
     await assertMayChange(ctx, caller, existing, "change");
     assertOpen(existing);
+    if (data.version !== undefined && data.version !== existing.version) {
+      throw new ServiceError("conflict", "This draft was changed since you saw it, so your words weren't put over it");
+    }
     if (existing.inboxId !== data.inboxId && (existing.threadId || existing.forwardOf || data.threadId || data.forwardOf)) {
       throw new ServiceError("invalid", "A reply or a forward can't move to another inbox");
     }

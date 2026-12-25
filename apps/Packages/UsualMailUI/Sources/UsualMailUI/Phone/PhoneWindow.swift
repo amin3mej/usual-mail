@@ -86,9 +86,10 @@
             }
         }
 
-        /// The app is leaving the front: what is being written goes to the server now, with the few seconds iOS gives.
+        /// The app is leaving the front: what is being written goes to the server now, and a mail being sent goes out,
+        /// with the time iOS gives.
         private func saveOpenMail() {
-            guard store.hasUnsavedMail else { return }
+            guard store.unsavedMail != nil else { return }
             let time = BackgroundTime()
             Task {
                 await store.saveOpenMail()

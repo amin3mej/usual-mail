@@ -668,6 +668,10 @@ export class MailServer implements MailService {
     return noted.listed(this.#ctx, caller, "drafts", query, drafts.listDrafts(this.#ctx, caller, query));
   }
 
+  draft(caller: Caller, id: Id): Promise<Draft> {
+    return drafts.oneDraft(this.#ctx, caller, id);
+  }
+
   saveDraft(caller: Caller, input: DraftInput): Promise<Draft> {
     return this.#drafted(caller, () => drafts.saveDraft(this.#ctx, caller, input));
   }

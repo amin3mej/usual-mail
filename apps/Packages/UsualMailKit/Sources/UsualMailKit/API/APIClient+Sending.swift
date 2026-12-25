@@ -7,7 +7,14 @@ extension APIClient {
         try await send(request(.get, "/v1/drafts", query: Self.listQuery(query)))
     }
 
-    /// Saves a new draft, or changes one (`id`). `conflict` for one that is queued: take it back first.
+    /// One draft as it is now. `conflict` for one that was sent and is gone, `not_found` for one that was deleted. Person
+    /// only.
+    public func draft(id: String) async throws -> Draft {
+        try await send(request(.get, "/v1/drafts/\(Self.segment(id))"))
+    }
+
+    /// Saves a new draft, or changes one (`id`). `conflict` for one that is queued (take it back first) or was sent, and
+    /// for one that isn't at `version` any more.
     public func saveDraft(_ input: DraftInput) async throws -> Draft {
         try await send(request(.post, "/v1/drafts", body: input))
     }
@@ -29,8 +36,8 @@ extension APIClient {
         try await send(request(.post, "/v1/drafts/\(Self.segment(id))/send", body: input))
     }
 
-    /// Takes a queued draft back: it is a `draft` again. `conflict` once it is on its way, `not_found` once it is gone.
-    /// Person only.
+    /// Takes a queued draft back: it is a `draft` again. `conflict` once it is on its way or sent, `not_found` for one that
+    /// was deleted. Person only.
     public func unsendDraft(id: String) async throws -> Draft {
         try await send(request(.post, "/v1/drafts/\(Self.segment(id))/unsend"))
     }

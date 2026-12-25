@@ -302,7 +302,8 @@ A token belongs to a person's device or to an agent.
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
   answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), renaming
   Gmail's notifications label back or forward ([providers](contract-sync.md#providers)), sending a
-  draft and taking a send back, asking whom to write to, everything about alerts ([alerts](contract-alerts.md)), turning a rule on, changing or deleting a rule a person made, making
+  draft and taking a send back, looking one draft up, asking whom to write to, everything about alerts
+  ([alerts](contract-alerts.md)), turning a rule on, changing or deleting a rule a person made, making
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
   ([search](contract-search.md#asking-in-a-sentence)), listing the blocked senders and letting one in by address
@@ -885,7 +886,8 @@ version rises.**
 | `GET /v1/ai/usage` | none (`tz=<IANA time zone>`, default `UTC`) | `AiUsage`: today, the last 7 and the last 30 days, by job and model |
 | `GET /v1/first-sync`, `PATCH /v1/first-sync` | none; `{ "days": n }` | `FirstSyncWindow` |
 | `DELETE` routes, `POST /v1/inboxes/:id/sync` | none | `204`, except a draft's file: the `Draft` |
-| `POST /v1/drafts/:id/send` | none, or `SendInput` (`{ "undoSeconds"?, "at"?, "tz"? }`) | `Draft` ([sending](contract-sending.md)) |
+| `GET /v1/drafts/:id` | none | `Draft`; a person only ([sending](contract-sending.md)) |
+| `POST /v1/drafts/:id/send` | none, or `SendInput` (`{ "undoSeconds"?, "at"?, "tz"?, "version"? }`) | `Draft` ([sending](contract-sending.md)) |
 | `POST /v1/drafts/:id/unsend` | none | `Draft`, a `draft` again |
 | `POST /v1/drafts/:id/files?name=<name>` | the file's bytes, its type in `Content-Type` | `Draft` |
 | `GET /v1/drafts/:id/files/:fileId` | none | the file's bytes with its type |

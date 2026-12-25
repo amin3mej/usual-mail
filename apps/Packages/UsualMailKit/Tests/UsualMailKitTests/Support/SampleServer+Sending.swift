@@ -3,9 +3,10 @@ import Foundation
 @testable import UsualMailKit
 
 /// The stand-in server's writing and sending (docs/contract-sending.md): drafts with their address, files and forwarded
-/// mail; a send held as `queued` (`undoSeconds`, `at`) until a test lets it go (`letGo`), taken back or deleted; a
-/// queued draft refuses changes; files put on and taken off; the people a test gives it (`State.people`); and the answers
-/// its AI writes (`State.draftAnswers`).
+/// mail, looked up one by one; a save over the version it names and no other; a send held as `queued` (`undoSeconds`,
+/// `at`) until a test lets it go (`letGo`), taken back or deleted; a queued draft refuses changes, and one that was sent
+/// is gone and remembered; files put on and taken off; the people a test gives it (`State.people`); and the answers its
+/// AI writes (`State.draftAnswers`).
 extension SampleServer {
     /// The drafts' and people's routes, or nil for any other.
     func sendingReply(method: String, parts: [String], query: [String: String], request: URLRequest) throws
@@ -31,7 +32,10 @@ extension SampleServer {
                 state.drafted[input.threadId] = answer.text
                 return .json(answer)
             }
+        case ("GET", "drafts", 3):
+            return draft(parts[2]).map { .json($0) } ?? missing(parts[2])
         case ("DELETE", "drafts", 3):
+            guard draft(parts[2]) != nil else { return missing(parts[2]) }
             state.withLock { $0.data.drafts.removeAll { $0.id == parts[2] } }
             return .noContent
         case ("POST", "drafts", 4) where parts[3] == "send":
@@ -45,7 +49,7 @@ extension SampleServer {
         case ("DELETE", "drafts", 5) where parts[3] == "files":
             return change(parts[2]) { draft in draft.files?.removeAll { $0.id == parts[4] } }
         case ("GET", "drafts", 5) where parts[3] == "files":
-            guard let bytes = state.withLock({ $0.uploads[parts[4]] }) else { return Self.noDraft }
+            guard let bytes = state.withLock({ $0.uploads[parts[4]] }) else { return missing(parts[2]) }
             return StubReply(status: 200, body: bytes, headers: ["Content-Type": "application/pdf"])
         default: return nil
         }
@@ -72,15 +76,26 @@ extension SampleServer {
     /// The answer the AI wrote last for a thread.
     func drafted(_ thread: String) -> String? { state.withLock { $0.drafted[thread] } }
 
-    private static let noDraft = StubReply.error("not_found", "No such draft", status: 404)
     private static let waiting = StubReply.error(
         "conflict", "This mail is waiting to be sent. Take it back before changing it", status: 409)
+
+    /// What is said of a draft that isn't there.
+    private func missing(_ id: String) -> StubReply { state.withLock { Self.missing(id, in: $0) } }
+
+    private static func missing(_ id: String?, in state: State) -> StubReply {
+        id.map(state.sentDrafts.contains) == true
+            ? .error("conflict", "This mail has been sent", status: 409)
+            : .error("not_found", "No such draft", status: 404)
+    }
 
     private func save(_ input: DraftInput) -> StubReply {
         state.withLock { state in
             let existing = state.data.drafts.first { $0.id == input.id }
-            if input.id != nil, existing == nil { return Self.noDraft }
+            if input.id != nil, existing == nil { return Self.missing(input.id, in: state) }
             if existing?.state == .queued { return Self.waiting }
+            if let existing, let version = input.version, version != existing.version {
+                return .error("conflict", "This draft was changed since you saw it", status: 409)
+            }
             if existing == nil { state.nextID += 1 }
             let forwardOf = input.forwardOf ?? existing?.forwardOf
             let original = state.data.messages.first { $0.id == forwardOf }
@@ -110,7 +125,9 @@ extension SampleServer {
             return .error("conflict", "This inbox is paused, so it can't send mail. Resume it first.", status: 409)
         }
         return state.withLock { state in
-            guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else { return Self.noDraft }
+            guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else {
+                return Self.missing(id, in: state)
+            }
             guard state.data.drafts[index].state != .queued else {
                 return .error("conflict", "This mail is already waiting to be sent", status: 409)
             }
@@ -143,12 +160,15 @@ extension SampleServer {
         state.data.drafts[index].version += 2  // sending, then sent or failed, in one answer
         let draft = state.data.drafts[index]
         // A sent draft without a note isn't kept.
-        if !draft.isKept { state.data.drafts.remove(at: index) }
+        if !draft.isKept {
+            state.data.drafts.remove(at: index)
+            state.sentDrafts.insert(id)
+        }
         return draft
     }
 
     private func unsend(_ id: String) -> StubReply {
-        guard let draft = draft(id) else { return Self.noDraft }
+        guard let draft = draft(id) else { return missing(id) }
         guard draft.state == .queued else {
             return .error("conflict", "This mail has been sent, so it can't be taken back", status: 409)
         }
@@ -170,7 +190,9 @@ extension SampleServer {
 
     private func change(_ id: String, _ change: (inout Draft) -> Void) -> StubReply {
         state.withLock { state in
-            guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else { return Self.noDraft }
+            guard let index = state.data.drafts.firstIndex(where: { $0.id == id }) else {
+                return Self.missing(id, in: state)
+            }
             change(&state.data.drafts[index])
             state.data.drafts[index].version += 1
             return .json(state.data.drafts[index])

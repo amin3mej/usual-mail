@@ -106,6 +106,28 @@ struct OutgoingTests {
         #expect(store.shownOutgoing?.state == .failed("The mailbox is full."))
     }
 
+    @Test func undoOfTheOneJustSentComesBeforeOneThatFailed() async throws {
+        let server = SampleServer()
+        let time = HandClock()
+        let store = MailStore(client: server.client(), local: try await LocalStore.sample(), clock: { time.now })
+        await store.refresh()
+        server.state.withLock { $0.sendRefusal = "The mailbox is full." }
+        let first = await composer(.reply(threadId: "thr_7"), store)
+        first.body = "One"
+        await first.send()
+        let failed = try #require(store.shownOutgoing?.id)
+        await store.receive(.draftChanged(server.letGo(failed)))
+        server.state.withLock { $0.sendRefusal = nil }
+        time.advance(by: 60)
+        let second = await composer(.reply(threadId: "thr_1"), store)
+        second.body = "Two"
+        #expect(await second.send())
+        #expect(store.shownOutgoing?.id == second.draftId && store.shownOutgoing?.canBeTakenBack == true)
+        // Its ten seconds over, the one that didn't go is what matters.
+        time.advance(by: 10)
+        #expect(store.shownOutgoing?.id == failed)
+    }
+
     @Test func aMailPlannedForLaterWaitsAndCanBeChanged() async throws {
         let server = SampleServer()
         let (model, store) = try await written(server)
@@ -174,16 +196,5 @@ struct OutgoingTests {
                 == "Harbor & Pine is paused, so nothing is sent from it. The draft is kept: send it once the inbox is resumed."
         )
         #expect(store.problem == nil && store.outgoing.isEmpty)
-    }
-
-    @Test func aSendWhoseAnswerGotLostIsntSentTwice() async throws {
-        let server = SampleServer()
-        let (model, _) = try await written(server)
-        await model.save()
-        let id = try #require(model.draftId)
-        // The server took it; the answer never came.
-        _ = try await server.client().sendDraft(id: id, SendInput(undoSeconds: 10))
-        #expect(await model.send())
-        #expect(model.phase == .finished && server.draft(id)?.state == .queued)
     }
 }

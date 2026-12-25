@@ -69,7 +69,9 @@ struct PeopleField: View {
                 // The empty field stays beside the last of them; what is typed gets room.
                 FlowLayout(fillsLast: true, leastLast: typed.isEmpty ? 24 : typing) {
                     ForEach(model.people(in: field), id: \.email) { person in
-                        PersonChip(person: person) { model.remove(person, from: field) }
+                        PersonChip(person: person, showsAddress: model.showsAddress(of: person)) {
+                            model.remove(person, from: field)
+                        }
                     }
                     input
                 }
@@ -234,13 +236,16 @@ struct FoldedPeople: View {
     var body: some View {
         ComposeRow(title: PeopleField.title(.to)) {
             Button(action: open) {
-                Text(verbatim: Self.words(to: model.to, cc: model.cc, bcc: model.bcc))
-                    .sans(ComposeType.field)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                    .grownFrame(minHeight: ComposeType.chip, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                Text(
+                    verbatim: Self.words(
+                        to: model.to, cc: model.cc, bcc: model.bcc, showsAddress: model.showsAddress(of:))
+                )
+                .sans(ComposeType.field)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .grownFrame(minHeight: ComposeType.chip, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(PlainControlStyle())
             .accessibilityHint("Shows everyone it goes to.")
@@ -250,10 +255,19 @@ struct FoldedPeople: View {
         .onTapGesture(perform: open)
     }
 
-    /// "Lotte Brandt, Quay Properties, Cc Dana Whitfield".
-    static func words(to: [Address], cc: [Address], bcc: [Address]) -> String {
+    /// "Lotte Brandt, Quay Properties, Cc Dana Whitfield", with the address of whoever `showsAddress` says:
+    /// "Lotte Brandt (studio@elsewhere.example)".
+    static func words(
+        to: [Address], cc: [Address], bcc: [Address], showsAddress: (Address) -> Bool = { _ in false }
+    ) -> String {
         let named = [(to, ""), (cc, "Cc "), (bcc, "Bcc ")].compactMap { people, before in
-            people.isEmpty ? nil : before + people.map(\.displayName).joined(separator: ", ")
+            people.isEmpty
+                ? nil
+                : before
+                    + people.map {
+                        showsAddress($0) && $0.displayName != $0.email
+                            ? "\($0.displayName) (\($0.email))" : $0.displayName
+                    }.joined(separator: ", ")
         }
         return named.joined(separator: ", ")
     }
@@ -294,9 +308,11 @@ enum ComposeRowMeasures {
     #endif
 }
 
-/// Someone a mail goes to: their name, or their address without one, and an x that takes them off.
+/// Someone a mail goes to: their name, or their address without one, and an x that takes them off. With `showsAddress`
+/// the address too (`ComposeModel.showsAddress`).
 private struct PersonChip: View {
     let person: Address
+    let showsAddress: Bool
     let remove: () -> Void
 
     var body: some View {
@@ -306,6 +322,15 @@ private struct PersonChip: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            if showsAddress, person.displayName != person.email {
+                Text(verbatim: person.email)
+                    .sans(ComposeType.field)
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    // The name gives way: the address is what tells.
+                    .layoutPriority(1)
+            }
             Button(action: remove) {
                 Icon.close.view(size: 10, tint: Theme.secondary)
                     .contentShape(Rectangle().inset(by: -8))

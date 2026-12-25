@@ -22,9 +22,24 @@ final class OpenComposers {
         entries[ObjectIdentifier(model)] = nil
     }
 
+    /// The one that has this draft open to be written on, or shows it planned.
     func composer(ofDraft id: String) -> ComposeModel? {
-        all.first { $0.draftId == id }
+        all.first { model in
+            switch model.phase {
+            case .writing, .planned, .sending: model.draftId == id
+            case .loading, .finished, .elsewhere, .gone: false
+            }
+        }
     }
+}
+
+/// What of the mails being written isn't on the server, the most pressing first.
+public enum UnsavedMail: Hashable, Sendable {
+    /// Send was pressed, and the mail is still here: its files go first.
+    case unsent
+    case words
+    /// Files going up.
+    case files
 }
 
 extension MailStore {
@@ -33,17 +48,22 @@ extension MailStore {
         composers.composer(ofDraft: draft.id)?.target ?? .draft(draft.id)
     }
 
-    /// Whether a mail being written isn't on the server yet.
-    public var hasUnsavedMail: Bool {
-        composers.all.contains { $0.needsSaving }
+    /// What of the mails being written isn't on the server yet. Nil when it has them all.
+    public var unsavedMail: UnsavedMail? {
+        let open = composers.all
+        if open.contains(where: { $0.phase == .sending }) { return .unsent }
+        if open.contains(where: { $0.needsSaving || $0.saving != nil }) { return .words }
+        return open.contains(where: \.isAddingFiles) ? .files : nil
     }
 
-    /// Saves every mail being written, for an app about to quit or go to the background. True when the server has them
-    /// all.
+    /// Finishes every mail being written, for an app about to quit or go to the background: what is written and its files
+    /// go to the server, and a mail being sent goes out. All at once, so that one doesn't hold up the others. True when
+    /// the server has them all.
     @discardableResult
     public func saveOpenMail() async -> Bool {
+        let settling = composers.all.map { model in Task { await model.settle() } }
         var all = true
-        for model in composers.all where !(await model.save()) { all = false }
+        for one in settling where !(await one.value) { all = false }
         return all
     }
 }

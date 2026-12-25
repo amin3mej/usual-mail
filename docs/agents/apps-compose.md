@@ -27,10 +27,18 @@ one) is in [apps-drafting.md](apps-drafting.md).
   inline.
 - **After Send** (`SendStrip`): "Sending to Maya Kim…" with Undo for ten seconds, which opens the mail again as it was;
   then "Sent."; a planned mail says when; one that failed says why and stays until it is opened or put away, whichever
-  device sent it.
+  device sent it. While a mail can still be taken back it shows before one that failed.
+- **When no answer comes to Send** the app looks what became of the mail and shows it on its way, or sends it once more
+  if it still waits. If the server can't be asked either, the mail stays open: "Your server didn't answer, so this mail
+  may be on its way. You can press Send again: it never goes out twice."
+- **Written on two devices at once,** neither loses anything: what stands here becomes a draft of its own beside the
+  newer one, and a note over the words says so as long as the mail is open (`ComposeModel.note`).
 - **Drafts** (`DraftsView`, a place in the rail and the iPhone's second set of tabs): what didn't go out, what goes out
-  later, what isn't finished, over all inboxes. Under an open mail its own drafts (`ThreadDrafts`), an agent's with "Read
-  and send".
+  later, what isn't finished, over all inboxes. Under an open mail its own drafts (`ThreadDrafts`), an agent's with
+  "Read and send". Deleting one asks first, here and there.
+- **An address shows beside a name** (chip and folded line) where the name alone could mislead
+  (`ComposeModel.showsAddress`): the answered mail asks for its answers at an address that is named nowhere else on it,
+  or the name is itself written like another address.
 - **Settings › Accounts › "Name, signature and addresses…"** (`SendingSheet`, `SendingForm`): per inbox. Gmail's other
   addresses are listed only: Gmail keeps them.
 
@@ -40,18 +48,31 @@ one) is in [apps-drafting.md](apps-drafting.md).
   change (so every device has it) and carries `threadId` and `inReplyToMessageId` on every save, as the server takes a
   draft whole.
 - **What goes out is what stands on the screen** (`ComposeModel+Following`). An open mail follows its draft: an event,
-  or a refresh that brings a newer version, shows it where nothing typed here is unsaved; what is unsaved stays and is
-  saved over it. An agent's change is said on the red line ("Claude Code just changed this draft. Read it again before
-  you send it."), and Send does nothing for two seconds after any change, as a press that soon was about the words
-  before. Every send names the version (`SendInput.version`). A `conflict` is looked up rather than taken for "sent
-  already": changed since, it shows and says so, or goes out at once when it still says the same; still a draft of this
-  version, the server's own words stay (a pause this device hadn't heard of). A draft deleted elsewhere is sent only
-  when Send is pressed once more, as a new one, and not without its files.
+  or a refresh that brings a newer version, shows it where nothing typed here is unsaved. An agent's change is said on
+  the red line ("Claude Code just changed this draft. Read it again before you send it."), and Send does nothing for two
+  seconds after any change, as a press that soon was about the words before. Sent or planned on another device, the
+  mail says so in place of its words.
+- **What became of a draft is asked, not guessed** (`standing(of:)`, `GET /v1/drafts/:id`): still open, on its way,
+  sent, or deleted. Every refused save, send, close and throwing away looks there first.
+  - A **save** (`ComposeModel+Saving`) names the version it was written over. Refused, it goes over words that are this
+    composer's own (`known`: loaded, saved, or sent off in a save that was never answered) and over an agent's; else
+    what stands here becomes a draft of its own (`part`), less the forwarded files that had been taken off. A first save
+    that was never answered is looked for among the drafts before another is made (`unheard`).
+  - A **send** (`ComposeModel+Sending`) names it too. No answer (`APIError.mayHaveArrived`: the connection broke, time
+    ran out, a 5xx; not "offline", which never left the device) is kept in `unansweredSend` until the server says how
+    the mail stands. `conflict` for a draft of this very version leaves the server's own words (a pause this device
+    hadn't heard of). One deleted elsewhere is kept as a draft of its own first, and sent only when Send is pressed once
+    more.
+  - **Closing** a mail that was emptied, or throwing one away, removes its draft only while it says what it said here.
+- **A draft is open in one composer.** A second one for it (Reply under a mail whose draft is open from Drafts) hands
+  over to the first (`Phase.elsewhere`, `ComposeHost`).
 - **A press on Send is about the mail that stands there** (`comesTooSoon`): one that has just come up in "Answer one by
   one", or an answer the AI has just written, takes none for a second, and none from a key held down since before. An
   answer without words or files can't be sent at all; a new mail and a forward can.
-- `ComposeDesk` keeps a model whose window closed before the server had its words, and opens it again. Quitting the Mac
-  app waits up to six seconds for saves (`MacDelegate`); the iPhone saves on its way to the background.
+- `ComposeDesk` keeps a model whose window closed before the server had its words, and opens it again. An app about to
+  go finishes every open mail at once (`MailStore.saveOpenMail`): words, files going up, and a mail Send was pressed on,
+  which waits for its files. The Mac app gives that six seconds, then asks and says what is missing (`MacDelegate`,
+  `UnsavedMail`); the iPhone has the time iOS gives a leaving app.
 - `OutgoingMail` follows a send by the server's events, and by a refresh when they were missed.
 - `EnvironmentValues.compose` is nil on a server older than 0.4.0, whose inboxes don't say how they send
   (`MailStore.canWrite`), and nothing offers to write. In the sample the composer opens; Send says there is no server.

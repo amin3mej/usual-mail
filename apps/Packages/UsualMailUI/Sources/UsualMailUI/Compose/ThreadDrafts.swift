@@ -24,6 +24,7 @@ private struct DraftBox: View {
     let draft: Draft
     @Environment(MailStore.self) private var store
     @Environment(\.compose) private var compose
+    @State private var deleting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -66,9 +67,10 @@ private struct DraftBox: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.hairline, lineWidth: 1))
         .contextMenu {
             if draft.state != .sending && draft.state != .sent {
-                Button("Delete", role: .destructive) { Task { await store.deleteDraft(draft) } }
+                Button("Delete", role: .destructive) { deleting = true }
             }
         }
+        .asksToDelete(draft, $deleting, in: store)
         .accessibilityElement(children: .contain)
     }
 }

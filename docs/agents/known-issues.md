@@ -1048,6 +1048,20 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **A mail went out twice when the answer to Send was lost** (server and apps, never released; found by the review of
+  2026-12-25), as when a phone changes from Wi-Fi to mobile at that moment. Pressed again after the ten seconds, Send
+  found no draft, took it for one deleted elsewhere and sent the words as a new mail, without the files. The server
+  remembers which drafts it sent now, and the app asks what became of one before it does anything about it
+  ([server-sending.md](server-sending.md), [apps-compose.md](apps-compose.md)).
+- **An older copy of a mail replaced newer words** (server and apps, never released; same review): a Mac that had slept
+  with a draft open saved its version over what had been written on the phone since, and emptying or throwing away the
+  old copy deleted the draft. A save names the version it was written over now.
+- **A mail stayed behind when the app was left while its files went up** (apps, never released; same review): Send waits
+  for the files, and neither quitting the Mac app nor leaving the iPhone's waited for Send. Quitting with a server that
+  didn't answer also hung for up to a minute per open mail: **a task group waits for all its children, the cancelled
+  too**, so the limit of six seconds never counted.
+- **A failed mail hid the Undo of the one just sent**, **an answer to a different Reply-To showed only the sender's
+  name**, and **Delete on a draft asked nothing** (apps, never released; same review).
 - **Return put somebody else on the mail** (apps' composer, never released; found by the review of 2026-12-25). After
   "annika@home.example" typed at a normal pace, Return took the person found for "ann" a moment before, the marked
   suggestion, and the chip showed only a name. Those found before stay only while they fit what is typed now, and an

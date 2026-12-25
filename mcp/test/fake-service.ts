@@ -650,6 +650,10 @@ export class FakeMailService implements MailService {
       throw new ServiceError("needs_person", `Only a person may ${what} a draft a person wrote.`);
     }
   }
+  async draft(caller: Caller, id: Id): Promise<Draft> {
+    this.enter("draft", caller, [id]);
+    throw new ServiceError("needs_person", "Only a person can look up one draft");
+  }
   async sendDraft(caller: Caller, id: Id): Promise<Draft> {
     this.enter("sendDraft", caller, [id]);
     this.personOnly(caller, "send");

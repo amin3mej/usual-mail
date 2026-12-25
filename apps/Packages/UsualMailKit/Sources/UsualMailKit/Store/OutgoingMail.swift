@@ -26,9 +26,14 @@ public struct OutgoingMail: Hashable, Sendable, Identifiable {
     let order: Int
 
     init(_ draft: Draft, state: State, order: Int = 0) {
-        id = draft.id
-        inboxId = draft.inboxId
-        people = (draft.to + draft.cc + draft.bcc).inWords
+        self.init(
+            draft.id, inboxId: draft.inboxId, people: draft.to + draft.cc + draft.bcc, state: state, order: order)
+    }
+
+    init(_ id: String, inboxId: String, people: [Address], state: State, order: Int = 0) {
+        self.id = id
+        self.inboxId = inboxId
+        self.people = people.inWords
         self.state = state
         self.order = order
     }

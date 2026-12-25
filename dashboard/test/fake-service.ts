@@ -670,6 +670,7 @@ export class FakeService implements MailService {
   act = notUsed("act");
   triageQueue = notUsed("triageQueue");
   decide = notUsed("decide");
+  draft = notUsed("draft");
   saveDraft = notUsed("saveDraft");
   deleteDraft = notUsed("deleteDraft");
   sendDraft = notUsed("sendDraft");

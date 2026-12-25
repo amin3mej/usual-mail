@@ -136,14 +136,14 @@ struct ComposeFollowingTests {
         #expect(server.draft("drf_1")?.body == "Longer now. And longer.")
     }
 
-    @Test func whatIsTypedHereStaysAndIsSavedOverIt() async throws {
+    @Test func whatIsTypedHereStaysAndGoesOverWhatAnAgentWrote() async throws {
         let (server, store, model) = try await opened()
         model.body = "My own words."
         await store.receive(.draftChanged(server.changeDraft("drf_1", by: claude) { $0.body = "The agent's." }))
         #expect(model.body == "My own words.")
         #expect(model.problem == nil)
         #expect(await model.send())
-        #expect(server.draft("drf_1")?.body == "My own words.")
+        #expect(server.draft("drf_1")?.body == "My own words." && model.note == nil)
         #expect(server.draft("drf_1")?.createdBy == .person(deviceId: "dev_test"))
     }
 
@@ -221,16 +221,40 @@ struct ComposeFollowingTests {
 
     // MARK: What the server refuses
 
-    @Test func oneSentAlreadyClosesAndSaysNothing() async throws {
-        let (server, _, model) = try await opened()
-        // Sent from another device.
-        let soon = server.data.now.addingTimeInterval(10)
+    @Test func onePlannedOnAnotherDeviceIsShownSoInsteadOfSent() async throws {
+        let (server, store, model) = try await opened()
+        let soon = server.data.now.addingTimeInterval(3_600)
         _ = server.changeDraft("drf_1", by: phone) {
             $0.state = .queued
             $0.sendAt = soon
         }
-        #expect(await model.send())
-        #expect(model.phase == .finished)
+        #expect(await !model.send())
+        #expect(model.phase == .planned(soon) && store.shownOutgoing == nil)
+        // It goes out while it shows here.
+        await store.receive(.draftChanged(server.letGo("drf_1")))
+        #expect(model.phase == .gone(ComposeModel.alreadySent))
+    }
+
+    @Test func oneSentFromAnotherDeviceSaysSo() async throws {
+        let (server, store, model) = try await opened()
+        _ = server.letGo("drf_1")
+        #expect(await !model.send())
+        #expect(model.phase == .gone(ComposeModel.alreadySent) && store.shownOutgoing == nil)
+        #expect(!store.lists.drafts.contains { $0.id == "drf_1" } || store.isRefreshing)
+    }
+
+    @Test func aRefreshThatFindsItSentSaysSo() async throws {
+        let (server, store, model) = try await opened()
+        _ = server.letGo("drf_1")
+        await store.refresh()
+        #expect(model.phase == .gone(ComposeModel.alreadySent))
+        // Deleted, it stays: what is written may still be wanted.
+        let second = await composer(.reply(threadId: "thr_7"), store)
+        second.body = "Thank you"
+        await second.save()
+        server.state.withLock { $0.data.drafts.removeAll { $0.id == second.draftId } }
+        await store.refresh()
+        #expect(second.phase == .writing && second.body == "Thank you")
     }
 
     @Test func aPauseThisDeviceHasNotHeardOfKeepsItOpen() async throws {
@@ -245,12 +269,17 @@ struct ComposeFollowingTests {
     }
 
     @Test func oneDeletedElsewhereIsSentOnlyWhenAskedAgain() async throws {
-        let (server, _, model) = try await opened()
+        let time = HandClock()
+        let (server, _, model) = try await opened(SampleServer(), time)
         let words = model.body
         server.state.withLock { $0.data.drafts.removeAll { $0.id == "drf_1" } }
         #expect(await !model.send())
-        #expect(model.problem == ComposeModel.deleted)
+        #expect(model.problem == ComposeModel.notThisOne)
+        #expect(model.note == ComposeModel.parted(.deleted, withoutFiles: false))
         #expect(model.body == words)
+        // The second click of a double one.
+        #expect(await !model.send())
+        time.advance(by: 5)
         #expect(await model.send())
         #expect(server.data.drafts.contains { $0.body == words && $0.state == .queued && $0.id != "drf_1" })
     }
@@ -269,7 +298,8 @@ struct ComposeFollowingTests {
         // Changed here meanwhile, so Send saves it first: as a new draft, without the file.
         model.body += " And more."
         #expect(await !model.send())
-        #expect(model.problem == ComposeModel.filesGone)
+        #expect(model.problem == ComposeModel.notThisOne)
+        #expect(model.note == ComposeModel.parted(.deleted, withoutFiles: true))
         #expect(model.files.isEmpty)
         #expect(!server.data.drafts.contains { $0.state == .queued && $0.body == model.body })
     }

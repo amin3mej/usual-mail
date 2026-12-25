@@ -16,6 +16,8 @@ public final class ComposeModel: Identifiable {
         case sending
         /// Sent, kept or thrown away: the composer closes.
         case finished
+        /// Its draft is open in another composer, for this target: that one is to be shown instead.
+        case elsewhere(ComposeTarget)
         /// Nothing to write here, and why.
         case gone(String)
     }
@@ -43,6 +45,8 @@ public final class ComposeModel: Identifiable {
     public internal(set) var problem: String?
     /// Why this mail didn't go out the last time, for a failed one opened again.
     public internal(set) var failure: String?
+    /// What to know of this mail as long as it is open: that it became a draft of its own, and why.
+    public internal(set) var note: String?
     /// The mail it answers or passes on. Nil for a new mail, and when this device doesn't hold it.
     public internal(set) var original: Message?
     /// The conversation it answers, as it was when the composer opened.
@@ -77,10 +81,22 @@ public final class ComposeModel: Identifiable {
         case to, cc, bcc
     }
 
+    struct UnansweredSend {
+        /// When the server lets it go, by this device's clock. Nil for one planned for later.
+        var heldUntil: Date?
+    }
+
     @ObservationIgnored public let store: MailStore
     /// The draft on the server, once there is one, and its newest version seen here.
     public internal(set) var draftId: String?
     @ObservationIgnored var version = 0
+    /// What the server may have of the draft that is this composer's own doing: the words it loaded or saved, and those
+    /// of saves whose answer never came.
+    @ObservationIgnored var known: [DraftInput] = []
+    /// Saves of a new draft whose answer never came: the server may have made it all the same.
+    @ObservationIgnored var unheard: [DraftInput] = []
+    /// The Send that got no answer: the mail may be on its way.
+    @ObservationIgnored var unansweredSend: UnansweredSend?
     @ObservationIgnored var threadId: String?
     @ObservationIgnored var inReplyToMessageId: String?
     @ObservationIgnored var forwardOf: String?
@@ -101,6 +117,9 @@ public final class ComposeModel: Identifiable {
     @ObservationIgnored var cameUp: Date?
     @ObservationIgnored var saveTimer: Task<Void, Never>?
     @ObservationIgnored var saving: Task<Bool, Never>?
+    @ObservationIgnored var sending: Task<Bool, Never>?
+    /// Removes the draft of an emptied mail, after it closed.
+    @ObservationIgnored var clearing: Task<Void, Never>?
     @ObservationIgnored var waitingFiles: [(id: String, file: NewFile)] = []
     @ObservationIgnored var uploading: Task<Void, Never>?
     @ObservationIgnored var lookup: Task<Void, Never>?
@@ -179,6 +198,17 @@ public final class ComposeModel: Identifiable {
 
     /// Everyone it goes to.
     public var recipients: [Address] { to + cc + bcc }
+
+    /// Whether someone's address shows beside their name. A mail may ask for its answers at another address than it came
+    /// from, under its sender's name, and a name may itself be written like somebody else's address.
+    public func showsAddress(of person: Address) -> Bool {
+        let email = person.email.lowercased()
+        if let name = person.name, name.contains("@"), name.lowercased() != email { return true }
+        guard let original, original.replyTo?.contains(where: { $0.email.lowercased() == email }) == true else {
+            return false
+        }
+        return !([original.from] + original.to + original.cc).contains { $0.email.lowercased() == email }
+    }
 
     /// Adds someone, unless they are in that field already, and clears what was typed.
     public func add(_ person: Address, to field: Field) {

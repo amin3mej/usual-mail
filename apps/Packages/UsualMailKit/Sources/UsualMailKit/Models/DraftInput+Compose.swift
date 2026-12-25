@@ -38,6 +38,19 @@ extension DraftInput {
             subject: draft.subject, body: draft.body, quote: draft.quote, forwardOf: draft.forwardOf)
     }
 
+    /// What `draft` says, whole: also whether the answered mail goes along.
+    init(saying draft: Draft) {
+        self.init(editing: draft)
+        quote = draft.quote ?? false
+    }
+
+    /// Whether `draft` says this: where it goes out from and to, its subject and its words. Its files aside.
+    func isSaid(by draft: Draft) -> Bool {
+        inboxId == draft.inboxId && (from == nil || from == draft.from) && to == draft.to && (cc ?? []) == draft.cc
+            && (bcc ?? []) == draft.bcc && subject == draft.subject && body == draft.body
+            && (quote == nil || quote == (draft.quote ?? false))
+    }
+
     /// `prefix` and the subject, unless it already starts with one of `present`.
     private static func prefixed(_ subject: String, _ prefix: String, unless present: [String]) -> String {
         let subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)

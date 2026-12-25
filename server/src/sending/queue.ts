@@ -72,11 +72,17 @@ async function start(ctx: Ctx, row: DraftRow): Promise<DraftRow> {
   return next;
 }
 
-/** Stores a change of a draft's sending, with a new version. Who sent it and their time zone are stored with it. */
+/** Stores a change of a draft's sending. */
 async function write(ctx: Ctx, row: DraftRow, patch: Partial<DraftRow>): Promise<DraftRow> {
+  const { next, statement } = change(ctx, row, patch);
+  await statement;
+  return next;
+}
+
+/** A change of a draft's sending, with a new version. Who sent it and their time zone are stored with it. */
+function change(ctx: Ctx, row: DraftRow, patch: Partial<DraftRow>) {
   const fields = { sentBy: row.sentBy, sentTz: row.sentTz, ...patch, updatedAt: ctx.now(), version: row.version + 1 };
-  await ctx.db.update(drafts).set(fields).where(eq(drafts.id, row.id));
-  return { ...row, ...fields };
+  return { next: { ...row, ...fields }, statement: ctx.db.update(drafts).set(fields).where(eq(drafts.id, row.id)) };
 }
 
 /** Takes a held send back: it is a draft again. Under the lock. */
@@ -219,11 +225,16 @@ async function finish(ctx: Ctx, draft: DraftRow, outcome: { error: unknown } | {
     ctx.alerts.sendFailed(draft);
     return failed;
   }
-  // What it carried has gone out; a sent draft is kept only to show its note.
-  await runBatch(ctx, fileDeletions(ctx, [draft.id]));
-  const done = await write(ctx, draft, { state: "sent", note: outcome.note ?? null });
-  // A copy of exactly this that comes back without the provider's evidence is still the inbox's own (sync/ingest.ts).
-  await ctx.db.insert(sentMessageIds).values({ inboxId: draft.inboxId, messageId: outcome.key, sentAt: ctx.now() }).onConflictDoNothing();
+  const { next: done, statement: sent } = change(ctx, draft, { state: "sent", note: outcome.note ?? null });
+  await runBatch(ctx, [
+    // What it carried has gone out; a sent draft is kept only to show its note.
+    ...fileDeletions(ctx, [draft.id]),
+    sent,
+    // A copy of exactly this that comes back without the provider's evidence is still the inbox's own (sync/ingest.ts).
+    // And the draft, which goes below, is known as sent when it is asked about again.
+    ctx.db.insert(sentMessageIds).values({ inboxId: draft.inboxId, messageId: outcome.key, sentAt: ctx.now(), draftId: draft.id })
+      .onConflictDoUpdate({ target: [sentMessageIds.inboxId, sentMessageIds.messageId], set: { sentAt: ctx.now(), draftId: draft.id } }),
+  ]);
   // The inbox wrote to them: they are let in, and their screened threads go where they belong.
   const unscreened = await markKnown(ctx, draft.inboxId, [...draft.to, ...draft.cc, ...draft.bcc].map((a) => a.email));
   if (unscreened.length) ctx.hooks.writeBack({ inboxId: draft.inboxId, threadIds: unscreened });
@@ -258,10 +269,10 @@ async function answered(ctx: Ctx, draft: DraftRow, askedAt: number): Promise<voi
   }
 }
 
-/** How long the server remembers the Message-IDs it sent: copies come back within minutes. */
+/** How long the server remembers what it sent: copies come back within minutes, an app that was closed asks later. */
 const SENT_IDS_KEPT_MS = 90 * DAY_MS;
 
-/** At start: forgets Message-IDs sent more than 90 days ago. Under the lock. */
+/** At start: forgets what was sent more than 90 days ago. Under the lock. */
 export async function pruneSentIds(ctx: Ctx): Promise<void> {
   await ctx.db.delete(sentMessageIds).where(lte(sentMessageIds.sentAt, ctx.now() - SENT_IDS_KEPT_MS));
 }

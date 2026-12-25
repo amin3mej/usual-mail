@@ -110,6 +110,12 @@ export interface DraftInput {
   quote?: boolean;
   /** A message of this inbox to pass on. Not with `threadId`: a forward starts its own conversation. */
   forwardOf?: Id;
+  /**
+   * With `id`: the draft's `version` these words were written over. One changed since isn't written over (`conflict`),
+   * so an older copy, open on another device, never takes the place of newer words. Without it they go over what is
+   * there.
+   */
+  version?: number;
 }
 
 /** How to send a draft. Neither time: now. */

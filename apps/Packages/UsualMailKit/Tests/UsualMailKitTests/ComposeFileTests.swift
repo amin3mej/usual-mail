@@ -108,6 +108,7 @@ struct ComposeFileTests {
         #expect(model.files.isEmpty)
         // Nobody wrote anything: the draft goes as it is closed.
         #expect(await model.close())
+        await model.clearing?.value
         #expect(server.draft(id) == nil)
     }
 

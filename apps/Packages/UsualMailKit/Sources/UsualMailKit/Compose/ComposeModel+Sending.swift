@@ -25,66 +25,6 @@ extension ComposeModel {
         return true
     }
 
-    // MARK: Saving
-
-    /// Whether the server doesn't have what is written, and it is worth keeping.
-    var needsSaving: Bool {
-        !store.isSample && savedRevision != revision && (draftId != nil || hasContent)
-    }
-
-    /// Saves what is written, unless the server has it or there is nothing worth keeping (`anyway`: even so, for a mail
-    /// about to go out or to get a file). False when it couldn't, which `saved` says in words. One save runs at a time;
-    /// a call during one waits for it.
-    @discardableResult
-    public func save(anyway: Bool = false) async -> Bool {
-        saveTimer?.cancel()
-        while let running = saving { _ = await running.value }
-        guard needsSaving || (anyway && draftId == nil && !store.isSample) else { return true }
-        let task = Task {
-            // Gone from here before it ends. A call that waits for it may hear of its end before this one does; still
-            // finding it, that call would ask it again and again without ever letting go of the main actor.
-            defer { saving = nil }
-            return await saveNow()
-        }
-        saving = task
-        defer { followWaiting() }
-        return await task.value
-    }
-
-    private func saveNow() async -> Bool {
-        guard var input = input() else { return true }
-        let revision = self.revision
-        saved = .saving
-        do {
-            let draft: Draft
-            do {
-                draft = try await store.client.saveDraft(input)
-            } catch let error as APIError where error.code == .notFound && input.id != nil {
-                // Deleted somewhere else: what is written here is kept as a new draft. Its files went with the old one.
-                input.id = nil
-                version = 0
-                draft = try await store.client.saveDraft(input)
-                if hasAddedFiles { problem = Self.filesGone }
-            }
-            if draftId == nil { madeDraft = true }
-            take(draft)
-            await store.keep(draft)
-            savedRevision = revision
-            saved = .saved
-            return true
-        } catch {
-            saved = .failed(words(for: error))
-            return false
-        }
-    }
-
-    private var hasAddedFiles: Bool { serverFiles.contains { $0.forwarded != true } }
-
-    // MARK: Sending
-
-    static let filesGone = "This draft was deleted somewhere else, and its files with it. Add them again."
-    static let deleted = "This draft was deleted somewhere else. Send it again if it should still go out."
-
     /// Sends it: held about ten seconds so it can be taken back, or at `date`. False when it stays here, with the
     /// reason in `problem`. The files still going up go first.
     @discardableResult
@@ -106,6 +46,16 @@ extension ComposeModel {
         }
         problem = nil
         phase = .sending
+        let task = Task {
+            defer { sending = nil }
+            return await sendNow(at: date)
+        }
+        sending = task
+        return await task.value
+    }
+
+    private func sendNow(at date: Date?) async -> Bool {
+        let pressed = store.now
         await uploading?.value
         if let missing = pendingFiles.first {
             return stay("“\(missing.name)” isn't on the mail yet. Take it off, or add it again.")
@@ -114,47 +64,82 @@ extension ComposeModel {
             if case .failed(let words) = saved { return stay(words) }
             return stay("This mail couldn't be saved, so it wasn't sent.")
         }
-        // A file that didn't fit after all, or went with a draft deleted somewhere else: not without it.
+        // It became a draft of its own as it was saved, maybe without its files: to be looked at first.
+        if let replaced, replaced.at >= pressed { return stay(replaced.words) }
+        // A file that didn't fit after all: not without it.
         if let problem { return stay(problem) }
-        if let words = await handOver(draftId, at: date) { return stay(words) }
-        finish()
-        return true
+        switch await handOver(draftId, at: date) {
+        case .onItsWay:
+            finish()
+            return true
+        case .stays(let words): return stay(words)
+        case .elsewhere(let draft):
+            if let draft { showGoing(draft) } else { phase = .gone(Self.alreadySent) }
+            store.startRefresh()
+            return false
+        }
     }
 
-    /// Asks the server to send the draft as it stands here. Answers why it doesn't go, or nil once it is on its way.
-    private func handOver(_ id: String, at date: Date?, again: Bool = false) async -> String? {
-        let input = SendInput(
-            at: date, undoSeconds: date == nil ? SendInput.undoHold : nil, tz: TimeZone.current.identifier,
-            version: version)
+    /// What came of asking the server to send it.
+    private enum Handed {
+        case onItsWay
+        /// It doesn't go, and why.
+        case stays(String)
+        /// Another device sent it before: the draft on its way, or nil once that is gone.
+        case elsewhere(Draft?)
+    }
+
+    /// Asks the server to send the draft as it stands here. Asking twice never sends it twice, so when no answer comes it
+    /// looks what became of the draft, and asks once more if that still waits.
+    private func handOver(_ id: String, at date: Date?, again: Bool = false) async -> Handed {
+        let hold = date == nil ? SendInput.undoHold : nil
+        let send = UnansweredSend(heldUntil: hold.map { store.now.addingTimeInterval(TimeInterval($0)) })
         do {
-            _ = try await store.sendDraft(id, input)
-            return nil
-        } catch let error as APIError where error.code == .conflict && inbox?.isPaused != true {
-            let listed: [Draft]
-            do { listed = try await store.client.listDrafts(ListQuery(limit: 200)).items } catch {
-                return words(for: error)
-            }
-            guard let draft = listed.first(where: { $0.id == id }), draft.state == .draft || draft.state == .failed
-            else {
-                // Sent already: an answer that got lost, or another device. The window shows how it goes.
-                store.startRefresh()
-                return nil
-            }
-            // Something else stands in the way, such as a pause this device hasn't heard of.
-            guard draft.version != version else { return words(for: error) }
-            // Changed since. When it still says the same it goes, else it is to be read again.
-            if replace(with: draft) || again { return Self.changed(draft) }
-            return await handOver(id, at: date, again: true)
-        } catch let error as APIError where error.code == .notFound {
-            let words = hasAddedFiles ? Self.filesGone : Self.deleted
-            draftId = nil
-            version = 0
-            savedRevision = -1
-            serverFiles = []
-            return words
+            _ = try await store.sendDraft(
+                id, SendInput(at: date, undoSeconds: hold, tz: TimeZone.current.identifier, version: version))
+            unansweredSend = nil
+            return .onItsWay
         } catch {
-            return words(for: error)
+            guard let refusal = error as? APIError else { return .stays(words(for: error)) }
+            let unanswered = refusal.mayHaveArrived
+            guard unanswered || refusal.code == .conflict || refusal.code == .notFound else {
+                return .stays(words(for: error))
+            }
+            if unanswered { unansweredSend = send }
+            // A server that took its time once would take it again.
+            guard !refusal.ranOutOfTime, let standing = try? await standing(of: id) else {
+                return .stays(unansweredSend == nil ? words(for: error) : Self.maybeOnItsWay)
+            }
+            switch standing {
+            case .open(let draft): return await handOverAgain(draft, at: date, after: refusal, again: again)
+            case .going(let draft):
+                guard unansweredSend != nil else { return .elsewhere(draft) }
+                pickUp(draft)
+            case .sent(let draft):
+                guard unansweredSend != nil else { return .elsewhere(draft) }
+                pickUp(sent: draft)
+            case .deleted:
+                // What stands here is kept as a draft of its own, as by any save after that (`ComposeModel+Saving`).
+                savedRevision = -1
+                if await save() { return .stays(Self.notThisOne) }
+                if case .failed(let words) = saved { return .stays(words) }
+                return .stays(words(for: error))
+            }
+            store.startRefresh()
+            return .onItsWay
         }
+    }
+
+    /// The draft still waits to be sent. Something stood in the way, somebody changed it, or the request got lost.
+    private func handOverAgain(_ draft: Draft, at date: Date?, after refusal: APIError, again: Bool) async -> Handed {
+        unansweredSend = nil
+        if draft.version == version {
+            guard refusal.mayHaveArrived, !again else { return .stays(words(for: refusal)) }
+        } else if replace(with: draft) || again {
+            // Changed since. When it still says the same it goes, else it is to be read again.
+            return .stays(Self.changed(draft))
+        }
+        return await handOver(draft.id, at: date, again: true)
     }
 
     /// Back to writing, with the reason.
@@ -162,66 +147,6 @@ extension ComposeModel {
         phase = .writing
         problem = words
         return false
-    }
-
-    // MARK: Closing
-
-    /// Leaves it: what is written stays a draft, and nothing is kept of a mail nobody wrote in. False when it couldn't
-    /// be saved; the composer stays then, and `saved` says why.
-    @discardableResult
-    public func close() async -> Bool {
-        saveTimer?.cancel()
-        stopDrafting()
-        guard phase == .writing else {
-            if phase != .sending { finish() }
-            return phase != .sending
-        }
-        for field in Field.allCases { takeTyped(in: field) }
-        await uploading?.value
-        if !hasContent {
-            // Its own empty draft goes with it, and so does one the person emptied.
-            if madeDraft || blank == nil, let draftId { try? await store.removeDraft(id: draftId) }
-            finish()
-            return true
-        }
-        guard await save() else { return false }
-        finish()
-        return true
-    }
-
-    /// Throws it away, its draft and files with it. False when the server couldn't be asked: the draft is still there.
-    @discardableResult
-    public func discard() async -> Bool {
-        let before = phase
-        saveTimer?.cancel()
-        waitingFiles = []
-        phase = .sending
-        await uploading?.value
-        while let running = saving { _ = await running.value }
-        if let draftId, !store.isSample {
-            do {
-                try await store.removeDraft(id: draftId)
-            } catch {
-                phase = before
-                problem = words(for: error)
-                return false
-            }
-        }
-        finish()
-        return true
-    }
-
-    /// Leaves it without saving, when it couldn't be saved and the person says so.
-    public func leaveUnsaved() {
-        saveTimer?.cancel()
-        finish()
-    }
-
-    private func finish() {
-        lookup?.cancel()
-        stopDrafting()
-        store.composers.remove(self)
-        phase = .finished
     }
 
     /// What the server's refusal means here.

@@ -243,6 +243,7 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
 
     listDrafts: async ({ c, caller }) => c.json(await server.listDrafts(caller, listQuery(c))),
     saveDraft: async ({ c, caller }) => c.json(await server.saveDraft(caller, await body<DraftInput>(c))),
+    draft: async ({ c, caller }) => c.json(await server.draft(caller, c.req.param("id")!)),
     askDraft: async ({ c, caller }) => c.json(await server.askDraft(caller, await body<DraftAskInput>(c))),
     deleteDraft: async (r) => (await server.deleteDraft(r.caller, r.c.req.param("id")!), noContent(r)),
     // No body: at once.

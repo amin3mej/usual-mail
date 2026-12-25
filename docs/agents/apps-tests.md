@@ -67,10 +67,13 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   - Kit: `ComposeTests` and `ComposePeopleTests` (what each kind of answer starts with, saving a second after a change,
     one save at a time, a mail closed while the server can't be reached, who is suggested), `ComposeFileTests` (files up
     and down), `OutgoingTests` (a send followed by events and by a refresh), `ComposeFollowingTests` (an open draft an
-    agent or another device changes, sends or deletes), `MailStoreDraftTests`, `SendingFormTests`, `AddressListTests`
-    and `ReplyDraftTests`.
+    agent or another device changes, sends or deletes), `ComposeUnansweredTests` (a send whose answer is lost:
+    `SampleServer.loseAnswer` does what was asked and breaks the connection), `ComposeApartTests` (one draft in two
+    places: saves, files, closing, throwing away, and what an app about to go waits for), `MailStoreDraftTests`,
+    `SendingFormTests`, `AddressListTests` and `ReplyDraftTests`.
   - UI: `AnswerTests` (which answers a mail offers), `SendTimeTests` (the times offered, over midnight and time zones),
-    `SendStripTests`, `DraftWordsTests`, `ComposeWordsTests`, `ComposeDeskTests`, and `ComposeFieldsHostedTests`, which
+    `SendStripTests`, `DraftWordsTests`, `ComposeWordsTests`, `ComposeDeskTests`, `LeavingMailTests` (quitting with a
+    server that doesn't answer), and `ComposeFieldsHostedTests`, which
     lays the people line out in a hidden window and measures that suggestions hang under it and lines keep their height.
     `ComposeKeysTests` types in a window: Return, Tab and the arrows on the people line, ⌘Return twice and held down in
     a session, and which keys the question before Send takes. It runs one test at a time, since the windows of two would

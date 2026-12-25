@@ -21,6 +21,12 @@ no writing.
   were, and its files stay. A `queued` draft is taken back first: changing one is `conflict`. A new mail's draft may
   move to another inbox, its files with it (`draft.removed` for the old inbox, then `draft.changed`); a reply's or a
   forward's can't.
+- **A save goes over what its writer has seen.** `DraftInput.version` names the draft these words were written over; one
+  changed since isn't written over (`conflict`). Without it they go over whatever is there. The apps always say it, and
+  look what happened when it is refused: words this app saved itself, though no answer said so, or an agent's are saved
+  over; another device's stay, and what is written here becomes a draft of its own, which the app says.
+- **`GET /v1/drafts/:id`** answers one draft as it is now, for an app that didn't hear how a save or a send went. A
+  person's devices only.
 - **A draft left `sending` by a stop** (the server stopped between starting the send and the provider's answer) becomes
   `failed` at the next start, with an `error` that says the server stopped while sending it, that it may have gone out,
   and to check the Sent folder before sending it again. It can then be changed, deleted or sent again like any failed
@@ -28,7 +34,9 @@ no writing.
 - If the provider sends it but adds a note, for example that no copy was saved to Sent, the draft is `sent` with `note`.
   **A sent draft with a note is kept for a day** from its `updatedAt` (when it was sent), so the note can be shown:
   `thread(id)` includes it in `drafts`, and `draft.changed` carries it. Then it is deleted with `draft.removed`.
-- **A sent draft without a note isn't kept:** `draft.changed` carries it as `sent`, then `draft.removed` follows.
+- **A sent draft without a note isn't kept:** `draft.changed` carries it as `sent`, then `draft.removed` follows. The
+  server remembers for 90 days that it was sent: whatever a person still asks of it (to look it up, change, send, take
+  back or delete it) is `conflict`, "This mail has been sent". One that was deleted is `not_found`.
 - A sent reply appears in its thread at the next sync, which the server asks for at once.
 
 ## Taking a send back, and sending later
@@ -39,11 +47,13 @@ no writing.
 - The apps send with `undoSeconds: 10` (`UNDO_SEND_SECONDS`) and show "Undo" for as long.
 - **What goes out is what the person saw.** `version` names the draft as it stood on their screen; one changed since,
   words, people or files, isn't sent (`conflict`). The apps always say it. A draft open in an app shows what an agent or
-  another device changes in it as it comes, unless something typed there isn't saved yet, which is then saved over that.
-  The app says so when it was an agent, and takes no Send for two seconds after such a change: a press that close was
-  about the words before.
-- `POST /v1/drafts/:id/unsend` takes a queued draft back: it is a `draft` again, unchanged. Once it is `sending`, `failed`
-  or `sent` it is `conflict`; once a sent draft is gone, `not_found`.
+  another device changes in it as it comes, unless something typed there isn't saved yet. The app says so when it was an
+  agent, and takes no Send for two seconds after such a change: a press that close was about the words before.
+- **A mail goes out once, however often it is asked for.** A second send of a draft that is on its way or sent is
+  `conflict`. An app whose send got no answer (the connection broke as it was asked) looks the draft up and shows how it
+  goes; if it can't, it says that the mail may be on its way, and Send can be pressed again.
+- `POST /v1/drafts/:id/unsend` takes a queued draft back: it is a `draft` again, unchanged. Once it is `sending`,
+  `failed` or `sent` it is `conflict`, also when the sent draft is gone.
 - Deleting a queued draft cancels its send.
 - **A send that comes due while the server is off** goes out at the next start, unless that is more than a day late
   (`SEND_LATE_MS`): then it is `failed` and says when it was meant to go. One that comes due while its inbox is paused is

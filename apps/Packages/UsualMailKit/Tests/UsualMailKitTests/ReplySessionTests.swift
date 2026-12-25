@@ -69,7 +69,7 @@ struct ReplySessionTests {
         #expect(asked(server) == ["thr_1", "thr_2", "thr_7"])
         // Nobody has seen these words yet, so none of them is kept.
         #expect(!server.draftRequests.contains("POST /v1/drafts"))
-        #expect(session.composer?.hasContent == false && !session.store.hasUnsavedMail)
+        #expect(session.composer?.hasContent == false && session.store.unsavedMail == nil)
         #expect(await session.close())
         #expect(!server.draftRequests.contains("POST /v1/drafts"))
     }

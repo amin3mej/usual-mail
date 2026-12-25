@@ -4,11 +4,13 @@ import Foundation
 // (`draft.changed`); a refresh does when they were missed, as when the phone was locked right after Send.
 
 extension MailStore {
-    /// The one the strip shows: the newest that didn't go, else the newest.
+    /// The one the strip shows: the newest that Undo still takes back, which is over in seconds, else the newest that
+    /// didn't go, else the newest.
     public var shownOutgoing: OutgoingMail? {
-        outgoing.last {
-            if case .failed = $0.state { true } else { false }
-        } ?? outgoing.last
+        let now = clock()
+        let held = outgoing.last { if case .held(let until) = $0.state { now < until } else { false } }
+        let failed = outgoing.last { if case .failed = $0.state { true } else { false } }
+        return held ?? failed ?? outgoing.last
     }
 
     /// The person has seen how it went, or opened it.
@@ -16,15 +18,21 @@ extension MailStore {
         outgoing.removeAll { $0.id == id }
     }
 
-    /// Follows a mail just sent. `holdSeconds`: how long the server was asked to hold it for taking back.
-    func track(_ draft: Draft, holdSeconds: Int?) {
+    /// A mail sent from here that no answer said was sent, and its draft is gone with it: the strip says that it went.
+    func trackSent(_ id: String, inboxId: String, people: [Address]) {
+        guard !outgoing.contains(where: { $0.id == id }) else { return }
+        outgoing.append(OutgoingMail(id, inboxId: inboxId, people: people, state: .sent(note: nil), order: nextAsk()))
+    }
+
+    /// Follows a mail just sent. `heldUntil`: how long the server was asked to hold it for taking back.
+    func track(_ draft: Draft, heldUntil: Date?) {
         let now = clock()
         let state: OutgoingMail.State? =
             switch draft.state {
             case .queued:
                 // By this device's clock: the server's may be off.
-                if let holdSeconds {
-                    .held(until: now.addingTimeInterval(TimeInterval(holdSeconds)))
+                if let heldUntil {
+                    .held(until: heldUntil)
                 } else {
                     .planned(draft.sendAt ?? now)
                 }

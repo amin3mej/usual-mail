@@ -549,13 +549,18 @@ export type SenderStatus = "known" | "blocked";
  * days. `message_id` holds the Message-ID and, after a newline, a hash of who it was from and to, its subject, text,
  * HTML and attachments (`sentKey` in sync/identity.ts), so the Message-ID reused with other recipients or words, or
  * with HTML or attachments added, matches nothing; rows from before 2026-11-18's third review hold the Message-ID
- * alone and match nothing either.
+ * alone and match nothing either. `draft_id` (migration 0037) is the draft it was, which is gone by then: asked about
+ * that one again, by an app that never heard how its send went, the server can say it was sent.
  */
 export const sentMessageIds = sqliteTable("sent_message_ids", {
   inboxId: text("inbox_id").notNull().references(() => inboxes.id, { onDelete: "cascade" }),
   messageId: text("message_id").notNull(),
   sentAt: integer("sent_at").notNull(),
-}, (t) => [primaryKey({ columns: [t.inboxId, t.messageId] })]);
+  draftId: text("draft_id"),
+}, (t) => [
+  primaryKey({ columns: [t.inboxId, t.messageId] }),
+  index("sent_message_ids_draft").on(t.draftId).where(sql`draft_id IS NOT NULL`),
+]);
 
 /**
  * Copies of a stored message (IMAP) under another ref, reported while the stored copy is still where it was: the same

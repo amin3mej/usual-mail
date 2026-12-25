@@ -71,7 +71,7 @@ describe("holding a send so it can be taken back", () => {
     open();
     await t.server.whenIdle();
     assert.equal(mailbox.sent.length, 1);
-    await assert.rejects(t.server.unsendDraft(t.person, draft.id), (e) => code(e) === "not_found");
+    await assert.rejects(t.server.unsendDraft(t.person, draft.id), (e) => code(e) === "conflict" && /has been sent/.test((e as Error).message));
   });
 
   test("deleting a held draft cancels its send; an agent can do neither", async () => {
@@ -125,6 +125,118 @@ describe("only what the person saw goes out", () => {
     await t.server.sendDraft(t.person, draft.id, { undoSeconds: 10, version: draft.version });
     // The answer to the first got lost.
     await assert.rejects(t.server.sendDraft(t.person, draft.id, { undoSeconds: 10, version: draft.version }), /already waiting to be sent/);
+  });
+});
+
+describe("a draft that went out, asked about by an app that never heard so", () => {
+  const all = (id: string): [string, () => Promise<unknown>][] => [
+    ["look up", () => t.server.draft(t.person, id)],
+    ["send", () => t.server.sendDraft(t.person, id, { undoSeconds: 10 })],
+    ["change", () => write("Hello", { id })],
+    ["take back", () => t.server.unsendDraft(t.person, id)],
+    ["add a file", () => t.server.addDraftFile(t.person, id, { filename: "a.txt", mimeType: "text/plain", content: new Uint8Array([1]) })],
+    ["delete", () => t.server.deleteDraft(t.person, id)],
+  ];
+  const answers = async (id: string) => {
+    const said: [string, string, string][] = [];
+    for (const [what, call] of all(id)) await call().then(() => assert.fail(what), (e: unknown) => said.push([what, code(e), (e as Error).message]));
+    return said;
+  };
+  const sent = all("").map(([what]) => [what, "conflict", "This mail has been sent"]);
+  const none = all("").map(([what]) => [what, "not_found", "No such draft"]);
+
+  test("was sent: nothing goes out or is written a second time, whether it went at once or after its Undo", async () => {
+    const [now, held] = [await write("Now"), await write("Held")];
+    await t.server.sendDraft(t.person, now.id);
+    await t.server.sendDraft(t.person, held.id, { undoSeconds: 10 });
+    await t.server.whenIdle();
+    await t.tick(10_000);
+    await t.server.whenIdle();
+    for (const draft of [now, held]) assert.deepEqual(await answers(draft.id), sent);
+    await t.server.whenIdle();
+    assert.deepEqual([mailbox.sent.map((m) => m.subject), await listed()], [["Now", "Held"], []]);
+    // After a restart too.
+    await t.server.stop();
+    await t.server.start();
+    assert.deepEqual(await answers(now.id), sent);
+  });
+
+  test("one that was deleted, never was or didn't go out isn't one that was sent", async () => {
+    const [deleted, failed] = [await write("Deleted"), await write("Failed")];
+    await t.server.deleteDraft(t.person, deleted.id);
+    assert.deepEqual(await answers(deleted.id), none);
+    assert.deepEqual(await answers("drf_never"), none);
+    mailbox.failSend = "550 no such mailbox";
+    assert.equal((await t.server.sendDraft(t.person, failed.id)).state, "failed");
+    mailbox.failSend = null;
+    await t.server.deleteDraft(t.person, failed.id);
+    assert.deepEqual(await answers(failed.id), none);
+  });
+
+  test("an agent hears no more than that it is gone; and it is forgotten after 90 days and with its inbox", async () => {
+    const agent = await t.agent([inbox.id]);
+    const theirs = await t.server.saveDraft(agent.caller, { inboxId: inbox.id, to: [KNOWN], subject: "By an agent", body: "Hi" });
+    await t.server.sendDraft(t.person, theirs.id);
+    await assert.rejects(t.server.deleteDraft(agent.caller, theirs.id), (e) => code(e) === "not_found");
+    await assert.rejects(t.server.draft(agent.caller, theirs.id), (e) => code(e) === "needs_person");
+    await t.server.stop();
+    t.clock.advance(91 * DAY);
+    await t.server.start();
+    assert.deepEqual(await answers(theirs.id), none);
+    const last = await write("Last");
+    await t.server.sendDraft(t.person, last.id);
+    assert.deepEqual((await answers(last.id))[0], sent[0]);
+    await t.server.removeInbox(t.person, inbox.id);
+    await assert.rejects(t.server.sendDraft(t.person, last.id), (e) => code(e) === "not_found");
+  });
+});
+
+describe("one draft looked up", () => {
+  test("is as it stands, in any state, its files with it", async () => {
+    const draft = await write();
+    const filed = await t.server.addDraftFile(t.person, draft.id, { filename: "a.txt", mimeType: "text/plain", content: new Uint8Array([1]) });
+    assert.deepEqual(await t.server.draft(t.person, draft.id), filed);
+    const held = await t.server.sendDraft(t.person, draft.id, { undoSeconds: 10 });
+    assert.deepEqual(await t.server.draft(t.person, draft.id), held);
+    let open = () => {};
+    mailbox.sendGate = new Promise((resolve) => { open = resolve; });
+    await t.server.whenIdle();
+    t.clock.advance(10_000);
+    for (let i = 0; i < 50 && (await t.server.draft(t.person, draft.id)).state === "queued"; i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal((await t.server.draft(t.person, draft.id)).state, "sending");
+    mailbox.failSend = "550 no such mailbox";
+    open();
+    await t.server.whenIdle();
+    const failed = await t.server.draft(t.person, draft.id);
+    assert.deepEqual([failed.state, failed.error], ["failed", "550 no such mailbox"]);
+  });
+});
+
+describe("words written over an older version", () => {
+  test("don't take the place of newer ones, whoever wrote those; over the newest they do", async () => {
+    const agent = await t.agent([inbox.id]);
+    const first = await write("Dinner", { body: "Yes" });
+    const second = await write("Dinner", { id: first.id, body: "Yes, Friday works", version: first.version });
+    const heard = listen(t);
+    await assert.rejects(write("Dinner", { id: first.id, body: "Yes, and", version: first.version }), (e) => code(e) === "conflict" && /changed since you saw it/.test((e as Error).message));
+    assert.deepEqual([await listed(), heard.events], [[second], []], "nothing about it changed");
+    // A file is a change too.
+    const filed = await t.server.addDraftFile(t.person, first.id, { filename: "a.txt", mimeType: "text/plain", content: new Uint8Array([1]) });
+    await assert.rejects(write("Dinner", { id: first.id, version: second.version }), (e) => code(e) === "conflict");
+    const third = await write("Dinner", { id: first.id, body: "Yes, Friday at eight", version: filed.version });
+    assert.deepEqual([third.body, third.files?.length], ["Yes, Friday at eight", 1]);
+    // An agent's own draft, changed by a person meanwhile, is no longer its to change: that comes first.
+    const theirs = await t.server.saveDraft(agent.caller, { inboxId: inbox.id, to: [KNOWN], subject: "By an agent", body: "Hi" });
+    await write("By an agent", { id: theirs.id });
+    await assert.rejects(t.server.saveDraft(agent.caller, { inboxId: inbox.id, id: theirs.id, to: [KNOWN], subject: "By an agent", body: "Hello", version: theirs.version }), (e) => code(e) === "needs_person");
+  });
+
+  test("without a version they go over what is there, and a new draft has none to name", async () => {
+    const draft = await write("Dinner");
+    await write("Dinner", { id: draft.id, body: "Newer" });
+    assert.equal((await write("Dinner", { id: draft.id, body: "Any" })).body, "Any");
+    assert.equal((await write("Lunch", { version: 7 })).version, 1);
+    for (const version of [0, 1.5, "1" as unknown as number]) await assert.rejects(write("Dinner", { id: draft.id, version }), (e) => code(e) === "invalid", String(version));
   });
 });
 

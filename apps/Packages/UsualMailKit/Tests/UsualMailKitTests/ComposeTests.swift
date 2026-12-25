@@ -171,6 +171,7 @@ struct ComposeTests {
         let second = try #require(emptied.draftId)
         emptied.subject = ""
         #expect(await emptied.close())
+        await emptied.clearing?.value
         #expect(server.draft(second) == nil && !store.lists.drafts.contains { $0.id == second })
         // An address typed and not yet taken is kept.
         let typing = await composer(.new(inboxId: "inb_harbor"), store)
@@ -242,6 +243,7 @@ struct ComposeTests {
         #expect(await model.save())
         let second = try #require(model.draftId)
         #expect(second != first && server.draft(second)?.body == "Thank you!")
+        #expect(model.note == ComposeModel.parted(.deleted, withoutFiles: false))
     }
 
     @Test func whatIsntThereSaysSo() async throws {
@@ -266,12 +268,12 @@ struct ComposeTests {
         let store = try await composingStore(server)
         let one = await composer(.reply(threadId: "thr_7"), store)
         let two = await composer(.new(inboxId: "inb_harbor"), store)
-        #expect(!store.hasUnsavedMail)
+        #expect(store.unsavedMail == nil)
         one.body = "Thank you"
         two.subject = "Beans"
-        #expect(store.hasUnsavedMail)
+        #expect(store.unsavedMail == .words)
         #expect(await store.saveOpenMail())
-        #expect(!store.hasUnsavedMail && server.data.drafts.count == sample.drafts.count + 2)
+        #expect(store.unsavedMail == nil && server.data.drafts.count == sample.drafts.count + 2)
     }
 
     @Test func theSampleKeepsAndSendsNothing() async throws {
@@ -308,6 +310,33 @@ struct ComposePeopleTests {
         #expect(model.to.count == 2)
         model.remove(model.to[0], from: .to)
         #expect(model.to.map(\.email) == ["marek@northwind.example"])
+    }
+
+    /// "Boss" may answer from anywhere: whoever the answered mail names nowhere but as where answers go is shown with
+    /// their address, and so is a name that reads like another one.
+    @Test func whereAnswersGoIsShownWhenTheMailDidntComeFromThere() async throws {
+        let server = SampleServer()
+        let elsewhere = Address(name: "Dana Whitfield", email: "dana@elsewhere.example")
+        server.state.withLock { state in
+            let index = state.data.messages.firstIndex { $0.id == "msg_1b" }!
+            state.data.messages[index].replyTo = [elsewhere]
+        }
+        let store = try await composingStore(server)
+        await store.open(threadID: "thr_1", markingRead: false)
+        let model = await composer(.reply(threadId: "thr_1"), store)
+        #expect(model.to == [elsewhere] && model.showsAddress(of: elsewhere))
+        let original = try #require(model.original)
+        #expect(!model.showsAddress(of: original.from))
+        #expect(!model.showsAddress(of: Address(name: "Ines Carvalho", email: "ines@lumen.example")))
+        // Asked for at the address it came from, it says nothing new.
+        var usual = original
+        usual.replyTo = [Address(name: "Dana", email: original.from.email.uppercased())]
+        model.original = usual
+        #expect(!model.showsAddress(of: usual.replyTo![0]))
+        // A name that is another address, in any mail.
+        let fresh = await composer(.new(inboxId: "inb_harbor"), store)
+        #expect(fresh.showsAddress(of: Address(name: "boss@northwind.example", email: "x@elsewhere.example")))
+        #expect(!fresh.showsAddress(of: Address(name: "Jan@Firma.example", email: "jan@firma.example")))
     }
 
     @Test func peopleAreSuggestedFromTheServer() async throws {

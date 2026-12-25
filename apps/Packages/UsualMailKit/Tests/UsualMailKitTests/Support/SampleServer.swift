@@ -52,6 +52,10 @@ final class SampleServer: HTTPTransport {
         var lateHolds: [String: Gate] = [:]
         /// "GET /v1/drafts" for every request answered so far, in order.
         var answered: [String] = []
+        /// Like `holds`: what became of the next answers to a route on their way to the device (`loseAnswer`).
+        var lost: [String: [URLError.Code]] = [:]
+        /// The drafts that were sent and are gone.
+        var sentDrafts: Set<String> = []
         /// Set to make sending refuse, with this reason.
         var sendRefusal: String?
         /// Set to make a send that works carry this note.
@@ -120,6 +124,12 @@ final class SampleServer: HTTPTransport {
             return state.lateHolds[key]
         }
         if let late { await late.wait() }
+        let lost = state.withLock { state -> URLError.Code? in
+            guard let code = state.lost[key]?.first else { return nil }
+            state.lost[key]?.removeFirst()
+            return code
+        }
+        if let lost { throw URLError(lost) }
         let response = HTTPURLResponse(
             url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: reply.headers)!
         return (reply.body, response)
@@ -179,6 +189,12 @@ final class SampleServer: HTTPTransport {
 
     func hasAnswered(_ route: String) -> Bool {
         state.withLock { $0.answered.contains(route) }
+    }
+
+    /// Does what the next request to `route` asks, `times` over, and loses the answer: the device hears that the
+    /// connection broke (`code`).
+    func loseAnswer(_ route: String, times: Int = 1, _ code: URLError.Code = .networkConnectionLost) {
+        state.withLock { $0.lost[route, default: []] += Array(repeating: code, count: times) }
     }
 
     /// Answers one request to `route` with `reply` instead, the first `passed` ones as usual.

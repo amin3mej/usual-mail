@@ -178,11 +178,14 @@ public struct DraftInput: Codable, Hashable, Sendable {
     public var quote: Bool?
     /// A message of this inbox to pass on. Not with `threadId`.
     public var forwardOf: String?
+    /// With `id`: the draft's `version` these words were written over. One changed since isn't written over
+    /// (`conflict`). Without it they go over what is there.
+    public var version: Int?
 
     public init(
         id: String? = nil, inboxId: String, threadId: String? = nil, inReplyToMessageId: String? = nil,
         from: String? = nil, to: [Address], cc: [Address]? = nil, bcc: [Address]? = nil, subject: String, body: String,
-        quote: Bool? = nil, forwardOf: String? = nil
+        quote: Bool? = nil, forwardOf: String? = nil, version: Int? = nil
     ) {
         self.id = id
         self.inboxId = inboxId
@@ -196,6 +199,7 @@ public struct DraftInput: Codable, Hashable, Sendable {
         self.body = body
         self.quote = quote
         self.forwardOf = forwardOf
+        self.version = version
     }
 }
 

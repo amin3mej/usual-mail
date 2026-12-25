@@ -90,6 +90,12 @@ struct ComposeHost: View {
             model = desk.model(for: target)
             if model == nil { close() }
         }
+        .onChange(of: model?.phase) { _, phase in
+            // Its draft is open already: that composer comes to the front in this one's place.
+            guard case .elsewhere(let other) = phase else { return }
+            reopen(other)
+            close()
+        }
         .onChange(of: desk.store.map(ObjectIdentifier.init)) { _, store in
             // Another server, or none: what was being written belongs to the old one.
             if let model, store != ObjectIdentifier(model.store) { close() }

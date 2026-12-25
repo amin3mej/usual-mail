@@ -88,6 +88,10 @@ struct ComposeWordsTests {
             FoldedPeople.words(to: [lotte], cc: [quay], bcc: [Address(email: "x@a.example")])
                 == "Lotte Brandt, Cc Quay, Bcc x@a.example")
         #expect(FoldedPeople.words(to: [], cc: [quay], bcc: []) == "Cc Quay")
+        #expect(
+            FoldedPeople.words(to: [lotte, quay], cc: [], bcc: []) { $0 == lotte }
+                == "Lotte Brandt (lotte@a.example), Quay")
+        #expect(FoldedPeople.words(to: [Address(email: "x@a.example")], cc: [], bcc: []) { _ in true } == "x@a.example")
     }
 
     @Test func aCompanysColourIsReadOrLeft() {

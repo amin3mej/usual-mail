@@ -73,8 +73,9 @@ extension ComposeModel {
             serverFiles.removeAll { $0.id == file.id }
             do {
                 let draft = try await store.client.removeDraftFile(draftId: draftId, fileId: file.id)
-                take(draft)
+                takeFiles(draft)
                 await store.keep(draft)
+                followWaiting()
             } catch {
                 serverFiles = before
                 problem = words(for: error)
@@ -134,11 +135,20 @@ extension ComposeModel {
                 draftId: draftId, filename: file.name, mimeType: file.mimeType, data: data)
             // In one step, so it never leaves the list between the two.
             pendingFiles.removeAll { $0.id == id }
-            take(draft)
+            takeFiles(draft)
             await store.keep(draft)
         } catch {
             finish(id, .failed(words(for: error)))
         }
+    }
+
+    /// The draft as a change of its files left it. With words in it that haven't shown here, only the files are taken:
+    /// taking its version too would have the next save go over them.
+    private func takeFiles(_ draft: Draft) {
+        guard draft.id == draftId else { return }
+        if isOurs(draft) { return take(draft) }
+        serverFiles = draft.files ?? []
+        newer = draft
     }
 
     private func finish(_ id: String, _ state: ComposeFile.State) {

@@ -109,26 +109,34 @@ struct ComposeView: View {
         case .loading:
             ProgressView().controlSize(.small)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .gone(let words):
-            VStack(spacing: 16) {
-                Text(verbatim: words)
-                    .sans(ComposeType.body)
-                    .foregroundStyle(Theme.secondary)
-                    .multilineTextAlignment(.center)
-                Button {
-                    if let session { Task { await session.next() } } else { leave() }
-                } label: {
-                    PaperButtonLabel(title: session == nil ? "Close" : "Go on")
-                }
-                .buttonStyle(PlainControlStyle())
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .gone(let words): nothing(words)
+        // Outside a session `ComposeHost` shows that one.
+        case .elsewhere: nothing(Self.openElsewhere)
         case .writing where model.inboxId == nil:
             SenderChoice(model: model) { focus = .people(.to) }
         case .writing, .planned, .sending, .finished:
             letter
         }
+    }
+
+    static let openElsewhere = "You are writing this answer in another window."
+
+    /// Nothing to write here, and why.
+    private func nothing(_ words: String) -> some View {
+        VStack(spacing: 16) {
+            Text(verbatim: words)
+                .sans(ComposeType.body)
+                .foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                if let session { Task { await session.next() } } else { leave() }
+            } label: {
+                PaperButtonLabel(title: session == nil ? "Close" : "Go on")
+            }
+            .buttonStyle(PlainControlStyle())
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var letter: some View {
@@ -138,6 +146,7 @@ struct ComposeView: View {
             } else if let failure = model.failure {
                 ComposeNote(words: failure.isEmpty ? "It didn't go out." : "It didn't go out. \(failure)")
             }
+            if let note = model.note { ComposeNote(words: note).transition(.blurReveal) }
             page
             if let problem = model.problem {
                 Text(verbatim: problem)
@@ -160,6 +169,7 @@ struct ComposeView: View {
             height = $0
         }
         .animation(Motion.move, value: model.problem)
+        .animation(Motion.move, value: model.note)
         .animation(Motion.move, value: hasKeyboard)
         .animation(Motion.move, value: room)
         .animation(Motion.move, value: model.files)
@@ -460,7 +470,7 @@ private struct PlannedNote: View {
     }
 }
 
-/// Over a mail that didn't go out: why.
+/// Over a mail that didn't go out, or became a draft of its own: why.
 private struct ComposeNote: View {
     let words: String
 

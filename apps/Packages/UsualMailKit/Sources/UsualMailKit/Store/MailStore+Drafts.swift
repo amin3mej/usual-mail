@@ -47,7 +47,7 @@ extension MailStore {
     func sendDraft(_ id: String, _ input: SendInput?) async throws -> Draft {
         let draft = try await client.sendDraft(id: id, input)
         await keep(draft)
-        track(draft, holdSeconds: input?.undoSeconds)
+        track(draft, heldUntil: input?.undoSeconds.map { clock().addingTimeInterval(TimeInterval($0)) })
         return draft
     }
 
@@ -79,6 +79,8 @@ extension MailStore {
             try await removeDraft(id: draft.id)
             return true
         } catch {
+            // Sent meanwhile, on another device.
+            if (error as? APIError)?.code == .conflict { startRefresh() }
             report(error)
             return false
         }

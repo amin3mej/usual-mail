@@ -307,6 +307,8 @@ export const DecisionsSchema = v.pipe(
 
 const timeZone = v.pipe(v.string(), v.maxLength(64));
 
+const draftVersion = v.pipe(v.number(), v.integer(), v.minValue(1));
+
 export const DraftInputSchema = v.strictObject({
   id: v.optional(id),
   inboxId: id,
@@ -320,6 +322,7 @@ export const DraftInputSchema = v.strictObject({
   body: v.pipe(v.string(), v.maxLength(1_000_000)),
   quote: v.optional(v.boolean()),
   forwardOf: v.optional(id),
+  version: v.optional(draftVersion),
 });
 
 /** How to send a draft (docs/contract-sending.md). Both times together, and one too far ahead, are the service's own check. */
@@ -327,7 +330,7 @@ export const SendInputSchema = v.strictObject({
   at: v.optional(time),
   undoSeconds: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(UNDO_SEND_MAX_SECONDS))),
   tz: v.optional(timeZone),
-  version: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  version: v.optional(draftVersion),
 });
 
 export const PeopleQuerySchema = v.strictObject({

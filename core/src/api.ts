@@ -160,6 +160,8 @@ export const ROUTES = {
 
   listDrafts: { method: "GET", path: "/v1/drafts", auth: "any", calls: "listDrafts" },
   saveDraft: { method: "POST", path: "/v1/drafts", auth: "any", calls: "saveDraft" },
+  /** Person only. One that was sent and is gone answers `conflict`, one that was deleted `not_found`. */
+  draft: { method: "GET", path: "/v1/drafts/:id", auth: "person", calls: "draft" },
   deleteDraft: { method: "DELETE", path: "/v1/drafts/:id", auth: "any", calls: "deleteDraft" },
   /**
    * Person only: an answer written by the server's AI (`DraftAskInput`; docs/contract-drafting.md). Nothing is saved
