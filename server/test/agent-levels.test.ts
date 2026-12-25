@@ -145,11 +145,14 @@ describe("pairing with a code", () => {
     assert.deepEqual([levelIn(without, box.id), levelIn(without, "inb_other")], ["act", null]);
   });
 
-  test("one that names some leaves the rest at act", async () => {
+  test("one that names some but not all is refused: the rest wouldn't be meant to be at act", async () => {
     const { inbox: second } = await t.connect({ address: "also@levels.example", agentAccess: true });
-    const code = await t.server.createPairingCode(t.person, { kind: "agent", inboxIds: [box.id, second.id], levels: { [second.id]: "read" } });
+    const make = (levels: AgentLevels) => t.server.createPairingCode(t.person, { kind: "agent", inboxIds: [box.id, second.id], levels });
+    await assert.rejects(make({ [second.id]: "read" }), refuses("invalid", new RegExp(`levels says nothing about ${box.id}\\. Give a level for each inbox`)));
+    await assert.rejects(make({}), refuses("invalid", new RegExp(`levels says nothing about ${box.id}, ${second.id}\\.`)));
+    const code = await make({ [box.id]: "draft", [second.id]: "read" });
     const caller = await callerNow((await t.server.pair({ code: code.code, name: "Helper" })).token);
-    assert.deepEqual(caller.levels, { [box.id]: "act", [second.id]: "read" });
+    assert.deepEqual(caller.levels, { [box.id]: "draft", [second.id]: "read" });
   });
 
   test("what makes no sense is refused in words", async () => {

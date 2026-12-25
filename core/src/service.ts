@@ -178,7 +178,7 @@ export interface PairingCodeInput {
   kind: DeviceKind;
   /** Agents only. */
   inboxIds?: Id[];
-  /** Agents only, since 0.4.0: what it may do in each of `inboxIds`; one left out may `act`. */
+  /** Agents only, since 0.4.0: what it may do, for every one of `inboxIds`. Left out: it may `act` in each. */
   levels?: AgentLevels;
 }
 

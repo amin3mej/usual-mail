@@ -9,7 +9,7 @@ repeats core's few names (`RelaySend`, `RelaySent`, `SEALED_ALERT_MAX`) rather t
 |---|---|
 | `src/index.ts` | the three routes; `createRelay({fetch, now})` for tests, the Worker as the default export |
 | `src/ticket.ts` | tickets: AES-256-GCM of the phone's token, service and expiry with `TICKET_KEY`; a version byte first |
-| `src/apple.ts` | the push itself, Apple's provider token (ES256, kept 40 minutes per copy of the Worker) and what Apple's answers mean |
+| `src/apple.ts` | the push itself, Apple's provider token (ES256, one for every 40 minutes of the clock, so all copies of the Worker say the same time) and what Apple's answers mean |
 | `src/requests.ts` | the body's 8 KiB limit, and what a request counts under (an address, an IPv6 /64) |
 
 - **Stateless on purpose** (2026-12-23). The sibling relay of Usual Bot keeps a table of phones; here the ticket carries
@@ -18,7 +18,7 @@ repeats core's few names (`RelaySend`, `RelaySent`, `SEALED_ALERT_MAX`) rather t
   180 days (the app takes a new one every 30).
 - **Logs** hold its own errors only: Apple's status and reason, never a token, a ticket or an address. Invocation logs
   are off.
-- **Checks:** `npm run check` in `relay/` (types, 12 tests on a stand-in for Apple); `server/test/alerts-relay.test.ts`
+- **Checks:** `npm run check` in `relay/` (types, 13 tests on a stand-in for Apple); `server/test/alerts-relay.test.ts`
   runs it behind the real server up to what the phone opens. On 2026-12-23 it also ran once in workerd through Miniflare
   with its rate limits, and `wrangler deploy --dry-run` took its config.
 - **Not deployed yet.** `APNS_KEY_ID` and `APNS_TEAM_ID` are empty in `wrangler.jsonc` until the maintainer sets them with

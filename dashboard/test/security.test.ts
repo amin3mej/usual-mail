@@ -123,15 +123,19 @@ describe("cross-site request protection", () => {
       assert.equal(res.status, 403, origin);
       assert.deepEqual(app.fake.methods(), []);
     }
-    const app = setup();
-    const res = await app.handler(
-      new Request("http://localhost:8484/inboxes/inb_northwind/trust", {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", cookie: app.sessionCookie(PERSON_TOKEN), origin: "http://localhost:8484" },
-        body: new URLSearchParams({ _csrf: await formToken(PERSON_TOKEN), trust: "act_silently" }),
-      }),
-    );
-    assert.equal(res.status, 303);
+    // Behind a proxy that gives the server another name, this site is the one the proxy was asked for.
+    const ways: Record<string, string>[] = [{ origin: "http://localhost:8484" }, { origin: "https://mail.example", "x-forwarded-host": "Mail.Example" }];
+    for (const own of ways) {
+      const app = setup();
+      const res = await app.handler(
+        new Request("http://localhost:8484/inboxes/inb_northwind/trust", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded", cookie: app.sessionCookie(PERSON_TOKEN), ...own },
+          body: new URLSearchParams({ _csrf: await formToken(PERSON_TOKEN), trust: "act_silently" }),
+        }),
+      );
+      assert.equal(res.status, 303, own.origin);
+    }
   });
 
   test("a JSON body is not a form and is refused", async () => {

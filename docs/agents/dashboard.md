@@ -260,6 +260,11 @@ What each may do and what is kept from all of them is in [the contract](../contr
 - **Nothing is chosen for the person,** so one click, or one that another site aimed at the button, lets nothing in.
 - **Only a yes goes back to the app by itself.** A no, or a request this server refuses, offers the way back as a link:
   anybody can send a person to this page with an address of their own.
+- **An app that answers at this same host name would get the session's cookie** (`sharesCookies`): cookies don't know
+  ports, so on localhost every app there gets them, and the cookie holds the person's whole token. A yes signs this
+  browser out before it goes there (`endSession`) and the page says so; without a yes there is no link. The guide has
+  Claude Code use `127.0.0.1` for the server, since it answers at `localhost` itself. Any other page on localhost still
+  gets the cookie when it is opened in the same browser ([known-issues.md](known-issues.md)).
 - **The way there and back is pages, not redirects.** Another site sent the person, so their browser kept back the
   `SameSite=Strict` cookie: `arrivingPage` goes on by itself (`<meta http-equiv="refresh">`) to this site's own sign-in,
   which has the cookie. The answer goes back the same way, since `form-action 'self'` stops a form whose answer

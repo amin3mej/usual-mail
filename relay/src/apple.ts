@@ -25,7 +25,10 @@ const HOSTS: Record<Phone["environment"], string> = {
 };
 /** Apple keeps trying a phone that is off for this long. */
 const KEPT_SECONDS = 24 * 60 * 60;
-/** Apple refuses a provider token renewed within 20 minutes, and one older than 60. */
+/**
+ * Apple refuses a provider token older than 60 minutes, and new ones that come faster than one every 20. The Worker runs
+ * in many copies that don't know of each other, so all of theirs say the start of the same 40 minutes.
+ */
 const TOKEN_LASTS_MS = 40 * 60_000;
 const TIMEOUT_MS = 8_000;
 /** Apple's words for a phone it doesn't know any more, beside status 410. */
@@ -34,7 +37,7 @@ const GONE = ["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"];
 export class Apple {
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
-  /** Kept for as long as this copy of the Worker runs. */
+  /** The one since `at`, kept for as long as this copy of the Worker runs. */
   #token: { value: Promise<string>; at: number } | null = null;
 
   constructor(reach: typeof fetch, now: () => number) {
@@ -79,8 +82,9 @@ export class Apple {
   }
 
   #providerToken(settings: AppleSettings): Promise<string> {
-    const at = this.#now();
-    if (!this.#token || at - this.#token.at >= TOKEN_LASTS_MS) {
+    const now = this.#now();
+    const at = now - (now % TOKEN_LASTS_MS);
+    if (this.#token?.at !== at) {
       const value = signToken(settings, at);
       this.#token = { value, at };
       value.catch(() => (this.#token = null));
@@ -90,14 +94,14 @@ export class Apple {
 }
 
 /** The JWT that says the app's maker is asking: ES256, signed with the .p8 key. */
-async function signToken({ APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID }: AppleSettings, now: number): Promise<string> {
+async function signToken({ APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID }: AppleSettings, at: number): Promise<string> {
   const der = fromBase64((APNS_KEY ?? "").replace(/-----[^-]+-----/g, "").replace(/\s+/g, ""));
   if (!der?.length) throw new Error("APNS_KEY isn't a .p8 key");
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"])
     .catch(() => { throw new Error("APNS_KEY isn't a .p8 key"); });
   const encoder = new TextEncoder();
   const part = (value: object) => base64Url(encoder.encode(JSON.stringify(value)));
-  const words = `${part({ alg: "ES256", kid: APNS_KEY_ID })}.${part({ iss: APNS_TEAM_ID, iat: Math.floor(now / 1000) })}`;
+  const words = `${part({ alg: "ES256", kid: APNS_KEY_ID })}.${part({ iss: APNS_TEAM_ID, iat: Math.floor(at / 1000) })}`;
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, encoder.encode(words));
   return `${words}.${base64Url(new Uint8Array(signature))}`;
 }

@@ -89,6 +89,19 @@ export function clearSignInToken(c: Context, scope: CookieScope): void {
   deleteCookie(c, scope.prefix + SIGN_IN, { path: scope.path, secure: scope.secure, httpOnly: true, sameSite: "Strict" });
 }
 
+/** This site as the browser may know it: as the request names it, or as the proxy in front says it was named. */
+const hostsOf = (request: Request): string[] =>
+  [new URL(request.url).host, request.headers.get("host"), request.headers.get("x-forwarded-host")].flatMap((host) => host?.toLowerCase() ?? []);
+
+/**
+ * Whether this browser would hand the session's cookie to `address` as well. Cookies don't know ports, so every app that
+ * answers at this same host name gets them: on localhost, whatever else runs there.
+ */
+export function sharesCookies(request: Request, address: string): boolean {
+  const { hostname } = new URL(address);
+  return hostsOf(request).some((host) => URL.canParse(`http://${host}`) && new URL(`http://${host}`).hostname === hostname);
+}
+
 /**
  * A browser's own check that a form came from this site. `Sec-Fetch-Site` decides when the browser sends it; else
  * `Origin` must name this host. A request with neither (an old browser) is left to the form token.
@@ -105,6 +118,5 @@ export function cameFromThisSite(request: Request): boolean {
   } catch {
     return false;
   }
-  const hosts = [new URL(request.url).host, request.headers.get("host"), request.headers.get("x-forwarded-host")];
-  return hosts.some((candidate) => candidate?.toLowerCase() === host);
+  return hostsOf(request).includes(host);
 }

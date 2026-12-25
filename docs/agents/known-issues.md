@@ -4,6 +4,13 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **On localhost the dashboard's session goes to every port** (dashboard, every release; known 2026-12-25). A cookie
+  belongs to a host name, whatever the port, and the `__Host-` prefix needs https. So a page of another server on the
+  same computer, opened in the same browser at the same name (`localhost`, or `127.0.0.1`), receives the person's
+  token. The one place that led there by itself, connecting an assistant, signs the browser out first since 0.4.0.
+  Anything that runs as the same person can read the server's data folder anyway. A server at an https address of its
+  own has no such neighbours. To close it for good, the dashboard would need a host name of its own on this computer
+  (`usual-mail.localhost`), which not every browser finds.
 - **An allow or a block of a sender with thousands of open threads may not fit on Cloudflare** (server, in earlier
   releases too; found 2026-12-24, worked out, not tried). Its one record keeps every thread it changed, some 1.5 kB
   each, and a row there holds about 8 MB: about 5,000 threads. Node has no such limit. To close: keep them as records of
@@ -538,22 +545,24 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   in every table, each file on its own and a store's pending files in one transaction, and fails on any row lost: 0000
   to 0018 lose none. Its control, a drizzle-kit rebuild of `threads`, deletes every message, attachment, held copy,
   search document (with its index row) and search person there, and nothing through libSQL's `migrate`.
-- **Cloudflare gotchas found building step 2** (2026-11-21, [server-cloudflare.md](server-cloudflare.md); local
-  workerd only). (a) A Worker's main module may export only handlers and classes: an exported constant made workerd
-  refuse the script ("Incorrect type for map entry"), which neither `wrangler deploy --dry-run` nor `wrangler check
-  startup` noticed; the workerd tests load the built script, so they do. (b) Setting the alarm while it is being
-  delivered cancels its handler ("SQLite alarm handler canceled with requestScheduledAlarm"): the restarted object's
-  start set it before `alarm()` ran. The host reads the alarm before the server sets any timer and never overwrites a
-  set one. (c) `@cloudflare/workers-types` alone fails on shared code that runs fine (dashboard's `TextEncoder().encode`
-  as `Uint8Array<ArrayBuffer>`, mail's `globalThis.crypto`), so `tsconfig.cloudflare.json` adds Node's types and the
-  `webworker` lib and can't prove every web API exists in workerd. (d) Miniflare 5 (wrangler's own beta line) takes a new
-  options shape: the tests use `convertV4MiniflareOptions`, which refuses `modulesRules`; a module outside the working
-  folder needs `modulesRoot`, else workerd fails with a bare "internal error"; its proxy from Node straight to an object
-  refuses an `Origin` header. (e) Drizzle's durable-sqlite `run()` returns nothing where libSQL gives `rowsAffected`; no
-  shared code reads it today. (f) The root's install puts production dependencies only into a part folder that has no
-  `node_modules` (a fresh clone): work in that part needs its own `npm install`; the root carries `@types/sanitize-html`
-  so the Cloudflare type check passes there. (g) The 50-byte LIKE limit (fixed in shared code, below) is real in local
-  workerd: 50 bytes pass, 51 fail with "LIKE or GLOB pattern too complex".
+- **Cloudflare gotchas found building step 2** (2026-11-21, [server-cloudflare.md](server-cloudflare.md); local workerd
+  only). (a) A Worker's main module may export only handlers and classes: an exported constant made workerd refuse the
+  script ("Incorrect type for map entry"), which neither `wrangler deploy --dry-run` nor `wrangler check startup`
+  noticed; the workerd tests load the built script, so they do. (b) Setting the alarm while it is being delivered
+  cancels its handler ("SQLite alarm handler canceled with requestScheduledAlarm"): the restarted object's start set it
+  before `alarm()` ran. The host reads the alarm before the server sets any timer and never overwrites a set one. An
+  object evicted 15 to 50 ms after its alarm fired is now and then made again for a delivery workerd then drops, since
+  the alarm had a new time by then (5 of 32 tries, 2026-12-25): that start runs without `alarm()`, and the alarm still
+  comes at its new time. (c) `@cloudflare/workers-types` alone fails on shared code that runs fine (dashboard's
+  `TextEncoder().encode` as `Uint8Array<ArrayBuffer>`, mail's `globalThis.crypto`), so `tsconfig.cloudflare.json` adds
+  Node's types and the `webworker` lib and can't prove every web API exists in workerd. (d) Miniflare 5 (wrangler's own
+  beta line) takes a new options shape: the tests use `convertV4MiniflareOptions`, which refuses `modulesRules`; a
+  module outside the working folder needs `modulesRoot`, else workerd fails with a bare "internal error"; its proxy from
+  Node straight to an object refuses an `Origin` header. (e) Drizzle's durable-sqlite `run()` returns nothing where
+  libSQL gives `rowsAffected`; no shared code reads it today. (f) The root's install puts production dependencies only
+  into a part folder that has no `node_modules` (a fresh clone): work in that part needs its own `npm install`; the root
+  carries `@types/sanitize-html` so the Cloudflare type check passes there. (g) The 50-byte LIKE limit (fixed in shared
+  code, below) is real in local workerd: 50 bytes pass, 51 fail with "LIKE or GLOB pattern too complex".
 - **Cloudflare gotchas found finishing steps 4 and 5, and fixing their review** (2026-11-21,
   [server-cloudflare-limits.md](server-cloudflare-limits.md); local workerd only). (a) Local workerd's row limit is a
   few bytes over 8 MiB (8,388,636 bytes of one text value pass, one more fails with `SQLITE_TOOBIG`) and counts the
@@ -1047,6 +1056,13 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   `conflict` was taken for "sent already", so a mail from an inbox paused on another device was lost from sight, still a
   draft. And one whose draft had been deleted elsewhere, or a file of which proved too large while it went up, was sent
   without its files and without a word.
+- **A full disk put mail into the server's log** (server on Node, every release before 0.4.0; found by the same review):
+  a failed write's error held the SQL with its values, and went into the log and into what the inbox said of itself,
+  for agents too, while the reason was left out ([server.md](server.md), "Other decisions").
+- **On localhost, an assistant's own app received the person's session** with the answer (dashboard, never released;
+  same review). The browser is signed out first now ([dashboard.md](dashboard.md)).
+- **An agent's search named a sender as a kept mail did** (server, never released; same review): the people a search
+  finds were counted by the mail the caller may see, and named by the newest of all.
 - **An agent could read a code while the batch it came in was being stored** (server, never released; found by the
   review of 2026-12-25). A message was stored first and its thread marked at the end of the batch, and reads take no
   lock: an agent asking all the time read the code in the thread, a list's snippet or a search. The mark goes in the

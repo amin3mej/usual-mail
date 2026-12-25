@@ -107,9 +107,11 @@ export async function peopleOf(ctx: Ctx, scope: string[], text: string, seen: SQ
       AND ${sql.join(words.map((word) => contains(sql`p.folded`, ` ${word}`)), sql` AND `)}
     GROUP BY p.email ORDER BY count DESC, last DESC, email ASC LIMIT 5`);
   if (!rows.length) return [];
+  // The name on their newest mail that the caller may see: a name can say what a kept mail is about.
   const names = await ctx.db.all<{ email: string; name: string }>(sql`
-    SELECT email, name FROM search_people AS p
-    WHERE p.role = 'from' AND p.name IS NOT NULL AND ${inScope}
+    SELECT p.email AS email, p.name AS name
+    FROM search_people AS p JOIN ${threads} ON ${threads.id} = p.thread_id
+    WHERE p.role = 'from' AND p.name IS NOT NULL AND ${inScope} AND ${seen ?? sql`1`}
       AND ${inList(sql`p.email`, rows.map((row) => row.email))}
     ORDER BY p.last_at DESC`);
   return rows.map((row) => {

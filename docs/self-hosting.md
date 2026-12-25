@@ -310,7 +310,9 @@ Claude and ChatGPT come to your server from the internet, so it needs a public `
 and must know it: that is `USUAL_MAIL_PUBLIC_URL` ([what any host must give it](deploy.md#what-any-host-must-give-it)).
 A server on Cloudflare has one already. An address only your own devices reach, such as Tailscale's, isn't enough for
 them, but it is for an agent that runs on one of those devices, such as Claude Code. On the server's own computer,
-Claude Code can use `http://localhost:8484/mcp`.
+Claude Code can use `http://127.0.0.1:8484/mcp`. (With `localhost` in its place it works too, but your browser is then
+signed out of the dashboard: Claude Code answers at `localhost` itself, and a browser hands one address's sign-in to
+everything that runs there.)
 
 **Claude:**
 

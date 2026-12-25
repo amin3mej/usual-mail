@@ -871,6 +871,11 @@ What each pass ran and saw, newest first: [server-checks.md](server-checks.md).
 - **Write-back and AI processing run in the background,** so actions answer at once; `whenIdle` waits for both.
 - **Validation in the service** with valibot 1.5.0; unknown fields are refused.
 - **libSQL with one connection.**
+- **A statement the database refuses fails with `StoreError`** (`src/node/db.ts`, 0.4.0): what the database said and
+  which statement it was ("SQLITE_FULL: database or disk is full", "insert threads"). Drizzle's own error is made of
+  the SQL with its values and leaves the reason in `cause`, and errors go into the log and into what an inbox says of
+  itself: a full disk put mail there. It is replaced where Drizzle makes it (`LibSQLPreparedQuery.queryWithCache`), so
+  no place that prints an error has to know. `store-errors.test.ts` fails should an update of Drizzle move it.
 - **Versions:** Hono 4.13.18, @hono/node-server 2.1.8, Drizzle 0.45.4 with drizzle-kit 0.31.11, @libsql/client
   0.18.0, esbuild 0.28.2, ai 7.0.173, @ai-sdk/gateway 4.0.146, @ai-sdk/openai 4.0.118, @ai-sdk/anthropic 4.0.105,
   zod 4.6.7. Dev only: hoodiecrow-imap 3.3.1, smtp-server 3.21.6, imapflow 2.12.1.

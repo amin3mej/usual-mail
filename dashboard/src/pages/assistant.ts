@@ -110,8 +110,11 @@ function replaceField(connected: Device[], replaces: string | undefined): Html |
   });
 }
 
-/** Allowed: back to the app with the code, by itself. The link is for a browser that doesn't go on by itself. */
-export function allowedPage(view: View, redirect: string): Html {
+/**
+ * Allowed: back to the app with the code, by itself. The link is for a browser that doesn't go on by itself. `signedOut`:
+ * the app answers at this same host name, so this browser's sign-in was ended first.
+ */
+export function allowedPage(view: View, redirect: string, signedOut: boolean): Html {
   const to = placeOf(redirect);
   return page(view, {
     title: "Allowed",
@@ -120,19 +123,26 @@ export function allowedPage(view: View, redirect: string): Html {
     refresh: redirect,
     body: html`${pageHead(view, { title: "Allowed", lede: `Going back to ${to} to finish.` })}
 <div class="actions"><a class="button primary large" href="${redirect}" rel="noreferrer">Go back to ${to}</a></div>
-<p class="prose">You find it under <a href="${href(view, "/devices")}">Devices and agents</a>, with what it reads.</p>`,
+<p class="prose">You find it under <a href="${href(view, "/devices")}">Devices and agents</a>, with what it reads.</p>
+${signedOut ? html`<p class="note">You are signed out in this browser now. The app answers at the same address as this page, so your browser would have handed it your sign-in as well.</p>` : ""}`,
   });
 }
 
-/** Said no, or asked for something this server doesn't do (`problem`). Nothing goes anywhere until the person does. */
-export function notConnectedPage(view: View, redirect: string, problem?: string): Html {
+/**
+ * Said no, or asked for something this server doesn't do (`problem`). Nothing goes anywhere until the person does, and
+ * without an address (`redirect` null) not then either.
+ */
+export function notConnectedPage(view: View, redirect: string | null, problem?: string): Html {
   return page(view, {
     title: "Not connected",
     signedIn: false,
     narrow: true,
-    body: html`${pageHead(view, { title: "Not connected", lede: "Nothing was let in. You can close this page." })}
+    body: html`${pageHead(view, {
+      title: "Not connected",
+      lede: `Nothing was let in. You can close this page${redirect === null ? ", and stop waiting in the app" : ""}.`,
+    })}
 ${problem ? alert(view, "error", problem) : ""}
-<div class="actions"><a class="button large" href="${redirect}" rel="noreferrer">Go back to ${placeOf(redirect)}</a></div>`,
+${redirect === null ? "" : html`<div class="actions"><a class="button large" href="${redirect}" rel="noreferrer">Go back to ${placeOf(redirect)}</a></div>`}`,
   });
 }
 

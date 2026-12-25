@@ -30,7 +30,8 @@ let file: { message: string; id: string };
 let briefId: string;
 
 const code = (rest: Partial<DeliverInput> = {}): DeliverInput => ({
-  from: BANK, automated: true, subject: "Your Zephyr sign-in code", text: "Your code is 482913.",
+  // The name beside the bank's address says something too, and is on none of its other mail.
+  from: { ...BANK, name: "Quay Bank Zephyr" }, automated: true, subject: "Your Zephyr sign-in code", text: "Your code is 482913.",
   attachments: [{ id: "att", filename: "zephyr.txt", mimeType: "text/plain", size: 2, inline: false, data: new TextEncoder().encode("hi") }],
   ...rest,
 });
@@ -189,11 +190,11 @@ describe("reading", () => {
     assert.equal((await t.server.brief(t.person, briefId)).sections[0]!.highlights.length, 2);
   });
 
-  test("the people a search finds count only the mail it may see", async () => {
+  test("the people a search finds are counted and named by the mail it may see", async () => {
     const people = async (caller: Caller) => (await t.server.search(caller, { q: "quay" })).people ?? [];
-    assert.ok((await people(t.person)).some((person) => person.email === BANK.email && person.threads > 1));
+    assert.ok((await people(t.person)).some((person) => person.name === "Quay Bank Zephyr" && person.threads > 1));
     // The bank's welcome is ordinary mail, and is all the agent hears of.
-    assert.deepEqual((await people(agent.caller)).map((person) => [person.email, person.threads]), [[BANK.email, 1]]);
+    assert.deepEqual((await people(agent.caller)).map((person) => [person.email, person.name, person.threads]), [[BANK.email, BANK.name, 1]]);
   });
 });
 

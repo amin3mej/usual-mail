@@ -1,7 +1,7 @@
 // Calls the dashboard's handler directly, as a browser would, against the fake service.
 import { COPY_SCRIPT } from "../src/generated/assets.ts";
 import { createDashboard, type ServerWhere } from "../src/index.ts";
-import { formToken } from "../src/http/session.ts";
+import { formToken, isLocalHost } from "../src/http/session.ts";
 import { CLAUDE } from "./fake-agents.ts";
 import { FakeService, PERSON_TOKEN, SAMPLE } from "./fake-service.ts";
 
@@ -26,7 +26,7 @@ export function setup(options: { base?: string; origin?: string; ownerCodeWhere?
       ...(options.where !== undefined && { where: options.where }),
     },
   );
-  const secure = new URL(origin).protocol === "https:" || !["localhost", "127.0.0.1"].includes(new URL(origin).hostname);
+  const secure = new URL(origin).protocol === "https:" || !isLocalHost(new URL(origin).hostname);
   const sessionCookie = (token: string) => `${secure && !base ? "__Host-" : ""}usual-mail-session=${token}`;
 
   const headersFor = (o: RequestOptions) => {

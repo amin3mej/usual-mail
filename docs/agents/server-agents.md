@@ -77,7 +77,9 @@ the development Mac).
 - **The log is written before the answer goes out,** and when it can't be, the answer doesn't go either.
 - **Looks from a list's start count once an hour with their longest answer.** An agent that polls every minute would
   otherwise have "read" thousands of mails.
-- **`act` for an agent with no levels stored** (`levelIn`), so agents from before 0.4.0 go on as they were.
+- **`act` for an agent with no levels stored** (`levelIn`), so agents from before 0.4.0 go on as they were. A pairing
+  code that names levels names one for each of its inboxes, or it is refused: whoever chose `read` for one didn't mean
+  the widest for another by leaving it out.
 - **A signed-in agent is a row in `devices`** like a paired one, so removing, listing and the log need nothing of their
   own. Its `tokenHash` is `oauth:<id>`, which no token hashes to.
 - **Refresh tokens traded within a minute of the first leave each other be.** Claude Code and others refresh in several
@@ -115,7 +117,10 @@ and a Keychain of its own and a headless Chrome in the person's place: `claude m
 read the two documents, asked with its own document as `client_id`, S256 and the connector's address as `resource`, and
 got its answer at `http://localhost:<port>/callback`; `claude mcp list` then said "Connected". Removed by the person
 here, it said "Needs authentication" at its next look; signed out there, it was gone from this server's list. No model
-asked it anything, and no token was old enough to be renewed.
+asked it anything, and no token was old enough to be renewed. Signed in again on 2026-12-25 with the server at
+`http://127.0.0.1:8799` and at `http://localhost:8799`: its own address was sent no cookie either time. The browser
+stayed signed in to the dashboard at the first and was signed out at the second, as
+[contract-agents.md](../contract-agents.md) says.
 
 **Not tried:** Claude and ChatGPT themselves, which need a server at a public address. The server's fetcher has read the
 real documents of all three (2026-12-24), and the connector's test signs in with the protocol's own client library.

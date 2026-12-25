@@ -77,6 +77,9 @@ export async function createPairingCode(ctx: Ctx, caller: Caller, input: Pairing
   if (ids.length === 0) throw new ServiceError("invalid", "An agent needs at least one inbox in inboxIds");
   const stray = Object.keys(data.levels ?? {}).filter((id) => !ids.includes(id));
   if (stray.length) throw new ServiceError("invalid", `levels names an inbox that isn't in inboxIds: ${stray.join(", ")}`);
+  // Whoever chose a level for one inbox didn't mean the widest one for the rest by leaving it out.
+  const unsaid = data.levels ? ids.filter((id) => !data.levels![id]) : [];
+  if (unsaid.length) throw new ServiceError("invalid", `levels says nothing about ${unsaid.join(", ")}. Give a level for each inbox in inboxIds, or leave levels out`);
   await assertInboxes(ctx, ids);
   return issueCode(ctx, "agent", { inboxIds: ids, levels: data.levels ?? null }, ctx.options.pairingCodeTtlMs);
 }

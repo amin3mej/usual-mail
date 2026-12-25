@@ -24,7 +24,7 @@ An agent has a level in every inbox it was given (`Device.levels`), each includi
 - Nothing here lets an agent send, approve a proposal, or do anything else that [needs a
   person](contract.md#who-may-do-what).
 - An agent paired before 0.4.0, or by a code that names no level, may `act` in each of its inboxes, as before. A code
-  may name levels (`PairingCodeInput.levels`).
+  may name levels (`PairingCodeInput.levels`): then one for every inbox it gives, or it is refused (`invalid`).
 - A person changes the levels at any time (`updateDevice`, `PATCH /v1/devices/:id` with `{ "levels": { "<inbox id>":
   "read" } }`). The map is whole: an inbox left out is one the agent no longer sees. It holds from the next request on.
   An empty map leaves the agent connected, seeing nothing. An open event stream follows the change at once.
@@ -132,6 +132,10 @@ authorization server:
 - **The answer.** A yes goes back to the app by itself, as OAuth says, with `iss`. A no, or a request for something this
   server doesn't do, offers the way back and doesn't take it: anybody can send a person to this page with an address of
   their own. Until the app's document has said where answers may go, nothing is sent anywhere.
+- **An app that answers at the page's own host name,** as one on the same computer may (`localhost`, whatever the port),
+  would get the page's cookie with the answer, since cookies don't know ports. So a yes ends the person's sign-in in
+  that browser first, and says so; after anything else no way back is offered. An app on the server's own machine is
+  better given `http://127.0.0.1:8484/mcp`: most answer at `localhost`, which a browser takes for another host.
 - **The code** works once, for five minutes, for the app, the address and the proof key (PKCE, `S256`) it was asked
   with. Used a second time with all of these right, it ends the connection it made.
 - **Tokens** (`POST /oauth/token`) work for the chat connector and nothing else: not for `/v1`, not for the dashboard.

@@ -3,6 +3,7 @@ import type { Caller, Inbox, ServiceError } from "@usualmail/core";
 import type { Context } from "hono";
 import type { Html } from "../html.ts";
 import { asServiceError, type Deps, type Env, type Form } from "../http/context.ts";
+import { clearSession, cookieScope } from "../http/session.ts";
 import type { View } from "../view/layout.ts";
 
 export type Ctx = Context<Env>;
@@ -19,6 +20,12 @@ export function render(c: Ctx, body: Html, status: 200 | 400 | 401 | 403 | 404 |
 export function go(c: Ctx, deps: Deps, path: string, done?: string): Response {
   const target = done ? `${path}${path.includes("?") ? "&" : "?"}done=${encodeURIComponent(done)}` : path;
   return c.redirect(`${deps.base}${target}`, 303);
+}
+
+/** Signs this browser out: its token stops working, and its cookie is taken back. */
+export async function endSession(c: Ctx, deps: Deps): Promise<void> {
+  await deps.service.revokeDevice(callerOf(c), c.get("deviceId")).catch(() => undefined);
+  clearSession(c, cookieScope(c.req.raw, deps.base));
 }
 
 export type Attempt<T> = { ok: true; value: T } | { ok: false; error: ServiceError };

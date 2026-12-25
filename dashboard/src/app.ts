@@ -33,7 +33,7 @@ import { homeRoutes } from "./routes/home.ts";
 import { inboxRoutes } from "./routes/inboxes.ts";
 import { accountRoutes, ownerInfoOf, ownerOpenRoutes } from "./routes/owner.ts";
 import { ruleRoutes } from "./routes/rules.ts";
-import { render, type Ctx } from "./routes/shared.ts";
+import { endSession, render, type Ctx } from "./routes/shared.ts";
 import type { View } from "./view/layout.ts";
 import { waitWords } from "./view/words.ts";
 
@@ -212,8 +212,7 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
   });
 
   app.post("/sign-out", async (c) => {
-    await deps.service.revokeDevice(c.get("caller"), c.get("deviceId")).catch(() => undefined);
-    clearSession(c, cookieScope(c.req.raw, base));
+    await endSession(c, deps);
     return c.redirect(`${base}/sign-in?done=signed-out`, 303);
   });
 

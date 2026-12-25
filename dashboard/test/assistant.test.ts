@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { ServiceError } from "@usualmail/core";
 import { CLAUDE, DESK } from "./fake-agents.ts";
-import { GOOD_CODE } from "./fake-service.ts";
+import { GOOD_CODE, PERSON_DEVICE } from "./fake-service.ts";
 import { asks, cookies, hiddenValue, setup, textOf } from "./helpers.ts";
 
 const PAGE = "/oauth/authorize";
@@ -179,6 +179,69 @@ describe("a yes", () => {
     await allow(app, { replaces: "" });
     await allow(app, { replaces: "dev_older" });
     assert.deepEqual(answered(app).map((answer) => (answer as { replaces?: string }).replaces), [undefined, "dev_older"]);
+  });
+});
+
+// A cookie doesn't know ports: an app that answers at another port of this same host would get the person's session.
+describe("an app that answers at this same host", () => {
+  const NEXT_DOOR = "http://localhost:51789/callback";
+  const session = (res: Response) => [...cookies(res)].find(([name]) => name.endsWith("usual-mail-session"))?.[1];
+  const from = (redirectUri: string, origin?: string) => {
+    const app = setup(origin ? { origin } : {});
+    app.fake.agents.redirectUri = redirectUri;
+    return app;
+  };
+
+  test("a yes signs this browser out before it goes there, and says so", async () => {
+    const app = from(NEXT_DOOR);
+    const res = await allow(app);
+    assert.equal(res.status, 200);
+    assert.match(session(res)!, /^usual-mail-session=; Max-Age=0; Path=\//);
+    // Once the answer is given, and this browser's own.
+    assert.deepEqual(app.fake.methods().slice(-2), ["answerAgentSignIn", "revokeDevice"]);
+    assert.equal(app.fake.callsTo("revokeDevice")[0]![1], PERSON_DEVICE);
+    const body = await res.text();
+    assert.ok(refresh(body)!.startsWith(`${NEXT_DOOR}?code=umc_sample_code`));
+    assert.match(textOf(body), /Going back to the app on this computer to finish\..* You are signed out in this browser now\./);
+    assert.equal((await app.get("/devices")).headers.get("location"), "/sign-in?next=%2Fdevices");
+  });
+
+  test("whatever names the host: the address, the proxy in front, capitals, https", async () => {
+    const forwarded = { headers: { "x-forwarded-host": "Mail.example" } };
+    const ways: [App, Parameters<App["post"]>[2]][] = [
+      [from("https://mail.example:8443/callback", "https://mail.example"), {}],
+      [from("https://mail.example/callback", "http://10.0.0.2:8484"), forwarded],
+      [from("http://127.0.0.1:51789/callback", "http://127.0.0.1:8484"), {}],
+      [from("http://[::1]:51789/callback", "http://[::1]:8484"), {}],
+    ];
+    for (const [app, options] of ways) {
+      const res = await app.post(PAGE, { request: asks(), answer: "allow", name: "Claude", "level-inb_northwind": "read" }, options);
+      assert.match(session(res) ?? "", /Max-Age=0/, app.origin);
+      assert.equal(app.fake.callsTo("revokeDevice").length, 1);
+    }
+  });
+
+  test("an app anywhere else leaves this browser signed in", async () => {
+    for (const elsewhere of [BACK, "http://127.0.0.1:51789/callback", "http://app.localhost:51789/callback", "https://localhost.example/callback"]) {
+      const app = from(elsewhere);
+      const res = await allow(app);
+      assert.equal(session(res), undefined, elsewhere);
+      assert.deepEqual(app.fake.callsTo("revokeDevice"), []);
+      assert.doesNotMatch(await res.text(), /signed out/);
+    }
+  });
+
+  test("without a yes the person isn't led there, and stays signed in", async () => {
+    const app = from(NEXT_DOOR);
+    const denied = await app.post(PAGE, { request: asks(), answer: "deny" });
+    app.fake.agents.refused = "The app didn't send the proof key this server needs (PKCE with S256).";
+    for (const res of [denied, await app.get(`${PAGE}?${asks()}`), await allow(app)]) {
+      const body = await res.text();
+      assert.match(textOf(body), /Nothing was let in\. You can close this page, and stop waiting in the app\./);
+      assert.doesNotMatch(body, /51789/);
+      assert.equal(session(res), undefined);
+    }
+    assert.deepEqual(app.fake.callsTo("revokeDevice"), []);
   });
 });
 

@@ -9,6 +9,8 @@ import { clientKey } from "../src/requests.ts";
 
 const START = Date.parse("2026-11-16T09:30:00Z");
 const DAY = 24 * 60 * 60_000;
+/** The start of the 40 minutes `START` is in, which end at 10:00. */
+const SLOT = Date.parse("2026-11-16T09:20:00Z");
 const TOKEN = "a1".repeat(32);
 const SEALED = Buffer.from("sealed for the phone alone").toString("base64");
 
@@ -101,7 +103,7 @@ describe("a send", () => {
     });
     const [header, claims, signature] = authorization!.replace(/^bearer /, "").split(".");
     const read = (part: string) => JSON.parse(Buffer.from(fromBase64Url(part)!).toString()) as unknown;
-    assert.deepEqual([read(header!), read(claims!)], [{ alg: "ES256", kid: "KEY1234567" }, { iss: "TEAM123456", iat: START / 1000 }]);
+    assert.deepEqual([read(header!), read(claims!)], [{ alg: "ES256", kid: "KEY1234567" }, { iss: "TEAM123456", iat: SLOT / 1000 }]);
     assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pair.publicKey, fromBase64Url(signature!)!, Buffer.from(`${header}.${claims}`)));
   });
 
@@ -111,14 +113,14 @@ describe("a send", () => {
     assert.equal(pushes[0]!.headers.get("apns-collapse-id"), null);
   });
 
-  test("Apple's token is made once, again after 40 minutes, and at once when Apple says it is no good", async (t) => {
+  test("Apple's token is made once for every 40 minutes, and again at once when Apple says it is no good", async (t) => {
     quiet(t);
     const ticket = await ticketFor();
     const send = () => post("/v1/send", { ticket, sealed: SEALED });
     await send();
-    now += 39 * 60_000;
+    now = SLOT + 40 * 60_000 - 1;
     await send();
-    now += 60_000;
+    now += 1;
     answers.push(refusal(403, "ExpiredProviderToken"));
     assert.deepEqual((await send()).said, { result: "failed", detail: "Apple answered 403 (ExpiredProviderToken)" });
     now += 1_000;
@@ -127,6 +129,16 @@ describe("a send", () => {
     assert.equal(first, second);
     assert.notEqual(second, third);
     assert.notEqual(third, fourth);
+  });
+
+  test("every copy of the Worker says the same time to Apple, whenever it began", async () => {
+    const ticket = await ticketFor();
+    await post("/v1/send", { ticket, sealed: SEALED });
+    now += 25 * 60_000;
+    relay = createRelay({ fetch: apple, now: () => now });
+    await post("/v1/send", { ticket, sealed: SEALED });
+    const words = pushes.map((push) => push.headers.get("authorization")!.split(".").slice(0, 2).join("."));
+    assert.equal(words[0], words[1]);
   });
 
   test("says what came of it: gone, limited, failed", async (t) => {

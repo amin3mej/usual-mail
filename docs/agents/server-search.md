@@ -79,6 +79,7 @@ word with its minus. Dropped fields are logged as `AI search ask dropped <field>
 - **The index follows versions, not hooks at every write:** any change a person sees raises a thread's version, so a
   look for stale versions before each search (well under a millisecond) is all a search needs; events only keep it warm.
 - **People are a table** (`search_people`), not FTS: exact address and domain filters, folded word starts for names.
+  Their counts and their newest name come only from threads the caller may see.
 - **Remote results aren't stored; ids carry the inbox and the provider's key**, so they are stable and need no table.
 - **An opened old conversation doesn't let its sender in** (the brief asked to decide): the first sync lets its history's
   senders in because recent mail tells who the person deals with; one old conversation opened to read doesn't.

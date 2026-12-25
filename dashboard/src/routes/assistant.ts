@@ -3,10 +3,11 @@
 import { AGENT_SIGN_IN_PATHS } from "@usualmail/core";
 import type { Hono } from "hono";
 import { messageOf, statusOf, text, type Deps, type Env } from "../http/context.ts";
+import { sharesCookies } from "../http/session.ts";
 import { allowedPage, connectPage, notConnectedPage, SIGN_IN_LEVELS, type Said } from "../pages/assistant.ts";
 import { errorPage } from "../pages/errors.ts";
 import { levelsFrom } from "../view/levels.ts";
-import { attempt, callerOf, formOf, render, viewOf, type Ctx } from "./shared.ts";
+import { attempt, callerOf, endSession, formOf, render, viewOf, type Ctx } from "./shared.ts";
 
 /** Whether this path of the dashboard's is the page itself. */
 export const isAssistantPage = (path: string): boolean => path.split("?")[0] === AGENT_SIGN_IN_PATHS.authorize;
@@ -25,13 +26,17 @@ export function assistantRoutes(app: Hono<Env>, deps: Deps): void {
     render(c, errorPage(viewOf(c), false, "This can't be connected", words), status);
   const twice = "This address says something twice, so there is no telling what was meant. Start again from the assistant.";
 
+  /** Nothing was let in. No way back is offered to an app that would be handed this browser's sign-in on the way. */
+  const notConnected = (c: Ctx, redirect: string, problem?: string) =>
+    render(c, notConnectedPage(viewOf(c), sharesCookies(c.req.raw, redirect) ? null : redirect, problem), problem === undefined ? 200 : 400);
+
   /** Asks the question, or says why it can't be asked. */
   async function ask(c: Ctx, request: string, again?: { said: Said; error: string; status: Parameters<typeof render>[2] }): Promise<Response> {
     const query = parametersOf(request);
     if (!query) return cannot(c, twice);
     const asked = await attempt(() => service.agentSignIn(callerOf(c), { query }));
     if (!asked.ok) return cannot(c, messageOf(asked.error), statusOf(asked.error));
-    if ("redirect" in asked.value) return render(c, notConnectedPage(viewOf(c), asked.value.redirect, asked.value.refused), 400);
+    if ("redirect" in asked.value) return notConnected(c, asked.value.redirect, asked.value.refused);
     const { app: from, connected } = asked.value;
     // The one there is, since it most often stopped working or is being set up again; of several nobody knows which.
     const said = again?.said ?? { name: from.name, levels: {}, replaces: connected.length === 1 ? connected[0]!.id : undefined };
@@ -48,7 +53,7 @@ export function assistantRoutes(app: Hono<Env>, deps: Deps): void {
     if (!query) return cannot(c, twice);
     if (text(form, "answer") !== "allow") {
       const denied = await attempt(() => service.answerAgentSignIn(caller, { query }, { allow: false }));
-      return denied.ok ? render(c, notConnectedPage(viewOf(c), denied.value.redirect)) : cannot(c, messageOf(denied.error), statusOf(denied.error));
+      return denied.ok ? notConnected(c, denied.value.redirect) : cannot(c, messageOf(denied.error), statusOf(denied.error));
     }
     const said: Said = {
       name: text(form, "name").trim().slice(0, 80),
@@ -60,8 +65,11 @@ export function assistantRoutes(app: Hono<Env>, deps: Deps): void {
     const { replaces, ...allowed } = said;
     const done = await attempt(() => service.answerAgentSignIn(caller, { query }, { allow: true, ...allowed, ...(replaces && { replaces }) }));
     if (!done.ok) return ask(c, request, { said, error: messageOf(done.error), status: statusOf(done.error) });
-    return done.value.refused === undefined
-      ? render(c, allowedPage(viewOf(c), done.value.redirect))
-      : render(c, notConnectedPage(viewOf(c), done.value.redirect, done.value.refused), 400);
+    const { redirect, refused } = done.value;
+    if (refused !== undefined) return notConnected(c, redirect, refused);
+    // The browser goes back to the app by itself, with this site's cookie when the app answers at the same host.
+    const signedOut = sharesCookies(c.req.raw, redirect);
+    if (signedOut) await endSession(c, deps);
+    return render(c, allowedPage(viewOf(c), redirect, signedOut));
   });
 }
