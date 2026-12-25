@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// Settings' tabs, in this order, as small glass capsules at the right of the top row (2026-11-20, the owner's "add tabs
 /// also for the settings page, shown on the right side of the top of the container"). The chosen one carries its icon
@@ -48,16 +48,18 @@ enum SettingsTab: String, CaseIterable, Hashable, Sendable {
     }
 
     /// Whether the tabs not chosen show their names beside their icons: when the card is the design's full 700 wide
-    /// (windows from about 840 wide); below that, icons only.
-    static func showsNames(cardWidth: CGFloat) -> Bool {
-        cardWidth >= MailLayout.designCenter
+    /// (windows from about 840 wide), or with larger text as much wider as the bar's words are; below that, icons only.
+    static func showsNames(cardWidth: CGFloat, at size: DynamicTypeSize = .large) -> Bool {
+        cardWidth >= TextSize.grownInBars(MailLayout.designCenter, at: size)
     }
 
     /// Whether the iPhone's row, `room` wide, has space for this tab's name beside its icon while it is chosen
     /// (`TopBar.fits`).
     @MainActor
-    func isNamed(room: CGFloat, alerts: Bool) -> Bool {
+    func isNamed(room: CGFloat, alerts: Bool, at size: DynamicTypeSize = .large) -> Bool {
         let row = TopBar.items(place: .settings, reading: false, compact: true, alerts: alerts)
-        return BarFit.fits(row, room: room) { $0 == .settings(self) ? title : nil }
+        return BarFit.fits(
+            row, room: room, title: { $0 == .settings(self) ? title : nil },
+            measures: ControlSize.current.grown(at: size))
     }
 }

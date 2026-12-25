@@ -41,6 +41,7 @@ import UsualMailKit
                 AddMailboxSheet { isOpen = false }
                     .environment(store)
                     .environment(\.windowSize, window)
+                    .presentedTextSize()
             }
         }
     }
@@ -126,9 +127,10 @@ struct AddMailboxSheet: View {
             }
         }
         .animation(Motion.move, value: shown)
+        .scrollsWhenLarge()
         .padding(24)
         #if os(macOS)
-            .frame(width: 380, alignment: .leading)
+            .sheetWidth(380)
         #else
             .frame(maxWidth: .infinity, alignment: .leading)
         #endif

@@ -17,6 +17,8 @@ struct ComposeView: View {
     /// Closes the window or the sheet: the mail is saved, sent or thrown away.
     let leave: () -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.stacksLines) private var stacks
     @FocusState private var focus: ComposeFocus?
     @State private var showsCopies = false
     /// Whether a session's composer shows its people and subject, which the mail over it says already.
@@ -109,7 +111,7 @@ struct ComposeView: View {
         case .gone(let words):
             VStack(spacing: 16) {
                 Text(verbatim: words)
-                    .font(Theme.sans(ComposeType.body))
+                    .sans(ComposeType.body)
                     .foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
                 Button {
@@ -138,7 +140,7 @@ struct ComposeView: View {
             page
             if let problem = model.problem {
                 Text(verbatim: problem)
-                    .font(Theme.sans(ComposeType.note))
+                    .sans(ComposeType.note)
                     .foregroundStyle(UsualColor.danger)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 6)
@@ -226,7 +228,10 @@ struct ComposeView: View {
             }
         }
         ComposeFiles(model: model)
-        if session == nil { AnsweredMail(model: model) { focus = nil } }
+        // At the accessibility sizes its line is four, half of what an iPhone's keyboard leaves.
+        if session == nil, !(hasKeyboard && textSize.isAccessibilitySize) {
+            AnsweredMail(model: model) { focus = nil }
+        }
     }
 
     /// Whether the iPhone's keyboard takes the room under the words.
@@ -244,7 +249,15 @@ struct ComposeView: View {
         guard model.typed.isEmpty, !model.recipients.isEmpty else { return false }
         if session != nil, !showsAddress { return true }
         return hasKeyboard && focus == .body
-            && (showsCopies || !model.cc.isEmpty || !model.bcc.isEmpty || model.to.count > 1)
+            && (showsCopies || !model.cc.isEmpty || !model.bcc.isEmpty || model.to.count > 1
+                || textSize.isAccessibilitySize)
+    }
+
+    /// Whether the subject shows: in a session only with the people, and not while the words are written at an
+    /// accessibility size on the iPhone, where they would have no room left.
+    private var showsSubject: Bool {
+        if textSize.isAccessibilitySize, hasKeyboard, folds { return false }
+        return session == nil || showsAddress
     }
 
     /// Reply all, for an answer that leaves out others the mail went to.
@@ -277,14 +290,15 @@ struct ComposeView: View {
                     PeopleField(field: .bcc, model: model, focus: $focus).zIndex(1)
                 }
             }
-            if session == nil || showsAddress {
-                ComposeRow(title: "Subject") {
-                    TextField("Subject", text: $model.subject, prompt: Text(verbatim: ""))
+            if showsSubject {
+                // Where its name would take half the line, it stands in the empty field instead.
+                ComposeRow(title: stacks ? "" : "Subject") {
+                    TextField("Subject", text: $model.subject, prompt: Text(verbatim: stacks ? "Subject" : ""))
                         .labelsHidden()
                         .textFieldStyle(.plain)
-                        .font(Theme.sans(ComposeType.field, weight: .medium))
+                        .sans(ComposeType.field, weight: .medium)
                         .foregroundStyle(Theme.ink)
-                        .frame(height: ComposeType.chip)
+                        .grownFrame(height: ComposeType.chip)
                         .focused($focus, equals: .subject)
                         .onSubmit { focus = .body }
                         .submitLabel(.next)
@@ -305,27 +319,33 @@ struct ComposeView: View {
             .padding(.top, 10)
             .overlay(alignment: .topLeading) {
                 if model.body.isEmpty {
-                    Text(
-                        verbatim: model.drafting.isWriting
-                            ? "Writing…" : Self.prompt(model.kind, drafts: model.canDraft)
-                    )
-                    .font(Theme.sans(ComposeType.body))
-                    .foregroundStyle(Theme.sectionTitle)
-                    .padding(.top, Self.promptTop)
+                    ViewThatFits(in: .vertical) {
+                        prompt(drafts: model.canDraft)
+                        // Large text leaves too few lines for the way with Draft, whose button says its name.
+                        prompt(drafts: false)
+                    }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: Self.leastWords, maxHeight: .infinity)
+            .frame(minHeight: TextSize.grownInBars(Self.leastWords, at: textSize), maxHeight: .infinity)
             .disabled(model.phase != .writing)
             .accessibilityLabel("Message")
     }
 
-    /// The words' type.
-    static func set(_ words: some View) -> some View {
-        words.font(Theme.sans(ComposeType.body)).lineSpacing(3)
+    private func prompt(drafts: Bool) -> some View {
+        Text(verbatim: model.drafting.isWriting ? "Writing…" : Self.prompt(model.kind, drafts: drafts))
+            .sans(ComposeType.body)
+            .foregroundStyle(Theme.sectionTitle)
+            .padding(.top, Self.promptTop)
     }
 
+    /// The words' type.
+    static func set(_ words: some View) -> some View {
+        words.sans(ComposeType.body).lineSpacing(3)
+    }
+
+    /// The least height of the page for them, which grows as a bar does.
     static let leastWords: CGFloat = 96
 
     /// What the empty page says. `drafts`: the AI writes an answer when asked.
@@ -421,12 +441,14 @@ private struct PlannedNote: View {
     let edit: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            Icon.sendLater.view()
-            Text(verbatim: "Goes out \(SendWords.day(date, now: now)).")
-                .font(Theme.sans(ComposeType.field))
-                .foregroundStyle(Theme.ink)
-            Spacer(minLength: 8)
+        LineOrStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Icon.sendLater.view()
+                Text(verbatim: "Goes out \(SendWords.day(date, now: now)).")
+                    .sans(ComposeType.field)
+                    .foregroundStyle(Theme.ink)
+            }
+            LineSpacer(minLength: 8)
             Button(action: edit) { PaperButtonLabel(title: "Change it") }
                 .buttonStyle(PlainControlStyle())
         }
@@ -446,7 +468,7 @@ private struct ComposeNote: View {
             Icon.alert.view(tint: UsualColor.danger)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             Text(verbatim: words)
-                .font(Theme.sans(ComposeType.field))
+                .sans(ComposeType.field)
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

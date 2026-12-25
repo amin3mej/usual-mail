@@ -67,14 +67,21 @@ struct OnboardingFrame<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        ZStack { content }
-            .padding(OnboardingLayout.margin)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: OnboardingLayout.cardAlignment)
+        GeometryReader { geometry in
+            ZStack { content }
+                .padding(OnboardingLayout.margin)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: OnboardingLayout.cardAlignment)
+                .environment(\.windowSize, OnboardingLayout.window(geometry.size))
+        }
     }
 }
 
 /// The first run's room in the window after pairing.
 enum OnboardingLayout {
+    /// What a step is told of its window: how wide it is, for what stands on a line while there is room
+    /// (`stacksLines`). Not how tall, since its card is offered that height itself.
+    static func window(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: 0) }
+
     /// The least a step's card keeps from the window's edges. On the iPhone the card keeps its own 16 from the screen's
     /// sides (`onboardingCard`), and this keeps it clear of the top row's and the home indicator's areas.
     static let margin: EdgeInsets = {

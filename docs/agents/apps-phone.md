@@ -16,7 +16,8 @@ an inbox's address, a chevron) and settings as 32-point glass over the wallpaper
 as the screen, rounded at the top, running to the foot; at its foot Home (named), Feed, Receipts, Notifications (Updates
 since 2026-12-05) and the
 screening capsule with its count. Text and controls are the Mac's sizes (12-point text, 32-point controls; the controls
-44 points since 2026-11-25, below).
+44 points since 2026-11-25, below). The text follows the iPhone's text size setting since 0.4.0
+([apps-text-size.md](apps-text-size.md)).
 
 ## How it is built
 
@@ -486,7 +487,6 @@ They come through Apple with the app closed, opened by the extension `AppPhoneAl
   phone its name shows with at most one digit, on a 402 with at most two, and never on a 375, where the chosen tab is
   its lit icon. The review of 2026-11-25 measured a little more (364 for one digit), so on a 393 the edge is that close;
   not seen on those screens.
-- **Text size:** the design's fixed 10 and 12 points, which don't follow the iPhone's text size setting.
 - Drag and drop; the corner note of what the server is doing; a launch screen of its own; dark
   mode; iPad; a run on a device.
 - `PhoneWindow` repeats `MailWindow`'s small helpers (read, back, act, the kept scroll places).

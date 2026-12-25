@@ -47,10 +47,10 @@ struct ServerPassword: View {
                 }
                 HStack(spacing: 12) {
                     Button("Cancel") { close() }
-                        .buttonStyle(.bordered)
+                        .borderedButton()
                     Spacer(minLength: 0)
                     Button(saving ? "Saving…" : "Save", action: save)
-                        .buttonStyle(.borderedProminent)
+                        .borderedButton(prominent: true)
                         .disabled(saving || password.isEmpty || again.isEmpty)
                 }
                 .tint(Theme.ink)

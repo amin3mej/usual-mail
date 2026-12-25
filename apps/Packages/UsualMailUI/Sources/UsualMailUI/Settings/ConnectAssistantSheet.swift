@@ -51,7 +51,7 @@ struct ConnectAssistantSheet: View {
         }
         .padding(24)
         #if os(macOS)
-            .frame(width: 420, alignment: .leading)
+            .sheetWidth(420)
         #else
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         #endif
@@ -81,10 +81,12 @@ struct ConnectAssistantSheet: View {
 }
 
 extension View {
-    /// A sheet's own share of the store and the window it is on, and on the iPhone its height and its ground.
+    /// A sheet's own share of the store, the window it is on and its text size, and on the iPhone its height, and its
+    /// ground, on which the white fields show.
     func inSettingsSheet(_ store: MailStore, _ window: CGSize) -> some View {
         environment(store)
             .environment(\.windowSize, window)
+            .presentedTextSize()
             #if os(iOS)
                 .presentationDetents([.large])
                 .presentationBackground(Color(uiColor: .systemGroupedBackground))

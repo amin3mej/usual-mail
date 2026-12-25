@@ -17,6 +17,7 @@ struct SearchHitRow: View {
     /// After a choice from the row's menu is done (the menu does it, `rowMenu`): search asks its results again.
     let acted: () -> Void
     private let press = PressesRow()
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let thread = hit.thread
@@ -29,20 +30,20 @@ struct SearchHitRow: View {
             MailLine {
                 Avatar(name: row.avatarName, key: row.avatarKey, avatar: row.avatar)
             } sender: {
-                SearchSender(name: row.sender, count: row.count, strong: row.strong)
+                MailLineSender(name: row.sender, count: row.count, strong: row.strong)
             } label: {
                 Text(verbatim: place)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.time)
                     .fixedSize()
                     .padding(.trailing, 8)
             } subject: {
-                Text(Self.line(hit, weight: weight))
-                    .lineLimit(1)
+                Text(Self.line(hit, weight: weight, at: textSize))
+                    .lines(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } trailing: {
-                SearchTrailing(hasAttachments: row.hasAttachments, date: row.date, strong: row.strong)
+                MailLineEnd(hasAttachments: row.hasAttachments, date: row.date, strong: row.strong)
             }
             .searchRow(selected: selected)
         }
@@ -66,14 +67,15 @@ struct SearchHitRow: View {
 
     /// The subject (matched words strong) in ink, then " — " and the excerpt (matched words strong) in the secondary
     /// tone, as one line cut at its end.
-    static func line(_ hit: SearchHit, weight: UsualFontWeight) -> AttributedString {
-        let subject = SearchWords.highlighted(SearchWords.subject(of: hit), weight: weight, color: Theme.ink)
+    static func line(_ hit: SearchHit, weight: UsualFontWeight, at textSize: DynamicTypeSize) -> AttributedString {
+        let subject = SearchWords.highlighted(
+            SearchWords.subject(of: hit), weight: weight, color: Theme.ink, at: textSize)
         let excerpt = SearchWords.excerpt(of: hit)
         guard !excerpt.isEmpty else { return subject }
         var dash = AttributedString(" — ")
-        dash.font = Theme.sans(12)
+        dash.font = Theme.sans(12, at: textSize)
         dash.foregroundColor = Theme.secondary
-        return subject + dash + SearchWords.highlighted(excerpt, color: Theme.secondary)
+        return subject + dash + SearchWords.highlighted(excerpt, color: Theme.secondary, at: textSize)
     }
 }
 
@@ -88,17 +90,19 @@ struct SearchPersonRow: View {
         Button(action: choose) {
             HStack(spacing: 8) {
                 Avatar(name: person.name ?? person.email, key: person.email.lowercased(), avatar: nil)
-                Text(verbatim: words.name)
-                    .font(Theme.sans(12))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                Text(verbatim: words.detail)
-                    .font(Theme.sans(10))
-                    .foregroundStyle(Theme.time)
-                    .lineLimit(1)
+                LineOrStack(spacing: 8) {
+                    Text(verbatim: words.name)
+                        .sans(12)
+                        .foregroundStyle(Theme.ink)
+                        .lines(1)
+                    Text(verbatim: words.detail)
+                        .sans(10)
+                        .foregroundStyle(Theme.time)
+                        .lines(1)
+                }
                 Spacer(minLength: 0)
             }
-            .frame(height: Avatar.side)
+            .grownFrame(minHeight: Avatar.side)
             .searchRow(selected: selected)
         }
         .buttonStyle(PlainControlStyle())
@@ -119,6 +123,7 @@ struct RemoteHitRow: View {
     let opening: Bool
     let problem: String?
     let open: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let name = HomeWords.oneLine(hit.from.displayName)
@@ -128,25 +133,25 @@ struct RemoteHitRow: View {
                 MailLine {
                     Avatar(name: hit.from.displayName, key: hit.from.email.lowercased(), avatar: nil)
                 } sender: {
-                    SearchSender(
+                    MailLineSender(
                         name: name.isEmpty ? hit.from.email : name,
                         count: hit.messageCount > 1 ? "\(hit.messageCount)" : nil, strong: false)
                 } label: {
                     Text(verbatim: SearchWords.remotePlace(hit, in: provider))
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
                         .fixedSize()
                         .padding(.trailing, 8)
                 } subject: {
-                    Text(Self.line(subject: subject, snippet: HomeWords.oneLine(hit.snippet)))
-                        .lineLimit(1)
+                    Text(Self.line(subject: subject, snippet: HomeWords.oneLine(hit.snippet), at: textSize))
+                        .lines(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } trailing: {
                     if opening {
                         ProgressView().controlSize(.mini).padding(.leading, 12)
                     }
-                    SearchTrailing(
+                    MailLineEnd(
                         hasAttachments: hit.hasAttachments, date: dates.words(for: hit.lastMessageAt), strong: false)
                 }
                 .searchRow(selected: selected)
@@ -158,67 +163,24 @@ struct RemoteHitRow: View {
             .accessibilityAddTraits(selected ? .isSelected : [])
             if let problem {
                 Text(verbatim: problem)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(UsualColor.danger)
-                    .padding(.leading, Avatar.side + 8)
+                    .pastPicture(8)
                     .padding(.bottom, 8)
                     .transition(.blurReveal)
             }
         }
     }
 
-    private static func line(subject: String, snippet: String) -> AttributedString {
+    private static func line(subject: String, snippet: String, at textSize: DynamicTypeSize) -> AttributedString {
         var line = AttributedString(subject.isEmpty ? "(no subject)" : subject)
-        line.font = Theme.sans(12)
+        line.font = Theme.sans(12, at: textSize)
         line.foregroundColor = Theme.ink
         guard !snippet.isEmpty else { return line }
         var opening = AttributedString(" — \(snippet)")
-        opening.font = Theme.sans(12)
+        opening.font = Theme.sans(12, at: textSize)
         opening.foregroundColor = Theme.secondary
         return line + opening
-    }
-}
-
-/// The sender and how many messages, in its column on the Mac (`MailLine`), as on the classic inbox.
-private struct SearchSender: View {
-    let name: String
-    let count: String?
-    let strong: Bool
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(verbatim: name)
-                .font(Theme.sans(12, weight: strong ? .semibold : .regular))
-                .foregroundStyle(strong ? Theme.ink : Theme.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            if let count {
-                Text(verbatim: count)
-                    .font(Theme.sans(10))
-                    .foregroundStyle(Theme.time)
-                    .fixedSize()
-            }
-        }
-    }
-}
-
-/// The attachment mark and the date at a row's end.
-private struct SearchTrailing: View {
-    let hasAttachments: Bool
-    let date: String
-    let strong: Bool
-
-    var body: some View {
-        if hasAttachments {
-            Icon.attachment.view(size: 13, tint: Theme.secondary)
-                .padding(.leading, 12)
-        }
-        Text(verbatim: date)
-            .font(Theme.sans(10, weight: strong ? .medium : .regular))
-            .foregroundStyle(strong ? Theme.ink : Theme.time)
-            .fixedSize()
-            .frame(minWidth: 52, alignment: .trailing)
-            .padding(.leading, 12)
     }
 }
 

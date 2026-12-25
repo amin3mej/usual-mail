@@ -16,11 +16,7 @@ final class Marks {
 /// could end before the marking's timers have run.
 @MainActor
 func waitFor(seconds: Double = 10, _ condition: () -> Bool) async throws {
-    let clock = ContinuousClock()
-    let deadline = clock.now + .seconds(seconds)
-    while !condition() && clock.now < deadline {
-        try await Task.sleep(for: .milliseconds(50))
-    }
+    _ = try await holds(within: .seconds(seconds), every: .milliseconds(50), condition)
 }
 
 /// The Feed's new and seen posts as the window keeps them (`FeedSeen`, the owner's words of 2026-11-29, the
@@ -214,6 +210,65 @@ struct FeedSeenTests {
         // Brought up, a header stands eight points under the top: `scrollTo` lines up that fraction of the header with
         // that fraction of the feed.
         #expect(abs((800 - 40) * seen.restingPoint - FeedSeen.rest) < 0.001)
+    }
+
+    @Test func itIsLeftAtThePostAtItsTopOrTheOneTheKeysReadOnTo() {
+        let seen = FeedSeen()
+        seen.first = "a"
+        seen.visible(0...800)
+        seen.header(height: 40)
+        #expect(seen.comeBack() == nil)
+        seen.place("b", frame(-500, 300))
+        #expect(seen.leftAt == nil, "nobody has scrolled yet")
+        seen.scrolling(true)
+        seen.place("a", frame(-900, 40))
+        seen.scrolling(false)
+        #expect(seen.leftAt == "b", "what is left of the first is under its header")
+        seen.place("c", frame(41, 900))
+        seen.place("b", frame(-900, 40))
+        #expect(seen.leftAt == "c", "the last places come after the scroll's end")
+        seen.scrolledByKey()
+        seen.place("b", frame(-500, 300))
+        #expect(seen.leftAt == "b")
+        // A mail opened in its place takes its posts away, a moment later or as it comes back.
+        seen.mailOpened()
+        seen.place("b", nil)
+        seen.place("c", frame(90, 600))
+        #expect(seen.leftAt == "b")
+        // The last scroll of the feed leaving, told only now.
+        seen.scrolling(true)
+        seen.place("c", frame(80, 590))
+        seen.scrolling(false)
+        #expect(seen.leftAt == "b")
+        seen.readOn(to: "c")
+        seen.place("a", frame(40, 300))
+        #expect(seen.leftAt == "c", "the keys read on meanwhile")
+        seen.mailClosed()
+        #expect(seen.returns == 1 && seen.leftAt == "c")
+        // Both the closed mail and the feed appearing say so.
+        #expect(seen.comeBack() == "c")
+        seen.place("a", frame(41, 301))
+        #expect(seen.comeBack() == "c")
+        // Scrolled again, what is at its top counts; at its very first there is nothing to come back to.
+        seen.scrolling(true)
+        seen.place("a", frame(60, 320))
+        #expect(seen.leftAt == nil)
+        seen.readOn(to: "c")
+        seen.newShowing()
+        #expect(seen.leftAt == nil, "shown afresh it starts at its top")
+    }
+
+    /// Within twice the eight points a key leaves above a header, either way.
+    @Test func aPostIsAtRestWithItsHeaderAtTheTop() {
+        let seen = FeedSeen()
+        seen.visible(50...800)
+        seen.header(height: 40)
+        #expect(!seen.isAtRest("a"), "not built")
+        for (top, rests) in [(98, true), (90, true), (106, true), (74, true), (107, false), (73, false), (-400, false)]
+        {
+            seen.place("a", frame(Double(top), 900))
+            #expect(seen.isAtRest("a") == rests, "\(top)")
+        }
     }
 
     @Test func postsTheNewOnesScrolledPastAreMarkedTogether() async throws {

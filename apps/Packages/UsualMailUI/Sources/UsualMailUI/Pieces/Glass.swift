@@ -40,10 +40,23 @@ enum ControlSize {
 /// on the other (`BarFit`).
 struct ControlMeasures: Equatable, Sendable {
     let height: CGFloat
-    let icon: CGFloat
-    let text: CGFloat
+    var icon: CGFloat
+    var text: CGFloat
     let inset: CGFloat
     let spacing: CGFloat
+    /// What a grown icon has of the room at each of its capsule's ends (`grown`).
+    var taken: CGFloat = 0
+
+    /// The measures at a text size: larger icons and words, as far as a bar's grow (`TextSize.largestInBars`), in
+    /// controls as high as they were. What an icon grows comes off its capsule's ends, so one with an icon alone stays
+    /// as wide, on the iPhone round.
+    func grown(at size: DynamicTypeSize) -> ControlMeasures {
+        var grown = self
+        grown.icon = TextSize.grownInBars(icon, at: size)
+        grown.text = text * TextSize.growth(min(size, TextSize.largestInBars))
+        grown.taken = (grown.icon - icon) / 2
+        return grown
+    }
 }
 
 /// The design's controls on the wallpaper: `ControlSize.height` high, round, of Liquid Glass. A selected one is tinted with the
@@ -90,6 +103,11 @@ extension View {
         modifier(GlassControl(selected: selected, lit: lit, interactive: interactive, side: side))
     }
 
+    /// The room at a capsule's ends, less what its icon grew into it (`ControlMeasures.grown`).
+    func capsuleInset(_ inset: CGFloat = ControlSize.inset) -> some View {
+        modifier(CapsuleInset(inset: inset))
+    }
+
     /// The pointing hand over something clickable that isn't a `PlainControlStyle` button (link-style and system
     /// buttons).
     func pointer() -> some View {
@@ -113,6 +131,15 @@ extension View {
     /// past the row's edges, so nothing moves.
     func rowHover() -> some View {
         modifier(RowHover())
+    }
+}
+
+private struct CapsuleInset: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let inset: CGFloat
+
+    func body(content: Content) -> some View {
+        content.padding(.horizontal, inset - ControlSize.current.grown(at: textSize).taken)
     }
 }
 

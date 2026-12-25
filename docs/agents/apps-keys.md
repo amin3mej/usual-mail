@@ -55,7 +55,9 @@ Going through mail with one key at a time on the Mac, with Gmail's letters (0.4.
   - a row the person acted on or opened passes the mark to the one in its place. If it is still there two seconds later,
     it is an ordinary marked row again.
 - **From an open mail** J goes on through the rows of the list it came from. A mail that went to "Seen" as it was opened
-  is remembered with its place, so J goes on from there, not from "Seen".
+  is remembered with its place, so J goes on from there, not from "Seen". A list comes back with the row in sight; the
+  Feed starts at the post itself (`startsAt`, `FeedSeen.readOn`), since bringing it in sight a moment later went astray
+  while its posts were still finding their heights.
 - **`KeyScroller`** moves the largest scroll view on the card. It tells SwiftUI that a person's scroll starts and ends,
   so the Feed marks posts for it. The wheel, a finger on the trackpad or a click ends its scroll where it is (`KeyWatch`
   hears those too); the glide after a finger has left the trackpad doesn't.

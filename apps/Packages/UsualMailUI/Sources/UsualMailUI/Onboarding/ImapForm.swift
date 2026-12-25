@@ -101,16 +101,16 @@ struct ImapForm: View {
         tls: String
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .bottom, spacing: 8) {
+            LineOrStack(alignment: .bottom, spacing: 8) {
                 StepField(label: label, prompt: prompt, text: host)
                     .onSubmit(connect)
                 StepField(label: "Port", text: port)
                     .onSubmit(connect)
-                    .frame(width: 64)
+                    .grownFrame(width: 64)
             }
             Toggle(isOn: secure) {
                 Text(verbatim: tls)
-                    .font(Theme.sans(Self.toggleSize))
+                    .sans(Self.toggleSize)
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

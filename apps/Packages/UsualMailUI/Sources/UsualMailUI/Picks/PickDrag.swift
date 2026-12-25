@@ -28,17 +28,16 @@ enum PickDrag {
     static let space = "picks"
     /// How long a press lasts before it picks. Shorter is a tap, which picks too, or the start of a scroll.
     static let hold: TimeInterval = 0.2
-    /// The picture's part of a row, from the list's leading edge and from the row's top.
-    @MainActor static let across = Theme.pageInset + Avatar.side + 6
-    static let down: ClosedRange<CGFloat> = -10...34
     /// How near the top or the foot of what shows the finger is when the list scrolls on.
     static let edge: CGFloat = 72
 
-    /// The row whose picture is at `point`.
-    @MainActor
-    static func picture(at point: CGPoint, in frames: [ListRowID: CGRect]) -> ListRowID? {
-        guard point.x <= across else { return nil }
-        return frames.first { down.contains(point.y - $0.value.minY) }?.key
+    /// How far from the list's leading edge a press still counts as on a picture `side` points wide.
+    static func across(side: CGFloat) -> CGFloat { Theme.pageInset + side + 6 }
+
+    /// The row whose picture, `side` points high, is at `point`.
+    static func picture(at point: CGPoint, side: CGFloat, in frames: [ListRowID: CGRect]) -> ListRowID? {
+        guard point.x <= across(side: side) else { return nil }
+        return frames.first { (-10...side + 18).contains(point.y - $0.value.minY) }?.key
     }
 
     /// The row at `y`, or the nearest to it.
@@ -94,11 +93,12 @@ struct PlacedRow: ViewModifier {
 
     private struct PicksByDragging: ViewModifier {
         @Environment(\.listPicks) private var picks
+        @Grown private var side = Avatar.side
 
         func body(content: Content) -> some View {
             if let picks {
                 content
-                    .gesture(PicturePress(picks: picks))
+                    .gesture(PicturePress(picks: picks, side: side))
                     .coordinateSpace(.named(PickDrag.space))
             } else {
                 content
@@ -109,9 +109,11 @@ struct PlacedRow: ViewModifier {
     /// The press on a picture, and the finger's way from there until it is lifted.
     private struct PicturePress: UIGestureRecognizerRepresentable {
         let picks: ListPicks
+        /// The pictures' side.
+        let side: CGFloat
 
         func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-            Coordinator(picks: picks, converter: converter)
+            Coordinator(picks: picks, side: side, converter: converter)
         }
 
         func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
@@ -119,6 +121,10 @@ struct PlacedRow: ViewModifier {
             press.minimumPressDuration = PickDrag.hold
             press.delegate = context.coordinator
             return press
+        }
+
+        func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
+            context.coordinator.side = side
         }
 
         func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
@@ -132,6 +138,7 @@ struct PlacedRow: ViewModifier {
         @MainActor
         final class Coordinator: NSObject, UIGestureRecognizerDelegate {
             private let picks: ListPicks
+            var side: CGFloat
             private let converter: CoordinateSpaceConverter
             private let feel = UISelectionFeedbackGenerator()
             private weak var list: UIScrollView?
@@ -139,19 +146,20 @@ struct PlacedRow: ViewModifier {
             private var finger = CGPoint.zero
             private var clock: CADisplayLink?
 
-            init(picks: ListPicks, converter: CoordinateSpaceConverter) {
+            init(picks: ListPicks, side: CGFloat, converter: CoordinateSpaceConverter) {
                 self.picks = picks
+                self.side = side
                 self.converter = converter
             }
 
             /// Anywhere but on a picture a press is the row's own, for its menu.
             func gestureRecognizer(_ press: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-                PickDrag.picture(at: inList(touch.location(in: nil)), in: picks.frames) != nil
+                PickDrag.picture(at: inList(touch.location(in: nil)), side: side, in: picks.frames) != nil
             }
 
             func began(_ press: UIGestureRecognizer) {
                 finger = press.location(in: nil)
-                guard let row = PickDrag.picture(at: inList(finger), in: picks.frames) else { return }
+                guard let row = PickDrag.picture(at: inList(finger), side: side, in: picks.frames) else { return }
                 feel.prepare()
                 picks.toggle(row)
                 feel.selectionChanged()

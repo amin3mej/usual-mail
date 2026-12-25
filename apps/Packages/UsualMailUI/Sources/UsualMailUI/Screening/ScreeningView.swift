@@ -19,7 +19,7 @@ struct ScreeningView: View {
             // Lazy, so only the senders near the screen are built (as Home's).
             LazyVStack(alignment: .leading, spacing: 24) {
                 Text(ScreeningList.title(count: count))
-                    .font(Theme.sans(12, weight: .semibold))
+                    .sans(12, weight: .semibold)
                     .foregroundStyle(Theme.listTitle)
                     .frame(maxWidth: .infinity)
                     .contentTransition(.numericText())
@@ -42,7 +42,7 @@ struct ScreeningView: View {
                                     thread: thread, inbox: store.lists.inbox(id: thread.inboxId),
                                     read: { open(thread.id) }
                                 )
-                                .padding(.leading, 22)
+                                .pastPicture(6)
                                 .transition(.blurReveal)
                             }
                         }
@@ -52,7 +52,7 @@ struct ScreeningView: View {
                 }
                 if list.groups.isEmpty && store.hasLoadedFromDisk {
                     Text("Nobody is waiting to be let in.")
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.sectionTitle)
                         .frame(maxWidth: .infinity)
                         .revealOnAppear()
@@ -85,30 +85,33 @@ private struct ScreeningRow: View {
     var letIn: (() -> Void)? = nil
     var block: (() -> Void)? = nil
     private let press = PressesRow()
+    @Environment(\.stacksLines) private var stacks
 
     var body: some View {
         let sender = HomeWords.sender(of: thread, inbox: inbox)
-        HStack(alignment: .center, spacing: 10) {
+        LineOrStack(spacing: 10) {
             Button {
                 press(read)
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
+                    HStack(alignment: stacks ? .top : .center, spacing: 6) {
                         Avatar(name: sender?.displayName ?? thread.subject, key: Avatar.key(for: sender, in: thread))
-                        Text(verbatim: sender.map(ScreeningList.who) ?? thread.subject)
-                            .font(Theme.sans(12))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        TimelineView(.everyMinute) { context in
-                            Text(HomeWords.ago(thread.lastMessageAt, now: context.date))
-                                .font(Theme.sans(12))
-                                .foregroundStyle(Theme.quietTime)
+                        LineOrStack(spacing: 6) {
+                            Text(verbatim: sender.map(ScreeningList.who) ?? thread.subject)
+                                .sans(12)
+                                .foregroundStyle(Theme.ink)
+                                .lines(1)
+                            TimelineView(.everyMinute) { context in
+                                Text(HomeWords.ago(thread.lastMessageAt, now: context.date))
+                                    .sans(12)
+                                    .foregroundStyle(Theme.quietTime)
+                            }
                         }
                     }
                     Text(verbatim: ScreeningList.about(thread))
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.secondary)
-                        .lineLimit(2)
+                        .lines(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
@@ -118,12 +121,17 @@ private struct ScreeningRow: View {
             .help("Read it")
             .pickAction()
             .pickMark()
-            if let more {
-                iconButton(.expand, more ? "Show less from this sender" : "Show more from this sender", action: toggle)
+            HStack(spacing: 10) {
+                if let more {
+                    iconButton(
+                        .expand, more ? "Show less from this sender" : "Show more from this sender", action: toggle
+                    )
                     .rotationEffect(.degrees(more ? 180 : 0))
+                }
+                if let letIn { iconButton(.letIn, "Let in", action: letIn) }
+                if let block { iconButton(.block, "Block", action: block) }
             }
-            if let letIn { iconButton(.letIn, "Let in", action: letIn) }
-            if let block { iconButton(.block, "Block", action: block) }
+            .barTextSize()
         }
         .accessibilityElement(children: .contain)
     }
@@ -159,11 +167,11 @@ private struct RowIcon: View {
     var body: some View {
         let shown = hovered || !Pointer.exists
         icon.view(size: Self.glyph, tint: shown ? Theme.icon : nil)
-            .frame(width: Self.side, height: Self.side)
+            .grownFrame(width: Self.side, height: Self.side)
             .background {
                 Circle()
                     .fill(Color.black.opacity(shown ? 0.06 : 0))
-                    .frame(width: Self.circle, height: Self.circle)
+                    .grownFrame(width: Self.circle, height: Self.circle)
             }
             .contentShape(Rectangle())
     }

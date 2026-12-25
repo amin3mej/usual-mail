@@ -42,19 +42,25 @@ private struct MailDraggable: ViewModifier {
     @Environment(MailDragState.self) private var drag: MailDragState?
     @Environment(\.listPicks) private var picks
     @Environment(\.pickedRow) private var row
+    @Environment(\.dynamicTypeSize) private var textSize
 
     func body(content: Content) -> some View {
         let drag = self.drag
+        let textSize = self.textSize
         let carried = Carried(own: threadIDs, picks: picks, row: row)
         content
             // The item is made as the drag starts, which opens the rail at once (`MailDragState.itemMade`).
             .draggable(MailDragState.item(carried, telling: drag)) {
                 let count = carried.ids.count
-                if count > threadIDs.count {
-                    MailDragPreview(name: "", subject: "\(count) mails")
-                } else {
-                    MailDragPreview(name: name, subject: subject)
+                Group {
+                    if count > threadIDs.count {
+                        MailDragPreview(name: "", subject: "\(count) mails")
+                    } else {
+                        MailDragPreview(name: name, subject: subject)
+                    }
                 }
+                // A drag's picture is drawn on its own, away from the row.
+                .environment(\.dynamicTypeSize, textSize)
             }
             // One of the drag's starts and ends, if the row reports them: it may not, and it may leave its list
             // before its drag ends, so the drag state has its own ways to tell (`MailDragState`).
@@ -91,17 +97,17 @@ struct MailDragPreview: View {
         HStack(spacing: 6) {
             if !name.isEmpty {
                 Text(verbatim: Self.short(name, 28))
-                    .font(Theme.sans(12, weight: .semibold))
+                    .sans(12, weight: .semibold)
                     .foregroundStyle(Theme.ink)
             }
             Text(verbatim: Self.short(subject.isEmpty ? "(no subject)" : subject, 44))
-                .font(Theme.sans(12))
+                .sans(12)
                 .foregroundStyle(Theme.secondary)
         }
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, 12)
-        .frame(height: 28)
+        .grownFrame(height: 28)
         // White under the glass, so the pill reads as one even where the glass has nothing behind it to bend.
         .background(Color.white.opacity(0.7), in: Capsule())
         .glassEffect(.regular, in: Capsule())

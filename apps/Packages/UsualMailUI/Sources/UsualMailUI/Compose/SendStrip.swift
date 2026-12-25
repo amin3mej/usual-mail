@@ -11,6 +11,8 @@ struct SendStrip: View {
     /// Why Undo couldn't: the mail had gone, or the server couldn't be asked.
     @State private var refused: String?
     @State private var undoing = false
+    /// The height of one line, whose half the strip's corners are.
+    @Grown private var height = UndoStrip.height
 
     var body: some View {
         Group {
@@ -35,24 +37,31 @@ struct SendStrip: View {
 
     private func shown(_ mail: OutgoingMail) -> some View {
         strip {
-            if case .failed = mail.state { Icon.alert.view(tint: UsualColor.danger) }
-            words(SendStripWords.words(mail, now: store.now))
-            switch mail.state {
-            case .held(let until):
-                // Undo goes as the hold ends, before the server says it is sending.
-                TimelineView(.explicit([until])) { _ in
-                    if store.now < until { undo(mail) }
-                }
-            case .planned:
-                undo(mail)
-            case .failed:
-                if compose != nil { button("Open") { open(mail) } }
-                button("OK") { store.forgetOutgoing(mail.id) }
-            case .sent(let note) where note != nil:
-                button("OK") { store.forgetOutgoing(mail.id) }
-            case .going, .sent:
-                EmptyView()
+            HStack(spacing: 12) {
+                if case .failed = mail.state { Icon.alert.view(tint: UsualColor.danger) }
+                words(SendStripWords.words(mail, now: store.now))
             }
+            HStack(spacing: 12) { buttons(mail) }
+                .stripButtons()
+        }
+    }
+
+    @ViewBuilder private func buttons(_ mail: OutgoingMail) -> some View {
+        switch mail.state {
+        case .held(let until):
+            // Undo goes as the hold ends, before the server says it is sending.
+            TimelineView(.explicit([until])) { _ in
+                if store.now < until { undo(mail) }
+            }
+        case .planned:
+            undo(mail)
+        case .failed:
+            if compose != nil { button("Open") { open(mail) } }
+            button("OK") { store.forgetOutgoing(mail.id) }
+        case .sent(let note) where note != nil:
+            button("OK") { store.forgetOutgoing(mail.id) }
+        case .going, .sent:
+            EmptyView()
         }
     }
 
@@ -86,22 +95,21 @@ struct SendStrip: View {
 
     /// The undo strip's glass, taller when its words need another line.
     private func strip(@ViewBuilder _ content: () -> some View) -> some View {
-        HStack(spacing: 12) { content() }
+        LineOrStack(spacing: 12) { content() }
             .padding(.leading, 16)
             .padding(.trailing, 6)
             .padding(.vertical, 5)
-            .frame(minHeight: UndoStrip.height)
-            .frame(maxWidth: 520)
+            .grownFrame(maxWidth: 520, minHeight: UndoStrip.height)
             .fixedSize(horizontal: false, vertical: true)
-            .glassEffect(.regular.tint(.white.opacity(0.6)), in: RoundedRectangle(cornerRadius: UndoStrip.height / 2))
+            .glassEffect(.regular.tint(.white.opacity(0.6)), in: RoundedRectangle(cornerRadius: height / 2))
             .transition(.blurReveal)
     }
 
     private func words(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(Theme.ink)
-            .lineLimit(4)
+            .lines(4)
             .contentTransition(.opacity)
             .padding(.trailing, 10)
     }

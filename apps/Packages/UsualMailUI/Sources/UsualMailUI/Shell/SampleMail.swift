@@ -45,7 +45,7 @@ public struct SampleMailView: View {
                 .overlay {
                     if let problem {
                         Text(verbatim: problem)
-                            .font(Theme.sans(12))
+                            .sans(12)
                             .foregroundStyle(Theme.ink)
                             .padding(24)
                             .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
@@ -88,19 +88,22 @@ extension EnvironmentValues {
 
 /// The sample's marker, always at the card's foot (on the Mac in the card, under the undo strip; on the iPhone above
 /// the row of tabs): "Sample mail" and "Connect your server", which leaves the sample for the pairing screens. In the
-/// undo strip's look. Only where `sampleExit` is given: never in a paired window or the debug sample.
+/// undo strip's look, and as it is always there, no larger than a bar's text. Only where `sampleExit` is given: never
+/// in a paired window or the debug sample.
 struct SampleMarker: View {
     @Environment(\.sampleExit) private var exit
 
     /// How much room the Mac's card keeps under its lists' last rows, so the marker never hides one: its height and the
     /// 20 points under it.
-    static let room: CGFloat = UndoStrip.height + 20
+    static func room(at textSize: DynamicTypeSize) -> CGFloat {
+        TextSize.grownInBars(UndoStrip.height, at: textSize) + 20
+    }
 
     var body: some View {
         if let exit {
             HStack(spacing: 12) {
                 Text(verbatim: Onboarding.Sample.marker)
-                    .font(Theme.sans(12, weight: .medium))
+                    .sans(12, weight: .medium)
                     .foregroundStyle(Theme.ink)
                 Button(action: exit.leave) {
                     StripButtonLabel(title: Onboarding.Sample.connect)
@@ -108,6 +111,7 @@ struct SampleMarker: View {
                 .buttonStyle(PlainControlStyle())
             }
             .stripCapsule()
+            .barTextSize()
             .accessibilityElement(children: .contain)
             .transition(.blurReveal)
         }

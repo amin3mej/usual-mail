@@ -30,6 +30,7 @@ struct PicksBar: View {
                 .keyboardShortcut(.cancelAction)
                 .tooltip("Let them go (Esc)")
                 .accessibilityLabel("\(count) selected. Cancel")
+                .largeContent("\(count) selected. Cancel", .close)
                 if !isAll {
                     Button(action: pickAll) {
                         PicksCapsule(icon: .select, title: compact ? nil : Self.all)
@@ -37,6 +38,7 @@ struct PicksBar: View {
                     .buttonStyle(PlainControlStyle())
                     .tooltip(compact ? nil : "Every mail in this list (⌘A)")
                     .accessibilityLabel(Self.all)
+                    .largeContent(Self.all, .select)
                     .transition(.glassPop)
                 }
                 Spacer(minLength: 0)
@@ -48,6 +50,7 @@ struct PicksBar: View {
         .frame(height: ControlSize.height)
         .animation(Motion.move, value: isAll)
         .animation(Motion.reveal, value: count)
+        .barTextSize()
     }
 
     static let all = "Select all"
@@ -72,6 +75,7 @@ struct PicksBar: View {
         .buttonStyle(PlainControlStyle())
         .keyTooltip(button.title, letter)
         .accessibilityLabel(button.title)
+        .largeContent(button.title, icon)
     }
 
     /// The system's menu on the iPhone, the app's own popover on the Mac, as an open mail's.
@@ -100,6 +104,7 @@ struct PicksBar: View {
                     showsMenu = false
                     act(action)
                 }
+                .popoverMenu()
             }
         #endif
     }
@@ -118,7 +123,7 @@ private struct PicksCapsule: View {
                 .transition(.blurReveal)
             if let title {
                 Text(verbatim: title)
-                    .font(Theme.sans(ControlSize.text))
+                    .sans(ControlSize.text)
                     .foregroundStyle(Theme.ink)
                     .monospacedDigit()
                     .fixedSize()
@@ -126,7 +131,7 @@ private struct PicksCapsule: View {
             }
         }
         .animation(Motion.reveal, value: icon)
-        .padding(.horizontal, ControlSize.inset)
+        .capsuleInset()
         .glassControl(selected: !lit, lit: lit)
         .contentShape(Capsule())
     }
@@ -163,7 +168,7 @@ struct PicksMoreMenu: View {
             }
         }
         .padding(6)
-        .frame(width: 260)
+        .grownFrame(width: 260)
     }
 
     @ViewBuilder private func inner(_ item: RowMenu.Item) -> some View {

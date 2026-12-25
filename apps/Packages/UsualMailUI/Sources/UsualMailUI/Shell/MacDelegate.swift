@@ -11,6 +11,7 @@
 
         public func applicationDidFinishLaunching(_ notification: Notification) {
             AlertDesk.shared.launched()
+            MenuRefresh.start()
             NSWorkspace.shared.notificationCenter.addObserver(
                 self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)
         }

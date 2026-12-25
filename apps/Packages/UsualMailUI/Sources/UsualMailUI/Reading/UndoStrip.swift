@@ -7,6 +7,8 @@ import UsualMailKit
 /// didn't happen: the mails come back into the lists, which without a word would look like a fault. The rest of the
 /// action can still be taken back meanwhile.
 struct UndoStrip: View {
+    /// How long each of them is said, in place of its own time: for a test, where only what comes next takes it away.
+    var stays: Duration? = nil
     @Environment(MailStore.self) private var store
     @State private var shownAction: RecentAction?
     @State private var shownStep: UndoneStep?
@@ -45,17 +47,17 @@ struct UndoStrip: View {
         .task(id: shownAction) {
             guard let action = shownAction else { return }
             // Cancelled when the next one takes its place.
-            guard (try? await Task.sleep(for: Self.time(for: action))) != nil else { return }
+            guard (try? await Task.sleep(for: stays ?? Self.time(for: action))) != nil else { return }
             shownAction = nil
         }
         .task(id: refused) {
             guard refused != nil else { return }
-            guard (try? await Task.sleep(for: .seconds(10))) != nil else { return }
+            guard (try? await Task.sleep(for: stays ?? .seconds(10))) != nil else { return }
             refused = nil
         }
         .task(id: shownStep) {
             guard shownStep != nil else { return }
-            guard (try? await Task.sleep(for: .seconds(4))) != nil else { return }
+            guard (try? await Task.sleep(for: stays ?? .seconds(4))) != nil else { return }
             shownStep = nil
         }
     }
@@ -121,6 +123,7 @@ struct StripLine<Buttons: View>: View {
     private let words: String
     private let short: String
     private let buttons: Buttons
+    @Environment(\.stacksLines) private var stacks
 
     init(_ words: String, else short: String? = nil, @ViewBuilder buttons: () -> Buttons) {
         self.words = words
@@ -129,46 +132,47 @@ struct StripLine<Buttons: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        let hasButtons = Buttons.self != EmptyView.self
+        LineOrStack(spacing: 12) {
             ViewThatFits(in: .horizontal) {
                 text(words)
                 text(short)
             }
-            .padding(.trailing, Buttons.self == EmptyView.self ? 10 : 0)
-            buttons
+            .padding(.trailing, hasButtons || stacks ? 0 : StripCapsule.byWords - StripCapsule.byButton)
+            // Without any, not even an empty line of them, which the words would keep their distance from.
+            if hasButtons { HStack(spacing: 12) { buttons }.stripButtons() }
         }
         .stripCapsule()
     }
 
     private func text(_ words: String) -> some View {
         Text(verbatim: words)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(Theme.ink)
-            .lineLimit(3)
+            .lines(3)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(minHeight: StripButtonLabel.height)
+            .grownFrame(minHeight: StripButtonLabel.height)
     }
 }
 
 /// What didn't happen, and why, in the strip's look: as high as it for one line, and growing with its words.
 struct RefusedNote: View {
     let words: String
+    @Grown private var height = UndoStrip.height
 
     var body: some View {
         Text(verbatim: words)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(Theme.ink)
-            .lineLimit(4)
+            .lines(4)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
-            .frame(minHeight: UndoStrip.height)
-            .glassEffect(
-                .regular.tint(.white.opacity(0.6)), in: RoundedRectangle(cornerRadius: UndoStrip.height / 2)
-            )
-            .frame(maxWidth: 460)
+            .frame(minHeight: height)
+            .glassEffect(.regular.tint(.white.opacity(0.6)), in: RoundedRectangle(cornerRadius: height / 2))
+            .grownFrame(maxWidth: 460)
             .onAppear { AccessibilityNotification.Announcement(words).post() }
     }
 }
@@ -178,27 +182,53 @@ extension View {
     /// one line. Without a least height of its own: a frame with one offers a row the width it measured, which the row
     /// then shares out anew, and "Undo" was cut.
     func stripCapsule() -> some View {
-        padding(.leading, 16)
-            .padding(.trailing, 6)
+        modifier(StripCapsule())
+    }
+
+    /// A strip's buttons: under its words (`LineOrStack`) the first one's name begins where they do.
+    func stripButtons() -> some View {
+        modifier(StripButtons())
+    }
+}
+
+private struct StripButtons: ViewModifier {
+    @Environment(\.stacksLines) private var stacks
+
+    func body(content: Content) -> some View {
+        content.padding(.leading, stacks ? -StripButtonLabel.inset : 0)
+    }
+}
+
+private struct StripCapsule: ViewModifier {
+    /// Its margin beside words, and beside a button, which has one of its own.
+    static let byWords: CGFloat = 16
+    static let byButton: CGFloat = 6
+    @Grown private var height = UndoStrip.height
+    @Environment(\.stacksLines) private var stacks
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, Self.byWords)
+            .padding(.trailing, stacks ? Self.byWords : Self.byButton)
             .padding(.vertical, (UndoStrip.height - StripButtonLabel.height) / 2)
-            .glassEffect(
-                .regular.tint(.white.opacity(0.6)), in: RoundedRectangle(cornerRadius: UndoStrip.height / 2))
+            .glassEffect(.regular.tint(.white.opacity(0.6)), in: RoundedRectangle(cornerRadius: height / 2))
     }
 }
 
 /// The strip's button (Undo, and the sample marker's "Connect your server"): white at 30%, brighter under the pointer.
 struct StripButtonLabel: View {
     static let height: CGFloat = 26
+    static let inset: CGFloat = 12
     let title: String
     @Environment(\.isControlHovered) private var hovered
 
     var body: some View {
         Text(title)
-            .font(Theme.sans(12, weight: .medium))
+            .sans(12, weight: .medium)
             .foregroundStyle(Theme.ink)
             .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(height: Self.height)
+            .padding(.horizontal, Self.inset)
+            .grownFrame(height: Self.height)
             .background(hovered ? Theme.controlHovered : Theme.control, in: Capsule())
     }
 }

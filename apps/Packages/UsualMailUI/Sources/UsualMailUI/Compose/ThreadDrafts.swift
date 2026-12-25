@@ -27,14 +27,16 @@ private struct DraftBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                (draft.state == .failed ? Icon.alert : draft.state == .queued ? .sendLater : .drafts)
-                    .view(size: 14, tint: draft.state == .failed ? UsualColor.danger : Theme.secondary)
-                Text(verbatim: DraftWords.title(draft, now: store.now))
-                    .font(Theme.sans(12, weight: .medium))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(2)
-                Spacer(minLength: 8)
+            LineOrStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    (draft.state == .failed ? Icon.alert : draft.state == .queued ? .sendLater : .drafts)
+                        .view(size: 14, tint: draft.state == .failed ? UsualColor.danger : Theme.secondary)
+                    Text(verbatim: DraftWords.title(draft, now: store.now))
+                        .sans(12, weight: .medium)
+                        .foregroundStyle(Theme.ink)
+                        .lines(2)
+                }
+                LineSpacer(minLength: 8)
                 if let compose, let action = DraftWords.action(draft) {
                     Button {
                         compose(store.composeTarget(for: draft))
@@ -46,16 +48,16 @@ private struct DraftBox: View {
             }
             if let failure = DraftWords.failure(draft) ?? draft.note {
                 Text(verbatim: failure)
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(draft.state == .failed ? UsualColor.danger : Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             let preview = DraftWords.preview(draft)
             if !preview.isEmpty {
                 Text(verbatim: preview)
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.secondary)
-                    .lineLimit(3)
+                    .lines(3)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

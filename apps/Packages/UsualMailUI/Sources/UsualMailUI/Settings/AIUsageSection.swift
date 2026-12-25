@@ -19,10 +19,11 @@ struct AISettingsRows: View {
 /// last 7 or 30 days, as one table of Categorize, Summarize and Total by requests, tokens and cost, with when the
 /// server began keeping it. Shown only once the server has answered (never made-up zeros); an agent's device never
 /// gets it. No charts. The period is the system's segmented control, its first row. On the Mac the table is a grid; on
-/// the iPhone, too narrow for four columns, a row per job and one for the total, each with its cost at the right and
-/// its requests and tokens under its name.
+/// the iPhone, too narrow for four columns, and on a Mac whose card doesn't hold them (larger text, a small window), a
+/// row per job and one for the total, each with its cost at the right and its requests and tokens under its name.
 struct AIUsageSection: View {
     @Environment(MailStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var period = AiUsagePeriod.today
 
     var body: some View {
@@ -31,13 +32,7 @@ struct AIUsageSection: View {
             // The day it began, in the time zone the periods were cut in (this device's).
             let since = UsageWords.since(usage.since, timeZone: TimeZone(identifier: usage.timeZone) ?? .current)
             SettingsView.group("Usage", footer: [since]) {
-                Picker("Period", selection: $period.animation(Motion.reveal)) {
-                    ForEach(AiUsagePeriod.allCases, id: \.self) { choice in
-                        Text(verbatim: UsageWords.title(choice)).tag(choice)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                periods
                 if table.isEmpty {
                     SettingsView.words(UsageWords.empty(period))
                 } else {
@@ -45,39 +40,69 @@ struct AIUsageSection: View {
                         ForEach(table.jobs, id: \.job) { UsageRow(line: $0) }
                         if let total = table.total { UsageRow(line: total) }
                     #else
-                        UsageGrid(table: table)
+                        // A form gives a grid the height of the words on one line, and would cut off what wraps.
+                        ViewThatFits(in: .horizontal) {
+                            UsageGrid(table: table)
+                            rows(table)
+                        }
                     #endif
                 }
             }
         }
     }
+
+    /// The rows in one of the form's.
+    private func rows(_ table: UsageTable) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(table.jobs, id: \.job) { line in
+                UsageRow(line: line)
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
+            if let total = table.total { UsageRow(line: total) }
+        }
+    }
+
+    /// The system's segments keep their size whatever the text's: from there on the periods are a menu.
+    @ViewBuilder private var periods: some View {
+        let (period, periods) = ($period.animation(Motion.reveal), AiUsagePeriod.allCases)
+        if textSize < .xxxLarge {
+            Picker("Period", selection: period) {
+                ForEach(periods, id: \.self) { Text(verbatim: UsageWords.title($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        } else {
+            MenuPicker("Period", period, periods, UsageWords.title)
+        }
+    }
 }
 
-/// On the iPhone, one line of the usage table as a row: its name (the total's in semibold) and models at the left, its
-/// cost at the right, its requests and tokens under its name.
+/// One line of the usage table as a row: its name (the total's in semibold) and models at the left, its cost at the
+/// right, its requests and tokens under its name.
 private struct UsageRow: View {
     let line: UsageLine
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
+            LineOrStack(alignment: .firstTextBaseline) {
                 Text(verbatim: UsageWords.name(line))
-                    .font(Theme.sans(SettingsType.body, weight: line.job == nil ? .semibold : .regular))
+                    .sans(SettingsType.body, weight: line.job == nil ? .semibold : .regular)
                     .foregroundStyle(Theme.ink)
-                Spacer(minLength: 12)
+                LineSpacer(minLength: 12)
                 Text(verbatim: UsageWords.cost(line.cost))
+                    .sans(SettingsType.body)
                     .foregroundStyle(Theme.secondary)
                     .monospacedDigit()
             }
             Text(verbatim: "Requests \(UsageWords.requests(line)) · Tokens \(UsageWords.tokens(line.tokens))")
-                .font(Theme.sans(SettingsType.note))
+                .sans(SettingsType.note)
                 .foregroundStyle(Theme.secondary)
                 .monospacedDigit()
             ForEach(line.models, id: \.self) { model in
                 Text(verbatim: model)
-                    .font(Theme.sans(SettingsType.note))
+                    .sans(SettingsType.note)
                     .foregroundStyle(Theme.time)
-                    .lineLimit(1)
+                    .lines(1)
                     .truncationMode(.middle)
             }
         }
@@ -112,7 +137,7 @@ private struct UsageGrid: View {
 
     private func header(_ title: String) -> some View {
         Text(verbatim: title)
-            .font(Theme.sans(10))
+            .sans(10)
             .foregroundStyle(Theme.time)
     }
 
@@ -120,13 +145,13 @@ private struct UsageGrid: View {
         GridRow {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: UsageWords.name(line))
-                    .font(Theme.sans(12, weight: line.job == nil ? .semibold : .regular))
+                    .sans(12, weight: line.job == nil ? .semibold : .regular)
                     .foregroundStyle(Theme.ink)
                 ForEach(line.models, id: \.self) { model in
                     Text(verbatim: model)
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
-                        .lineLimit(1)
+                        .lines(1)
                         .truncationMode(.middle)
                 }
             }
@@ -136,11 +161,13 @@ private struct UsageGrid: View {
         }
     }
 
+    /// Whole on its line: a grid shares its room out evenly, and would shorten a long number beside columns with room.
     private func value(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(Theme.secondary)
             .monospacedDigit()
+            .fixedSize()
     }
 }
 

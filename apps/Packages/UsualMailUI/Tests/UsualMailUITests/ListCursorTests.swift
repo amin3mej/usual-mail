@@ -336,27 +336,53 @@ struct ListCursorTests {
 
     // MARK: The Feed
 
+    /// What a Feed on its own would say and be told.
+    @MainActor
+    private final class Feed {
+        var top: ListRowID?
+        var startsAt: [ListRowID] = []
+
+        init(top: String) {
+            self.top = .row(top)
+        }
+    }
+
     /// The Feed's own top says which post the keys are on: none is drawn chosen.
     @Test func inTheFeedTheKeysAreOnThePostAtTheTop() {
         let cursor = ListCursor()
-        var top: ListRowID? = .row("b")
+        let feed = Feed(top: "b")
         let posts = "abcd".map { row(String($0)) }
-        cursor.show(posts, in: Self.home, atTop: { top })
+        cursor.show(posts, in: Self.home, atTop: { feed.top })
         #expect(cursor.target == row("b") && cursor.chosen == nil)
         #expect(cursor.move(1))
         #expect(cursor.target == row("c") && cursor.chosen == nil, "on its way to the top")
         #expect(cursor.reveal == .init(id: .row("c"), anchor: .top, turn: 1))
         cursor.scrolledByHand()
-        top = .row("a")
+        feed.top = .row("a")
         #expect(cursor.target == row("a"))
         // From the first post's middle, back to its start.
         #expect(cursor.move(-1))
         #expect(cursor.reveal == .init(id: .row("a"), anchor: .top, turn: 2))
         #expect(cursor.move(1) && cursor.move(1) && cursor.move(1))
         #expect(!cursor.move(1), "the last")
-        top = nil
+        feed.top = nil
         cursor.scrolledByHand()
         #expect(cursor.target == nil, "before the first post, or in an empty Feed")
+    }
+
+    /// Reading on from mail to mail, the keys tell the Feed where to be when it comes back, rather than scroll it then.
+    @Test func theFeedComesBackWhereTheKeysReadOnTo() {
+        let cursor = ListCursor()
+        let feed = Feed(top: "b")
+        cursor.show("abcd".map { row(String($0)) }, in: Self.home, atTop: { feed.top }) { feed.startsAt.append($0) }
+        #expect(cursor.move(1))
+        #expect(feed.startsAt.isEmpty && cursor.reveal?.turn == 1, "on screen it scrolls")
+        cursor.opened("c")
+        #expect(cursor.walk(1, from: "c") == row("d") && cursor.walk(1, from: "d") == nil)
+        #expect(feed.startsAt == [.row("d")])
+        let asked = cursor.reveal
+        cursor.showAgain()
+        #expect(cursor.reveal == asked && cursor.target == row("d"))
     }
 
     @Test func theNextPostComesUpForOneTheyArchived() {

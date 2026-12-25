@@ -71,17 +71,53 @@ struct ConnectStepTests {
     nonisolated static let large = CGSize(width: 1512, height: 950)
     nonisolated static let small = CGSize(width: 820, height: 560)
 
-    @Test(arguments: [ConnectStepTests.large, ConnectStepTests.small])
-    func theKeyStepKeepsItsMarginWithItsServicesAndWords(window: CGSize) async throws {
-        let server = KeyServer()
-        let session = AppSession(
-            credentials: MemoryCredentialStore(), transport: server, databaseDirectory: nil, deviceName: "Test",
-            listens: false)
-        let store = MailStore(
+    private func store(_ server: some HTTPTransport) throws -> MailStore {
+        MailStore(
             client: APIClient(
                 server: try ServerAddress(parsing: "http://127.0.0.1:8484"), token: "tok", transport: server),
             local: try LocalStore())
-        let seen = try await show(AiKeyStep(session: session) {}.environment(store), in: window, waitFor: .disclosure)
+    }
+
+    /// The key step, once the server said what leaves it.
+    private func keyStep() throws -> some View {
+        let session = AppSession(
+            credentials: MemoryCredentialStore(), transport: KeyServer(), databaseDirectory: nil, deviceName: "Test",
+            listens: false)
+        return AiKeyStep(session: session) {}.environment(try store(KeyServer()))
+    }
+
+    /// The connect step with another mailbox by IMAP chosen.
+    private func imapStep() throws -> some View {
+        let form = ImapConnect(store: try store(KeyServer()))
+        return VStack(alignment: .leading, spacing: 16) {
+            StepTitle(GmailStep.mailTitle)
+            MailboxKindChoice(kinds: [.gmail, .imap], chosen: .imap) { _ in }
+            StepText(ImapForm.lead)
+            ImapForm(model: form)
+            // The step's foot.
+            Color.gray.frame(height: 36)
+        }
+        .onboardingCard()
+    }
+
+    /// The same with Outlook, on a server that has no registration yet: the three steps to make one show, with the
+    /// sign-in's button under them.
+    private func outlookStep() throws -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            StepTitle(GmailStep.mailTitle)
+            MailboxKindChoice(kinds: [.gmail, .outlook, .imap], chosen: .outlook) { _ in }
+            StepText(MicrosoftSignInStep.words)
+            MicrosoftSignInStep()
+            // The step's foot.
+            Color.gray.frame(height: 36)
+        }
+        .onboardingCard()
+        .environment(try store(OutlookServer()))
+    }
+
+    @Test(arguments: [ConnectStepTests.large, ConnectStepTests.small])
+    func theKeyStepKeepsItsMarginWithItsServicesAndWords(window: CGSize) async throws {
+        let seen = try await show(try keyStep(), in: window, waitFor: .disclosure)
         try seen.expectMargins(in: window)
         if window == Self.large {
             // The three services of a server before 0.2.0, the key and the server's words, all whole.
@@ -93,21 +129,7 @@ struct ConnectStepTests {
 
     @Test(arguments: [ConnectStepTests.large, ConnectStepTests.small])
     func theIMAPFormKeepsItsMarginAndConnectInView(window: CGSize) async throws {
-        let store = MailStore(
-            client: APIClient(
-                server: try ServerAddress(parsing: "http://127.0.0.1:8484"), token: "tok", transport: KeyServer()),
-            local: try LocalStore())
-        let form = ImapConnect(store: store)
-        let card = VStack(alignment: .leading, spacing: 16) {
-            StepTitle(GmailStep.mailTitle)
-            MailboxKindChoice(kinds: [.gmail, .imap], chosen: .imap) { _ in }
-            StepText(ImapForm.lead)
-            ImapForm(model: form)
-            // The step's foot.
-            Color.gray.frame(height: 36)
-        }
-        .onboardingCard()
-        let seen = try await show(card, in: window, waitFor: .connectButton)
+        let seen = try await show(try imapStep(), in: window, waitFor: .connectButton)
         try seen.expectMargins(in: window)
         let connect = try #require(seen.marks[.connectButton])
         let viewport = try #require(seen.marks[.viewport])
@@ -122,22 +144,7 @@ struct ConnectStepTests {
 
     @Test(arguments: [ConnectStepTests.large, ConnectStepTests.small])
     func theOutlookStepKeepsItsMarginWhileARegistrationIsMade(window: CGSize) async throws {
-        // A server that has none yet: the three steps to make one show, with the sign-in's button under them.
-        let store = MailStore(
-            client: APIClient(
-                server: try ServerAddress(parsing: "http://127.0.0.1:8484"), token: "tok", transport: OutlookServer()),
-            local: try LocalStore())
-        let card = VStack(alignment: .leading, spacing: 16) {
-            StepTitle(GmailStep.mailTitle)
-            MailboxKindChoice(kinds: [.gmail, .outlook, .imap], chosen: .outlook) { _ in }
-            StepText(MicrosoftSignInStep.words)
-            MicrosoftSignInStep()
-            // The step's foot.
-            Color.gray.frame(height: 36)
-        }
-        .onboardingCard()
-        .environment(store)
-        let seen = try await show(card, in: window, waitFor: .connectButton)
+        let seen = try await show(try outlookStep(), in: window, waitFor: .connectButton)
         try seen.expectMargins(in: window)
         let connect = try #require(seen.marks[.connectButton])
         let viewport = try #require(seen.marks[.viewport])
@@ -147,11 +154,32 @@ struct ConnectStepTests {
         if window == Self.large { #expect(seen.fits == [true], "\(seen.marks)") }
     }
 
+    /// The text at its largest on the Mac: the card as wide and as high as the window lets it, and what no longer shows
+    /// scrolls in it.
+    @Test(arguments: [ConnectStepTests.large, ConnectStepTests.small], [DynamicTypeSize.xxxLarge, .accessibility3])
+    func withLargerTextEachStepStaysInTheWindow(window: CGSize, textSize: DynamicTypeSize) async throws {
+        for (step, mark) in [
+            (AnyView(try keyStep()), LayoutMark.disclosure), (AnyView(try imapStep()), .connectButton),
+            (AnyView(try outlookStep()), .connectButton),
+        ] {
+            let seen = try await show(step, in: window, waitFor: mark, at: textSize)
+            // In the smallest window Outlook's steps keep a useful height, and take some of the margin for it.
+            let room = CGRect(origin: .zero, size: window).insetBy(dx: 23.5, dy: window == Self.small ? 7.5 : 23.5)
+            #expect(room.contains(seen.card), "\(seen.card) in \(window)")
+            let last = try #require(seen.marks[mark])
+            #expect(last.minX >= seen.card.minX + 23 && last.maxX <= seen.card.maxX - 23, "\(last) in \(seen.card)")
+        }
+    }
+
     /// Hosts `view` in the first run's frame in an offscreen window of `size` and waits until `mark` is laid out.
-    private func show(_ view: some View, in size: CGSize, waitFor mark: LayoutMark) async throws -> Seen {
+    private func show(
+        _ view: some View, in size: CGSize, waitFor mark: LayoutMark, at textSize: DynamicTypeSize = .large
+    ) async throws -> Seen {
         #expect(Theme.registerFonts().isEmpty)
         let seen = Seen()
         let root = OnboardingFrame { view }
+            .unanimated()
+            .dynamicTypeSize(textSize)
             .overlayPreferenceValue(LayoutMarks.self) { marks in
                 GeometryReader { proxy in
                     let frames = marks.mapValues { proxy[$0] }
@@ -174,18 +202,16 @@ struct ConnectStepTests {
             host.layoutSubtreeIfNeeded()
             return seen.marks[mark] != nil && seen.marks[.card] != nil && !seen.fits.isEmpty
         }
-        // What comes in comes with the step's animation (the server's words reveal over 0.4 s, and the layout moves
-        // with it): read where everything ended up once nothing has moved for a while.
+        // Its scrolling part says how high it is after that: read where everything ended up once nothing has moved for
+        // a while.
         var last: [LayoutMark: CGRect] = [:]
         var still = 0
-        let start = ContinuousClock.now
-        while still < 4, ContinuousClock.now - start < .seconds(20) {
-            try await Task.sleep(for: .milliseconds(50))
+        try await waitUntil("nothing moves any more", every: .milliseconds(50)) {
             host.layoutSubtreeIfNeeded()
             still = seen.marks == last ? still + 1 : 0
             last = seen.marks
+            return still >= 4
         }
-        #expect(still >= 4, "the layout kept moving")
         return seen
     }
 }

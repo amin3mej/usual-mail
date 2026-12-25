@@ -29,6 +29,7 @@ struct ComposeBand: View {
                 if let session { SessionControls(session: session).padding(.horizontal, 16).padding(.bottom, 12) }
             #endif
         }
+        .barTextSize()
         .background { InboxTint.band(model.inbox).ignoresSafeArea(edges: [.top, .horizontal]) }
         .animation(Motion.reveal, value: model.inboxId)
     }
@@ -86,7 +87,7 @@ struct ComposeBand: View {
             }
         } else {
             Text(verbatim: "New mail")
-                .font(Theme.sans(ComposeType.body, weight: .medium))
+                .sans(ComposeType.body, weight: .medium)
                 .foregroundStyle(Theme.ink)
         }
     }
@@ -105,13 +106,13 @@ private struct SenderLabel: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text(verbatim: inbox.name)
-                        .font(Theme.sans(ComposeType.body, weight: .semibold))
+                        .sans(ComposeType.body, weight: .semibold)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     mark?.view(size: 13, tint: Theme.secondary)
                 }
                 Text(verbatim: from.email)
-                    .font(Theme.sans(ComposeType.note))
+                    .sans(ComposeType.note)
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -152,7 +153,7 @@ struct SenderChoice: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "Who is this from?")
-                    .font(Theme.sans(16, weight: .medium))
+                    .sans(16, weight: .medium)
                     .foregroundStyle(Theme.ink)
                     .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
@@ -168,7 +169,7 @@ struct SenderChoice: View {
                 }
             }
             .padding(24)
-            .frame(maxWidth: 480, alignment: .leading)
+            .grownFrame(maxWidth: 480, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -182,17 +183,17 @@ private struct SenderRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Icon(inbox.icon).view(size: 20, tint: InboxTint.ink(inbox))
-                .frame(width: 36, height: 36)
+                .grownFrame(width: 36, height: 36)
                 .background(InboxTint.band(inbox), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: inbox.name)
-                    .font(Theme.sans(ComposeType.body, weight: .medium))
+                    .sans(ComposeType.body, weight: .medium)
                     .foregroundStyle(Theme.ink)
                 Text(verbatim: inbox.isPaused ? "Paused, so it can't send" : inbox.address)
-                    .font(Theme.sans(ComposeType.note))
+                    .sans(ComposeType.note)
                     .foregroundStyle(Theme.secondary)
             }
-            .lineLimit(1)
+            .lines(1)
             Spacer(minLength: 0)
         }
         .padding(8)

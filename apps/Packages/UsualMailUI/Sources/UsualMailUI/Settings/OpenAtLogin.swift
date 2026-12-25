@@ -12,7 +12,7 @@
                 AlertWords.atLogin,
                 isOn: Binding(get: { status == .enabled || status == .requiresApproval }, set: { set($0) })
             )
-            .toggleStyle(.switch)
+            .rowSwitch()
             .foregroundStyle(Theme.ink)
             .pointer()
             if status == .requiresApproval {

@@ -68,7 +68,7 @@ extension TopBar {
         let row = items.flatMap {
             $0 == .drum ? TopBar.drumItems(set, place: place, reading: reading, tasks: tasks) : [$0]
         }
-        return BarFit.fits(row, room: room, title: { title(of: $0, names: true) })
+        return BarFit.fits(row, room: room, title: { title(of: $0, names: true) }, measures: measures)
     }
 
     /// Whether the dot for mail not seen behind the second set shows: the second set in front, no mail open, and a tab
@@ -220,6 +220,7 @@ extension TopBar {
             .buttonStyle(PlainControlStyle())
             .keyboardShortcut(.cancelAction)
             .accessibilityLabel("Back to \(page.title)")
+            .largeContent("Back to \(page.title)", .back)
         } else {
             let selected = page == place
             let count = RailCount.count(page, in: counts, drafts: drafts)
@@ -232,6 +233,7 @@ extension TopBar {
             }
             .buttonStyle(PlainControlStyle())
             .accessibilityLabel(page.title)
+            .largeContent(page.title, page.icon)
             .accessibilityValue(count > 0 ? "\(count)" : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
             .modifier(TurnAction(from: .pages, tasks: tasks, turn: turnByVoiceOver))
@@ -273,7 +275,7 @@ struct NewDot: View {
     var body: some View {
         Circle()
             .fill(UsualColor.danger)
-            .frame(width: Self.side, height: Self.side)
+            .grownFrame(width: Self.side, height: Self.side)
             .overlay(Circle().strokeBorder(.white, lineWidth: 1.5).padding(-1.5))
             .offset(x: 3, y: -2)
             .accessibilityHidden(true)
@@ -305,12 +307,12 @@ struct CountBadge: View {
 
     var body: some View {
         Text(verbatim: words)
-            .font(Theme.sans(9, weight: .semibold))
+            .sans(9, weight: .semibold)
             .foregroundStyle(Theme.secondary)
             .fixedSize()
             .contentTransition(.numericText())
             .padding(.horizontal, 3.5)
-            .frame(minWidth: 14, minHeight: 14)
+            .grownFrame(minWidth: 14, minHeight: 14)
             .background(Color.white.opacity(0.9), in: Capsule())
             .shadow(color: .black.opacity(0.12), radius: 1.5, y: 0.5)
             .offset(x: 6, y: -6)

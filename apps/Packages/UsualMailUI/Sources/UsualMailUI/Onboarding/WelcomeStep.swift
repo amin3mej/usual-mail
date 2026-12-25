@@ -9,6 +9,8 @@ import UsualMailKit
 struct WelcomeStep: View {
     let start: () -> Void
     var lookAround: () -> Void = {}
+    /// Between the manifesto's lines.
+    @Grown private var leading: CGFloat = 5
 
     /// The owner's manifesto (option D, chosen 2026-11-17).
     static let manifesto =
@@ -21,8 +23,8 @@ struct WelcomeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             Text(verbatim: Self.manifesto)
-                .font(Theme.sans(15))
-                .lineSpacing(5)
+                .sans(15)
+                .lineSpacing(leading)
                 .foregroundStyle(.white.opacity(0.95))
                 // The hills under it are dark green in most windows and lighter in some; a soft shadow keeps it read,
                 // and a tight one close behind the letters a little more (owner's words of 2026-11-24: "a bit of
@@ -30,13 +32,14 @@ struct WelcomeStep: View {
                 .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
                 .fixedSize(horizontal: false, vertical: true)
+                .scrollsWhenLarge()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { buttons }
                 VStack(alignment: .trailing, spacing: 8) { buttons }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .frame(maxWidth: 440, alignment: .leading)
+        .grownFrame(maxWidth: 440, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .revealOnAppear(delay: 0.1)
     }

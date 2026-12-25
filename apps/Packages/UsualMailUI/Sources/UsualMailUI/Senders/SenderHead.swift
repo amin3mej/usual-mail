@@ -26,7 +26,7 @@ struct SenderHead: View {
                     }
                     asked(mail)
                 }
-                .font(Theme.sans(12))
+                .sans(12)
                 offers(mail)
             }
         }
@@ -47,9 +47,9 @@ struct SenderHead: View {
             Avatar(name: shownName, key: address, avatar: mail?.avatar, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: shownName)
-                    .font(Theme.sans(16, weight: .medium))
+                    .sans(16, weight: .medium)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(2)
+                    .lines(2)
                     .accessibilityAddTraits(.isHeader)
                 // The address kept whole, the inbox's name cut when the line is too long.
                 HStack(spacing: 0) {
@@ -58,8 +58,8 @@ struct SenderHead: View {
                     }
                     if let inbox { Text(verbatim: shownName == address ? inbox : " · \(inbox)") }
                 }
-                .lineLimit(1)
-                .font(Theme.sans(12))
+                .lines(1)
+                .sans(12)
                 .foregroundStyle(Theme.secondary)
             }
             #if os(macOS)

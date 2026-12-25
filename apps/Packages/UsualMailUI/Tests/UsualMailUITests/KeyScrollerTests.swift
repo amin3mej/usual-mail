@@ -115,10 +115,15 @@ import Testing
 
         /// A lazy list only guesses how long it is, from the rows it has laid out.
         @Test func theEndIsTheLastRowsHoweverHighTheyAre() async throws {
+            final class Sight { var last = false }
+            let sight = Sight()
             let page = Page(
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(0..<300, id: \.self) { Text("Row \($0)").frame(height: $0 < 60 ? 20 : 110) }
+                        ForEach(0..<300, id: \.self) { row in
+                            Text("Row \(row)").frame(height: row < 60 ? 20 : 110)
+                                .onScrollVisibilityChange(threshold: 0.9) { if row == 299 { sight.last = $0 } }
+                        }
                     }
                 })
             defer { page.window.close() }
@@ -128,9 +133,9 @@ import Testing
             #expect(page.scroller.scroll(.end(down: true), in: page.window))
             let end = CGFloat(60 * 20 + 240 * 110 - 600)
             for _ in 0..<100 where abs(page.y - end) > 1 { try await Task.sleep(for: .milliseconds(50)) }
-            // On a very busy Mac the list itself may go on taking itself for a few rows shorter.
+            // On a very busy Mac the list may go on taking itself for shorter than it is, its last row at its end.
             let known = (page.scroll?.documentView?.frame.height ?? 0) - 600
-            #expect(abs(page.y - known) <= 1 && page.y > 20_000, "\(page.y) of \(known)")
+            #expect(abs(page.y - known) <= 1 && sight.last, "\(page.y) of \(known)")
             try await Task.sleep(for: .milliseconds(700))
             #expect(!page.scroller.scroll(.end(down: true), in: page.window), "there")
         }

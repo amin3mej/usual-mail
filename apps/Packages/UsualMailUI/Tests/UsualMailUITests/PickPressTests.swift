@@ -30,18 +30,24 @@ struct PickPressTests {
             (.row("\($0)"), CGRect(x: 16, y: 40 + CGFloat($0) * 76, width: 348, height: 52))
         })
 
-    private func picture(_ x: CGFloat, _ y: CGFloat) -> ListRowID? {
-        PickDrag.picture(at: CGPoint(x: x, y: y), in: Self.frames)
+    /// `side` is how wide a row's picture is: 16 points at the design's text size, more with larger text.
+    private func picture(_ x: CGFloat, _ y: CGFloat, side: CGFloat = 16) -> ListRowID? {
+        PickDrag.picture(at: CGPoint(x: x, y: y), side: side, in: Self.frames)
     }
 
     @Test func aPressOnAPictureBeginsAndOneBesideItDoesnt() {
         // The picture is at the row's top left; from the list's edge to a little past it counts.
         #expect(picture(24, 48) == .row("0") && picture(0, 48) == .row("0"))
-        #expect(picture(PickDrag.across, 48) == .row("0") && picture(PickDrag.across + 1, 48) == nil)
+        let across = PickDrag.across(side: 16)
+        #expect(picture(across, 48) == .row("0") && picture(across + 1, 48) == nil)
         #expect(picture(24, 40 - 10) == .row("0") && picture(24, 40 - 11) == nil)
         #expect(picture(24, 40 + 34) == .row("0") && picture(24, 40 + 35) == nil, "under it are the row's words")
         #expect(picture(24, 40 + 76 * 3) == .row("3") && picture(24, 900) == nil)
-        #expect(PickDrag.picture(at: .zero, in: [:]) == nil)
+        #expect(PickDrag.picture(at: .zero, side: 16, in: [:]) == nil)
+        // A larger picture, with larger text, counts as far across and down as it is drawn.
+        #expect(PickDrag.across(side: 38) == across + 22)
+        #expect(picture(across + 22, 48, side: 38) == .row("0") && picture(across + 23, 48, side: 38) == nil)
+        #expect(picture(24, 40 + 56, side: 38) == .row("0") && picture(24, 40 + 57, side: 38) == nil)
     }
 
     @Test func theFingerIsOnTheRowNearestToIt() {

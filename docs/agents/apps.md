@@ -27,15 +27,17 @@ mail's files: [apps-files.md](apps-files.md). Alerts, with the iPhone's notifica
 writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Going through mail by key, on the Mac:
 [apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md). "Always do this
 for this sender", and Settings' page of rules: [apps-rules.md](apps-rules.md). The person's agents, and connecting
-Claude or ChatGPT: [apps-agents.md](apps-agents.md).
+Claude or ChatGPT: [apps-agents.md](apps-agents.md). The size of the text, on both, and how a view follows it:
+[apps-text-size.md](apps-text-size.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
 
 The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 1512 × 982), of 2026-11-17.
 
 - **Look** (`Theme/Theme.swift`): Geist Sans from the design package (`UsualMailDesign`, path `../../../design/swift`,
-  package identity `swift`) at the design's fixed 10 and 12 points (16 for a subject being read; the design's bold
-  is the package's semibold); the design's colours: ink black, secondary black at 50%, section titles at 30%, times
+  package identity `swift`) at the design's 10 and 12 points (16 for a subject being read; the design's bold
+  is the package's semibold), grown to the size a person sets ([apps-text-size.md](apps-text-size.md)); the design's
+  colours: ink black, secondary black at 50%, section titles at 30%, times
   #A1A1A1, icons #141B34, the card #F7F7F7 at 85% over a material, controls white at 30%. Light only for now: the
   window asks for light.
 - **Assets** (`Resources/Assets.xcassets`, compiled with the package): the design's 14 icons as SVGs downloaded from

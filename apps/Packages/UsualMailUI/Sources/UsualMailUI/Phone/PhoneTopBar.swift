@@ -53,6 +53,7 @@
             .animation(Motion.move, value: nav.place)
             .animation(Motion.move, value: nav.showsList)
             .animation(Motion.move, value: code)
+            .barTextSize()
         }
 
         /// Search: a round glass button, lit while its page shows.
@@ -67,6 +68,7 @@
             }
             .buttonStyle(PlainControlStyle())
             .accessibilityLabel(target.title)
+            .largeContent(target.title, target.icon)
             .accessibilityAddTraits(lit ? .isSelected : [])
         }
 
@@ -201,33 +203,35 @@
         @State private var frame: CGRect = .zero
 
         /// The least room a name that is cut is worth.
-        private static let leastName: CGFloat = 100
+        @Grown private var leastName: CGFloat = 100
         private static let gap: CGFloat = 8
 
         var body: some View {
             let tint = RailTone.tint(for: frame, in: window)
-            HStack(spacing: 0) {
-                label.icon.view(size: ControlSize.icon, tint: tint ?? Theme.icon)
-                    .id(label.icon)
-                    .transition(.blurReveal)
-                ViewThatFits(in: .horizontal) {
-                    name(tint: tint)
-                        .padding(.leading, Self.gap)
-                    name(tint: tint)
-                        .frame(idealWidth: Self.leastName, maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, Self.gap)
-                    Color.clear
-                        .frame(width: 0, height: 0)
-                }
-                if warns {
-                    SyncWarningMark(size: 13)
-                        .padding(.leading, Self.gap)
+            WholePoints {
+                HStack(spacing: 0) {
+                    label.icon.view(size: ControlSize.icon, tint: tint ?? Theme.icon)
+                        .id(label.icon)
                         .transition(.blurReveal)
+                    ViewThatFits(in: .horizontal) {
+                        name(tint: tint)
+                            .padding(.leading, Self.gap)
+                        name(tint: tint)
+                            .frame(idealWidth: leastName, maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, Self.gap)
+                        Color.clear
+                            .frame(width: 0, height: 0)
+                    }
+                    if warns {
+                        SyncWarningMark(size: 13)
+                            .padding(.leading, Self.gap)
+                            .transition(.blurReveal)
+                    }
+                    Icon.expand.view(size: 18, tint: tint ?? Theme.icon)
+                        .padding(.leading, Self.gap)
                 }
-                Icon.expand.view(size: 18, tint: tint ?? Theme.icon)
-                    .padding(.leading, Self.gap)
             }
-            .padding(.horizontal, 16)
+            .capsuleInset(16)
             .glassControl()
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
@@ -241,11 +245,24 @@
 
         private func name(tint: Color?) -> some View {
             Text(verbatim: label.title)
-                .font(Theme.sans(ControlSize.text))
+                .sans(ControlSize.text)
                 .foregroundStyle(tint ?? Theme.ink)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .contentTransition(.opacity)
+        }
+    }
+
+    /// As wide as what it holds, up to a whole point. The system rounds the width it gives a menu's label, and a name
+    /// that was then a hair short of its own went altogether: "To reply" and "Settings" stood without theirs.
+    private struct WholePoints: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let size = subviews.first?.sizeThatFits(proposal) else { return .zero }
+            return CGSize(width: size.width.rounded(.up), height: size.height)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
         }
     }
 #endif

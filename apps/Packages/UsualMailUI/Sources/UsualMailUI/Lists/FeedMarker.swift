@@ -21,11 +21,11 @@ struct FeedMarker: View {
                 Icon.seen.view(size: 20, tint: Theme.time)
                     .padding(.bottom, 2)
                 Text(verbatim: Self.title)
-                    .font(Theme.sans(12, weight: .semibold))
+                    .sans(12, weight: .semibold)
                     .foregroundStyle(Theme.sectionTitle)
                     .frame(maxWidth: .infinity)
                 Text(verbatim: Self.subtitle)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.time)
             }
             .multilineTextAlignment(.center)

@@ -29,7 +29,8 @@ struct InboxIconPicker: View {
         .accessibilityLabel("Change icon for \(inbox.name)")
         .accessibilityValue(choice.isSaving ? "Saving" : Self.name(inbox.icon))
         .popover(isPresented: $picking, arrowEdge: .bottom) {
-            grid
+            // The icons grow as far as their cells have room.
+            grid.barTextSize().presentedTextSize()
         }
     }
 
@@ -51,6 +52,7 @@ struct InboxIconPicker: View {
             }
         }
         .padding(12)
+        .barTextSize()
     }
 
     /// Closes the popover and saves the icon; choosing the one the inbox has only closes it.
@@ -93,7 +95,7 @@ private struct InboxIconLabel: View {
             if saving {
                 ProgressView()
                     .controlSize(.small)
-                    .frame(width: 16, height: 16)
+                    .grownFrame(width: 16, height: 16)
                     .transition(.blurReveal)
             } else {
                 Icon(icon).view()
@@ -101,7 +103,7 @@ private struct InboxIconLabel: View {
                     .transition(.blurReveal)
             }
         }
-        .frame(width: 24, height: 24)
+        .grownFrame(width: 24, height: 24)
         .background(Circle().fill(Color.black.opacity(hovered ? 0.06 : 0)))
         .contentShape(Circle())
         .animation(Motion.reveal, value: saving)

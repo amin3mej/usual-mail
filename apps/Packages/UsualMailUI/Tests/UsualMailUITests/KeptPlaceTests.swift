@@ -123,7 +123,7 @@ struct KeptPlaceTests {
 
     /// Lets SwiftUI lay out and scroll, as it does on the run loop, without holding up the other tests' main actor.
     private static func settle() async throws {
-        try await Task.sleep(for: .milliseconds(300))
+        try await pause(.milliseconds(300))
     }
 
     private static func scrollView(in view: NSView) -> NSScrollView? {

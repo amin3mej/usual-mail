@@ -12,6 +12,7 @@ struct ActivityNote: View {
     /// The window's size, to know which part of the wallpaper lies under the words.
     let window: CGSize
     @Environment(MailStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var frame: CGRect = .zero
 
     var body: some View {
@@ -24,11 +25,14 @@ struct ActivityNote: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     ForEach(lines, id: \.self) { line in
                         Text(verbatim: line)
-                            .font(Theme.sans(10))
-                            .lineLimit(1)
+                            .sans(10)
+                            // Larger text leaves the note's column narrower too.
+                            .lineLimit(textSize > .large ? 3 : 1)
+                            .multilineTextAlignment(.trailing)
                             .contentTransition(.numericText())
                     }
                 }
+                .barTextSize()
                 .foregroundStyle(light ? Color.black.opacity(0.7) : Color.white.opacity(0.9))
                 .shadow(color: (light ? Color.white : Color.black).opacity(busy ? 0.6 : 0.25), radius: busy ? 3 : 2)
                 .transition(.blurReveal)

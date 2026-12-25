@@ -112,7 +112,7 @@ private struct TooltipLabel: View {
 
     var body: some View {
         Text(verbatim: text)
-            .font(Theme.sans(10))
+            .sans(10)
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
             .fixedSize()

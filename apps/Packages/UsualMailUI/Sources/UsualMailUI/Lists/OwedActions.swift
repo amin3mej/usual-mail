@@ -29,6 +29,7 @@ struct OwedActions: View {
             .tooltip(OwedWords.settled, edge: .leading)
             .accessibilityLabel(OwedWords.settled)
         }
+        .barTextSize()
     }
 
     /// The composer for it: an answer to the person who wrote, or another mail under the inbox's own, to everyone that
@@ -60,11 +61,11 @@ private struct OwedReplyLabel: View {
             ForEach(AnswerOwedBy.known, id: \.self) { Text(verbatim: OwedWords.reply($0)).hidden() }
             Text(verbatim: title).foregroundStyle(Theme.ink)
         }
-        .font(Theme.sans(Self.text, weight: .medium))
+        .sans(Self.text, weight: .medium)
         .lineLimit(1)
         .fixedSize()
         .padding(.horizontal, Self.inset)
-        .frame(height: Self.height)
+        .grownFrame(height: Self.height)
         .background(Color.black.opacity(hovered ? 0.1 : 0.05), in: Capsule())
         .contentShape(Capsule())
     }

@@ -97,7 +97,8 @@ the software. Private planning stays in the parent workspace.
   answers the AI writes and answering one by one, `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists,
   `apps-mac-trackpad.md`, the Mac's trackpad swipes and pull, `apps-pills.md`, the code and link pills, `apps-phone.md`,
   the iPhone app, `apps-rules.md`, making rules and Settings' page of them, `apps-runs.md`, what was seen when the Mac
-  app ran, `apps-search.md`, the search page, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with
+  app ran, `apps-search.md`, the search page, `apps-text-size.md`, the size of the text and how a view follows it, and
+  `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with
   `cli-checks.md`, its check runs), `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run
   one is in [relay/README.md](relay/README.md)), `site.md` (the static website for mail.usual.dev: landing page, privacy
   policy, terms). The overview says which parts exist.

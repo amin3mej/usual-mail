@@ -18,15 +18,15 @@ struct MailHeader: View {
         let sender = latest?.from ?? shown.address
         let picture = if let latest { MailPage.picture(of: latest) } else { shown.avatar }
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
+            LineOrStack(alignment: .top) {
                 Text(verbatim: thread.subject.isEmpty ? "(no subject)" : thread.subject)
-                    .font(Theme.sans(16, weight: .medium))
+                    .sans(16, weight: .medium)
                     .foregroundStyle(Theme.ink)
                     .textSelection(.enabled)
-                Spacer(minLength: 12)
+                LineSpacer(minLength: 12)
                 TimelineView(.everyMinute) { context in
                     Text(HomeWords.ago(thread.lastMessageAt, now: context.date))
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
                 }
             }
@@ -40,7 +40,7 @@ struct MailHeader: View {
                     HStack(spacing: 8) {
                         Avatar(name: sender.displayName, key: sender.email, avatar: picture)
                         Text(verbatim: MailPage.senderLine(sender))
-                            .font(Theme.sans(12))
+                            .sans(12)
                             .foregroundStyle(Theme.secondary)
                         Spacer(minLength: 12)
                         DetailsChevron(expanded: expanded)
@@ -54,7 +54,7 @@ struct MailHeader: View {
                 HStack(spacing: 8) {
                     Avatar(name: sender.displayName, key: sender.email, avatar: picture)
                     Text(verbatim: MailPage.senderLine(sender))
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.secondary)
                         .textSelection(.enabled)
                 }
@@ -203,7 +203,7 @@ private struct EarlierMessages: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(verbatim: MailPage.earlier(count))
-                .font(Theme.sans(12))
+                .sans(12)
                 .foregroundStyle(Theme.secondary)
             Spacer(minLength: 12)
             DetailsChevron(expanded: open)
@@ -217,21 +217,15 @@ private struct FoldedMessage: View {
     let message: Message
 
     var body: some View {
-        HStack(spacing: 8) {
-            Avatar(name: message.from.displayName, key: message.from.email, avatar: MailPage.picture(of: message))
+        MessageHead(message: message) {
             Text(verbatim: message.outgoing ? "You" : message.from.displayName)
-                .font(Theme.sans(12, weight: .medium))
+                .sans(12, weight: .medium)
                 .foregroundStyle(Theme.ink)
             Text(verbatim: MailPage.firstWords(of: message))
-                .font(Theme.sans(12))
+                .sans(12)
                 .foregroundStyle(Theme.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 12)
-            Text(message.date.formatted(date: .abbreviated, time: .shortened))
-                .font(Theme.sans(10))
-                .foregroundStyle(Theme.time)
+                .lines(1)
         }
-        .contentShape(Rectangle())
     }
 }
 
@@ -240,15 +234,32 @@ private struct MessageFrom: View {
     let message: Message
 
     var body: some View {
-        HStack(spacing: 8) {
-            Avatar(name: message.from.displayName, key: message.from.email, avatar: MailPage.picture(of: message))
+        MessageHead(message: message) {
             Text(verbatim: message.outgoing ? "You" : MailPage.senderLine(message.from))
-                .font(Theme.sans(12))
+                .sans(12)
                 .foregroundStyle(Theme.secondary)
-            Spacer(minLength: 12)
-            Text(message.date.formatted(date: .abbreviated, time: .shortened))
-                .font(Theme.sans(10))
-                .foregroundStyle(Theme.time)
+        }
+    }
+}
+
+/// A message's line: whom it is from by their avatar, what it says of it, and at the end when.
+private struct MessageHead<Words: View>: View {
+    let message: Message
+    @ViewBuilder let words: Words
+    @Environment(\.stacksLines) private var stacks
+
+    var body: some View {
+        HStack(alignment: stacks ? .top : .center, spacing: 8) {
+            Avatar(name: message.from.displayName, key: message.from.email, avatar: MailPage.picture(of: message))
+            LineOrStack(spacing: 8) {
+                words
+                LineSpacer(minLength: 12)
+                Text(message.date.formatted(date: .abbreviated, time: .shortened))
+                    .sans(10)
+                    .foregroundStyle(Theme.time)
+            }
+            // Under each other they are as wide as their words.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
     }

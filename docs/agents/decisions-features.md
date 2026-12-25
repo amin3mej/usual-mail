@@ -197,3 +197,27 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **"Kept from your agents" shows only in an inbox agents may see.** In another it is news about nothing.
 - **An app is known by its own document, not by registering.** Registration would let anybody write rows into the store.
   Only the hosts of Claude and ChatGPT are named as a company's; the page warns about every other.
+
+## The size of the text (2026-12-25)
+
+- **The system's setting where there is one, else our own.** On the iPhone the text follows the size a person has set
+  for everything. macOS has no such size for apps to follow, so the Mac app has one, under the keys every Mac app uses
+  for it: ⌘+, ⌘− and ⌘0.
+- **One measure for every text.** All of it grows as iOS's body text does. Apple lets small text grow less than large;
+  here the smallest words are the ones people can't read.
+- **Never smaller than designed.** A size under the standard one on the iPhone changes nothing: 10 points is small
+  already.
+- **Bars stop at 135 %.** A bar twice as high would leave no room for the mail. iOS stops there too, and shows a bar's
+  button large while it is held.
+- **Up to 235 % on the Mac.** iOS has two larger steps; in the smallest window a line would hold a word or two.
+- **Lines become rows only where the window has no room.** On a wide Mac window with large text a row stays a row.
+- **The Mac zooms a mail, the iPhone grows its text.** A zoomed page is what the sender drew, only larger, and there is
+  room for it. On a phone it would run off the side, or everything would be as small as before.
+- **The slider takes the size when it is let go.** The window changes with it, and the slider would run away from under
+  the pointer.
+- **The system's controls stay the system's,** also where they can't grow. A picker or a date field drawn by us would
+  have to be right for VoiceOver, for keys and for every language. Two that stay small (the calendar, the segments)
+  become another of the system's controls instead.
+- **At the standard size nothing may change,** which was checked by comparing pictures of every page with the version
+  before.
+- **Dark mode is a feature of its own** and not part of this.

@@ -13,31 +13,33 @@ import UsualMailDesign
 /// measured as `TopBar.capsule` draws it: with an icon alone, round; with words, its ends' insets, the icon, 6 and the
 /// words (the screening capsule's insets and gap its own, `TopBar.screeningInset` and `screeningSpacing`); a gap at its
 /// least, and the measures' spacing between the items. The measures are this platform's unless given, so the iPhone's
-/// are reasoned about on the Mac too.
+/// are reasoned about on the Mac too; a row whose text has grown gives its own (`ControlMeasures.grown`).
 enum BarFit {
     /// Whether `items`, each showing `title(item)`, fit `room` points.
     static func fits(
         _ items: [TopBar.Item], room: CGFloat, title: (TopBar.Item) -> String?,
-        words: (String) -> CGFloat = { measure($0) }, measures: ControlMeasures = ControlSize.current
+        words: ((String) -> CGFloat)? = nil, measures: ControlMeasures = ControlSize.current
     ) -> Bool {
         width(items, title: title, words: words, measures: measures) <= room
     }
 
-    /// The row's width with each item showing `title(item)`, the words measured by `words` (`measure` in the app).
+    /// The row's width with each item showing `title(item)`, the words measured by `words`, or as the app draws them.
     static func width(
-        _ items: [TopBar.Item], title: (TopBar.Item) -> String?, words: (String) -> CGFloat = { measure($0) },
+        _ items: [TopBar.Item], title: (TopBar.Item) -> String?, words: ((String) -> CGFloat)? = nil,
         measures: ControlMeasures = ControlSize.current
     ) -> CGFloat {
+        let words = words ?? { measure($0, size: measures.text) }
         let widths = items.map { item -> CGFloat in
             switch item {
             case .gap:
                 measures.spacing
             case .screening:
                 capsule(
-                    title(item), inset: TopBar.screeningInset, spacing: TopBar.screeningSpacing, words: words,
-                    measures: measures)
+                    title(item), inset: TopBar.screeningInset - measures.taken, spacing: TopBar.screeningSpacing,
+                    words: words, measures: measures)
             default:
-                capsule(title(item), inset: measures.inset, spacing: 6, words: words, measures: measures)
+                capsule(
+                    title(item), inset: measures.inset - measures.taken, spacing: 6, words: words, measures: measures)
             }
         }
         return widths.reduce(0, +) + measures.spacing * CGFloat(max(0, items.count - 1))

@@ -49,7 +49,8 @@ struct AgentSheet: View {
         .animation(Motion.reveal, value: list.refusals[agent.id])
         #if os(macOS)
             // As tall whatever the log holds, so it doesn't jump as that comes.
-            .frame(width: 440, height: min(640, AddMailboxSheet.maxHeight(window: window) ?? 640))
+            .sheetWidth(440)
+            .frame(height: min(640, AddMailboxSheet.maxHeight(window: window) ?? 640))
         #endif
     }
 
@@ -75,19 +76,21 @@ struct InboxLevel: View {
     let choose: (AgentLevel?) -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Icon(inbox.icon).view()
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: inbox.name)
-                    .foregroundStyle(Theme.ink)
-                if !inbox.agentAccess, level == nil { SettingsView.note(AgentWords.closed) }
+        LineOrStack {
+            HStack(spacing: 10) {
+                Icon(inbox.icon).view()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: inbox.name)
+                        .foregroundStyle(Theme.ink)
+                    if !inbox.agentAccess, level == nil { SettingsView.note(AgentWords.closed) }
+                }
             }
-            Spacer(minLength: 12)
+            LineSpacer(minLength: 12)
             // As optional as the options: a picker shows, and gives back, only a tag of its selection's own type.
             Picker(inbox.name, selection: Binding<AgentLevel?>(get: { level }, set: { choose($0) })) {
-                Text(verbatim: AgentWords.nothing).tag(AgentLevel?.none)
+                SettingsView.choice(AgentWords.nothing).tag(AgentLevel?.none)
                 ForEach(Self.options(with: level), id: \.self) {
-                    Text(verbatim: AgentWords.name($0)).tag(AgentLevel?.some($0))
+                    SettingsView.choice(AgentWords.name($0)).tag(AgentLevel?.some($0))
                 }
             }
             .labelsHidden()

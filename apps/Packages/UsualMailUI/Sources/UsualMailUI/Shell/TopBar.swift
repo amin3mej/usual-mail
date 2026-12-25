@@ -68,6 +68,7 @@ struct TopBar: View {
     let act: (ActionInput) -> Void
     /// Answers the open mail; nil where nothing can be written, and the row has no Reply.
     @Environment(\.compose) var compose
+    @Environment(\.dynamicTypeSize) private var textSize
     @Namespace private var glass
     @State private var menu: BarAction?
     /// The set drawn in front, following `tabSet` with the drum turning (`TopBar+Sets`); nil until the row appears.
@@ -90,6 +91,9 @@ struct TopBar: View {
 
     var reading: Bool { mail != nil }
 
+    /// The capsules' measures at the text size.
+    var measures: ControlMeasures { ControlSize.current.grown(at: textSize) }
+
     var body: some View {
         let items = rowItems
         // Whether the chosen tab is named: always on the Mac; on the iPhone when the row fits it, for each set.
@@ -97,7 +101,7 @@ struct TopBar: View {
             names[set] = room.map { fits(items, set: set, room: $0) } ?? true
         }
         let shownNames = names[front] ?? true
-        let spacing = place == .settings ? room.map { BarFit.spacing(of: items, room: $0) } : nil
+        let spacing = place == .settings ? room.map { BarFit.spacing(of: items, room: $0, measures: measures) } : nil
         GlassEffectContainer(spacing: ControlSize.spacing) {
             HStack(spacing: spacing ?? ControlSize.spacing) {
                 ForEach(items) { item in
@@ -132,6 +136,7 @@ struct TopBar: View {
         .onChange(of: reading) { menu = nil }
         .onChange(of: tabSet, initial: true) { _, set in follow(set) }
         .sensoryFeedback(.impact(weight: .light), trigger: swipes)
+        .barTextSize()
     }
 
     /// The tab whose page is showing, if a tab's is.
@@ -239,6 +244,7 @@ struct TopBar: View {
             .keyboardShortcut(.cancelAction)
             .tooltip("Back to \(tab.title) (Esc)")
             .accessibilityLabel("Back to \(tab.title)")
+            .largeContent("Back to \(tab.title)", .back)
         } else {
             let selected = selectedTab == tab
             let dot = dots.contains(tab) && !selected
@@ -252,6 +258,7 @@ struct TopBar: View {
             .buttonStyle(PlainControlStyle())
             .tooltip(selected ? nil : tab.title)
             .accessibilityLabel(tab.title)
+            .largeContent(tab.title, tab.icon)
             .accessibilityValue(dot ? "New mail" : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
             .modifier(TurnAction(from: tabSet == nil ? nil : .tabs, tasks: tasks, turn: turnByVoiceOver))
@@ -272,6 +279,7 @@ struct TopBar: View {
         .buttonStyle(PlainControlStyle())
         .tooltip(title == nil ? tab.title : nil)
         .accessibilityLabel(tab.title)
+        .largeContent(tab.title, tab.icon)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -299,7 +307,7 @@ struct TopBar: View {
                 .transition(.blurReveal)
             if let title {
                 Text(title)
-                    .font(Theme.sans(ControlSize.text))
+                    .sans(ControlSize.text)
                     .foregroundStyle(Theme.ink)
                     .fixedSize()
                     .contentTransition(.numericText())
@@ -308,7 +316,7 @@ struct TopBar: View {
         }
         // A hidden bar's words and icons go out of focus; its glass only fades (glass isn't blurred).
         .modifier(BlurReveal(progress: hidden ? 0 : 1))
-        .padding(.horizontal, inset)
+        .capsuleInset(inset)
         .glassControl(selected: tinted, lit: lit, interactive: !still)
         .glassEffectID(item, in: glass)
         .glassEffectTransition(.materialize)
@@ -340,6 +348,7 @@ struct TopBar: View {
             .buttonStyle(PlainControlStyle())
             .keyTooltip(button.title, action.letter(chosen: button.chosen))
             .accessibilityLabel(button.title)
+            .largeContent(button.title, action.icon)
             .accessibilityAddTraits(button.chosen ? .isSelected : [])
         } else {
             #if os(iOS)
@@ -369,11 +378,14 @@ struct TopBar: View {
                 .popover(
                     isPresented: Binding(get: { menu == action }, set: { if !$0 { menu = nil } }), arrowEdge: .bottom
                 ) {
-                    if action == .snooze {
-                        SnoozeMenu { choice in choose(choice.input) }
-                    } else {
-                        MoreMenu(mail: mail) { choose($0) }
+                    Group {
+                        if action == .snooze {
+                            SnoozeMenu { choice in choose(choice.input) }
+                        } else {
+                            MoreMenu(mail: mail) { choose($0) }
+                        }
                     }
+                    .popoverMenu()
                 }
             #endif
         }
@@ -398,6 +410,7 @@ struct TopBar: View {
         .keyboardShortcut(escapes ? .cancelAction : nil)
         .tooltip(escapes ? "\(words) (Esc)" : words)
         .accessibilityLabel(words)
+        .largeContent(words, .back)
     }
 
     /// To reply's, Pinned's, Snoozed's or the Inbox page's name where the tabs are (the coordinator's spec of
@@ -413,6 +426,7 @@ struct TopBar: View {
             .keyboardShortcut(.cancelAction)
             .tooltip("Back to \(place.title) (Esc)")
             .accessibilityLabel("Back to \(place.title)")
+            .largeContent("Back to \(place.title)", .back)
         } else {
             capsule(.title, icon: place.icon, title: place.title, tinted: false, still: true)
                 .accessibilityElement(children: .combine)
@@ -434,6 +448,7 @@ struct TopBar: View {
             .keyboardShortcut(.cancelAction)
             .tooltip("Back to Screening (Esc)")
             .accessibilityLabel("Back to Screening")
+            .largeContent("Back to Screening", .back)
         } else {
             let here = place == .screening
             Button {
@@ -448,6 +463,7 @@ struct TopBar: View {
             .buttonStyle(PlainControlStyle())
             .tooltip(here ? nil : "Screening")
             .accessibilityLabel("Screening, \(screeningCount) waiting")
+            .largeContent("Screening", .screening)
         }
     }
 }

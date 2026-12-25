@@ -74,6 +74,10 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **The size of the text** (2026-12-25, for 0.4.0; [apps-text-size.md](apps-text-size.md)): the iPhone app follows the
+  system's text size, up to the largest; the Mac app has its own, ⌘+ and ⌘− or a slider in Settings, up to 235 %. Mails
+  grow with it, lists, sheets and the first run make room. Only in the apps. Looked at in both at several sizes, against
+  the demo server.
 - **Agents and their limits** (2026-12-24, for 0.4.0; [the contract](../contract-agents.md),
   [server-agents.md](server-agents.md), [apps-agents.md](apps-agents.md)): what a person's own agent may do in each
   inbox (read, read and draft, or act too); one-time codes, sign-in links and password resets kept from every agent;

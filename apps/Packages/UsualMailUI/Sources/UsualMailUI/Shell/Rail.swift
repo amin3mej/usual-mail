@@ -40,6 +40,7 @@
         /// Mail being dragged in the window: To reply, Pinned and Snoozed take it (`railDropZone`).
         @Environment(MailDragState.self) private var drag: MailDragState?
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.dynamicTypeSize) private var textSize
         /// Those three buttons' frames in the rail, to tell which one dropped mail is over (`RailDrop`).
         @State private var dropFrames: [Place: CGRect] = [:]
         @State private var opening = LaunchOptions.current.railOpening()
@@ -61,8 +62,8 @@
 
         private var look: RailLook {
             RailLook(
-                isOpen: opening.isOpen, reachesCard: RailFit.reachesCard(room: room),
-                dimsOthers: drag?.isDragging ?? false)
+                isOpen: opening.isOpen, reachesCard: RailFit.reachesCard(room: room, at: textSize),
+                dimsOthers: drag?.isDragging ?? false, textSize: textSize)
         }
 
         var body: some View {
@@ -106,6 +107,7 @@
             .onChange(of: [drag?.isDragging ?? false, drag?.landed != nil, drag?.snoozing != nil]) { _, mail in
                 opening.mail(dragging: mail[0], landed: mail[1], choosingSnooze: mail[2])
             }
+            .barTextSize()
         }
 
         /// A round button: its place's icon, chosen (lit, `RailLook.fill`) while its place shows, and its name beside it
@@ -137,6 +139,9 @@
                 // Chosen by its fill, its glass clear: offscreen, a tint on one glass of the rail's container lightened the
                 // others with it (`RailChosenTests`).
                 .glassControl(selected: accepting)
+                // Said again outside the glass, whose least size alone would take the narrow rail's width in a window
+                // where the open rail has no room of its own, and centre the wide button on it, cut off at its start.
+                .frame(width: look.width, alignment: .leading)
                 .transformEnvironment(\.isControlHovered) { if underMail { $0 = true } }
                 .scaleEffect(underMail ? 1.1 : 1, anchor: UnitPoint(x: RailFit.button / 2 / look.width, y: 0.5))
                 .animation(Motion.move, value: underMail)
@@ -156,7 +161,7 @@
                 if takesMail { dropFrames[target] = frame }
             }
             .popover(isPresented: snoozeChoice(at: target), arrowEdge: .trailing) {
-                SnoozeDropMenu()
+                SnoozeDropMenu().popoverMenu()
             }
         }
 

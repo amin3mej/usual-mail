@@ -71,9 +71,7 @@ struct RuleRow: View {
                     )
                     .labelsHidden()
                     .toggleStyle(.switch)
-                    #if os(macOS)
-                        .controlSize(.small)
-                    #endif
+                    .systemControls(small: true)
                     .pointer()
                 }
             }
@@ -90,11 +88,11 @@ struct RuleRow: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: rule.text)
-                .font(Theme.sans(SettingsType.body))
+                .sans(SettingsType.body)
                 .foregroundStyle(asked ?? rule.enabled || rule.isSuggestion ? Theme.ink : Theme.secondary)
-                .lineLimit(6)
+                .lines(6)
             Text(verbatim: RulesTabWords.note(rule))
-                .font(Theme.sans(SettingsType.note))
+                .sans(SettingsType.note)
                 .foregroundStyle(Theme.time)
         }
         .multilineTextAlignment(.leading)
@@ -106,17 +104,15 @@ struct RuleRow: View {
     private var answers: some View {
         HStack(spacing: 8) {
             Button("Use this rule") { turn(true) }
+                .borderedButton(small: true)
             Button("Dismiss") { isAsking = true }
+                .borderedButton(small: true)
                 .question(RuleSheetWords.question(rule), isPresented: $isAsking) {
                     refusal = nil
                     Task { refusal = await store.deleteRule(rule) }
                 }
         }
-        .buttonStyle(.bordered)
         .tint(Theme.ink)
-        #if os(macOS)
-            .controlSize(.small)
-        #endif
         .disabled(asked != nil)
         .pointer()
     }

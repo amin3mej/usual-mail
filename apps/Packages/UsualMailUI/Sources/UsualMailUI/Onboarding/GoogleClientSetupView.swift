@@ -58,6 +58,7 @@ struct GoogleClientGuide: View {
     /// The window's size where the screens share it (the mail window's columns, and the sheets they present); zero in
     /// the first run, whose card is offered the window's height itself.
     @Environment(\.windowSize) private var window
+    @Environment(\.dynamicTypeSize) private var textSize
 
     typealias Words = Onboarding.GoogleClient
 
@@ -82,7 +83,7 @@ struct GoogleClientGuide: View {
                     }
                 }
             case .guided(let paths):
-                GuideLayout(cap: Self.cap(window: window)) {
+                GuideLayout(cap: Self.cap(window: window), growth: TextSize.growth(textSize)) {
                     FittedScroll(floor: 0) {
                         VStack(alignment: .leading, spacing: 12) {
                             above(paths)
@@ -129,10 +130,12 @@ struct GoogleClientGuide: View {
 struct GuideLayout: Layout {
     let cap: CGFloat
     var spacing: CGFloat = 12
+    /// How much larger the text is than the design's.
+    var growth: CGFloat = 1
 
-    /// The least the part above keeps before the file section goes compact.
+    /// The least the part above keeps before the file section goes compact, at the design's text size.
     static let useful: CGFloat = 120
-    /// The least the part above keeps at all.
+    /// The least the part above keeps at all, at the design's text size.
     static let sliver: CGFloat = 48
 
     struct Plan: Equatable {
@@ -145,7 +148,11 @@ struct GuideLayout: Layout {
     }
 
     /// The plan for parts of these heights (`above` whole, the file section `regular` or `compact`) in `room`.
-    static func plan(above: CGFloat, regular: CGFloat, compact: CGFloat, room: CGFloat, spacing: CGFloat) -> Plan {
+    static func plan(
+        above: CGFloat, regular: CGFloat, compact: CGFloat, room: CGFloat, spacing: CGFloat, growth: CGFloat = 1
+    ) -> Plan {
+        let useful = useful * growth
+        let sliver = sliver * growth
         if above + spacing + regular <= room { return Plan(above: above, file: regular, compact: false) }
         if min(useful, above) + spacing + regular <= room {
             return Plan(above: room - spacing - regular, file: regular, compact: false)
@@ -181,7 +188,8 @@ struct GuideLayout: Layout {
         let compact = min(
             subviews[1].sizeThatFits(ProposedViewSize(width: width, height: regular - 0.5)).height, regular)
         let room = min(proposal.height ?? .infinity, cap)
-        return Self.plan(above: above, regular: regular, compact: compact, room: room, spacing: spacing)
+        return Self.plan(
+            above: above, regular: regular, compact: compact, room: room, spacing: spacing, growth: growth)
     }
 }
 

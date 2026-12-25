@@ -9,6 +9,7 @@ import UsualMailKit
 struct WhileWaitingStep: View {
     let home: () -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var textSize
     /// The slide on show, by its clip's name, so it stays the same slide when the tour gains or loses Tasks'; nil for
     /// the first.
     @State private var current: String?
@@ -41,12 +42,17 @@ struct WhileWaitingStep: View {
     /// a 402-point screen before, seen 2026-11-25).
     #if os(iOS)
         private static let sideRoom: CGFloat = 48 + 32
-        /// The tallest the iPhone's clip stands, and what the card's words, dots and foot take below it, with room above
-        /// the card.
+        /// The tallest and the least tall the iPhone's clip stands, and what the card's words, dots and foot take below
+        /// it, with room above the card. Where they take more, the card scrolls (`onboardingCard`).
         private static let phoneClipHeight: CGFloat = 500
-        private static let besideClip: CGFloat = 250
+        private static let leastClipHeight: CGFloat = 240
+        @Grown private var besideClip: CGFloat = 250
     #else
         private static let sideRoom: CGFloat = 48
+        /// What the card takes above and below the clip, and the window's room around it: the words' share grows.
+        private static let aroundWords: CGFloat = 208
+        @Grown private var words: CGFloat = 112
+        private var besideClip: CGFloat { Self.aroundWords + words }
     #endif
 
     var body: some View {
@@ -54,7 +60,8 @@ struct WhileWaitingStep: View {
             // Never below nothing, as when the reader's first size is zero.
             #if os(iOS)
                 // As tall as the screen leaves beside the card's other parts, as wide as that makes it.
-                let clipHeight = max(0, min(Self.phoneClipHeight, geometry.size.height - Self.besideClip))
+                let clipHeight = min(
+                    Self.phoneClipHeight, max(Self.leastClipHeight, geometry.size.height - besideClip))
                 let width = max(0, min(geometry.size.width - Self.sideRoom, clipHeight * Self.aspect))
                 let cardWidth = max(0, geometry.size.width - 32)
                 // The phone's own corners, at the clip's size.
@@ -63,8 +70,12 @@ struct WhileWaitingStep: View {
                 // As wide as the mail card, smaller in a short window, so the whole step stays on screen.
                 let width = max(
                     0,
-                    min(652, geometry.size.width - Self.sideRoom, max(300, (geometry.size.height - 320) * Self.aspect)))
-                let cardWidth = width + 48
+                    min(
+                        652, geometry.size.width - Self.sideRoom,
+                        max(300, (geometry.size.height - besideClip) * Self.aspect)))
+                // Around a small clip, wide enough for the larger text's words.
+                let cardWidth = max(
+                    width + 48, min(TextSize.grown(300 + 48, at: textSize), geometry.size.width - Self.sideRoom))
                 let corner: CGFloat = 10
             #endif
             VStack(alignment: .leading, spacing: 16) {
@@ -81,37 +92,51 @@ struct WhileWaitingStep: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement()
                 .accessibilityLabel("A short clip of this in Usual Mail")
-                HStack(alignment: .center, spacing: 12) {
-                    arrow("chevron.left", label: "Previous", key: .leftArrow, enabled: shown > 0) { show(shown - 1) }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(tour[shown].slide.title)
-                            .font(Theme.sans(16, weight: .medium))
-                            .foregroundStyle(Theme.ink)
-                        StepText(tour[shown].slide.line)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .id(tour[shown].clip.resource)
-                    .transition(.blurReveal)
-                    arrow("chevron.right", label: "Next", key: .rightArrow, enabled: shown < tour.count - 1) {
-                        show(shown + 1)
-                    }
+                let previous = arrow("chevron.left", label: "Previous", key: .leftArrow, enabled: shown > 0) {
+                    show(shown - 1)
                 }
-                .frame(minHeight: 48)
-                dots
+                let next = arrow("chevron.right", label: "Next", key: .rightArrow, enabled: shown < tour.count - 1) {
+                    show(shown + 1)
+                }
+                let words = VStack(alignment: .leading, spacing: 4) {
+                    Text(tour[shown].slide.title)
+                        .sans(16, weight: .medium)
+                        .foregroundStyle(Theme.ink)
+                    StepText(tour[shown].slide.line)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(tour[shown].clip.resource)
+                .transition(.blurReveal)
+                if textSize.isAccessibilitySize {
+                    words
+                    HStack(spacing: 12) {
+                        previous
+                        dots
+                        next
+                    }
+                } else {
+                    HStack(spacing: 12) {
+                        previous
+                        words
+                        next
+                    }
+                    .grownFrame(minHeight: 48)
+                    dots
+                }
                 Divider().opacity(0.5)
-                HStack(alignment: .center) {
+                LineOrStack {
                     Text(
                         verbatim: Onboarding.progressWords(
                             status: store.aiStatus, inboxes: store.lists.inboxes, company: company)
                     )
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.secondary)
                     .contentTransition(.opacity)
-                    Spacer(minLength: 12)
+                    LineSpacer(minLength: 12)
                     PrimaryButton(title: "Go to Home", action: home)
                 }
             }
-            .onboardingCard(width: cardWidth)
+            .onboardingCard(width: cardWidth, grows: false)
             .revealOnAppear()
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: OnboardingLayout.cardAlignment)
         }
@@ -166,11 +191,12 @@ private struct SlideArrow: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 12, weight: .semibold))
+            .systemFace(12, weight: .semibold)
             .foregroundStyle(Theme.icon)
-            .frame(width: 32, height: 32)
+            .grownFrame(width: 32, height: 32)
             .background(Color.white.opacity(hovered ? 0.95 : 0.7), in: Circle())
             .overlay { Circle().strokeBorder(Theme.hairline) }
+            .barTextSize()
     }
 }
 

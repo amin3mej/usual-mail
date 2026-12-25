@@ -64,7 +64,7 @@ private struct InboxList: View, Equatable {
             .padding(.vertical, 16)
             if list.threads.isEmpty && store.hasLoadedFromDisk {
                 Text("No mail.")
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.sectionTitle)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
@@ -87,6 +87,7 @@ private struct InboxRow: View, Equatable {
     let open: (String) -> Void
     private let press = PressesRow()
     @Environment(MailStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// How far the row's words and picture are from its top and its foot.
     private static let margin: CGFloat = 8
@@ -104,43 +105,22 @@ private struct InboxRow: View, Equatable {
             MailLine {
                 Avatar(name: row.avatarName, key: row.avatarKey, avatar: row.avatar)
             } sender: {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(verbatim: row.sender)
-                        .font(Theme.sans(12, weight: weight))
-                        .foregroundStyle(row.strong ? Theme.ink : Theme.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if let count = row.count {
-                        Text(verbatim: count)
-                            .font(Theme.sans(10))
-                            .foregroundStyle(Theme.time)
-                            .fixedSize()
-                    }
-                }
+                MailLineSender(name: row.sender, count: row.count, strong: row.strong)
             } label: {
                 if let label = row.label {
                     Text(verbatim: label)
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
                         .fixedSize()
                         .padding(.trailing, 8)
                 }
             } subject: {
-                Text(Self.subjectLine(row, weight: weight))
-                    .lineLimit(1)
+                Text(Self.subjectLine(row, weight: weight, at: textSize))
+                    .lines(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } trailing: {
-                if row.hasAttachments {
-                    Icon.attachment.view(size: 13, tint: Theme.secondary)
-                        .padding(.leading, 12)
-                }
-                Text(verbatim: row.date)
-                    .font(Theme.sans(10, weight: row.strong ? .medium : .regular))
-                    .foregroundStyle(row.strong ? Theme.ink : Theme.time)
-                    .fixedSize()
-                    .frame(minWidth: 52, alignment: .trailing)
-                    .padding(.leading, 12)
+                MailLineEnd(hasAttachments: row.hasAttachments, date: row.date, strong: row.strong)
             }
             // 8 above and below: the highlight, reaching 8 past the row, meets the next one's and doesn't cover it.
             .rowHover()
@@ -165,13 +145,15 @@ private struct InboxRow: View, Equatable {
 
     /// The subject in ink, then " — " and the opening words in the secondary tone, as one run that is cut at its end.
     /// Mail's own words, shown as plain text.
-    private static func subjectLine(_ row: AllMailRow, weight: UsualFontWeight) -> AttributedString {
+    private static func subjectLine(
+        _ row: AllMailRow, weight: UsualFontWeight, at textSize: DynamicTypeSize
+    ) -> AttributedString {
         var subject = AttributedString(row.subject)
-        subject.font = Theme.sans(12, weight: weight)
+        subject.font = Theme.sans(12, weight: weight, at: textSize)
         subject.foregroundColor = Theme.ink
         guard !row.opening.isEmpty else { return subject }
         var opening = AttributedString(" — \(row.opening)")
-        opening.font = Theme.sans(12)
+        opening.font = Theme.sans(12, at: textSize)
         opening.foregroundColor = Theme.secondary
         return subject + opening
     }

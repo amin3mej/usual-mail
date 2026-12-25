@@ -21,18 +21,14 @@ struct SendingSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             StepTitle("Sending from \(inbox.name)")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    StepField(
-                        label: "Name people see", prompt: form.mailboxName ?? "The name in your mailbox",
-                        text: $form.name, names: true)
-                    signature
-                    if form.addsAliases { typed } else { listed }
-                }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.never)
-            .fixedSize(horizontal: false, vertical: fitsWhole)
+            #if os(macOS)
+                // As tall as what it holds, until the window is shorter.
+                FittedScroll { fields }
+            #else
+                ScrollView { fields }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.never)
+            #endif
             if let refusal = form.refusal {
                 SettingsView.refusal(refusal)
                     .transition(.blurReveal)
@@ -57,35 +53,38 @@ struct SendingSheet: View {
         .animation(Motion.reveal, value: form.refusal)
         .animation(Motion.move, value: form.aliases.count)
         #if os(macOS)
-            .frame(width: 420, alignment: .leading)
+            .sheetWidth(420)
         #else
             .frame(maxWidth: .infinity, alignment: .leading)
         #endif
         .frame(maxHeight: AddMailboxSheet.maxHeight(window: window))
     }
 
-    /// The Mac's sheet is as tall as what it holds, until its window is shorter; the iPhone's scrolls.
-    private var fitsWhole: Bool {
-        #if os(macOS)
-            form.aliases.count < 6
-        #else
-            false
-        #endif
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            StepField(
+                label: "Name people see", prompt: form.mailboxName ?? "The name in your mailbox",
+                text: $form.name, names: true)
+            signature
+            if form.addsAliases { typed } else { listed }
+        }
     }
 
     private var signature: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: "Signature")
-                .font(Theme.sans(10, weight: .medium))
+                .sans(10, weight: .medium)
                 .foregroundStyle(Theme.secondary)
             TextEditor(text: $form.signature)
-                .font(Theme.sans(ComposeType.field))
+                .sans(ComposeType.field)
                 .foregroundStyle(Theme.ink)
                 .scrollContentBackground(.hidden)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 8)
-                .frame(height: 104)
+                .grownFrame(height: 104)
                 .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                // On the sheet's white the line is all that shows where to type, as in the fields around it.
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline) }
                 .accessibilityLabel("Signature")
             SettingsView.note(SendingWords.signature(length: form.signatureLength))
         }
@@ -95,7 +94,7 @@ struct SendingSheet: View {
     private var typed: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: "Other addresses")
-                .font(Theme.sans(10, weight: .medium))
+                .sans(10, weight: .medium)
                 .foregroundStyle(Theme.secondary)
             ForEach($form.aliases) { $alias in
                 HStack(spacing: 8) {
@@ -109,7 +108,7 @@ struct SendingSheet: View {
                         form.removeAlias(alias.id)
                     } label: {
                         Icon.close.view(size: 12, tint: Theme.secondary)
-                            .frame(width: 24, height: 32)
+                            .grownFrame(width: 24, height: 32)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PlainControlStyle())
@@ -132,11 +131,11 @@ struct SendingSheet: View {
     private var listed: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: "Other addresses")
-                .font(Theme.sans(10, weight: .medium))
+                .sans(10, weight: .medium)
                 .foregroundStyle(Theme.secondary)
             ForEach(form.mailboxAddresses, id: \.email) { address in
                 Text(verbatim: address.email)
-                    .font(Theme.sans(SettingsType.body))
+                    .sans(SettingsType.body)
                     .foregroundStyle(Theme.ink)
                     .textSelection(.enabled)
             }

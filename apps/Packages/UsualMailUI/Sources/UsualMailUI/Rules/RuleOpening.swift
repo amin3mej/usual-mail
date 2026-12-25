@@ -105,12 +105,7 @@ private struct RuleSheetOpening: ViewModifier {
                 if ask == opened { ask = nil }
                 if let form { saved(form) }
             }
-            .environment(store)
-            .environment(\.windowSize, window)
-            #if os(iOS)
-                .presentationDetents([.large])
-                .presentationBackground(Color(uiColor: .systemGroupedBackground))
-            #endif
+            .inSettingsSheet(store, window)
         }
     }
 }

@@ -76,12 +76,12 @@ struct SessionMail: View {
                 HStack(spacing: 6) {
                     Icon.expand.view(size: 14, tint: Theme.time).rotationEffect(.degrees(-90))
                     Text(verbatim: AnsweredMail.line(original, kind: .reply))
-                        .font(Theme.sans(ComposeType.note))
+                        .sans(ComposeType.note)
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .frame(height: ComposeType.row)
+                .grownFrame(height: ComposeType.row)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PlainControlStyle())
@@ -156,8 +156,10 @@ struct SessionMail: View {
         @ViewBuilder let rest: Rest
         /// How tall what stands over the words is.
         @State private var above: CGFloat = 0
+        @Environment(\.dynamicTypeSize) private var textSize
 
         var body: some View {
+            let least = TextSize.grownInBars(ComposeView.leastWords, at: textSize)
             GeometryReader { place in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -172,9 +174,9 @@ struct SessionMail: View {
                         ComposeView.set(Text(verbatim: text + " "))
                             // The editor's own margins, and a line to spare where it breaks lines otherwise.
                             .padding(.vertical, 20)
-                            .frame(maxWidth: .infinity, minHeight: ComposeView.leastWords, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, minHeight: least, alignment: .topLeading)
                             .hidden()
-                            .frame(height: typing ? max(ComposeView.leastWords, place.size.height - above) : nil)
+                            .frame(height: typing ? max(least, place.size.height - above) : nil)
                             .overlay { words }
                         rest
                     }
@@ -206,7 +208,7 @@ struct SessionControls: View {
                 HStack(spacing: 0) {
                     step("Previous mail", key: "[", turn: 90, enabled: session.hasPrevious) { await session.previous() }
                     Text(verbatim: SessionWords.place(session))
-                        .font(Theme.sans(ComposeType.note))
+                        .sans(ComposeType.note)
                         .foregroundStyle(Theme.secondary)
                         .monospacedDigit()
                         .fixedSize()
@@ -255,11 +257,11 @@ private struct SessionEnd: View {
     var body: some View {
         VStack(spacing: 6) {
             Text(verbatim: SessionWords.over)
-                .font(Theme.sans(16, weight: .medium))
+                .sans(16, weight: .medium)
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: SessionWords.outcome(sent: session.sentCount, left: session.leftCount))
-                .font(Theme.sans(ComposeType.body))
+                .sans(ComposeType.body)
                 .foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center)
             HStack(spacing: 8) {

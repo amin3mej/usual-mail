@@ -19,6 +19,8 @@ struct ReadingView: View {
     /// starts closed.
     @State private var headerDetails: String?
     @State private var scroll = ScrollPosition(edge: .top)
+    /// The room over and under the summary in its box.
+    @Grown private var boxRoom: CGFloat = 8
 
     var body: some View {
         let detail = store.openThread?.thread.id == threadID ? store.openThread : nil
@@ -57,11 +59,12 @@ struct ReadingView: View {
                 if let thread, let summary = MailPage.summaryLine(thread, inbox: inbox, now: store.now) {
                     // A model's plain text: shown as text, never as markup.
                     Text(verbatim: summary)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.secondary)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, boxRoom)
                         .background(.white, in: RoundedRectangle(cornerRadius: 16))
                         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.hairline, lineWidth: 1))
                         .revealOnAppear(delay: Motion.delay(at: 1))
@@ -122,7 +125,7 @@ struct MessageBody: View {
             if let line = PictureWords.line(for: message.remotePictures, htmlTooLarge: message.htmlTooLarge) {
                 let from = PictureWords.tooltip(for: message.remotePictures)
                 Text(verbatim: line)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.time)
                     .tooltip(from, edge: .trailing)
                     .accessibilityHint(from ?? "")
@@ -131,7 +134,7 @@ struct MessageBody: View {
                 HTMLMailView(message: message, client: client, laidOut: laidOut)
             } else {
                 Text(MailPage.linked(message.text ?? ""))
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.body)
                     .tint(Theme.body)
                     .textSelection(.enabled)

@@ -25,7 +25,7 @@ struct HomeView: View {
                 }
                 if list.isEmpty && store.hasLoadedFromDisk {
                     Text("Nothing needs you.")
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.sectionTitle)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
@@ -34,7 +34,7 @@ struct HomeView: View {
                 }
                 if let note = AIWords.note(status: store.aiStatus, threads: list.new + list.seen) {
                     Text(verbatim: note)
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
@@ -108,17 +108,20 @@ struct HomeItem: View {
     private let press = PressesRow()
     @Environment(MailStore.self) private var store
     @Environment(\.taskRows) private var taskRows
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.stacksLines) private var stacks
     @State private var hovering = false
 
     var body: some View {
         let sender = HomeWords.shownSender(of: thread, inbox: inbox)
         let look = dims ? .seen : Self.look(seen: seen?.state, dimsWhenRead: dimsWhenRead, unread: unread)
+        let tick = TextSize.grownInBars(SeenTick.side, at: textSize)
         Button {
             press(open)
         } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
+                    HStack(alignment: stacks ? .top : .center, spacing: 6) {
                         Group {
                             if let party = moneyParty(sender) {
                                 // A money row naming another company than the sender draws that company's initials.
@@ -130,36 +133,13 @@ struct HomeItem: View {
                         // Dimmed as one, or the initials would show through the picture over them.
                         .compositingGroup()
                         .opacity(look.avatar)
-                        Text(verbatim: title)
-                            .font(Theme.sans(12, weight: strong ? .semibold : .regular))
-                            .foregroundStyle(look.title)
-                            .lineLimit(1)
-                        if showsTaskMark {
-                            // A conversation with a task stays in Home, with this mark (the coordinator's default).
-                            Icon.tasks.view(size: 12, tint: Theme.secondary)
-                                .help("On your Tasks")
-                        }
-                        Spacer(minLength: 12)
-                        if let when {
-                            Text(verbatim: when)
-                                .font(Theme.sans(10))
-                                .foregroundStyle(Theme.time)
-                                .lineLimit(1)
-                                .fixedSize()
-                        } else if showsTime {
-                            TimelineView(.everyMinute) { context in
-                                Text(HomeWords.ago(thread.lastMessageAt, now: context.date))
-                                    .font(Theme.sans(10))
-                                    .foregroundStyle(Theme.time)
-                            }
-                            .reveal(hovering || !Pointer.exists)
-                        }
+                        titleLine(look)
                     }
                     HStack(alignment: .lastTextBaseline, spacing: 12) {
                         Text(verbatim: line)
-                            .font(Theme.sans(12))
+                            .sans(12)
                             .foregroundStyle(look.subtitle)
-                            .lineLimit(2)
+                            .lines(2)
                             .truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         // Room for the count, which is its own button over the row rather than inside it.
@@ -198,10 +178,45 @@ struct HomeItem: View {
             .pickMark()
         #endif
         .overlay(alignment: .bottomTrailing) {
-            if let updates { updates.padding(.trailing, seen == nil && check == nil ? 0 : SeenTick.side + 8) }
+            if let updates { updates.padding(.trailing, seen == nil && check == nil ? 0 : tick + 8) }
         }
         .overlay(alignment: .trailing) { seen?.hovered(hovering) }
         .overlay(alignment: .trailing) { check }
+    }
+
+    /// Beside the picture: the title, the task mark, and at the end when, which shows while the pointer is over the
+    /// row, or always where there is none or it has a line to fill (`stacksLines`).
+    private func titleLine(_ look: RowLook) -> some View {
+        LineOrStack(spacing: 6) {
+            Text(verbatim: title)
+                .sans(12, weight: strong ? .semibold : .regular)
+                .foregroundStyle(look.title)
+                .lines(1)
+                // All the line but what the rest needs: two that can grow would halve it.
+                .layoutPriority(1)
+            HStack(spacing: 6) {
+                if showsTaskMark {
+                    // A conversation with a task stays in Home, with this mark (the coordinator's default).
+                    Icon.tasks.view(size: 12, tint: Theme.secondary)
+                        .help("On your Tasks")
+                }
+                LineSpacer(minLength: 12)
+                if let when {
+                    Text(verbatim: when)
+                        .sans(10)
+                        .foregroundStyle(Theme.time)
+                        .wholeLine()
+                } else if showsTime {
+                    TimelineView(.everyMinute) { context in
+                        Text(HomeWords.ago(thread.lastMessageAt, now: context.date))
+                            .sans(10)
+                            .foregroundStyle(Theme.time)
+                            .fixedSize()
+                    }
+                    .reveal(hovering || !Pointer.exists || stacks)
+                }
+            }
+        }
     }
 
     /// How the row is drawn: a Notifications row by its seen tick's state; on Receipts, dimmed once read; else as

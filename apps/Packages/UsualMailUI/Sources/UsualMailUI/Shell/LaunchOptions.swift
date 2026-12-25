@@ -23,8 +23,7 @@ import UsualMailKit
 /// - `-UsualMailPlace home|reads|receipts|notifications|reply|pinned|snoozed|drafts|screening|search|inbox|settings`,
 ///   `-UsualMailInbox <id>` (the profile) and `-UsualMailThread <id>` (read in the card): where the window opens.
 /// - `-UsualMailSettingsTab accounts|ai|alerts|appearance|rules|blocked|about`: the tab Settings opens on, at launch
-///   with
-///   `-UsualMailPlace settings` (Accounts when not given).
+///   with `-UsualMailPlace settings` (Accounts when not given).
 /// - `-UsualMailSearch "<text>"`: the window opens on search, over `-UsualMailPlace`'s stack (Home without), with that
 ///   text in the field, searched at once as if typed but without typing's pause. Only the ordinary search: no sentence
 ///   is asked, and older mail waits for its button.
@@ -44,6 +43,8 @@ import UsualMailKit
 /// - `-UsualMailRailOpen YES`: the rail stays open (wide, each button named) for the session, as if the pointer rested
 ///   on it, so its open state can be captured.
 /// - `-UsualMailWindowSize <width>x<height>`: the window opens at that content size.
+/// - `-UsualMailTextSize 0` to `6`: the Mac app's text size (`TextSizeSetting`), whatever is chosen; choosing another
+///   changes nothing then.
 /// - `-UsualMailShowTooltips YES`: every icon's tooltip shows without hovering, to capture where they sit.
 /// - `-UsualMailRead thr_8,thr_4`: with the sample, those threads already read, as if read elsewhere, so a list can be
 ///   shown with nothing new (the Feed's marker at the top): the sample mode has no server, so marking them in the app

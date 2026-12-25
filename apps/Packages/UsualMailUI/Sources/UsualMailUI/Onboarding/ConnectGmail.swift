@@ -56,7 +56,7 @@ struct GmailStep: View {
                     ForEach(inboxes) { inbox in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Image(systemName: inbox.status == .needsAttention ? "exclamationmark.circle" : "checkmark")
-                                .font(.system(size: 10, weight: .semibold))
+                                .systemFace(10, weight: .semibold)
                                 .foregroundStyle(inbox.status == .needsAttention ? UsualColor.danger : Theme.ink)
                             StepText(Onboarding.inboxWords(inbox), color: Theme.ink)
                         }
@@ -252,7 +252,7 @@ struct GoogleSignInStep: View {
 
     private func note(_ words: String, color: Color = Theme.secondary) -> some View {
         Text(verbatim: words)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(color)
             .multilineTextAlignment(alignment == .center ? .center : .leading)
             .fixedSize(horizontal: false, vertical: true)

@@ -31,6 +31,8 @@ struct TaskLine: View {
     @Environment(MailStore.self) private var store
     @Environment(\.actOnOpenMail) private var act
     @Environment(\.taskRows) private var taskRows
+    /// The room over and under the words, which the check gives them until they are as tall as it is.
+    @Grown private var room: CGFloat = 8
 
     var body: some View {
         let today = CalendarDay(store.now, in: .current)
@@ -41,7 +43,7 @@ struct TaskLine: View {
             HStack(spacing: 8) {
                 Icon.tasks.view(size: 16, tint: Theme.secondary)
                 Text(verbatim: words.title)
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.ink)
                     // No text selection beside a button (known-issues.md: it can take the button's taps on the iPhone).
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -49,7 +51,7 @@ struct TaskLine: View {
             }
             .padding(.leading, 8)
             .padding(.trailing, 2)
-            .padding(.vertical, 2)
+            .padding(.vertical, room - 6)
             .background(.white, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.hairline, lineWidth: 1))
             .accessibilityElement(children: .contain)

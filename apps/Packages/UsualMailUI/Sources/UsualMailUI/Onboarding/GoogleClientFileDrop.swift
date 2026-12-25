@@ -40,7 +40,7 @@ struct ClientFileDrop: View {
     private func section(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(Words.fileTitle)
-                .font(Theme.sans(12, weight: .semibold))
+                .sans(12, weight: .semibold)
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             if let note = setup.note {
@@ -118,7 +118,7 @@ struct ClientFileDrop: View {
 
     private var dropWords: some View {
         Text(Words.dropHere)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(Theme.secondary)
     }
 

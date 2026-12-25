@@ -47,7 +47,7 @@ struct AlertsSheet: View {
         .animation(Motion.move, value: form.setsHours)
         .animation(Motion.move, value: form.hoursMatter)
         #if os(macOS)
-            .frame(width: 420)
+            .sheetWidth(420)
         #endif
         .frame(maxHeight: AddMailboxSheet.maxHeight(window: window))
     }
@@ -62,16 +62,16 @@ struct AlertsSheet: View {
             if form.hoursMatter {
                 SettingsView.group(nil, footer: form.setsHours ? [Self.outside] : []) {
                     Toggle("Only at set times", isOn: $form.setsHours)
-                        .toggleStyle(.switch)
+                        .rowSwitch()
                         .foregroundStyle(Theme.ink)
                     if form.setsHours {
                         AlertDays(form: form)
                         time("From", $form.from)
                         time("To", $form.to)
                         if let elsewhere = AlertWords.elsewhere(form.timeZone) {
-                            HStack {
+                            LineOrStack {
                                 SettingsView.words("These are times in \(elsewhere).")
-                                Spacer(minLength: 12)
+                                LineSpacer(minLength: 12)
                                 SettingsView.link("Use my time zone") {
                                     form.timeZone = TimeZone.current.identifier
                                 }
@@ -95,10 +95,10 @@ struct AlertsSheet: View {
             Text(verbatim: title)
                 .foregroundStyle(Theme.ink)
             Text(verbatim: words)
-                .font(Theme.sans(SettingsType.note))
+                .sans(SettingsType.note)
                 .foregroundStyle(Theme.secondary)
         }
-        .toggleStyle(.switch)
+        .rowSwitch()
     }
 
     /// A time of day, whatever the day: minutes since midnight, on the clock of a day without a change of the hour.
@@ -109,14 +109,15 @@ struct AlertsSheet: View {
                 .foregroundStyle(Theme.ink)
                 .accessibilityHidden(true)
             Spacer(minLength: 12)
-            DatePicker(
-                title,
-                selection: Binding(
-                    get: { Date(timeIntervalSinceReferenceDate: Double(minutes.wrappedValue) * 60) },
-                    set: { minutes.wrappedValue = Int($0.timeIntervalSinceReferenceDate / 60) % (24 * 60) }),
-                displayedComponents: .hourAndMinute
-            )
-            .labelsHidden()
+            let date = Binding(
+                get: { Date(timeIntervalSinceReferenceDate: Double(minutes.wrappedValue) * 60) },
+                set: { minutes.wrappedValue = Int($0.timeIntervalSinceReferenceDate / 60) % (24 * 60) })
+            #if os(macOS)
+                DateField(title: title, date: date)
+            #else
+                DatePicker(title, selection: date, displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+            #endif
         }
         .environment(\.timeZone, .gmt)
     }
@@ -146,10 +147,10 @@ private struct AlertDays: View {
                     form.toggle(day: day)
                 } label: {
                     Text(verbatim: String(AlertWords.day(day).prefix(1)))
-                        .font(Theme.sans(SettingsType.body, weight: .medium))
+                        .sans(SettingsType.body, weight: .medium)
                         .foregroundStyle(chosen ? .white : Theme.secondary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: Self.height)
+                        .grownFrame(height: Self.height)
                         .background(chosen ? Theme.ink : Color.black.opacity(0.05), in: Capsule())
                         .contentShape(Capsule())
                 }
@@ -158,6 +159,10 @@ private struct AlertDays: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
+        #if os(iOS)
+            // Seven letters beside each other have no room for more.
+            .barTextSize()
+        #endif
         .padding(.vertical, 2)
         .animation(Motion.reveal, value: form.days)
     }

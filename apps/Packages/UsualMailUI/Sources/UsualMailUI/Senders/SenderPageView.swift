@@ -80,7 +80,7 @@ private struct SenderFoot: View {
             if let failure = page.failure {
                 VStack(spacing: 10) {
                     Text(verbatim: failure)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.sectionTitle)
                         .multilineTextAlignment(.center)
                     Button {
@@ -98,7 +98,7 @@ private struct SenderFoot: View {
                     .task(id: page.threads.isEmpty) { if page.threads.isEmpty { more() } }
             } else if !page.threads.isEmpty {
                 Text(verbatim: SenderWords.foot)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.time)
                     .multilineTextAlignment(.center)
             }

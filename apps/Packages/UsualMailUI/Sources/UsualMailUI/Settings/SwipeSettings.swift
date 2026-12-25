@@ -42,16 +42,7 @@ private struct SwipeChoice: View {
     }
 
     var body: some View {
-        Picker(selection: $action) {
-            ForEach(SwipeAction.allCases) { option in
-                Text(verbatim: option.title).tag(option)
-            }
-        } label: {
-            Text(verbatim: side == .left ? "Swipe left" : "Swipe right")
-                .foregroundStyle(Theme.ink)
-        }
-        .pickerStyle(.menu)
-        .tint(Theme.secondary)
+        MenuPicker(side == .left ? "Swipe left" : "Swipe right", $action, SwipeAction.allCases) { $0.title }
     }
 }
 

@@ -17,10 +17,10 @@ struct AboutTab: View {
             SettingsView.group(nil) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(verbatim: "Usual Mail")
-                        .font(Theme.wordmark(22))
+                        .wordmark(22)
                         .foregroundStyle(Theme.ink)
                     Text(verbatim: WelcomeStep.manifesto)
-                        .font(Theme.sans(SettingsType.body))
+                        .sans(SettingsType.body)
                         .lineSpacing(4)
                         .foregroundStyle(Theme.body)
                         .fixedSize(horizontal: false, vertical: true)
@@ -32,8 +32,7 @@ struct AboutTab: View {
                 ForEach(AboutWords.links(published: ProjectLinks.isPublished), id: \.url) { link in
                     Link(destination: link.url) {
                         LabeledContent {
-                            Text(verbatim: link.shown)
-                                .foregroundStyle(Theme.secondary)
+                            Text(verbatim: link.shown).rowValue()
                         } label: {
                             Text(verbatim: link.title)
                                 .foregroundStyle(Theme.ink)
@@ -59,6 +58,7 @@ struct AboutTab: View {
         .sheet(item: $reading) { entry in
             LicenceSheet(entry: entry) { reading = nil }
                 .environment(\.windowSize, window)
+                .presentedTextSize()
                 #if os(iOS)
                     .presentationDetents([.large])
                 #endif
@@ -71,9 +71,7 @@ struct AboutTab: View {
             reading = entry
         } label: {
             LabeledContent {
-                Text(verbatim: entry.licence)
-                    .foregroundStyle(Theme.secondary)
-                    .multilineTextAlignment(.trailing)
+                Text(verbatim: entry.licence).rowValue()
             } label: {
                 Text(verbatim: entry.name)
                     .foregroundStyle(Theme.ink)

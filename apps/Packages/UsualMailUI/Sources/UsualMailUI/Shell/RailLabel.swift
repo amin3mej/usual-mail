@@ -19,7 +19,7 @@
             let tint = look.frosted || lit ? nil : RailTone.tint(for: frame, in: window)
             HStack(spacing: 6) {
                 Text(verbatim: title)
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(tint ?? Theme.ink)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -32,16 +32,16 @@
                 Spacer(minLength: 0)
                 if let words = RailCount.words(count) {
                     Text(verbatim: words)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.time)
                         .fixedSize()
                         .contentTransition(.numericText())
                 }
             }
             .animation(Motion.reveal, value: count)
-            .padding(.leading, RailFit.labelStart)
+            .padding(.leading, RailFit.labelStart(at: look.textSize))
             .padding(.trailing, RailFit.labelEnd)
-            .frame(width: RailFit.openWidth, alignment: .leading)
+            .frame(width: RailFit.openWidth(at: look.textSize), alignment: .leading)
             .reveal(look.isOpen)
             .accessibilityHidden(true)
         }
@@ -62,12 +62,12 @@
                 .overlay(alignment: .topTrailing) {
                     if let words {
                         Text(verbatim: words)
-                            .font(Theme.sans(9, weight: .semibold))
+                            .sans(9, weight: .semibold)
                             .foregroundStyle(Theme.secondary)
                             .fixedSize()
                             .contentTransition(.numericText())
                             .padding(.horizontal, 3.5)
-                            .frame(minWidth: 14, minHeight: 14)
+                            .grownFrame(minWidth: 14, minHeight: 14)
                             .background(Color.white.opacity(0.9), in: Capsule())
                             .shadow(color: .black.opacity(0.12), radius: 1.5, y: 0.5)
                             .offset(x: 3, y: -3)

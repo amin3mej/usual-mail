@@ -81,6 +81,7 @@ struct AccountsTab: View {
             AddMailboxSheet { addingMailbox = false }
                 .environment(store)
                 .environment(\.windowSize, window)
+                .presentedTextSize()
                 .presentationDetents(AddMailboxSheet.detents(store.serverInfo))
                 #if os(iOS)
                     // The forms' white fields need a page that isn't white.
@@ -105,6 +106,7 @@ private struct InboxRow: View {
     @Binding var signingIn: String?
     @Environment(MailStore.self) private var store
     @Environment(\.windowSize) private var window
+    @Environment(\.stacksLines) private var stacks
     @State private var icon = InboxIconChoice()
     @State private var editsSending = false
 
@@ -116,25 +118,19 @@ private struct InboxRow: View {
                     .padding(-4)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: inbox.name)
-                        .font(Theme.sans(SettingsType.body))
+                        .sans(SettingsType.body)
                         .foregroundStyle(Theme.ink)
                     if inbox.address != inbox.name {
                         Text(verbatim: inbox.address)
-                            .font(Theme.sans(SettingsType.note))
+                            .sans(SettingsType.note)
                             .foregroundStyle(Theme.secondary)
-                            .lineLimit(1)
+                            .lines(1)
                             .truncationMode(.middle)
                     }
-                    // On the iPhone how it stands goes under the address, so a long one ("Fetching your mail · 120
-                    // of 340") never squeezes the name on a small screen; the Mac has room at the right.
-                    #if os(iOS)
-                        status
-                    #endif
+                    if standsUnder { status }
                 }
                 Spacer(minLength: 12)
-                #if os(macOS)
-                    status
-                #endif
+                if !standsUnder { status }
             }
             if inbox.status == .needsAttention, let detail = inbox.statusDetail, !detail.isEmpty {
                 SettingsView.refusal(detail)
@@ -153,13 +149,7 @@ private struct InboxRow: View {
                 SettingsView.link(SendingWords.link, size: SettingsType.note) { editsSending = true }
                     .sheet(isPresented: $editsSending) {
                         SendingSheet(inbox: inbox) { editsSending = false }
-                            .environment(store)
-                            .environment(\.windowSize, window)
-                            #if os(iOS)
-                                .presentationDetents([.large])
-                                // White at its full height, where the white fields wouldn't show.
-                                .presentationBackground(Color(uiColor: .systemGroupedBackground))
-                            #endif
+                            .inSettingsSheet(store, window)
                     }
             }
             if SignInAgainStep.signsIn(inbox) {
@@ -176,10 +166,20 @@ private struct InboxRow: View {
         .animation(Motion.reveal, value: icon.refusal)
     }
 
+    /// On the iPhone how it stands goes under the address, so a long one ("Fetching your mail · 120 of 340") never
+    /// squeezes the name on a small screen; the Mac has room at the right, unless its lines are stacked.
+    private var standsUnder: Bool {
+        #if os(iOS)
+            true
+        #else
+            stacks
+        #endif
+    }
+
     /// How it stands, in red when it needs the person.
     private var status: some View {
         Text(InboxWords.status(inbox))
-            .font(Theme.sans(SettingsType.note))
+            .sans(SettingsType.note)
             .foregroundStyle(inbox.status == .needsAttention ? UsualColor.danger : Theme.time)
             .fixedSize(horizontal: false, vertical: true)
     }

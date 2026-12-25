@@ -141,9 +141,9 @@ struct RuleSheetTests {
         _ form: RuleForm, _ store: MailStore, window size: CGSize = window,
         done: @escaping (RuleForm?) -> Void = { _ in }
     ) -> ClickedWindow {
-        #expect(Theme.registerFonts().isEmpty)
-        return ClickedWindow(
-            RuleSheet(form, done: done).environment(store).environment(\.windowSize, size), width: 420, height: 800)
+        let sheet = RuleSheet(form, done: done).environment(store).environment(\.windowSize, size)
+        // Read and clicked where things end up.
+        return ClickedWindow(sheet.unanimated(), width: 420, height: 800)
     }
 
     /// Open, with what the server said of its mail there and at rest.
@@ -152,7 +152,7 @@ struct RuleSheetTests {
         try await waitUntil("each choice is counted") {
             form.choices.count > 1 && form.choices.allSatisfy { form.count(of: $0) != nil }
         }
-        try await Task.sleep(for: .milliseconds(700))
+        try await pause(.milliseconds(700))
         return window
     }
 
@@ -269,8 +269,9 @@ struct RuleSheetTests {
             try window.click(80, window.frame(of: scroll).minY + window.scrolledHeight - 42)
             var button: NSButton?
             try await waitUntil("it asks") {
-                func buttons(in view: NSView) -> [NSButton] {
-                    (view as? NSButton).map { [$0] } ?? view.subviews.flatMap { buttons(in: $0) }
+                @MainActor func buttons(in view: NSView) -> [NSButton] {
+                    if let button = view as? NSButton { return [button] }
+                    return view.subviews.flatMap { buttons(in: $0) }
                 }
                 button = NSApp.windows.filter { $0 !== window.host.window }.compactMap(\.contentView)
                     .flatMap(buttons).first { $0.title == "Remove" }

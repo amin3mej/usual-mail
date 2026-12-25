@@ -132,7 +132,7 @@ private struct PickMarkLabel: View {
                 Icon.unseen.view(size: Avatar.side, tint: Theme.secondary)
             }
         }
-        .frame(width: Avatar.side, height: Avatar.side)
+        .grownFrame(width: Avatar.side, height: Avatar.side)
         .animation(Motion.step, value: picked)
         .animation(Motion.step, value: hovered)
     }

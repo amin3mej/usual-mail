@@ -39,28 +39,38 @@ struct KeysPanel: View {
     }
 }
 
-/// The list of the keys, in three columns.
+/// The list of the keys, in three columns; in one that scrolls where the window has no room for them, as with larger
+/// text.
 private struct KeyList: View {
     let columns: [[KeyWords.Group]]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 26) {
-            ForEach(columns, id: \.self) { groups in
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(groups, id: \.self) { group in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(verbatim: group.title)
-                                .font(Theme.sans(11, weight: .semibold))
-                                .foregroundStyle(Theme.time)
-                                .padding(.bottom, 2)
-                                .accessibilityAddTraits(.isHeader)
-                            ForEach(group.lines, id: \.self) { KeyLine(line: $0) }
-                        }
+        ViewThatFits {
+            HStack(alignment: .top, spacing: 26) { groups }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) { groups }
+            }
+            .scrollIndicators(.never)
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .padding(24)
+    }
+
+    private var groups: some View {
+        ForEach(columns, id: \.self) { groups in
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(groups, id: \.self) { group in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: group.title)
+                            .sans(11, weight: .semibold)
+                            .foregroundStyle(Theme.time)
+                            .padding(.bottom, 2)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(group.lines, id: \.self) { KeyLine(line: $0) }
                     }
                 }
             }
         }
-        .padding(24)
     }
 }
 
@@ -79,9 +89,9 @@ private struct KeyLine: View {
                     ForEach(line.or, id: \.self) { KeyCap(key: $0) }
                 }
             }
-            .frame(width: 88, alignment: .leading)
+            .grownFrame(width: 88, alignment: .leading)
             Text(verbatim: line.words)
-                .font(Theme.sans(12))
+                .sans(12)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .fixedSize()
@@ -91,7 +101,7 @@ private struct KeyLine: View {
 
     private func small(_ word: String) -> some View {
         Text(verbatim: word)
-            .font(Theme.sans(10))
+            .sans(10)
             .foregroundStyle(Theme.time)
             .fixedSize()
     }
@@ -103,11 +113,11 @@ struct KeyCap: View {
 
     var body: some View {
         Text(verbatim: key)
-            .font(Theme.sans(11, weight: .medium))
+            .sans(11, weight: .medium)
             .foregroundStyle(Theme.ink)
             .fixedSize()
             .padding(.horizontal, 5)
-            .frame(minWidth: 20, minHeight: 20)
+            .grownFrame(minWidth: 20, minHeight: 20)
             .background(.white, in: RoundedRectangle(cornerRadius: 5))
             .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.hairline, lineWidth: 1))
     }
@@ -121,7 +131,7 @@ private struct SnoozeList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: "Snooze")
-                .font(Theme.sans(11, weight: .semibold))
+                .sans(11, weight: .semibold)
                 .foregroundStyle(Theme.time)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
@@ -131,7 +141,7 @@ private struct SnoozeList: View {
             }
         }
         .padding(8)
-        .frame(minWidth: SnoozeMenu.minWidth)
+        .grownFrame(minWidth: SnoozeMenu.minWidth)
         .fixedSize()
     }
 
@@ -146,14 +156,14 @@ private struct SnoozeList: View {
             Button(action: action) {
                 HStack(spacing: 24) {
                     Text(verbatim: choice.title)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.ink)
                         .fixedSize()
                     Spacer(minLength: 0)
                     KeyCap(key: "\(number)")
                 }
                 .padding(.horizontal, 10)
-                .frame(height: 32)
+                .grownFrame(height: 32)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
                 .background(

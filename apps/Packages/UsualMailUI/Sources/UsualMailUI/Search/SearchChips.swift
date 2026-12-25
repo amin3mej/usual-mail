@@ -59,17 +59,17 @@ private struct SearchChipLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(verbatim: title)
-                .font(Theme.sans(10))
+                .sans(10)
                 .lineLimit(1)
                 .fixedSize()
             if removable {
                 Image(systemName: "xmark")
-                    .font(.system(size: 7, weight: .semibold))
+                    .systemFace(7, weight: .semibold)
             }
         }
         .foregroundStyle(on ? Theme.ink : Theme.secondary)
         .padding(.horizontal, 10)
-        .frame(height: 22)
+        .grownFrame(height: 22)
         .background(Color.white.opacity(on ? 1 : (hovered ? 0.5 : 0.25)), in: Capsule())
         .overlay(Capsule().stroke(Theme.hairline, lineWidth: on ? 1 : 0.5))
     }

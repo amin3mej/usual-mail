@@ -22,7 +22,7 @@ struct RemoteSearchSection: View {
         VStack(alignment: .leading, spacing: 8) {
             if remote.status != .offered {
                 Text(verbatim: SearchWords.remoteTitle(providers))
-                    .font(Theme.sans(12, weight: .semibold))
+                    .sans(12, weight: .semibold)
                     .foregroundStyle(Theme.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 8)
@@ -48,6 +48,7 @@ struct RemoteSearchSection: View {
             SignInAgainSheet(inboxId: signIn.id, provider: signIn.provider) { signingIn = nil }
                 .environment(store)
                 .environment(\.windowSize, window)
+                .presentedTextSize()
         }
     }
 
@@ -64,11 +65,11 @@ struct RemoteSearchSection: View {
                 HStack(spacing: 8) {
                     Icon.search.view(size: 13, tint: Theme.secondary)
                     Text(verbatim: SearchWords.remoteButton(model.remoteProviders))
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.ink)
                     Spacer(minLength: 0)
                 }
-                .frame(height: Avatar.side)
+                .grownFrame(minHeight: Avatar.side)
                 .searchRow(selected: false)
             }
             .buttonStyle(PlainControlStyle())
@@ -123,7 +124,7 @@ struct RemoteSearchSection: View {
 
     private func quiet(_ words: String) -> some View {
         Text(verbatim: words)
-            .font(Theme.sans(10))
+            .sans(10)
             .foregroundStyle(Theme.time)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -158,9 +159,10 @@ struct SignInAgainSheet: View {
                 .keyboardShortcut(.defaultAction)
             }
         }
+        .scrollsWhenLarge()
         .padding(24)
         #if os(macOS)
-            .frame(width: 380, alignment: .leading)
+            .sheetWidth(380)
         #else
             .frame(maxWidth: .infinity, alignment: .leading)
         #endif

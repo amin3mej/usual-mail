@@ -194,7 +194,7 @@ extension View {
         for thread: MailThread, unread: Bool? = nil, now: Date = Date(), threads: [String]? = nil,
         open: @escaping () -> Void, acted: (() -> Void)? = nil
     ) -> some View {
-        contextMenu {
+        rowContextMenu {
             RowMenuContent(
                 thread: thread, unread: unread, now: now, threads: threads ?? [thread.id], open: open, acted: acted)
         }

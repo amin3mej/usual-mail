@@ -1029,9 +1029,36 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   which never is): a click sent to a window presses a SwiftUI `Button`, but not one whose role is `.destructive`,
   neither with `allowsWindowActivationEvents(true)` nor in a window that says it is key. With `NSApplication.isActive`
   made to answer yes it does (`ActiveApp` in the tests' `ClickedWindow.swift`).
+- **An observed object's change made in an animation can be drawn never** (SwiftUI on macOS 27, seen 2026-12-25 in one
+  of five to ten runs of a test on a very busy Mac): a property of an `@Observable` object changed inside
+  `withAnimation` while another change waits is redrawn as Observation announces it, before the new value is there. What
+  a window shows its place by (`Navigation`) is in the window's `@State`, where this doesn't happen. Keep it there, in a
+  test's window too.
+- **What the Mac draws at its own size whatever the app's text size, and what trips a layout with larger text,** is
+  listed in [apps-text-size.md](apps-text-size.md#gotchas).
 
 ## Fixed
 
+- **The menus' shortcuts did nothing until their menu had been opened** (Mac app, never released; found 2026-12-24): in
+  an app just opened ⌘N and ⌘R were greyed out, as they had been before the mail loaded. SwiftUI brings a menu's items
+  up to date as it opens, and AppKit looks a shortcut up without that. `MenuRefresh` asks for it before each key pressed
+  with ⌘.
+- **The open rail cut off its buttons over the card** (Mac app, every release before 0.4.0; found 2026-12-24): in a
+  window where it has no room of its own, a frame with only a least width around the glass took the narrow rail's width
+  and centred the wide button on it, its icon and the start of its name past the window's edge. `OpenRailTests`.
+- **"To reply" and "Settings" had no name in the iPhone's switcher** (every release before 0.4.0; found 2026-12-24): the
+  system rounds the width it gives a menu's label, and `ViewThatFits` in it then dropped a name that fitted. The label
+  is a whole number of points wide now (`WholePoints`).
+- **A held row's words lay over the rows under it** (iPhone, every release before 0.4.0; fixed 2026-12-24): the system
+  lifts the row as it is, without a ground. It has a white one now (`HeldRow`).
+- **Settings' usage cut its numbers off in a small window** (Mac app, every release before 0.4.0; fixed 2026-12-24): a
+  grid in a form gets the height of its words on one line. Where the columns don't fit it is a row for each job now.
+- **The Feed came back to another post than the one they left** (apps; fixed 2026-12-25): from a mail opened with the
+  mouse it came back 100 to 300 points off or a post earlier, and after J and K in the mail at the post they had left,
+  while a letter was about the last one read. Its posts are built anew, each no taller than a spinner until its mail is
+  drawn, and the scroll view slips as they grow. The Feed remembers its post itself now and holds it at the top until
+  the posts have their heights ([apps-lists.md](apps-lists.md)); so it does with the post a key goes to, which twice in
+  32 runs on a very busy Mac wasn't where the key had brought it.
 - **Send pressed, or a composer closed, while it saved itself could hang the app for good** (apps' composer, never
   released; found 2026-12-25 as a test run that never ended, fixed the same day). A call during a save waited with
   `while let running = saving { _ = await running.value }`, and the save was taken from `saving` by the call that began
@@ -1954,8 +1981,9 @@ and Snoozed; caught before any build was kept. Test the condition before the `sw
 A view whose content comes in under `.animation(_:value:)` is laid out again through the animation, and anchor
 preferences resolved by a `GeometryReader` follow it. Read 100 ms after the AI key step's words appeared, its scrolling
 part measured 192 points and didn't fit; once still, 414 and whole (1512 × 950). `ConnectStepTests` reads the marks once
-they haven't moved for four reads 50 ms apart; a layout test of a view that animates in should do the same
-(`GoogleSetupLayoutTests` still waits a fixed 100 ms).
+they haven't moved for four reads 50 ms apart. On a busy Mac that wasn't enough either: an animation can stand still for
+as long as one waits (seen 2026-12-25). So a layout test of a view that animates in takes the animations out of it
+(`.unanimated()` in `HeldStore.swift`), as both first-run suites do since.
 
 ## Text selection in a grid takes a button's taps on the iPhone (SwiftUI, 2026-12-05)
 

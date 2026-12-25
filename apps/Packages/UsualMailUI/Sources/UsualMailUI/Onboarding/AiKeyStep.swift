@@ -115,11 +115,11 @@ struct AiKeyStep: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
+                            .systemFace(9, weight: .semibold)
                             .foregroundStyle(Theme.secondary)
                             .rotationEffect(.degrees(showsDetail ? 90 : 0))
                         Text("What the AI sees")
-                            .font(Theme.sans(12, weight: .medium))
+                            .sans(12, weight: .medium)
                             .foregroundStyle(Theme.ink)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -200,7 +200,7 @@ struct AiDisclosureDetail: View {
             ForEach(Array(words.sent.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: item.label)
-                        .font(Theme.sans(12, weight: .semibold))
+                        .sans(12, weight: .semibold)
                         .foregroundStyle(Theme.ink)
                     StepText(item.words)
                 }

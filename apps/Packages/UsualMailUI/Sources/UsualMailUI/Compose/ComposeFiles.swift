@@ -15,7 +15,7 @@ struct ComposeFiles: View {
     let model: ComposeModel
 
     /// The most height the Mac's files take before they scroll.
-    static let height: CGFloat = 108
+    @Grown private var height: CGFloat = 108
 
     var body: some View {
         if !model.files.isEmpty {
@@ -38,7 +38,7 @@ struct ComposeFiles: View {
                 wrapped
                 ScrollView { wrapped }
             }
-            .frame(maxHeight: Self.height, alignment: .topLeading)
+            .frame(maxHeight: height, alignment: .topLeading)
             .fixedSize(horizontal: false, vertical: true)
         #endif
     }
@@ -68,7 +68,7 @@ private struct FileChip: View {
     var body: some View {
         HStack(spacing: 6) {
             if file.state == .adding {
-                ProgressView().controlSize(.mini).frame(width: 14, height: 14)
+                ProgressView().controlSize(.mini).grownFrame(width: 14, height: 14)
             } else {
                 (file.mimeType.hasPrefix("image/") ? Icon.image : .file)
                     .view(size: 14, tint: failure == nil ? nil : UsualColor.danger)
@@ -87,12 +87,12 @@ private struct FileChip: View {
                 }
                 if let failure {
                     Text(verbatim: failure)
-                        .font(Theme.sans(ComposeType.note))
+                        .sans(ComposeType.note)
                         .foregroundStyle(UsualColor.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .font(Theme.sans(ComposeType.field))
+            .sans(ComposeType.field)
             Button(action: remove) {
                 Icon.close.view(size: 10, tint: Theme.secondary)
                     .contentShape(Rectangle().inset(by: -8))
@@ -103,8 +103,7 @@ private struct FileChip: View {
         .padding(.leading, 10)
         .padding(.trailing, 10)
         .padding(.vertical, 5)
-        .frame(minHeight: ComposeType.chip + 4)
-        .frame(maxWidth: 320)
+        .grownFrame(maxWidth: 320, minHeight: ComposeType.chip + 4)
         .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .contain)
     }

@@ -20,7 +20,7 @@ struct AnsweredMail: View {
     var body: some View {
         if model.kind != .new {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
+                LineOrStack(spacing: 8) {
                     if let original = model.original {
                         Button {
                             #if os(iOS)
@@ -32,20 +32,20 @@ struct AnsweredMail: View {
                                 Icon.expand.view(size: 14, tint: Theme.time)
                                     .rotationEffect(.degrees(open ? 0 : -90))
                                 Text(verbatim: Self.line(original, kind: model.kind))
-                                    .font(Theme.sans(ComposeType.note))
+                                    .sans(ComposeType.note)
                                     .foregroundStyle(Theme.secondary)
-                                    .lineLimit(1)
+                                    .lines(1)
                             }
                             .contentShape(Rectangle().inset(by: -8))
                         }
                         .buttonStyle(PlainControlStyle())
                         .accessibilityValue(open ? "Expanded" : "Collapsed")
                     }
-                    Spacer(minLength: 8)
+                    LineSpacer(minLength: 8)
                     if model.kind == .reply {
                         Toggle(isOn: $model.quote) {
                             Text(verbatim: "Quote it")
-                                .font(Theme.sans(ComposeType.note))
+                                .sans(ComposeType.note)
                                 .foregroundStyle(Theme.secondary)
                         }
                         #if os(macOS)

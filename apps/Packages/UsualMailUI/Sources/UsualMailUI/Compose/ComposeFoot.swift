@@ -36,6 +36,7 @@ struct ComposeFoot: View {
                 SendButton(model: model) { send(nil) }
             #endif
         }
+        .barTextSize()
         .frame(height: Self.height)
         .disabled(model.phase != .writing)
     }
@@ -85,6 +86,7 @@ struct SendLaterButton: View {
     let send: (Date?) -> Void
     @State private var choosing = false
     @State private var time = Date()
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         // Its times are worked out afresh every minute, as the snooze menu's are.
@@ -116,31 +118,28 @@ struct SendLaterButton: View {
         #if os(iOS)
             .sheet(isPresented: $choosing) {
                 SendTimePicker(time: $time) { send(time) }
-                .presentationDetents([.height(540)])
+                .presentationDetents([textSize.isAccessibilitySize ? .large : .height(540)])
             }
         #else
             .popover(isPresented: $choosing, arrowEdge: .top) {
                 SendTimePicker(time: $time) { send(time) }
+                .presentedTextSize()
             }
         #endif
     }
 }
 
 /// A day and a time of the person's own, and what choosing it does.
-private struct SendTimePicker: View {
+struct SendTimePicker: View {
     @Binding var time: Date
     let send: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let now = Date()
         VStack(alignment: .leading, spacing: 16) {
-            DatePicker(
-                "When it goes out", selection: $time, in: now...now.addingTimeInterval(SendTime.furthest),
-                displayedComponents: [.date, .hourAndMinute]
-            )
-            .datePickerStyle(.graphical)
-            .labelsHidden()
+            field(now...now.addingTimeInterval(SendTime.furthest))
             Button {
                 dismiss()
                 send()
@@ -151,6 +150,26 @@ private struct SendTimePicker: View {
             .keyboardShortcut(.defaultAction)
         }
         .padding(16)
+    }
+
+    /// A calendar and a clock. The Mac's keep their size whatever the text's: with large text, a field that has it.
+    @ViewBuilder private func field(_ range: ClosedRange<Date>) -> some View {
+        let title = "When it goes out"
+        #if os(macOS)
+            if textSize >= .xxxLarge {
+                DateField(title: title, date: $time, elements: [.yearMonthDay, .hourMinute], range: range)
+            } else {
+                calendar(title, range)
+            }
+        #else
+            calendar(title, range)
+        #endif
+    }
+
+    private func calendar(_ title: String, _ range: ClosedRange<Date>) -> some View {
+        DatePicker(title, selection: $time, in: range, displayedComponents: [.date, .hourAndMinute])
+            .datePickerStyle(.graphical)
+            .labelsHidden()
     }
 }
 
@@ -169,7 +188,7 @@ private struct SavedWords: View {
                 words("Saved")
             case .failed(let why):
                 Text(verbatim: "Not saved. \(why)")
-                    .font(Theme.sans(ComposeType.note))
+                    .sans(ComposeType.note)
                     .foregroundStyle(UsualColor.danger)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
@@ -183,7 +202,7 @@ private struct SavedWords: View {
 
     private func words(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(Theme.sans(ComposeType.note))
+            .sans(ComposeType.note)
             .foregroundStyle(Theme.time)
             .transition(.opacity)
     }

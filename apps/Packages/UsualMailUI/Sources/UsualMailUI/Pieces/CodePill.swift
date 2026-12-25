@@ -67,10 +67,9 @@ struct CodePill: View {
     /// Who the code is from, the name giving way before the domain does, or "Copied" for a moment after a tap.
     @ViewBuilder private func sender(tint: Color?) -> some View {
         let ink = (tint ?? Theme.ink).opacity(0.6)
-        let font = Theme.sans(CodePillWords.nameSize)
         if feedback.copied {
             Text("Copied")
-                .font(Theme.sans(CodePillWords.nameSize, weight: .medium))
+                .sans(CodePillWords.nameSize, weight: .medium)
                 .foregroundStyle(tint ?? Theme.ink)
                 .lineLimit(1)
                 .transition(.opacity)
@@ -91,7 +90,7 @@ struct CodePill: View {
                     .truncationMode(.middle)
                     .layoutPriority(1)
             }
-            .font(font)
+            .sans(CodePillWords.nameSize)
             .foregroundStyle(ink)
             .transition(.opacity)
         }
@@ -99,7 +98,7 @@ struct CodePill: View {
 
     private func codeText(tint: Color?) -> some View {
         Text(verbatim: code.code)
-            .font(.system(size: CodePillWords.codeSize, weight: .semibold, design: .monospaced))
+            .systemFace(CodePillWords.codeSize, weight: .semibold, design: .monospaced)
             .foregroundStyle(tint ?? Theme.ink)
             .lineLimit(1)
             .fixedSize()

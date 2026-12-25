@@ -2,22 +2,47 @@ import SwiftUI
 import UsualMailKit
 
 /// A section's title, centred over its rows. In a list whose sections hold mail that has been seen to once it has been
-/// seen (Home, Updates, Receipts), "Archive all" stands at its right end, for the whole section in one go; a right
-/// click on the title, or a press on it on the iPhone, has that, marking all of it read and selecting it.
+/// seen (Home, Updates, Receipts), "Archive all" stands at its right end, for the whole section in one go, and under it
+/// where large text leaves no room for both on a line; a right click on the title, or a press on it on the iPhone, has
+/// that, marking all of it read and selecting it.
 struct SectionTitle: View {
     let title: String
     /// The section's rows and the mails they stand for; none in a list whose sections aren't archived.
     var section: SectionMails = .init()
+    @Environment(\.stacksLines) private var stacks
 
     var body: some View {
+        if stacks, section.isOffered {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    // As wide as what stands at the other end, so the title keeps the middle.
+                    ArchiveAll(section: section, title: title).fixedSize().hidden()
+                    words.fixedSize().frame(maxWidth: .infinity).modifier(SectionMenu(section: section))
+                    ArchiveAll(section: section, title: title).fixedSize()
+                }
+                VStack(spacing: 4) {
+                    words.modifier(SectionMenu(section: section))
+                    ArchiveAll(section: section, title: title)
+                        // In the middle by its words, not by how far around them a press counts.
+                        .padding(.leading, -ArchiveAll.reach.leading)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        } else {
+            words
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .modifier(SectionMenu(section: section))
+                .overlay(alignment: .trailing) { ArchiveAll(section: section, title: title) }
+        }
+    }
+
+    private var words: some View {
         Text(verbatim: title)
-            .font(Theme.sans(12, weight: .semibold))
+            .sans(12, weight: .semibold)
             .foregroundStyle(Theme.sectionTitle)
-            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
             .accessibilityAddTraits(.isHeader)
-            .contentShape(Rectangle())
-            .modifier(SectionMenu(section: section))
-            .overlay(alignment: .trailing) { ArchiveAll(section: section, title: title) }
     }
 }
 
@@ -40,7 +65,7 @@ struct ArchiveAll: View {
 
     static let words = "Archive all"
     /// How far around the words a press counts, for a finger.
-    private static let reach =
+    fileprivate static let reach =
         Pointer.exists
         ? EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
         : EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: Theme.pageInset)
@@ -72,7 +97,7 @@ private struct ArchiveAllLabel: View {
 
     var body: some View {
         Text(verbatim: ArchiveAll.words)
-            .font(Theme.sans(10))
+            .sans(10)
             .foregroundStyle(hovered ? Theme.ink : Theme.time)
             .animation(Motion.step, value: hovered)
     }

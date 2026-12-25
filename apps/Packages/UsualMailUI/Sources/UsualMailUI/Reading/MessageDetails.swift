@@ -14,16 +14,25 @@ struct MessageDetails: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(MailStore.self) private var store
     @Environment(\.openSender) private var openSender
+    @Environment(\.stacksLines) private var stacks
 
     var body: some View {
+        Group {
+            if stacks { stack } else { columns }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var rows: [MessageDetailsWords.Row] {
+        // "you" on any of the person's inboxes' addresses, not only this one's.
+        MessageDetailsWords.rows(for: message, inbox: inbox, ownAddresses: store.lists.inboxes.map(\.address))
+    }
+
+    private var columns: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
-            // "you" on any of the person's inboxes' addresses, not only this one's.
-            let mine = store.lists.inboxes.map(\.address)
-            ForEach(MessageDetailsWords.rows(for: message, inbox: inbox, ownAddresses: mine)) { row in
+            ForEach(rows) { row in
                 GridRow {
-                    Text(verbatim: row.field.title)
-                        .font(Theme.sans(12))
-                        .foregroundStyle(Theme.time)
+                    title(row)
                         .gridColumnAlignment(.leading)
                     value(row)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -33,19 +42,41 @@ struct MessageDetails: View {
                 GridRow {
                     // Of no size rather than unsized: one that could grow has the grid keep half the width for it.
                     Color.clear.frame(width: 0, height: 0)
-                    Button {
-                        openSender(sender)
-                    } label: {
-                        MoreLabel(words: sender.title)
-                    }
-                    .buttonStyle(PlainControlStyle())
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    fromSender(sender, openSender)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
         // Under the sender's words, past the picture.
-        .padding(.leading, Avatar.side + 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .pastPicture(8)
+    }
+
+    /// Where a line is too short for both, each one's name over what it says, from the page's edge.
+    private var stack: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(rows) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    title(row)
+                    value(row)
+                }
+            }
+            if let openSender, let sender { fromSender(sender, openSender) }
+        }
+    }
+
+    private func title(_ row: MessageDetailsWords.Row) -> some View {
+        Text(verbatim: row.field.title)
+            .sans(12)
+            .foregroundStyle(Theme.time)
+    }
+
+    private func fromSender(_ sender: SenderLink, _ open: OpenSenderAction) -> some View {
+        Button {
+            open(sender)
+        } label: {
+            MoreLabel(words: sender.title)
+        }
+        .buttonStyle(PlainControlStyle())
     }
 
     /// The thread's sender, on a message they wrote: their page lists the conversations they began.
@@ -60,7 +91,7 @@ struct MessageDetails: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if row.field == .inbox, let inbox { Icon(inbox.icon).view(size: 12, tint: Theme.secondary) }
                 Text(verbatim: words)
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.body)
                     // Selectable on the Mac, where a click on the "and N more" beside it still lands
                     // (`MessageDetailsHostedTests`). Not on the iPhone, where selection took its taps (known-issues.md);
@@ -115,10 +146,10 @@ private struct PersonLine: View {
                     Text(verbatim: person.email).foregroundStyle(Theme.ink)
                 }
             }
-            .font(Theme.sans(12))
+            .sans(12)
             if person.isYou {
                 Text(verbatim: "you")
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.secondary)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
@@ -155,7 +186,7 @@ private struct MoreLabel: View {
 
     var body: some View {
         Text(verbatim: words)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(hovered ? Theme.ink : Theme.secondary)
             .contentShape(Rectangle())
     }

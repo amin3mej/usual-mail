@@ -28,39 +28,44 @@ picked, `picksByDragging` on its lazy stack hears the iPhone's press, and a sect
   shown has no summary, one quiet line under the list says why (`AIWords`, from the AI status): not set up, paused,
   the key refused, the model unknown, out of credit, unavailable, with how many mails wait. The time ("now", "6m ago", "3h ago", "Yesterday", "Sat", "3 Nov") shows
   only on hover.
-- **Feed** (`Lists/FeedView.swift`, `FeedPosts.swift`; owner's request of 2026-11-18: "each mail content shown as a
-  post in the feed like instagram"): every newsletter (the copy's newsletter list, in the chosen profile) as a post in
-  one scrolling stream, the new ones first (below). A post: the sender's initials, name and time ago (always shown) in a header row,
-  the subject (13, medium), the summary as a caption (two lines, plain text), then the newest incoming message in
-  full through the mail page's `MessageBody` (HTML with the picture line, or linked text; the snippet if nothing can
-  be had), no clipping. A hairline with 32 points either side between posts (`Theme.cardRule`, black at 9% since 2026-11-29: the opaque #E5E5EA all but vanished on the iPhone card's darker ground). The header and subject open the mail
-  page and carry the row's right-click menu. Each post fetches its messages only as it comes near the screen
+- **Feed** (`Lists/FeedView.swift`, `FeedPosts.swift`; owner's request of 2026-11-18: "each mail content shown as a post
+  in the feed like instagram"): every newsletter (the copy's newsletter list, in the chosen profile) as a post in one
+  scrolling stream, the new ones first (below). A post: the sender's initials, name and time ago (always shown) in a
+  header row, the subject (13, medium), the summary as a caption (two lines, plain text), then the newest incoming
+  message in full through the mail page's `MessageBody` (HTML with the picture line, or linked text; the snippet if
+  nothing can be had), no clipping. A hairline with 32 points either side between posts (`Theme.cardRule`, black at 9%
+  since 2026-11-29: the opaque #E5E5EA all but vanished on the iPhone card's darker ground). The header and subject open
+  the mail page and carry the row's right-click menu. Each post fetches its messages only as it comes near the screen
   (`LazyVStack`) through `MailStore.detail(threadID:)`; `FeedPosts`, held by `MailWindow`, fetches a thread once and
-  again only when its message count or last time changes. Opening a post marks it read, and so, since 2026-11-29,
-  does scrolling through it (below). Coming back from the mail page, or to the mail stack, finds the feed at the post that was at its top (its header's
-  id, `scrollPosition(id:)` through `ScrollPlaces.top(_:)`; a post's height is known only once its mail is laid out).
-  Each HTML post is its own web view (likely its own WebKit process; since the headers stuck on 2026-12-05 a post
-  scrolled past is taken down soon after it leaves, below), not measured yet.
-  **The headers stick on the Mac too** since 2026-12-05 (the owner's words: "In the desktop app, in the feeds, the
-  header won't stick when we scroll. We have it on the iPhone, we don't have it on the desktop. Also put it there"): the
-  iPhone's pinned section headers (`FeedView.pinned`, apps-phone.md), on the card's ground with a hairline while stuck,
-  and the iPhone's 10 points above and below the header row (the Mac had 0 and 8; the hairline and the marker still put
-  the next header row 32 under them). Only the Feed pins headers, on either device: Home's New and Seen, Notifications'
-  days, Receipts' sections and the other lists' titles scroll with their rows on the iPhone too, and the row of tabs
-  over the card stays put on both. Checked on the Mac with the tour sample (the posts' headers scrolled into view
-  through accessibility, as events posted to the app never scroll a list): a header stuck over the end of its post; a
-  swipe begun on it moves the header and its post, Archive behind, and springs back; the "1 new post" capsule over it,
-  its shield keeping a swipe there off the post (`TrackpadHostedTests`: AppKit finds a header's hosting view over a wide
-  mail, not the mail). Not checked: a real click on a stuck header (posted clicks don't reach the app either) and a real
-  trackpad. With the headers stuck a post isn't kept built for long once it leaves: about 50 to 75 points after its end
-  leaves the top it is taken down, so one jumped past by code reads `ahead` to `FeedSeen`, never `past`, and a fast step
-  of the person's own scroll could take it down before a frame past the top came: the review of 2026-12-05 found ten
-  long posts at 60-point steps 6 of 8 marked (8 of 8 before the headers stuck), at 90-point steps 4 of 8 (6 of 8
-  before). Since then a post taken down while the person's scroll moves the feed, its last frame reaching above the top,
-  counts as having left by the top (`FeedSeen.place`, the glimpse rule kept): all eight at both steps
-  (`FeedViewSeenTests`, `FeedSeenTests`). What counts as on screen leaves out the stuck header's height
-  (`FeedSeen.header(height:)`), so a post's last lines under its own header aren't seen. The header standing at the top
-  is a layout mark (`.stuckHeader`) a hosted test reads.
+  again only when its message count or last time changes. Opening a post marks it read, and so, since 2026-11-29, does
+  scrolling through it (below). Coming back from the mail page, or to the mail stack, finds the feed at the post that
+  was at its top, or on the Mac at the one the keys read on to meanwhile. The scroll view starts at its header's id
+  (`scrollPosition(id:)` through `ScrollPlaces.top(_:)`). Then its posts are built anew, each no taller than a spinner
+  until its mail is drawn, and it slips as they grow; so since 2026-12-25 `FeedSeen` notes the post itself (`leftAt`)
+  and `FeedView.hold` puts it back at the top, for up to a second after each post that grew, until the person scrolls.
+  It holds the post a key went to as well, once the key's scroll is over: on a busy Mac the posts passed on the way
+  moved it. Noted from the first scroll on, not while a mail is open: a feed that is leaving still tells its last
+  frames. Each HTML post is its own web view (likely its own WebKit process; since the headers stuck on 2026-12-05 a
+  post scrolled past is taken down soon after it leaves, below), not measured yet. **The headers stick on the Mac too**
+  since 2026-12-05 (the owner's words: "In the desktop app, in the feeds, the header won't stick when we scroll. We have
+  it on the iPhone, we don't have it on the desktop. Also put it there"): the iPhone's pinned section headers
+  (`FeedView.pinned`, apps-phone.md), on the card's ground with a hairline while stuck, and the iPhone's 10 points above
+  and below the header row (the Mac had 0 and 8; the hairline and the marker still put the next header row 32 under
+  them). Only the Feed pins headers, on either device: Home's New and Seen, Notifications' days, Receipts' sections and
+  the other lists' titles scroll with their rows on the iPhone too, and the row of tabs over the card stays put on both.
+  Checked on the Mac with the tour sample (the posts' headers scrolled into view through accessibility, as events posted
+  to the app never scroll a list): a header stuck over the end of its post; a swipe begun on it moves the header and its
+  post, Archive behind, and springs back; the "1 new post" capsule over it, its shield keeping a swipe there off the
+  post (`TrackpadHostedTests`: AppKit finds a header's hosting view over a wide mail, not the mail). Not checked: a real
+  click on a stuck header (posted clicks don't reach the app either) and a real trackpad. With the headers stuck a post
+  isn't kept built for long once it leaves: about 50 to 75 points after its end leaves the top it is taken down, so one
+  jumped past by code reads `ahead` to `FeedSeen`, never `past`, and a fast step of the person's own scroll could take
+  it down before a frame past the top came: the review of 2026-12-05 found ten long posts at 60-point steps 6 of 8
+  marked (8 of 8 before the headers stuck), at 90-point steps 4 of 8 (6 of 8 before). Since then a post taken down while
+  the person's scroll moves the feed, its last frame reaching above the top, counts as having left by the top
+  (`FeedSeen.place`, the glimpse rule kept): all eight at both steps (`FeedViewSeenTests`, `FeedSeenTests`). What counts
+  as on screen leaves out the stuck header's height (`FeedSeen.header(height:)`), so a post's last lines under its own
+  header aren't seen. The header standing at the top is a layout mark (`.stuckHeader`) a hosted test reads.
 - **The Feed's new and seen posts** (`Lists/FeedSeen.swift`, `FeedMarker.swift`; the Kit's `Seen/`; the owner's words of
   2026-11-29, [decisions.md](decisions.md)). Seen is the read state, as everywhere else, so a post seen is read on the
   server and in Gmail.

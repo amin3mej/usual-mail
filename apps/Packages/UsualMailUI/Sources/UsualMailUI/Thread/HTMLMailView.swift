@@ -11,9 +11,14 @@ import WebKit
 /// A message's HTML in its own web view, set up by `HTMLMail`: scripts off, nothing stored, nothing from the web,
 /// inline pictures through the attachment route and pictures from the web through the server's picture route, links
 /// opened outside. The view sizes itself to the page's height, so it sits inside the thread's scroll view: measured
-/// once the page loads, and again whenever the view's width changes, as text reflows. Always drawn light, as mail is
-/// written for a white page.
+/// once the page loads, and again whenever the view's width or the app's text size changes, as text reflows. Always
+/// drawn light, as mail is written for a white page.
+///
+/// Its text follows the app's text size (`TextSize`). On the Mac the whole page is zoomed, as a browser's is, in a card
+/// that widens with the text (`MailLayout`). On the iPhone, where the card can't widen, the text alone grows and the
+/// page stays as wide as it was, which only WebKit on iOS can do (`HTMLMail.document(for:growth:)`).
 struct HTMLMailView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let message: Message
     let client: APIClient
     @State private var height: CGFloat = 120
@@ -25,8 +30,9 @@ struct HTMLMailView: View {
     @State private var measured: String?
 
     var body: some View {
-        let key = HTMLMailWebView.key(for: message)
-        HTMLMailWebView(message: message, client: client, height: $height, measured: $measured)
+        let growth = TextSize.growth(textSize)
+        let key = HTMLMailWebView.key(for: message, growth: growth)
+        HTMLMailWebView(message: message, client: client, growth: growth, height: $height, measured: $measured)
             .frame(height: height)
             .accessibilityLabel("Message from \(message.from.displayName)")
             .onChange(of: measured == key, initial: true) { _, current in
@@ -44,14 +50,21 @@ struct HTMLMailView: View {
 private struct HTMLMailWebView: Representable {
     let message: Message
     let client: APIClient
+    /// How many times the design's size the app's text is.
+    let growth: CGFloat
     @Binding var height: CGFloat
-    /// The page measured last (`key(for:)`).
+    /// The page measured last (`key(for:growth:)`).
     @Binding var measured: String?
 
     /// What a loaded page is: the message and its HTML, as a sender let in brings the same message back with its
-    /// pictures.
-    static func key(for message: Message) -> String {
-        "\(message.id)|\(message.html?.hashValue ?? 0)"
+    /// pictures; and on the iPhone how large its text is, which is part of the page there.
+    static func key(for message: Message, growth: CGFloat) -> String {
+        let page = "\(message.id)|\(message.html?.hashValue ?? 0)"
+        #if os(iOS)
+            return "\(page)|\(growth)"
+        #else
+            return page
+        #endif
     }
 
     func makeCoordinator() -> HTMLMailCoordinator {
@@ -98,17 +111,25 @@ private struct HTMLMailWebView: Representable {
     /// on show (a measure of the page before it, landing late, isn't).
     private func heightMeasured(_ pageHeight: CGFloat, key: String?) {
         if abs(pageHeight - height) > 1 { height = pageHeight }
-        if let key, key == Self.key(for: message), measured != key { measured = key }
+        if let key, key == Self.key(for: message, growth: growth), measured != key { measured = key }
     }
 
     private func update(_ webView: WKWebView, _ coordinator: HTMLMailCoordinator) {
         coordinator.onHeight = { pageHeight, key in heightMeasured(pageHeight, key: key) }
+        #if os(macOS)
+            coordinator.zoom(webView, to: growth)
+        #endif
         // The HTML too: a sender let in brings the same message back with its pictures.
-        let key = Self.key(for: message)
+        let key = Self.key(for: message, growth: growth)
         guard coordinator.loadedKey != key else { return }
         coordinator.willLoad(webView, key: key)
         coordinator.attachments.message = message
-        webView.loadHTMLString(HTMLMail.document(for: message), baseURL: nil)
+        #if os(macOS)
+            let page = HTMLMail.document(for: message)
+        #else
+            let page = HTMLMail.document(for: message, growth: growth)
+        #endif
+        webView.loadHTMLString(page, baseURL: nil)
     }
 }
 
@@ -119,7 +140,8 @@ private struct HTMLMailWebView: Representable {
 final class MailWebView: WKWebView {
     var onWidthChange: (() -> Void)?
     private var widths = WidthWatch()
-    /// How wide its page is, measured with its height; nil until then, and again while a new page loads.
+    /// How wide its page is in the page's own pixels, which a zoomed page has fewer of; measured with its height, nil
+    /// until then, and again while a new page loads.
     var pageWidth: CGFloat?
     /// Whether a part of the page scrolls sideways on its own (a code block with `overflow-x: auto`, say), measured
     /// with the width.
@@ -128,7 +150,9 @@ final class MailWebView: WKWebView {
     /// Whether it keeps a sideways scroll: its page is wider than it, a part of it scrolls sideways, or it isn't
     /// measured yet (so a trackpad swipe over it is the mail's, never its row's: the review of 2026-12-01 and its
     /// re-check).
-    var keepsSideways: Bool { scrollsInside || Self.keepsSideways(pageWidth: pageWidth, viewWidth: bounds.width) }
+    var keepsSideways: Bool {
+        scrollsInside || Self.keepsSideways(pageWidth: pageWidth, viewWidth: bounds.width / pageZoom)
+    }
 
     #if os(macOS)
         override func layout() {
@@ -152,7 +176,8 @@ final class MailWebView: WKWebView {
 }
 
 extension MailWebView {
-    /// Whether a page `pageWidth` wide (nil: not measured yet) scrolls sideways in a view `viewWidth` wide.
+    /// Whether a page `pageWidth` wide (nil: not measured yet) scrolls sideways in a view `viewWidth` wide, both in the
+    /// page's pixels.
     nonisolated static func keepsSideways(pageWidth: CGFloat?, viewWidth: CGFloat) -> Bool {
         guard let pageWidth else { return true }
         return pageWidth > viewWidth + 1
@@ -203,6 +228,14 @@ final class HTMLMailCoordinator: NSObject, WKNavigationDelegate {
         if loaded { measure(webView) }
     }
 
+    /// The page at `growth` times its size, pictures and all, as a browser zooms one, and measured again: its lines
+    /// break elsewhere.
+    func zoom(_ webView: WKWebView, to growth: CGFloat) {
+        guard webView.pageZoom != growth else { return }
+        webView.pageZoom = growth
+        if loaded { measure(webView) }
+    }
+
     /// The page's content width, from the same script world: what a sideways scroll can reach; and whether any part of
     /// it scrolls sideways on its own (a box wider inside than out whose `overflow-x` scrolls), stopping at the first.
     nonisolated static let widthScript = """
@@ -224,9 +257,11 @@ final class HTMLMailCoordinator: NSObject, WKNavigationDelegate {
 
     func measure(_ webView: WKWebView) {
         let key = loadedKey
+        // The page answers in its own pixels.
+        let zoom = webView.pageZoom
         webView.evaluateJavaScript(Self.heightScript, in: nil, in: .defaultClient) { [weak self] result in
             guard case .success(let value) = result, let number = value as? NSNumber else { return }
-            self?.onHeight?(CGFloat(truncating: number), key)
+            self?.onHeight?((CGFloat(truncating: number) * zoom).rounded(.up), key)
         }
         // Measured where the height is, so a trackpad swipe over a wide mail stays the mail's (`keepsSideways`).
         webView.evaluateJavaScript(Self.widthScript, in: nil, in: .defaultClient) { [weak self, weak webView] result in

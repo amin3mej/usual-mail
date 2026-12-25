@@ -65,15 +65,16 @@ private struct BlockedRow: View {
     let byline: String
     let refusal: String?
     let unblock: () -> Void
+    @Environment(\.stacksLines) private var stacks
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        LineOrStack(spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 Avatar(name: BlockedWords.name(sender), key: sender.address)
                     .padding(.top, 1)
                 details
             }
-            Spacer(minLength: 12)
+            LineSpacer(minLength: 12)
             unblockButton
                 .accessibilityLabel("Unblock \(BlockedWords.name(sender))")
         }
@@ -88,11 +89,8 @@ private struct BlockedRow: View {
     /// A secondary button, the system's bordered one: small on the Mac.
     private static func secondary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
-            .buttonStyle(.bordered)
+            .borderedButton(small: true)
             .tint(Theme.ink)
-            #if os(macOS)
-                .controlSize(.small)
-            #endif
             .pointer()
     }
 
@@ -101,9 +99,9 @@ private struct BlockedRow: View {
     @ViewBuilder private var unsubscribing: some View {
         if let unsubscribe = sender.unsubscribe, let words = BlockedWords.unsubscribe(unsubscribe) {
             Text(verbatim: words)
-                .font(Theme.sans(SettingsType.note))
+                .sans(SettingsType.note)
                 .foregroundStyle(Theme.time)
-                .lineLimit(3)
+                .lines(3)
                 .transition(.blurReveal)
             if unsubscribe.state == .needsPerson, let page = unsubscribe.page {
                 Self.secondary("Open their page") { Links.open(page) }
@@ -118,20 +116,20 @@ private struct BlockedRow: View {
     /// growthpi…orthwind Studio", seen 2026-11-28). An address too long for the line alone is cut in its middle.
     private var addressLine: some View {
         let parts = BlockedWords.addressParts(sender, inbox: inbox)
-        return HStack(spacing: 0) {
+        return LineOrStack(spacing: 0) {
             if let address = parts.address {
                 Text(verbatim: address)
-                    .lineLimit(1)
+                    .lines(1)
                     .truncationMode(.middle)
                     .layoutPriority(1)
             }
             if let inbox = parts.inbox {
-                Text(verbatim: parts.address == nil ? inbox : " · \(inbox)")
-                    .lineLimit(1)
+                Text(verbatim: parts.address == nil || stacks ? inbox : " · \(inbox)")
+                    .lines(1)
                     .truncationMode(.tail)
             }
         }
-        .font(Theme.sans(SettingsType.note))
+        .sans(SettingsType.note)
         .foregroundStyle(Theme.secondary)
     }
 
@@ -139,17 +137,17 @@ private struct BlockedRow: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: BlockedWords.name(sender))
-                .font(Theme.sans(SettingsType.body))
+                .sans(SettingsType.body)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
+                .lines(1)
             addressLine
             Text(
                 verbatim: [byline, BlockedWords.since(sender.messagesSinceBlocked)].compactMap(\.self)
                     .joined(separator: " · ")
             )
-            .font(Theme.sans(SettingsType.note))
+            .sans(SettingsType.note)
             .foregroundStyle(Theme.time)
-            .lineLimit(2)
+            .lines(2)
             unsubscribing
             if let refusal {
                 SettingsView.refusal(refusal)

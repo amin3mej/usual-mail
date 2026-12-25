@@ -85,7 +85,7 @@ struct SearchView: View {
             Icon.search.view(size: 14, tint: Theme.secondary)
             TextField("Search", text: $model.text, prompt: Text("Search every inbox"))
                 .textFieldStyle(.plain)
-                .font(Theme.sans(12))
+                .sans(12)
                 .foregroundStyle(Theme.ink)
                 .focused($fieldFocused)
                 .accessibilityLabel("Search")
@@ -96,7 +96,7 @@ struct SearchView: View {
         }
         .padding(.leading, 12)
         .padding(.trailing, 5)
-        .frame(height: 32)
+        .grownFrame(height: 32)
         .background(.white, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline, lineWidth: 1))
         .padding(.horizontal, Theme.pageInset)
@@ -148,7 +148,7 @@ struct SearchView: View {
                         }
                     } else if model.phase == .answered && model.people.isEmpty {
                         Text(SearchWords.nothingFound)
-                            .font(Theme.sans(12))
+                            .sans(12)
                             .foregroundStyle(Theme.sectionTitle)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
@@ -171,7 +171,7 @@ struct SearchView: View {
 
     private func title(_ words: String) -> some View {
         Text(words)
-            .font(Theme.sans(12, weight: .semibold))
+            .sans(12, weight: .semibold)
             .foregroundStyle(Theme.sectionTitle)
             .accessibilityAddTraits(.isHeader)
             .padding(.top, 12)
@@ -180,7 +180,7 @@ struct SearchView: View {
 
     private func quiet(_ words: String) -> some View {
         Text(verbatim: words)
-            .font(Theme.sans(10))
+            .sans(10)
             .foregroundStyle(Theme.time)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

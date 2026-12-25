@@ -39,6 +39,9 @@ struct FeedView: View {
         @Environment(\.appearsActive) private var appearsActive
     #endif
 
+    /// The post the feed came back to, or a key went to, until the person moves on (`hold`).
+    @State private var held = HeldPost()
+
     /// The feed's top, for going back to it when the feed is shown afresh.
     static let topID = "feed.top"
 
@@ -55,13 +58,14 @@ struct FeedView: View {
                         FeedSection(
                             thread: thread, inbox: store.lists.inbox(id: thread.inboxId), posts: posts, seen: seen,
                             // The first screenful comes into focus one after another; a post scrolled to, at once.
-                            delay: index < 4 ? Motion.delay(at: index) : 0, last: index == shown.count - 1
+                            delay: index < 4 ? Motion.delay(at: index) : 0, last: index == shown.count - 1,
+                            placed: { hold(proxy) }
                         ) { open(thread.id) }
                         if split.showsMarker && index == split.new.count - 1 { marker(over: split.seen) }
                     }
                     if list.threads.isEmpty && store.hasLoadedFromDisk {
                         Text(verbatim: CategoryList.emptyWords(for: .reads))
-                            .font(Theme.sans(12))
+                            .sans(12)
                             .foregroundStyle(Theme.sectionTitle)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 8)
@@ -69,7 +73,7 @@ struct FeedView: View {
                     }
                     if let note = AIWords.note(status: store.aiStatus, threads: list.threads) {
                         Text(verbatim: note)
-                            .font(Theme.sans(10))
+                            .sans(10)
                             .foregroundStyle(Theme.time)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
@@ -101,8 +105,12 @@ struct FeedView: View {
                 let byHand = Self.isPersonsScroll(phase)
                 seen.scrolling(byHand)
                 if byHand { cursor?.scrolledByHand() }
+                if byHand || phase == .tracking { held.letGo() }
             }
-            .onChange(of: shown.map(\.id), initial: true) { _, ids in register(ids) }
+            .onChange(of: shown.map(\.id), initial: true) { _, ids in
+                seen.first = ids.first
+                register(ids)
+            }
             .onChange(of: cursor?.reveal) { _, reveal in
                 if let reveal { go(to: reveal, proxy, first: shown.first?.id) }
             }
@@ -111,8 +119,9 @@ struct FeedView: View {
             // wasn't here (a mail or search open over it) applied as it comes back.
             .onChange(of: seen.toTop) { goToTop(proxy, animated: true) }
             .onAppear {
-                if seen.toTop != seen.appliedTop { goToTop(proxy, animated: false) }
+                if seen.toTop != seen.appliedTop { goToTop(proxy, animated: false) } else { comeBack(proxy) }
             }
+            .onChange(of: seen.returns) { comeBack(proxy) }
             .overlay(alignment: .top) {
                 if NewPostsCapsule.shows(waiting: split.waiting, under: topWord) {
                     NewPostsCapsule(count: split.waiting) { seen.newShowing() }
@@ -129,7 +138,10 @@ struct FeedView: View {
             seen.show(list.threads)
             seen.appeared(true)
         }
-        .onDisappear { seen.appeared(false) }
+        .onDisappear {
+            seen.appeared(false)
+            held.going?.cancel()
+        }
         // Shown afresh (`FeedSeen.newShowing`), or the list changed: a showing is taken when there is none to keep.
         .onChange(of: seen.showing == nil) { seen.show(list.threads) }
         .onChange(of: list.threads) { _, threads in seen.show(threads) }
@@ -138,16 +150,22 @@ struct FeedView: View {
         .onChange(of: store.mayBeBehind, initial: true) { _, behind in seen.hold(behind) }
     }
 
-    /// Tells the keys which posts there are.
+    /// Tells the keys which posts there are, and lets them move the feed's kept place while a mail is open over it.
     private func register(_ ids: [String]) {
         guard let cursor, let kept else { return }
+        let place = kept.places.top(kept.key)
         cursor.show(ids.map { .init($0, id: .row($0)) }, in: kept.key) { [seen] in
             seen.atTop(of: ids).map { .row($0) }
+        } startsAt: { [seen] in
+            place.wrappedValue = $0.thread
+            seen.readOn(to: $0.thread)
         }
     }
 
-    /// A key's way to another post: its header to the top, the first post's with the feed's own margin above it.
+    /// A key's way to another post: its header to the top, the first post's with the feed's own margin above it. Posts
+    /// it comes past are laid out only then, so it may end beside the one it was going to, which is then held there.
     private func go(to reveal: ListCursor.Reveal, _ proxy: ScrollViewProxy, first: String?) {
+        held.letGo()
         seen.scrolledByKey()
         let id = reveal.id.thread
         withAnimation(reduceMotion ? nil : Motion.move) {
@@ -156,6 +174,13 @@ struct FeedView: View {
             } else {
                 proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: seen.restingPoint))
             }
+        }
+        guard id != first else { return }
+        held.going = Task {
+            try? await Task.sleep(for: .seconds(FeedSeen.keyScroll))
+            guard !Task.isCancelled else { return }
+            held.id = id
+            hold(proxy)
         }
     }
 
@@ -166,8 +191,46 @@ struct FeedView: View {
         return kept.places.top(kept.key)
     }
 
+    /// The feed is back, at the post it was left at.
+    private func comeBack(_ proxy: ScrollViewProxy) {
+        held.letGo()
+        held.id = seen.comeBack()
+        hold(proxy)
+    }
+
+    /// Puts the held post at the top again when it isn't there. Coming back, the feed builds its posts anew, each no
+    /// taller than a spinner until its mail is drawn, and as they grow the scroll view slips by a part of it, or ends at
+    /// the post before. A moment later, as a scroll in the middle of the layout goes elsewhere.
+    private func hold(_ proxy: ScrollViewProxy) {
+        guard let id = held.id, held.checking == nil, !seen.isAtRest(id) else { return }
+        held.checking = Task {
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard let id = held.id, !seen.isAtRest(id) else { break }
+                proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: seen.restingPoint))
+            }
+            held.checking = nil
+        }
+    }
+
+    /// That post, not observed.
+    private final class HeldPost {
+        var id: String?
+        /// Puts it back, a moment after the feed moved.
+        var checking: Task<Void, Never>?
+        /// Holds the post a key goes to, once it should be there.
+        var going: Task<Void, Never>?
+
+        /// The person moves on.
+        func letGo() {
+            id = nil
+            going?.cancel()
+        }
+    }
+
     /// To the feed's very top, its kept place forgotten, noting the showing gone to.
     private func goToTop(_ proxy: ScrollViewProxy, animated: Bool) {
+        held.letGo()
         cursor?.forget()
         if let kept { kept.places.forget(kept.key) }
         if seen.appliedTop != seen.toTop { seen.appliedTop = seen.toTop }
@@ -221,6 +284,8 @@ private struct FeedSection: View {
     let seen: FeedSeen
     let delay: Double
     let last: Bool
+    /// Told once it has said where its mail is.
+    let placed: () -> Void
     let open: () -> Void
     @Environment(MailStore.self) private var store
     @State private var swipe = SwipeModel()
@@ -279,6 +344,7 @@ private struct FeedSection: View {
         seen.place(
             thread.id,
             FeedSeen.Frame(top: Double(rect.minY), end: Double(rect.maxY), ready: ready.isReady))
+        placed()
     }
 
     /// A post's last frame and whether it is built, kept without redrawing it.
@@ -313,15 +379,17 @@ struct FeedPostHeader: View {
         Button(action: open) {
             HStack(spacing: 6) {
                 Avatar(name: name, key: sender.key, avatar: sender.avatar)
-                Text(verbatim: name)
-                    .font(Theme.sans(12))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 12)
-                TimelineView(.everyMinute) { context in
-                    Text(HomeWords.ago(thread.lastMessageAt, now: context.date))
-                        .font(Theme.sans(10))
-                        .foregroundStyle(Theme.time)
+                LineOrStack(spacing: 6) {
+                    Text(verbatim: name)
+                        .sans(12)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    LineSpacer(minLength: 12)
+                    TimelineView(.everyMinute) { context in
+                        Text(HomeWords.ago(thread.lastMessageAt, now: context.date))
+                            .sans(10)
+                            .foregroundStyle(Theme.time)
+                    }
                 }
             }
             .contentShape(Rectangle())
@@ -387,9 +455,9 @@ struct FeedPost: View {
                 if let caption = FeedWords.caption(for: thread) {
                     // A model's plain text: shown as text, never as markup.
                     Text(verbatim: caption)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.secondary)
-                        .lineLimit(2)
+                        .lines(2)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -418,7 +486,7 @@ struct FeedPost: View {
     private var subject: some View {
         Button(action: open) {
             Text(verbatim: thread.subject.isEmpty ? "(no subject)" : thread.subject)
-                .font(Theme.sans(13, weight: .medium))
+                .sans(13, weight: .medium)
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -448,7 +516,7 @@ struct FeedPost: View {
             let words = HomeWords.oneLine(thread.snippet)
             if !words.isEmpty {
                 Text(verbatim: words)
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

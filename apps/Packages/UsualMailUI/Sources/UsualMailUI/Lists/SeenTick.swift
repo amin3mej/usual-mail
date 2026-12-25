@@ -106,6 +106,7 @@ struct SeenTick: View {
         // To its left, inside the row, where nothing cuts it off: under it, at the card's right edge, the card would.
         .tooltip(state.words, edge: .leading)
         .accessibilityLabel(state.words)
+        .barTextSize()
     }
 
     /// The tick as the row draws it, `hovered` saying whether the pointer is over the row.
@@ -117,7 +118,7 @@ struct SeenTick: View {
 
     /// The room the tick takes at the row's right end, kept free so the row's words never run under it.
     static var room: some View {
-        Color.clear.frame(width: side, height: side).accessibilityHidden(true)
+        Color.clear.grownFrame(width: side, height: side).barTextSize().accessibilityHidden(true)
     }
 }
 
@@ -132,7 +133,7 @@ private struct SeenTickLabel: View {
                 .id(icon)
                 .transition(.blurReveal)
         }
-        .frame(width: SeenTick.side, height: SeenTick.side)
+        .grownFrame(width: SeenTick.side, height: SeenTick.side)
         .contentShape(Circle())
         .animation(Motion.reveal, value: icon)
     }

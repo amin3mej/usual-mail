@@ -40,12 +40,12 @@ struct ConversationFiles: View {
                     HStack(spacing: 8) {
                         Icon.attachment.view(size: 14, tint: Theme.secondary)
                         Text(verbatim: FileWords.count(files.count))
-                            .font(Theme.sans(12))
+                            .sans(12)
                             .foregroundStyle(Theme.secondary)
                         Spacer(minLength: 8)
                         DetailsChevron(expanded: open)
                     }
-                    .frame(minHeight: FileSize.row)
+                    .grownFrame(minHeight: FileSize.row)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PlainControlStyle())
@@ -87,7 +87,7 @@ private struct FileChip: View {
             FileButton(file: file, desk: desk) {
                 Text(verbatim: file.name)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .lines(1)
                     .truncationMode(.middle)
                 Text(verbatim: FileWords.size(file.meta.size))
                     .foregroundStyle(Theme.time)
@@ -98,8 +98,8 @@ private struct FileChip: View {
             #endif
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: FileSize.chip)
-        .frame(maxWidth: 340)
+        .grownFrame(minHeight: FileSize.chip)
+        .grownFrame(maxWidth: 340)
         .background(.white, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.hairline, lineWidth: 1))
         .fileActions(file, desk: desk)
@@ -117,9 +117,9 @@ private struct FileRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         name
                         Text(verbatim: "\(FileWords.size(file.meta.size)) · \(FileWords.source(file))")
-                            .font(Theme.sans(11))
+                            .sans(11)
                             .foregroundStyle(Theme.time)
-                            .lineLimit(1)
+                            .lines(1)
                     }
                     Spacer(minLength: 0)
                 #else
@@ -127,17 +127,17 @@ private struct FileRow: View {
                     Text(verbatim: FileWords.size(file.meta.size))
                         .foregroundStyle(Theme.time)
                         .fixedSize()
-                    Spacer(minLength: 12)
+                    LineSpacer(minLength: 12)
                     Text(verbatim: FileWords.source(file))
                         .foregroundStyle(Theme.time)
-                        .lineLimit(1)
+                        .lines(1)
                 #endif
             }
             #if os(macOS)
                 SaveButton(file: file, desk: desk)
             #endif
         }
-        .frame(minHeight: FileSize.row)
+        .grownFrame(minHeight: FileSize.row)
         .overlay(alignment: .top) { Divider().opacity(0.5) }
         .fileActions(file, desk: desk)
     }
@@ -145,7 +145,7 @@ private struct FileRow: View {
     private var name: some View {
         Text(verbatim: file.name)
             .foregroundStyle(Theme.ink)
-            .lineLimit(1)
+            .lines(1)
             .truncationMode(.middle)
     }
 }
@@ -168,16 +168,16 @@ private struct FileButton<Label: View>: View {
         } label: {
             HStack(spacing: 6) {
                 if state == .fetching {
-                    ProgressView().controlSize(.mini).frame(width: 14, height: 14)
+                    ProgressView().controlSize(.mini).grownFrame(width: 14, height: 14)
                 } else {
                     (file.isPicture ? Icon.image : .file)
                         .view(size: 14, tint: failure == nil ? Theme.secondary : UsualColor.danger)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) { label() }
+                    LineOrStack(spacing: 6) { label() }
                     if let note {
                         Text(verbatim: note)
-                            .font(Theme.sans(11))
+                            .sans(11)
                             .foregroundStyle(failure == nil ? Theme.secondary : UsualColor.danger)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -186,7 +186,7 @@ private struct FileButton<Label: View>: View {
                 }
                 .padding(.top, note == nil ? 0 : 6)
             }
-            .font(Theme.sans(12))
+            .sans(12)
             .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(PlainControlStyle())
@@ -234,10 +234,10 @@ private struct SaveAllButton: View {
             Task { await desk.save(files, from: store.files) }
         } label: {
             Text(verbatim: "Save all")
-                .font(Theme.sans(12))
+                .sans(12)
                 .foregroundStyle(Theme.secondary)
                 .padding(.horizontal, 6)
-                .frame(minHeight: FileSize.chip)
+                .grownFrame(minHeight: FileSize.chip)
                 .contentShape(Rectangle())
                 .rowHover()
         }

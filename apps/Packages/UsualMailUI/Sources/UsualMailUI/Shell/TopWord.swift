@@ -54,7 +54,7 @@ extension View {
     /// The look of what the top of a list says (`TopWord`, the Feed's new posts): 12-point words in a small glass
     /// capsule; `interactive` for one that is a button.
     func topCapsule(interactive: Bool = false) -> some View {
-        font(Theme.sans(12))
+        sans(12)
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
@@ -73,7 +73,7 @@ struct TopWordView: View {
                 ProgressView().controlSize(.small)
             case .pulling:
                 Image(systemName: "arrow.down")
-                    .font(.system(size: 11, weight: .semibold))
+                    .systemFace(11, weight: .semibold)
             case .unreached:
                 EmptyView()
             }

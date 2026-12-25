@@ -66,7 +66,7 @@ struct AnswerButtons: View {
     var body: some View {
         let offered = Answer.offered(on: thread, detail: detail, in: inbox)
         if let compose, !offered.isEmpty {
-            HStack(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 ForEach(offered, id: \.self) { answer in
                     Button {
                         compose(answer.target(threadID: thread.id))
@@ -86,6 +86,7 @@ struct PaperButtonLabel: View {
     let title: String
     var icon: Icon? = nil
     var ink = Theme.ink
+    @Grown private var height = PaperButtonLabel.height
     @Environment(\.isControlHovered) private var hovered
 
     #if os(iOS)
@@ -97,19 +98,21 @@ struct PaperButtonLabel: View {
     #endif
 
     var body: some View {
+        // A capsule around one line.
+        let shape = RoundedRectangle(cornerRadius: height / 2)
         HStack(spacing: 6) {
             icon?.view(tint: icon?.isGrey == true ? Theme.icon : nil)
             Text(verbatim: title)
-                .font(Theme.sans(Self.text))
+                .sans(Self.text)
                 .foregroundStyle(ink)
-                .lineLimit(1)
-                .fixedSize()
+                .wholeLine()
         }
         .padding(.horizontal, 12)
-        .frame(height: Self.height)
-        .background(.white, in: Capsule())
-        .background(Color.black.opacity(hovered ? 0.06 : 0), in: Capsule())
-        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
-        .contentShape(Capsule())
+        .padding(.vertical, 5)
+        .frame(minHeight: height)
+        .background(.white, in: shape)
+        .background(Color.black.opacity(hovered ? 0.06 : 0), in: shape)
+        .overlay(shape.stroke(Theme.hairline, lineWidth: 1))
+        .contentShape(shape)
     }
 }

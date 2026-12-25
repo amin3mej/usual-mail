@@ -44,7 +44,7 @@ struct DraftsView: View {
 
     private func quiet(_ words: String) -> some View {
         Text(verbatim: words)
-            .font(Theme.sans(12))
+            .sans(12)
             .foregroundStyle(Theme.sectionTitle)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
@@ -61,6 +61,7 @@ struct DraftRow: View {
     let now: Date
     @Environment(MailStore.self) private var store
     @Environment(\.compose) private var compose
+    @Environment(\.stacksLines) private var stacks
     @State private var hovering = false
 
     var body: some View {
@@ -69,37 +70,20 @@ struct DraftRow: View {
             compose?(store.composeTarget(for: draft))
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+                HStack(alignment: stacks ? .top : .center, spacing: 6) {
                     Avatar(name: first?.displayName ?? "?", key: first?.email ?? draft.id)
-                    Text(verbatim: draft.subject.isEmpty ? "(no subject)" : draft.subject)
-                        .font(Theme.sans(12))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                    if draft.files?.isEmpty == false {
-                        Icon.attachment.view(size: 12, tint: Theme.secondary)
-                    }
-                    Spacer(minLength: 12)
-                    if let inbox {
-                        Icon(inbox.icon).view(size: 12, tint: InboxTint.ink(inbox))
-                            .help("From \(inbox.name)")
-                    }
-                    Text(verbatim: when)
-                        .font(Theme.sans(10))
-                        .foregroundStyle(Theme.time)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .reveal(hovering || !Pointer.exists || draft.state == .queued)
+                    titleLine
                 }
                 Text(verbatim: DraftWords.line(draft))
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.secondary)
-                    .lineLimit(2)
+                    .lines(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let failure = DraftWords.failure(draft) {
                     Text(verbatim: failure)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(UsualColor.danger)
-                        .lineLimit(3)
+                        .lines(3)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -110,7 +94,7 @@ struct DraftRow: View {
         .buttonStyle(PlainControlStyle())
         .disabled(compose == nil)
         .onHover { hovering = $0 }
-        .contextMenu {
+        .rowContextMenu {
             if let compose {
                 Button("Open") { compose(store.composeTarget(for: draft)) }
                 if draft.state == .queued {
@@ -121,6 +105,33 @@ struct DraftRow: View {
             Button("Delete", role: .destructive) { Task { await store.deleteDraft(draft) } }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Beside the avatar: the subject, whether it has files, and at the end the company and when.
+    private var titleLine: some View {
+        LineOrStack(spacing: 6) {
+            Text(verbatim: draft.subject.isEmpty ? "(no subject)" : draft.subject)
+                .sans(12)
+                .foregroundStyle(Theme.ink)
+                .lines(1)
+                // All the line but what the rest needs, as in Home.
+                .layoutPriority(1)
+            HStack(spacing: 6) {
+                if draft.files?.isEmpty == false {
+                    Icon.attachment.view(size: 12, tint: Theme.secondary)
+                }
+                LineSpacer(minLength: 12)
+                if let inbox {
+                    Icon(inbox.icon).view(size: 12, tint: InboxTint.ink(inbox))
+                        .help("From \(inbox.name)")
+                }
+                Text(verbatim: when)
+                    .sans(10)
+                    .foregroundStyle(Theme.time)
+                    .wholeLine()
+                    .reveal(hovering || !Pointer.exists || draft.state == .queued)
+            }
+        }
     }
 
     private var when: String {

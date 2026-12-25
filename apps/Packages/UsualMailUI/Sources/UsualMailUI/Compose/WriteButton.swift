@@ -21,6 +21,8 @@ struct WriteButton: View {
             .buttonStyle(PlainControlStyle())
             .keyTooltip("New mail", "C", menu: "⌘N")
             .accessibilityLabel("New mail")
+            .largeContent("New mail", .write)
+            .barTextSize()
         }
     }
 }
@@ -67,6 +69,7 @@ struct WriteButton: View {
 
         var body: some View {
             icon.view(size: 22)
+                .barTextSize()
                 .frame(width: Self.side, height: Self.side)
                 .glassEffect(.regular.tint(.white.opacity(0.6)).interactive(), in: Circle())
                 .contentShape(Circle())

@@ -61,7 +61,7 @@ struct SettingsView: View {
         } header: {
             if let title {
                 Text(verbatim: title)
-                    .font(Theme.sans(SettingsType.header, weight: .semibold))
+                    .sans(SettingsType.header, weight: .semibold)
                     .foregroundStyle(SettingsType.headerInk)
                     .textCase(nil)
             }
@@ -78,8 +78,7 @@ struct SettingsView: View {
     static func row(_ name: String, value: String) -> some View {
         LabeledContent {
             Text(verbatim: value)
-                .foregroundStyle(Theme.secondary)
-                .multilineTextAlignment(.trailing)
+                .rowValue()
                 .textSelection(.enabled)
         } label: {
             Text(verbatim: name)
@@ -98,13 +97,17 @@ struct SettingsView: View {
                 Text(verbatim: title)
             }
         }
+        #if os(macOS)
+            // What a form gives a button of its own accord, with words that grow.
+            .borderedButton()
+        #endif
         .pointer()
     }
 
     /// Words in a row, in grey.
     static func words(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(Theme.sans(SettingsType.body))
+            .sans(SettingsType.body)
             .foregroundStyle(Theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -112,7 +115,7 @@ struct SettingsView: View {
     /// One quiet line of explanation, in the time colour.
     static func note(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(Theme.sans(SettingsType.note))
+            .sans(SettingsType.note)
             .foregroundStyle(Theme.time)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -120,17 +123,41 @@ struct SettingsView: View {
     /// Words saying why something was refused, in red.
     static func refusal(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(Theme.sans(SettingsType.note))
+            .sans(SettingsType.note)
             .foregroundStyle(UsualColor.danger)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     /// A link-style button in a row's text.
     static func link(_ title: String, size: CGFloat = SettingsType.body, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .linkStyle()
-            .pointer()
-            .font(Theme.sans(size))
+        Button(action: action) {
+            // On the words: the iPhone's style centres the lines of a label that says nothing itself.
+            Text(verbatim: title)
+                .sans(size)
+                .multilineTextAlignment(.leading)
+        }
+        .linkStyle()
+        .pointer()
+    }
+}
+
+extension View {
+    /// A row's value, in grey at its right end; the iPhone puts it under the row's name at the accessibility sizes, and
+    /// there its lines begin where the name does.
+    func rowValue() -> some View { modifier(RowValue()) }
+}
+
+private struct RowValue: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(Theme.secondary)
+            #if os(iOS)
+                .multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing)
+            #else
+                .multilineTextAlignment(.trailing)
+            #endif
     }
 }
 
@@ -144,16 +171,22 @@ private struct SettingsPage<Content: View>: View {
     #if os(iOS)
         @Environment(MailStore.self) private var store
         @Environment(\.windowSize) private var window
+        @Environment(\.dynamicTypeSize) private var textSize
+
+        private var isNamed: Bool {
+            let room = window.width - 2 * PhoneLayout.barMargin
+            return tab?.isNamed(room: room, alerts: store.raisesAlerts, at: textSize) ?? true
+        }
     #endif
 
     var body: some View {
         Form {
             #if os(iOS)
-                if let tab, !tab.isNamed(room: window.width - 2 * PhoneLayout.barMargin, alerts: store.raisesAlerts) {
+                if let tab, !isNamed {
                     Section {
                     } header: {
                         Text(verbatim: tab.title)
-                            .font(Theme.sans(SettingsType.title, weight: .medium))
+                            .sans(SettingsType.title, weight: .medium)
                             .foregroundStyle(Theme.ink)
                             .textCase(nil)
                             .accessibilityAddTraits(.isHeader)
@@ -165,7 +198,8 @@ private struct SettingsPage<Content: View>: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .scrollIndicators(.never)
-        .font(Theme.sans(SettingsType.body))
+        .sans(SettingsType.body)
+        .systemControls()
         #if os(iOS)
             // The first section's title as far below the pane's top as the others are below the section before (the
             // owner's words of 2026-11-25: "the sections title should have more top padding").

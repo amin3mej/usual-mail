@@ -67,17 +67,17 @@ private struct AgentRow: View {
                 Icon.agent.view()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: agent.name)
-                        .font(Theme.sans(SettingsType.body))
+                        .sans(SettingsType.body)
                         .foregroundStyle(Theme.ink)
                     Text(verbatim: AgentWords.summary(list.levels(of: agent), in: store.lists.inboxes))
-                        .font(Theme.sans(SettingsType.note))
+                        .sans(SettingsType.note)
                         .foregroundStyle(Theme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 12)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: SettingsType.note, weight: .semibold))
+                    .systemFace(SettingsType.note, weight: .semibold)
                     .foregroundStyle(Theme.time)
             }
             .padding(.vertical, 4)

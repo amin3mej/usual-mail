@@ -35,6 +35,7 @@ struct UsualMailApp: App {
             .launchSize()
             // The design is light glass over a light wallpaper; a dark version comes later.
             .preferredColorScheme(.light)
+            .appTextSize()
         }
         // Pairing links (usualmail://pair, RootView's onOpenURL) come to this window, never a composer's, whether the
         // app was running or a link launched it.
@@ -53,11 +54,12 @@ struct UsualMailApp: App {
         WindowGroup("Mail", id: ComposeWindow.id, for: ComposeTarget.self) { $target in
             ComposeWindow(target: target)
                 .preferredColorScheme(.light)
+                .appTextSize()
         }
         .handlesExternalEvents(matching: [])
         .windowStyle(.hiddenTitleBar)
         .windowBackgroundDragBehavior(.enabled)
-        .defaultSize(ComposeWindow.size)
+        .grownDefaultSize(ComposeWindow.size)
         .windowResizability(.contentMinSize)
         // What was being written is a draft on the server; an old window would come back without its mail window.
         .restorationBehavior(.disabled)
@@ -66,11 +68,12 @@ struct UsualMailApp: App {
         Window("Answer One by One", id: AnswersWindow.id) {
             AnswersWindow()
                 .preferredColorScheme(.light)
+                .appTextSize()
         }
         .handlesExternalEvents(matching: [])
         .windowStyle(.hiddenTitleBar)
         .windowBackgroundDragBehavior(.enabled)
-        .defaultSize(AnswersWindow.size)
+        .grownDefaultSize(AnswersWindow.size)
         .windowResizability(.contentMinSize)
         .restorationBehavior(.disabled)
         // Only To reply's button opens it, not the Window menu.

@@ -64,7 +64,10 @@ struct AgentsSectionTests {
         let server = AgentServer([claude])
         let window = try await open(try await server.store()) { InFront(front: front) }
         defer { window.close() }
-        try await waitUntil("they are asked for") { server.asked("GET /v1/devices") == 1 }
+        let empty = try await empty()
+        // Not only asked for: with the answer still on its way they would be asked for again at once.
+        try await waitUntil("a row shows it") { window.scrolledHeight > empty + 30 }
+        #expect(server.asked("GET /v1/devices") == 1)
         front.isIn = false
         try await Task.sleep(for: .milliseconds(200))
         #expect(server.asked("GET /v1/devices") == 1)

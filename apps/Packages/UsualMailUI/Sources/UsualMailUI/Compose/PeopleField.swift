@@ -17,19 +17,28 @@ struct PeopleField: View {
     @State private var chosen = 0
     /// How tall the people on the line are.
     @State private var tall: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.stacksLines) private var stacks
+    @Grown private var chip = ComposeType.chip
+    @Grown private var label = ComposeRowMeasures.label
+    /// The room what is typed gets on a line.
+    @Grown private var typing: CGFloat = 120
 
-    /// Three lines of people; more scroll.
-    static let tallest = 3 * ComposeType.chip + 2 * FlowLayout.lineSpacing
+    /// How tall the line gets before it scrolls: three lines of people, two at the accessibility sizes.
+    private var tallest: CGFloat {
+        let lines: CGFloat = textSize.isAccessibilitySize ? 2 : 3
+        return lines * chip + (lines - 1) * FlowLayout.lineSpacing
+    }
 
     /// The most suggestions shown at once. On the iPhone they end above the keyboard.
     #if os(iOS)
-        static let most = 4
+        private var most: Int { textSize.isAccessibilitySize ? 2 : 4 }
     #else
-        static let most = 8
+        private var most: Int { textSize.isAccessibilitySize ? 4 : 8 }
     #endif
 
     private var typed: String { model.typed[field] ?? "" }
-    private var suggested: [Person] { Array(model.suggestions.prefix(Self.most)) }
+    private var suggested: [Person] { Array(model.suggestions.prefix(most)) }
     private var suggests: Bool { focus == .people(field) && !model.suggestions.isEmpty }
 
     static func title(_ field: ComposeModel.Field) -> String {
@@ -44,7 +53,7 @@ struct PeopleField: View {
         ComposeRow(title: Self.title(field)) {
             ScrollView {
                 // The empty field stays beside the last of them; what is typed gets room.
-                FlowLayout(fillsLast: true, leastLast: typed.isEmpty ? 24 : 120) {
+                FlowLayout(fillsLast: true, leastLast: typed.isEmpty ? 24 : typing) {
                     ForEach(model.people(in: field), id: \.email) { person in
                         PersonChip(person: person) { model.remove(person, from: field) }
                     }
@@ -57,7 +66,7 @@ struct PeopleField: View {
                     tall = $0
                 }
             }
-            .frame(height: min(max(tall, ComposeType.chip), Self.tallest))
+            .frame(height: min(max(tall, chip), tallest))
             .scrollBounceBehavior(.basedOnSize)
             // The field, after the last of them, stays in sight.
             .defaultScrollAnchor(.bottom)
@@ -69,7 +78,7 @@ struct PeopleField: View {
         // Anywhere on the line writes in it.
         .contentShape(Rectangle())
         .onTapGesture { focus = .people(field) }
-        .hanging(leading: ComposeRow<EmptyView>.labelWidth) {
+        .hanging(leading: stacks ? 0 : label) {
             if suggests {
                 SuggestionList(people: suggested, chosen: chosen) { take($0) }
                     .transition(.opacity)
@@ -87,10 +96,10 @@ struct PeopleField: View {
         )
         .labelsHidden()
         .textFieldStyle(.plain)
-        .font(Theme.sans(ComposeType.field))
+        .sans(ComposeType.field)
         .foregroundStyle(Theme.ink)
         .autocorrectionDisabled()
-        .frame(height: ComposeType.chip)
+        .frame(height: chip)
         .focused($focus, equals: .people(field))
         .onSubmit { submit() }
         #if os(iOS)
@@ -168,13 +177,14 @@ private struct LineEnd: View {
     var body: some View {
         Button(action: action) {
             Text(verbatim: title)
-                .font(Theme.sans(ComposeType.field))
+                .sans(ComposeType.field)
                 .foregroundStyle(Theme.time)
                 .fixedSize()
-                .frame(height: ComposeType.chip)
+                .grownFrame(height: ComposeType.chip)
                 .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(PlainControlStyle())
+        .barTextSize()
         .padding(.leading, 12)
     }
 }
@@ -203,10 +213,11 @@ struct FoldedPeople: View {
         ComposeRow(title: PeopleField.title(.to)) {
             Button(action: open) {
                 Text(verbatim: Self.words(to: model.to, cc: model.cc, bcc: model.bcc))
-                    .font(Theme.sans(ComposeType.field))
+                    .sans(ComposeType.field)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, minHeight: ComposeType.chip, alignment: .leading)
+                    .grownFrame(minHeight: ComposeType.chip, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PlainControlStyle())
@@ -227,19 +238,23 @@ struct FoldedPeople: View {
 }
 
 /// A line of the composer's top: its name in a column of its own, then what it holds, with a hairline under it. Never
-/// less tall than what it holds, however little room there is.
+/// less tall than what it holds, however little room there is. Where the text is too large for the line
+/// (`stacksLines`), the name takes no more than its own width.
 struct ComposeRow<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
-
-    static var labelWidth: CGFloat { ComposeRowMeasures.label }
+    @Environment(\.stacksLines) private var stacks
+    @Grown private var label = ComposeRowMeasures.label
+    @Grown private var chip = ComposeType.chip
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             Text(verbatim: title)
-                .font(Theme.sans(ComposeType.field))
+                .sans(ComposeType.field)
                 .foregroundStyle(Theme.time)
-                .frame(width: Self.labelWidth, height: ComposeType.chip, alignment: .leading)
+                .fixedSize()
+                .frame(width: stacks ? nil : label, height: chip, alignment: .leading)
+                .padding(.trailing, stacks && !title.isEmpty ? 12 : 0)
                 .accessibilityHidden(true)
             content
         }
@@ -265,7 +280,7 @@ private struct PersonChip: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(verbatim: person.displayName)
-                .font(Theme.sans(ComposeType.field))
+                .sans(ComposeType.field)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -278,7 +293,7 @@ private struct PersonChip: View {
         }
         .padding(.leading, 10)
         .padding(.trailing, 8)
-        .frame(height: ComposeType.chip)
+        .grownFrame(height: ComposeType.chip)
         .background(Color.black.opacity(0.06), in: Capsule())
         .help(person.email)
         .contextMenu {
@@ -294,6 +309,7 @@ private struct SuggestionList: View {
     let people: [Person]
     let chosen: Int
     let take: (Person) -> Void
+    @Environment(\.stacksLines) private var stacks
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -307,7 +323,7 @@ private struct SuggestionList: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
-                    .frame(height: ComposeType.row)
+                    .grownFrame(height: ComposeType.row)
                     .background(Color.black.opacity(index == chosen ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
                 }
@@ -316,28 +332,28 @@ private struct SuggestionList: View {
             }
         }
         .padding(4)
-        .frame(maxWidth: 440)
+        .grownFrame(maxWidth: 440)
         .background(.white, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline, lineWidth: 1))
         .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
     }
 
-    /// Their name with the address beside it, or under it on the iPhone, where both don't fit on a line.
+    /// Their name with the address beside it, or under it on the iPhone and where the text is too large for both on a
+    /// line.
     private func name(of person: Person) -> some View {
-        #if os(iOS)
-            let layout = AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            let note = ComposeType.note
-        #else
-            let layout = AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-            let note = ComposeType.field
-        #endif
+        let under = !Pointer.exists || stacks
+        let layout =
+            under
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        let note = under ? ComposeType.note : ComposeType.field
         return layout {
             Text(verbatim: person.address.displayName)
-                .font(Theme.sans(ComposeType.field))
+                .sans(ComposeType.field)
                 .foregroundStyle(Theme.ink)
             if person.address.displayName != person.email {
                 Text(verbatim: person.email)
-                    .font(Theme.sans(note))
+                    .sans(note)
                     .foregroundStyle(Theme.secondary)
                     .truncationMode(.middle)
             }

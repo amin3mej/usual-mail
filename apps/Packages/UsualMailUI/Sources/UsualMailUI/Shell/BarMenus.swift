@@ -27,14 +27,14 @@ struct MoreMenu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: WhyWords.line(for: mail, rules: store.lists.rules(inbox: mail.inboxId)))
-                .font(Theme.sans(10))
+                .sans(10)
                 .foregroundStyle(Theme.time)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .fixedSize(horizontal: false, vertical: true)
             if let kept = WhyWords.kept(mail, in: store.lists.inbox(id: mail.inboxId)) {
                 Text(verbatim: kept)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.time)
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
@@ -42,7 +42,7 @@ struct MoreMenu: View {
             if let skipped = WhyWords.skipped(mail) {
                 // Out of Screening without its sender let in: the line, and the sender's choices Screening offers.
                 Text(verbatim: skipped)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.time)
                     .padding(.horizontal, 10)
                     .padding(.bottom, 6)
@@ -124,7 +124,7 @@ struct MoreMenu: View {
             MenuRow(icon: .remove, title: "Remove") { choose(.trash) }
         }
         .padding(6)
-        .frame(width: 250)
+        .grownFrame(width: 250)
     }
 }
 
@@ -144,11 +144,32 @@ struct SnoozeMenu: View {
             }
         }
         .padding(6)
-        .frame(minWidth: Self.minWidth)
+        .grownFrame(minWidth: Self.minWidth)
         .fixedSize(horizontal: true, vertical: false)
         .onAppear { now = Date() }
     }
 }
+
+#if os(macOS)
+    extension View {
+        /// For a menu in the app's own popover: at the app's text size, and scrolling where that makes it taller than
+        /// the window.
+        func popoverMenu() -> some View { modifier(PopoverMenu()).presentedTextSize() }
+    }
+
+    private struct PopoverMenu: ViewModifier {
+        @Environment(\.dynamicTypeSize) private var textSize
+        @Environment(\.windowSize) private var window
+
+        func body(content: Content) -> some View {
+            if textSize > .large {
+                FittedScroll(cap: max(320, window.height - 2 * MailLayout.gap), gutter: 0) { content }
+            } else {
+                content
+            }
+        }
+    }
+#endif
 
 #if os(iOS)
     /// On the iPhone, snooze's and more's choices as the system's menu, in its type, icons and dividers (the owner's
@@ -269,6 +290,7 @@ struct MenuRow: View {
     var enabled = true
     let action: () -> Void
     @State private var hovering = false
+    @Grown private var iconSide: CGFloat = 16
 
     var body: some View {
         Button(action: action) {
@@ -276,27 +298,28 @@ struct MenuRow: View {
                 if let icon {
                     icon.view()
                 } else {
-                    Color.clear.frame(width: 16, height: 16)
+                    Color.clear.frame(width: iconSide, height: iconSide)
                 }
                 Text(title)
-                    .font(Theme.sans(12))
+                    .sans(12)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 if let trailing {
                     Text(trailing)
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
                 }
                 if chosen {
                     Text(verbatim: "✓")
-                        .font(Theme.sans(11))
+                        .sans(11)
                         .foregroundStyle(Theme.ink)
                 }
             }
-            .padding(.leading, indent ? 34 : 10)
+            // An indented one starts where its menu's own words do.
+            .padding(.leading, indent ? 10 + iconSide + 8 : 10)
             .padding(.trailing, 10)
-            .frame(height: 28)
+            .grownFrame(height: 28)
             .contentShape(Rectangle())
             .background(
                 hovering && enabled ? Color.black.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 8))

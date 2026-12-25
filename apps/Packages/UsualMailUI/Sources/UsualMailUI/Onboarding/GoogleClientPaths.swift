@@ -26,11 +26,11 @@ struct AgentPath: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
+                            .systemFace(9, weight: .semibold)
                             .foregroundStyle(Theme.secondary)
                             .rotationEffect(.degrees(showsPrompt ? 90 : 0))
                         Text(Words.seePrompt)
-                            .font(Theme.sans(12, weight: .medium))
+                            .sans(12, weight: .medium)
                             .foregroundStyle(Theme.ink)
                     }
                     .contentShape(Rectangle())
@@ -43,14 +43,14 @@ struct AgentPath: View {
             if showsPrompt {
                 ScrollView {
                     Text(verbatim: prompt)
-                        .font(.system(size: 10, design: .monospaced))
+                        .systemFace(10, design: .monospaced)
                         .foregroundStyle(Theme.body)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(height: 180)
+                .grownFrame(height: 180)
                 .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
                 .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline) }
                 .transition(.blurReveal)
@@ -118,19 +118,19 @@ struct NumberedStep<Content: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             if let number {
                 Text(verbatim: "\(number)")
-                    .font(Theme.sans(10, weight: .semibold))
+                    .sans(10, weight: .semibold)
                     .foregroundStyle(Theme.secondary)
-                    .frame(width: 18, height: 18)
+                    .grownFrame(width: 18, height: 18)
                     .background(Color.white.opacity(0.7), in: Circle())
                     .overlay { Circle().strokeBorder(Theme.hairline) }
             }
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                LineOrStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: title)
-                        .font(Theme.sans(12, weight: .semibold))
+                        .sans(12, weight: .semibold)
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 8)
+                    LineSpacer(minLength: 8)
                     if let page {
                         Button {
                             Links.open(page)
@@ -157,10 +157,10 @@ struct CopyValueRow: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: label)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.secondary)
                 Text(verbatim: value)
-                    .font(.system(size: 10, design: .monospaced))
+                    .systemFace(10, design: .monospaced)
                     .foregroundStyle(Theme.ink)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -223,9 +223,9 @@ private struct CopyIcon: View {
 
     var body: some View {
         Image(systemName: copied ? "checkmark" : "doc.on.doc")
-            .font(.system(size: 11, weight: .regular))
+            .systemFace(11, weight: .regular)
             .foregroundStyle(hovered ? Theme.icon : Theme.secondary)
-            .frame(width: 24, height: 24)
+            .grownFrame(width: 24, height: 24)
             .background(Color.black.opacity(hovered ? 0.05 : 0), in: Circle())
             .contentShape(Circle())
     }

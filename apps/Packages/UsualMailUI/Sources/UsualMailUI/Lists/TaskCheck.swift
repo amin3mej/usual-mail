@@ -45,6 +45,7 @@ struct TaskCheck: View {
         .tooltip(Self.words, edge: .leading)
         .accessibilityLabel(Self.words)
         .accessibilityHint(Self.hint(count: threadIDs.count))
+        .barTextSize()
     }
 
     /// The room the check takes at the row's right end, as the seen tick's (`SeenTick.side`).
@@ -61,7 +62,7 @@ struct TaskCheckLabel: View {
                 .id(hovered)
                 .transition(.blurReveal)
         }
-        .frame(width: SeenTick.side, height: SeenTick.side)
+        .grownFrame(width: SeenTick.side, height: SeenTick.side)
         .contentShape(Circle())
         .animation(Motion.reveal, value: hovered)
     }

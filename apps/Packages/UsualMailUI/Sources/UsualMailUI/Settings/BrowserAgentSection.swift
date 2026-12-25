@@ -41,7 +41,7 @@ struct BrowserAgentSection: View {
                 HStack {
                     Spacer(minLength: 0)
                     Button(setup?.step == .saving ? "Saving…" : "Save", action: save)
-                        .buttonStyle(.borderedProminent)
+                        .borderedButton(prominent: true)
                         .tint(Theme.ink)
                         .disabled(!canSave)
                         .pointer()
@@ -59,7 +59,7 @@ struct BrowserAgentSection: View {
     private var disclosure: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: BrowserAgentDisclosure.title)
-                .font(Theme.sans(SettingsType.note, weight: .semibold))
+                .sans(SettingsType.note, weight: .semibold)
                 .foregroundStyle(Theme.ink)
             ForEach(BrowserAgentDisclosure.lines, id: \.self) { SettingsView.note($0) }
         }

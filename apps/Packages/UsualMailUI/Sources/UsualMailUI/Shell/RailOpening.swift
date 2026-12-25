@@ -135,6 +135,8 @@ struct RailLook: Equatable {
     /// Mail is being dragged: the buttons that take none (search, the switch with its plus, the classic inbox,
     /// settings) dim, so To reply, Pinned and Snoozed stand out.
     var dimsOthers = false
+    /// The size of its names, for the open rail's width (`RailFit.openWidth(at:)`).
+    var textSize = DynamicTypeSize.large
 
     /// How much of a dimmed button's icon and name shows.
     static let dimmed = 0.45
@@ -142,7 +144,7 @@ struct RailLook: Equatable {
     static let dimming = Motion.reveal
 
     /// Each button's and the switch's width.
-    var width: CGFloat { isOpen ? RailFit.openWidth : RailFit.button }
+    var width: CGFloat { isOpen ? RailFit.openWidth(at: textSize) : RailFit.button }
 
     /// Open over the card: each button white under its glass, as the dragged mail's pill, and its icon and name in the
     /// design's own dark colours whatever the wallpaper, so they read over the card's rows.

@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// The rail's sizes (`Rail` draws with them), its height, and how many profiles its switch shows at once.
 ///
@@ -30,11 +30,21 @@ enum RailFit {
     /// After an open button's name or count, to its end.
     static let labelEnd: CGFloat = 12
 
+    /// The same at a text size: the icons and names grow as a bar's do, and the open rail with the names, its buttons
+    /// and rows as high as they were.
+    static func labelStart(at size: DynamicTypeSize) -> CGFloat {
+        labelStart + ControlSize.mac.grown(at: size).taken
+    }
+
+    static func openWidth(at size: DynamicTypeSize) -> CGFloat {
+        labelStart(at: size) + TextSize.grownInBars(openWidth - labelStart - labelEnd, at: size) + labelEnd
+    }
+
     /// Whether the open rail reaches over the card, in a window whose rail has `room` up to the gap before the card
-    /// (`MailLayout.railRoom`): in windows narrower than 1092 points (1292 on the classic inbox). The open rail
-    /// then lies over the card's left edge, above it, and nothing moves.
-    static func reachesCard(room: CGFloat) -> Bool {
-        openWidth > room + MailLayout.gap
+    /// (`MailLayout.railRoom`): at the design's text size in windows narrower than 1092 points (1292 on the classic
+    /// inbox). The open rail then lies over the card's left edge, above it, and nothing moves.
+    static func reachesCard(room: CGFloat, at size: DynamicTypeSize = .large) -> Bool {
+        openWidth(at: size) > room + MailLayout.gap
     }
 
     /// `count` icons of the switch, one under another.

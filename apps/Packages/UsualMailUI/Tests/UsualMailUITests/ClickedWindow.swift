@@ -2,15 +2,18 @@ import AppKit
 import SwiftUI
 import Testing
 
-/// A view in a window far off any screen, clicked through AppKit's own hit-testing. The window has no title bar, since
-/// AppKit pulls one that has onto the screen, and says it is key, as one clicked in is: a button in a window that isn't
-/// takes no first click.
+@testable import UsualMailUI
+
+/// A view in a window far off any screen, clicked through AppKit's own hit-testing, in the app's fonts, which the app
+/// registers as it starts. The window has no title bar, since AppKit pulls one that has onto the screen, and says it is
+/// key, as one clicked in is: a button in a window that isn't takes no first click.
 @MainActor
 final class ClickedWindow {
     let host: NSHostingView<AnyView>
     private let window: NSWindow
 
     init(_ view: some View, width: CGFloat, height: CGFloat) {
+        Theme.registerFonts()
         let frame = NSRect(x: -4_000, y: -4_000, width: width, height: height)
         window = KeyWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -22,14 +25,17 @@ final class ClickedWindow {
 
     /// A click `x` and `y` points from the view's top left.
     func click(_ x: CGFloat, _ y: CGFloat) throws {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { try mouse(type, x, y) }
+    }
+
+    /// One of the events of a click or a drag there.
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) throws {
         let point = host.convert(NSPoint(x: x, y: host.isFlipped ? y : host.bounds.height - y), to: nil)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            let event = try #require(
-                NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-            window.sendEvent(event)
-        }
+        let event = try #require(
+            NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        window.sendEvent(event)
     }
 
     /// The AppKit views of a kind in it, in the order they are nested.
@@ -40,6 +46,12 @@ final class ClickedWindow {
 
     /// Where a view in it stands, from its top left.
     func frame(of view: NSView) -> CGRect { view.convert(view.bounds, to: host) }
+
+    /// Makes it as large as what it shows asks to be, as the window of a sheet is.
+    func fit() {
+        window.setContentSize(host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+    }
 
     /// How tall everything that scrolls in it is, seen or not.
     var scrolledHeight: CGFloat { views(NSScrollView.self).first?.documentView?.frame.height ?? 0 }

@@ -42,12 +42,12 @@ private struct DraftButtonLabel: View {
                     Icon.draft.view(size: FootIcon.size).transition(.opacity)
                 }
             }
-            .frame(width: FootIcon.size, height: FootIcon.size)
+            .grownFrame(width: FootIcon.size, height: FootIcon.size)
             ZStack(alignment: .leading) {
                 Text(verbatim: "Draft").opacity(writing ? 0 : 1)
                 Text(verbatim: "Stop").opacity(writing ? 1 : 0)
             }
-            .font(Theme.sans(PaperButtonLabel.text))
+            .sans(PaperButtonLabel.text)
             .foregroundStyle(Theme.ink)
             .fixedSize()
         }
@@ -130,7 +130,7 @@ struct DraftedNote: View {
             icon.view(size: 13, tint: Theme.secondary)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
             Text(verbatim: words)
-                .font(Theme.sans(ComposeType.field))
+                .sans(ComposeType.field)
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -139,7 +139,7 @@ struct DraftedNote: View {
     private func line(_ words: String, link: String?, action: @escaping () -> Void) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(verbatim: words)
-                .font(Theme.sans(ComposeType.note))
+                .sans(ComposeType.note)
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let link { SettingsView.link(link, size: ComposeType.note, action: action) }
@@ -150,6 +150,7 @@ struct DraftedNote: View {
 /// Another answer the AI would write, in a faint capsule.
 private struct InsteadLabel: View {
     let title: String
+    @Grown private var height = InsteadLabel.height
     @Environment(\.isControlHovered) private var hovered
 
     #if os(iOS)
@@ -160,13 +161,14 @@ private struct InsteadLabel: View {
 
     var body: some View {
         Text(verbatim: title)
-            .font(Theme.sans(ComposeType.field))
+            .sans(ComposeType.field)
             .foregroundStyle(Theme.ink)
-            .lineLimit(1)
+            .lines(1)
             .padding(.horizontal, 11)
-            .frame(height: Self.height)
-            .background(Color.black.opacity(hovered ? 0.1 : 0.05), in: Capsule())
-            .contentShape(Capsule())
+            .padding(.vertical, 4)
+            .grownFrame(minHeight: Self.height)
+            .background(Color.black.opacity(hovered ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: height / 2))
+            .contentShape(RoundedRectangle(cornerRadius: height / 2))
     }
 }
 

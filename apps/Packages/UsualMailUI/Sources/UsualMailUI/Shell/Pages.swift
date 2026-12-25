@@ -52,6 +52,11 @@ struct Pages: View {
                 .frame(maxHeight: .infinity, alignment: .top)
         }
         .animation(Motion.move, value: notice)
+        #if os(macOS)
+            .onChange(of: nav.reading == nil) { _, closed in
+                if closed { feedSeen.mailClosed() } else { feedSeen.mailOpened() }
+            }
+        #endif
         // Left, a sender's page starts afresh next time.
         .onChange(of: nav.sender?.key) { left, sender in
             senderPage.forget(except: sender)

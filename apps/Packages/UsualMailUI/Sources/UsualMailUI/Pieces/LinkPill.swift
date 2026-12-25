@@ -73,7 +73,7 @@ struct LinkPill: View {
                 .truncationMode(.middle)
                 .layoutPriority(1)
         }
-        .font(Theme.sans(CodePillWords.nameSize))
+        .sans(CodePillWords.nameSize)
         .foregroundStyle((tint ?? Theme.ink).opacity(0.6))
     }
 
@@ -81,9 +81,9 @@ struct LinkPill: View {
         HStack(spacing: 4) {
             Text(verbatim: LinkPillWords.title(compact: Self.compact))
             Image(systemName: LinkPillWords.symbol)
-                .font(.system(size: CodePillWords.codeSize - 4, weight: .semibold))
+                .systemFace(CodePillWords.codeSize - 4, weight: .semibold)
         }
-        .font(.system(size: CodePillWords.codeSize, weight: .semibold))
+        .systemFace(CodePillWords.codeSize, weight: .semibold)
         .foregroundStyle(tint ?? Theme.ink)
         .lineLimit(1)
         #if os(iOS)

@@ -73,6 +73,10 @@ final class ListCursor {
     /// Which row stands at the list's top now, in a list read one row at a time (the Feed): the one the keys are on
     /// wherever the person has scrolled to.
     @ObservationIgnored private var atTop: (@MainActor () -> ListRowID?)?
+    /// Sets where such a list starts when it is shown again, as the keys read on from mail to mail without it. A scroll
+    /// there once it is back (`showAgain`) landed on another post now and then: its posts are still finding their
+    /// heights.
+    @ObservationIgnored private var startsAt: (@MainActor (ListRowID) -> Void)?
     /// Mails an undo brought back, whose row is chosen as soon as the list has it.
     @ObservationIgnored private var awaited: Set<String> = []
     /// How long what the person did to a row may take to show in the list.
@@ -85,8 +89,11 @@ final class ListCursor {
 
     // MARK: What the list says
 
-    /// The rows `list` shows now, in order.
-    func show(_ rows: [Row], in list: ScrollPlaces.Key, atTop: (@MainActor () -> ListRowID?)? = nil) {
+    /// The rows `list` shows now, in order; the row at its top and how to set where it starts next, in the Feed.
+    func show(
+        _ rows: [Row], in list: ScrollPlaces.Key, atTop: (@MainActor () -> ListRowID?)? = nil,
+        startsAt: (@MainActor (ListRowID) -> Void)? = nil
+    ) {
         if list != self.list {
             forget()
             inSight = []
@@ -94,6 +101,7 @@ final class ListCursor {
         self.list = list
         self.rows = rows
         self.atTop = atTop
+        self.startsAt = startsAt
         let found = rows.firstIndex { !awaited.isDisjoint(with: $0.threads) }
         awaited = []
         if let found { return choose(found) }
@@ -190,6 +198,7 @@ final class ListCursor {
     func walk(_ step: Int, from threadID: String) -> Row? {
         guard let next = place(step, from: threadID), rows.indices.contains(next) else { return nil }
         choose(next, moving: step)
+        startsAt?(rows[next].id)
         return rows[next]
     }
 
@@ -235,10 +244,11 @@ final class ListCursor {
         return chosen != nil
     }
 
-    /// Brings the chosen row back in sight, as the list comes back from a mail.
+    /// Brings the chosen row back in sight, as the list comes back from a mail; one that starts there (`startsAt`) has
+    /// it.
     func showAgain() {
         settle()
-        guard held, let index = spot.flatMap({ index(of: $0.row.id) }) else { return }
+        guard held, startsAt == nil, let index = spot.flatMap({ index(of: $0.row.id) }) else { return }
         show(at: index)
     }
 

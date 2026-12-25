@@ -11,33 +11,44 @@ struct PairingView: View {
     var door: PairingDoor? = nil
     var lookAround: () -> Void = {}
     @State private var step: Onboarding.Step?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var progress: OnboardingProgress { .shared }
 
     var body: some View {
         GeometryReader { geometry in
             let margin = PairingLayout.margin(for: geometry.size)
+            // What grows tall enough to reach the wordmark starts, and scrolls, under it.
+            let top = textSize.isAccessibilitySize ? margin.height + PairingLayout.wordmark : 0
+            // What grows less than that may cover it in a small window, and it leaves.
+            let covered = top == 0 && PairingLayout.covers(shown, in: geometry.size, at: textSize)
             ZStack(alignment: .topLeading) {
                 Wordmark()
                     .padding(.leading, margin.width)
                     .padding(.top, margin.height)
                     .revealOnAppear()
+                    .opacity(covered ? 0 : 1)
                 Group {
                     switch shown {
                     case .welcome:
                         WelcomeStep(start: { go(.whereToRun) }, lookAround: lookAround)
                             .padding(.horizontal, margin.width)
                             .padding(.bottom, margin.width)
+                            .padding(.top, top)
                     case .whereToRun:
                         WhereToRunStep(back: { go(.welcome) }) {
                             progress.chooseOwnServer()
                             go(.server)
                         }
-                        .padding(.bottom, OnboardingLayout.cardsAtFoot ? margin.width : 0)
+                        .padding(.horizontal, OnboardingLayout.margin.leading)
+                        .padding(.bottom, OnboardingLayout.cardsAtFoot || top > 0 ? margin.width : 0)
+                        .padding(.top, top)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: OnboardingLayout.cardAlignment)
                     default:
                         ServerStep(session: session, door: door, lookAround: lookAround) { go(.whereToRun) }
-                            .padding(.bottom, OnboardingLayout.cardsAtFoot ? margin.width : 0)
+                            .padding(.horizontal, OnboardingLayout.margin.leading)
+                            .padding(.bottom, OnboardingLayout.cardsAtFoot || top > 0 ? margin.width : 0)
+                            .padding(.top, top)
                             .frame(
                                 maxWidth: .infinity, maxHeight: .infinity, alignment: OnboardingLayout.cardAlignment)
                     }
@@ -46,6 +57,7 @@ struct PairingView: View {
                 .transition(.handOver)
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+            .environment(\.windowSize, OnboardingLayout.window(geometry.size))
         }
         .background { Wallpaper() }
         // A pairing link while the welcome or "Where should Usual Mail run?" shows: the address step, which takes it.
@@ -71,6 +83,9 @@ struct PairingView: View {
 /// The welcome's margins, as usual.dev sets them: 6% of the width, between 24 and 80 points; at the top, clear of the
 /// window's buttons.
 enum PairingLayout {
+    /// What the wordmark takes at its largest, with room under it.
+    static let wordmark: CGFloat = 80
+
     static func margin(for size: CGSize) -> CGSize {
         let side = min(80, max(24, size.width * 0.06))
         // On the iPhone, clear of the status bar and the Dynamic Island.
@@ -79,6 +94,21 @@ enum PairingLayout {
         #else
             return CGSize(width: side, height: max(76, side))
         #endif
+    }
+
+    /// Whether a step's card, as tall as its text makes it, stands over the wordmark: the server's, in the Mac's
+    /// smallest windows with larger text. The welcome has no card, and its words start under the wordmark.
+    static func covers(_ step: Onboarding.Step, in size: CGSize, at textSize: DynamicTypeSize) -> Bool {
+        let design: CGFloat
+        switch step {
+        case .welcome: return false
+        case .whereToRun: design = 212
+        default: design = 330
+        }
+        let card = TextSize.grown(design, at: textSize)
+        let margin = margin(for: size)
+        let top = OnboardingLayout.cardsAtFoot ? size.height - margin.width - card : (size.height - card) / 2
+        return top < margin.height + 40
     }
 }
 
@@ -90,7 +120,8 @@ struct Wordmark: View {
         let usual = Text(verbatim: "Usual ").foregroundStyle(Theme.ink)
         let mail = Text(verbatim: "Mail").foregroundStyle(Theme.ink.opacity(0.45))
         Text("\(usual)\(mail)")
-            .font(Theme.wordmark(size))
+            .wordmark(size)
+            .barTextSize()
             .accessibilityLabel("Usual Mail")
             .accessibilityAddTraits(.isHeader)
     }
@@ -193,12 +224,12 @@ struct ServerStep: View {
             StepText(
                 mode == .code ? Self.help : mode == .claim ? Self.claimHelp : Self.passwordHelp, size: 10,
                 color: Theme.time)
-            HStack(spacing: 4) {
+            LineOrStack(spacing: 4) {
                 QuietButton(mode == .code ? "Use the password instead" : "Use a pairing code instead") {
                     withAnimation(Motion.move) { mode = mode == .code ? .password : .code }
                 }
                 if let guide = Onboarding.selfHostingGuide {
-                    Text(verbatim: "·").font(Theme.sans(10)).foregroundStyle(Theme.time)
+                    LineDot()
                     WebLink(title: "Set up a server", destination: guide)
                 }
             }
@@ -206,14 +237,14 @@ struct ServerStep: View {
                 StepText(problem, color: UsualColor.danger)
                     .transition(.blurReveal)
             }
-            HStack(spacing: 4) {
+            LineOrStack(spacing: 4) {
                 QuietButton("Back", action: back)
                 // For someone without a server yet; not while setting one up.
                 if mode != .claim, let lookAround {
-                    Text(verbatim: "·").font(Theme.sans(10)).foregroundStyle(Theme.time)
+                    LineDot()
                     QuietButton(Onboarding.Sample.lookAround, action: lookAround)
                 }
-                Spacer(minLength: 12)
+                LineSpacer(minLength: 12)
                 PrimaryButton(
                     title: mode == .claim ? "Set up" : "Connect", busy: session.isPairing, enabled: canConnect,
                     action: connect)

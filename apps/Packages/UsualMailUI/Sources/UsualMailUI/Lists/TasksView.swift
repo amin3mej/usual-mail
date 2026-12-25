@@ -74,7 +74,7 @@ private struct TaskList: View {
                 TitledRowsContent(rows: items) { row in rowView(row) }
                 if sections.isEmpty && store.hasLoadedFromDisk {
                     Text(verbatim: TasksView.emptyWords)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.sectionTitle)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)

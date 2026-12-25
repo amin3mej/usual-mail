@@ -111,7 +111,8 @@ npm run check:ios      # xcodebuild for generic/platform=iOS, no signing, no sim
 - **Type:** `.usualFont(.reading)` sets the font, tracking and line height (`lineHeight(.exact(points:))`). On
   iPhone and iPad the size starts at the role's `iphone` size and grows with the text size setting like its
   `appleTextStyle`, through `UIFontMetrics`. On the Mac it stays fixed. `weight:` changes Geist Sans only; the
-  serif and Prociono have one weight, so they are never drawn bold.
+  serif and Prociono have one weight, so they are never drawn bold. The apps don't use it: they grow all their text by
+  one measure, on the Mac too ([apps-text-size.md](apps-text-size.md)).
 - **Fonts** are bundled in `Resources/Fonts` and register with Core Text the first time `.usualFont` runs.
   `UsualFonts.register()` does it ahead of time. Geist Serif ships as WOFF2 because the npm package has no TTF;
   Core Text registers WOFF2 directly (tested on macOS).

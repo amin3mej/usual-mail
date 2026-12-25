@@ -50,11 +50,13 @@ enum SearchWords {
     }
 
     /// The runs as one run of text: the matched words in the package's semibold (the design's bold) and ink, the rest
-    /// in `weight` and `color`. Made with `AttributedString(_:)`, which takes text as it is.
-    static func highlighted(_ runs: [SearchRun], weight: UsualFontWeight = .regular, color: Color) -> AttributedString {
+    /// in `weight` and `color`, for a text size. Made with `AttributedString(_:)`, which takes text as it is.
+    static func highlighted(
+        _ runs: [SearchRun], weight: UsualFontWeight = .regular, color: Color, at textSize: DynamicTypeSize
+    ) -> AttributedString {
         pieces(runs).reduce(into: AttributedString()) { line, piece in
             var text = AttributedString(piece.text)
-            text.font = Theme.sans(12, weight: piece.strong ? .semibold : weight)
+            text.font = Theme.sans(12, weight: piece.strong ? .semibold : weight, at: textSize)
             text.foregroundColor = piece.strong ? Theme.ink : color
             line += text
         }

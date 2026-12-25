@@ -96,12 +96,12 @@ private struct KeyTooltip: ViewModifier {
         var body: some View {
             SettingsView.group("Keys", footer: [Self.note]) {
                 Toggle("Sort mail with single letters", isOn: $letters)
-                    .toggleStyle(.switch)
+                    .rowSwitch()
                     .foregroundStyle(Theme.ink)
                     .pointer()
                 if let showKeys {
                     Button("Show the keys") { showKeys() }
-                        .buttonStyle(.bordered)
+                        .borderedButton()
                         .tint(Theme.ink)
                         .pointer()
                 }

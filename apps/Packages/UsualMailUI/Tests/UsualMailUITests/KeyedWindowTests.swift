@@ -15,19 +15,26 @@ import UsualMailKit
     struct KeyedWindowTests {
         /// What the window keeps, and what it shows.
         @MainActor
-        @Observable
-        fileprivate final class Window {
-            var nav = Navigation()
-            @ObservationIgnored let cursor = ListCursor()
+        final class Window {
+            /// Where the window is, in the stage's state as in `MailWindow`'s. An observed object's doesn't do: changed
+            /// in an animation while another change waits to be drawn, it may be drawn as it was before (macOS 27).
+            var place: Binding<Navigation>?
+            /// What was acted on may take longer to go from the list than in the app, while other suites are busy.
+            let cursor = ListCursor(settlesAfter: .seconds(600))
             let picks = ListPicks()
-            @ObservationIgnored let feedSeen = FeedSeen()
-            @ObservationIgnored let search = SearchModel()
+            let feedSeen = FeedSeen()
+            let search = SearchModel()
             /// The rows wholly in sight, of a list whose rows have `ListRowID`s; and the Inbox page's threads.
-            @ObservationIgnored var inSight: Set<ListRowID> = []
-            @ObservationIgnored var threadsInSight: Set<String> = []
-            @ObservationIgnored let store: MailStore
-            @ObservationIgnored private var window: NSWindow!
-            @ObservationIgnored private var timestamp = ProcessInfo.processInfo.systemUptime
+            var inSight: Set<ListRowID> = []
+            var threadsInSight: Set<String> = []
+            let store: MailStore
+            private var window: NSWindow!
+            private var timestamp = ProcessInfo.processInfo.systemUptime
+
+            var nav: Navigation {
+                get { place?.wrappedValue ?? Navigation() }
+                set { place?.wrappedValue = newValue }
+            }
 
             init(_ data: SampleData) async throws {
                 store = try await MailStore.sample(data, keepsActions: true)
@@ -41,6 +48,7 @@ import UsualMailKit
                 window.contentView = host
                 window.orderFrontRegardless()
                 host.layoutSubtreeIfNeeded()
+                try await waitUntil("the pages are there") { place != nil }
                 try await settle()
             }
 
@@ -50,7 +58,7 @@ import UsualMailKit
             }
 
             func settle(_ time: Duration = .milliseconds(450)) async throws {
-                try await Task.sleep(for: time)
+                try await pause(time)
             }
 
             func show(_ place: Place) async throws {
@@ -96,6 +104,14 @@ import UsualMailKit
                 }
             }
 
+            /// Moves the list as a layout does, laid out there at once: nobody's scroll.
+            func scrollByCode(to y: CGFloat) throws {
+                let list = try #require(self.list)
+                list.contentView.scroll(to: NSPoint(x: 0, y: y))
+                list.reflectScrolledClipView(list.contentView)
+                window.contentView?.layoutSubtreeIfNeeded()
+            }
+
             /// Whether the row the keys are on is wholly in sight.
             var seesChosen: Bool {
                 guard let row = cursor.target else { return false }
@@ -110,19 +126,19 @@ import UsualMailKit
 
         /// The pages as `MailWindow` shows them, without the rail and the bar.
         private struct Stage: View {
-            @Bindable var window: Window
+            let window: Window
             let session: AppSession
+            @State private var nav = Navigation()
             @State private var feed = FeedPosts()
             @State private var groups = ExpandedGroups()
             @State private var scrolls = ScrollPlaces()
 
             var body: some View {
                 Pages(
-                    session: session, nav: window.nav, feed: feed, feedSeen: window.feedSeen, expandedGroups: $groups,
-                    kept: scrolls.kept(.init(place: window.nav.place, inbox: window.nav.activeProfile)),
-                    search: window.search,
-                    searchFocus: 0, read: { window.nav.open($0) }, leaveSearch: { window.nav.leaveSearch() },
-                    openAISettings: {}, fixSync: { _ in }, accountsSignInStarted: {}
+                    session: session, nav: nav, feed: feed, feedSeen: window.feedSeen, expandedGroups: $groups,
+                    kept: scrolls.kept(.init(place: nav.place, inbox: nav.activeProfile)), search: window.search,
+                    searchFocus: 0, read: { nav.open($0) }, leaveSearch: { nav.leaveSearch() }, openAISettings: {},
+                    fixSync: { _ in }, accountsSignInStarted: {}
                 )
                 .onScrollTargetVisibilityChange(idType: ListRowID.self, threshold: 0.99) { window.inSight = Set($0) }
                 .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.99) {
@@ -130,13 +146,14 @@ import UsualMailKit
                 }
                 .modifier(
                     KeysInWindow(
-                        nav: $window.nav, cursor: window.cursor, picks: window.picks,
+                        nav: $nav, cursor: window.cursor, picks: window.picks,
                         act: { action, id in
-                            window.nav.back()
+                            nav.back()
                             Task { await window.store.perform(action, together: [id]) }
-                        }, openSearch: { window.nav.openSearch() })
+                        }, openSearch: { nav.openSearch() })
                 )
-                .modifier(PicksInWindow(picks: window.picks, nav: window.nav))
+                .modifier(PicksInWindow(picks: window.picks, nav: nav))
+                .onAppear { window.place = $nav }
                 // An offscreen window is never the key one, and the Feed marks what is read only while it is looked at.
                 .environment(\.appearsActive, true)
                 .environment(\.scenePhase, .active)
@@ -254,97 +271,6 @@ import UsualMailKit
             try await window.show(.pinned)
             try await window.type("j")
             #expect(window.cursor.chosen != nil && window.cursor.chosen == window.cursor.rows.first?.id)
-        }
-
-        // MARK: The Feed
-
-        /// Which post the Feed itself has at its top, whatever the keys last asked for.
-        private func top(_ window: Window) -> String? {
-            window.cursor.scrolledByHand()
-            return window.cursor.target?.mail
-        }
-
-        @Test func inTheFeedTheKeysGoFromPostToPost() async throws {
-            let window = try await Window(FeedViewSeenTests.longFeed())
-            defer { window.close() }
-            try await window.show(.tab(.reads))
-            try await window.settle()
-            #expect(window.cursor.rows.count == 10 && window.cursor.chosen == nil)
-            #expect(top(window) == "long_0")
-            try await window.type("j")
-            try await window.settle()
-            #expect(top(window) == "long_1" && window.cursor.chosen == nil)
-            // Back at the first, the feed stands as it opened, its margin above the post.
-            try await window.type("k")
-            try await window.settle()
-            #expect(top(window) == "long_0" && abs(window.list?.contentView.bounds.origin.y ?? 99) < 1)
-            try await window.type("j")
-            try await window.settle()
-            for _ in 0..<3 { try await window.type("j", every: .milliseconds(120)) }
-            try await window.settle(.seconds(1))
-            #expect(top(window) == "long_4")
-            // A page on, in the same long post; then back to its start, and to the one before.
-            try await window.press(" ")
-            #expect(top(window) == "long_4")
-            try await window.type("k")
-            try await window.settle()
-            #expect(top(window) == "long_3")
-            // Archived, the next comes up in its place.
-            try await window.type("e")
-            try await window.settle(.seconds(1))
-            #expect(window.cursor.rows.count == 9)
-            #expect(top(window) == "long_4")
-            // Those they stayed on before going on are read, as by hand.
-            try await waitUntil("they are read") {
-                ["long_0", "long_1"].allSatisfy { window.store.lists.thread(id: $0)?.unread == false }
-            }
-        }
-
-        /// A letter is about the post they see, however they came to it.
-        @Test func inTheFeedALetterIsAboutThePostAtTheTop() async throws {
-            let window = try await Window(FeedViewSeenTests.longFeed())
-            defer { window.close() }
-            try await window.show(.tab(.reads))
-            try await window.type("jj")
-            try await window.settle()
-            #expect(window.cursor.target?.mail == "long_2")
-            // On by hand.
-            try await window.scrollByHand(pages: 6)
-            let there = try #require(window.cursor.target?.mail)
-            #expect(there > "long_2")
-            // Through the open mails, and back at the last of them.
-            try await window.type("ojj")
-            let last = try #require(window.nav.reading)
-            #expect(last > there)
-            try await window.type("u")
-            try await waitUntil("the Feed is back at it") { top(window) == last }
-            try await window.settle()
-            #expect(top(window) == last)
-        }
-
-        /// By a pull, its button or the tab, the Feed goes to its top; a letter must not find the post a key was on.
-        @Test func shownAfreshTheFeedHasNoPostOfAKeysBefore() async throws {
-            let window = try await Window(FeedViewSeenTests.longFeed())
-            defer { window.close() }
-            try await window.show(.tab(.reads))
-            // Past two posts too fast to have read them, so they are still new, and above it.
-            try await window.type("jjj", every: .milliseconds(100))
-            #expect(window.cursor.target?.mail == "long_3")
-            window.feedSeen.newShowing()
-            try await window.settle(.seconds(1))
-            let first = try #require(window.cursor.rows.first?.mail)
-            #expect(first != "long_3" && window.cursor.target?.mail == first)
-        }
-
-        @Test func aPageDownInTheFeedIsThePersonsScroll() async throws {
-            let window = try await Window(FeedViewSeenTests.longFeed())
-            defer { window.close() }
-            try await window.show(.tab(.reads))
-            // On screen a moment, then left by the top.
-            try await window.settle(.seconds(1))
-            for _ in 0..<4 { try await window.press(" ", every: .milliseconds(400)) }
-            try await waitUntil("the first is read") { window.store.lists.thread(id: "long_0")?.unread == false }
-            #expect(window.store.lists.thread(id: "long_5")?.unread == true)
         }
 
         // MARK: Sorting

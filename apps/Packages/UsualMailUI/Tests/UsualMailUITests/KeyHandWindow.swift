@@ -16,7 +16,8 @@ final class KeyHandWindow {
         }
     }
     let store: MailStore
-    let cursor = ListCursor()
+    /// What was acted on may take longer to go from the list than in the app, while other suites are busy.
+    let cursor = ListCursor(settlesAfter: .seconds(600))
     let picks = ListPicks()
     let desk = KeyDesk()
     var letters = true

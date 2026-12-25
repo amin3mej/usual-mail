@@ -60,7 +60,8 @@ struct FeedViewSeenTests {
             scroll.scrollWheel(with: Self.wheel(phase: 1, delta: 0, units: .pixel))
             for _ in 0..<steps {
                 scroll.scrollWheel(with: Self.wheel(phase: 2, delta: delta, units: .pixel))
-                try await Task.sleep(for: interval)
+                // In turns, each step drawn: on a busy Mac two would be one, which takes a post past unseen.
+                try await pause(interval)
             }
             scroll.scrollWheel(with: Self.wheel(phase: 4, delta: 0, units: .pixel))
         }

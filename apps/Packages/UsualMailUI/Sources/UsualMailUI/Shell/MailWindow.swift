@@ -18,6 +18,7 @@
         @Environment(\.sampleExit) private var sampleExit
         /// Opens a composer, a window of its own (`ComposeWindow`).
         @Environment(\.openWindow) private var openWindow
+        @Environment(\.dynamicTypeSize) private var textSize
         /// The stack showing, what each holds (the mail stack's profile among it), and search over it.
         @State private var nav = LaunchOptions.current.navigation
         /// The Tasks row index, built once per change of the copy or the day (`TaskRowIndexing`).
@@ -77,7 +78,7 @@
         /// The rail, the tabs and the card.
         private var mail: some View {
             GeometryReader { geometry in
-                let layout = MailLayout(size: geometry.size, wide: nav.wide)
+                let layout = MailLayout(size: geometry.size, wide: nav.wide, growth: TextSize.growth(textSize))
                 HStack(alignment: .top, spacing: MailLayout.gap) {
                     Rail(
                         place: nav.place, mark: nav.profileMark, inboxes: store.lists.inboxes, counts: store.counts,
@@ -93,11 +94,11 @@
                     // narrow window.
                     .zIndex(2)
                     VStack(spacing: MailLayout.gap) {
-                        bar(namesSettingsTabs: SettingsTab.showsNames(cardWidth: layout.center))
+                        bar(namesSettingsTabs: SettingsTab.showsNames(cardWidth: layout.center, at: textSize))
                             .zIndex(1)
                         Card {
                             // In the sample, the lists end above its marker.
-                            content.safeAreaPadding(.bottom, sampleExit == nil ? 0 : SampleMarker.room)
+                            content.safeAreaPadding(.bottom, sampleExit == nil ? 0 : SampleMarker.room(at: textSize))
                         }
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 8) {
@@ -116,6 +117,7 @@
                         Color.clear
                             .frame(height: ControlSize.height)
                             .codePill(store.recentPill, ends: store.recentCodeEnd, open: openCode)
+                            .barTextSize()
                             .offset(y: -(layout.top + ControlSize.height) / 2)
                             .environment(\.railWindow, geometry.size)
                     }

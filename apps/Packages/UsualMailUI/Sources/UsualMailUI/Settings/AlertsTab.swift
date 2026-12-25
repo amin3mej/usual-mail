@@ -77,7 +77,7 @@ private struct AlertsHere: View {
                     AlertWords.onThisDevice,
                     isOn: Binding(get: { desk.isOn }, set: { on in Task { await desk.setOn(on) } })
                 )
-                .toggleStyle(.switch)
+                .rowSwitch()
                 .foregroundStyle(Theme.ink)
                 .pointer()
                 if desk.isOn, desk.permission == .refused {
@@ -146,20 +146,20 @@ private struct InboxAlertsRow: View {
                 Icon(inbox.icon).view()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: inbox.name)
-                        .font(Theme.sans(SettingsType.body))
+                        .sans(SettingsType.body)
                         .foregroundStyle(Theme.ink)
                     Text(
                         verbatim: AlertWords.summary(
                             inbox.alerts ?? InboxAlerts(), twelveHour: EventWords.usesTwelveHours(.current))
                     )
-                    .font(Theme.sans(SettingsType.note))
+                    .sans(SettingsType.note)
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 12)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: SettingsType.note, weight: .semibold))
+                    .systemFace(SettingsType.note, weight: .semibold)
                     .foregroundStyle(Theme.time)
             }
             .padding(.vertical, 4)
@@ -169,12 +169,7 @@ private struct InboxAlertsRow: View {
         .accessibilityHint("Changes what it alerts for")
         .sheet(isPresented: $editing) {
             AlertsSheet(inbox: inbox) { editing = false }
-                .environment(store)
-                .environment(\.windowSize, window)
-                #if os(iOS)
-                    .presentationDetents([.large])
-                    .presentationBackground(Color(uiColor: .systemGroupedBackground))
-                #endif
+                .inSettingsSheet(store, window)
         }
     }
 }
@@ -188,27 +183,29 @@ private struct AlertSenderRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                Avatar(name: sender.shownName, key: sender.address)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: sender.shownName)
-                        .font(Theme.sans(SettingsType.body))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                    Text(verbatim: sender.shownName == sender.address ? inboxName : sender.address)
-                        .font(Theme.sans(SettingsType.note))
-                        .foregroundStyle(Theme.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+            LineOrStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    Avatar(name: sender.shownName, key: sender.address)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: sender.shownName)
+                            .sans(SettingsType.body)
+                            .foregroundStyle(Theme.ink)
+                            .lines(1)
+                        Text(verbatim: sender.shownName == sender.address ? inboxName : sender.address)
+                            .sans(SettingsType.note)
+                            .foregroundStyle(Theme.secondary)
+                            .lines(1)
+                            .truncationMode(.middle)
+                    }
                 }
-                Spacer(minLength: 12)
+                LineSpacer(minLength: 12)
                 // As optional as the options: a picker shows, and gives back, only a tag of its selection's own type.
                 Picker(
                     "Alerts from \(sender.shownName)",
                     selection: Binding<SenderAlerts?>(get: { sender.alerts }, set: { choose($0) })
                 ) {
                     ForEach(SenderAlertsChoice.options, id: \.self) { option in
-                        Text(verbatim: SenderAlertsChoice.title(of: option)).tag(option)
+                        SettingsView.choice(SenderAlertsChoice.title(of: option)).tag(option)
                     }
                 }
                 .labelsHidden()

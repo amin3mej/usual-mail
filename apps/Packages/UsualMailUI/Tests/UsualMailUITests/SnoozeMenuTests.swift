@@ -14,10 +14,10 @@ struct SnoozeMenuTests {
         let rows = SnoozeChoice.choices(now: now).map { choice in
             NSHostingView(rootView: MenuRow(icon: .snoozed, title: choice.title) {}.fixedSize()).fittingSize.width
         }
-        let longest = try? #require(rows.max())
+        let longest = rows.max() ?? 0
         let menu = NSHostingView(rootView: SnoozeMenu { _ in }).fittingSize.width
         // The rows and the menu's 6-point margin either side.
-        #expect(menu >= (longest ?? 0) + 12)
+        #expect(longest > 0 && menu >= longest + 12)
         #expect(menu >= SnoozeMenu.minWidth)
         #expect(SnoozeChoice.choices(now: now).contains { $0.title == "Tomorrow, if nobody has answered" })
     }

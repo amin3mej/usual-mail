@@ -6,12 +6,28 @@ import UsualMailKit
 // the choice rows, and the footer every step after pairing shares.
 
 extension View {
-    /// The first run's card: the design's frosted #F7F7F7 at 85%, rounded, a little shadow.
-    func onboardingCard(width: CGFloat = 440) -> some View {
-        padding(24)
+    /// The first run's card: the design's frosted #F7F7F7 at 85%, rounded, a little shadow. As wide as the design gives
+    /// it, grown with the text on the Mac as far as the window goes, unless the width already is (`grows`).
+    func onboardingCard(width: CGFloat = 440, grows: Bool = true) -> some View {
+        modifier(OnboardingCard(width: width, grows: grows))
+    }
+}
+
+private struct OnboardingCard: ViewModifier {
+    let width: CGFloat
+    let grows: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func body(content: Content) -> some View {
+        content
+            .scrollsWhenLarge()
+            .padding(24)
             // On the iPhone, as wide as the screen leaves it, 16 from its edges.
             #if os(macOS)
-                .frame(width: width, alignment: .leading)
+                .frame(
+                    minWidth: width, idealWidth: width,
+                    maxWidth: grows ? TextSize.grown(width, at: textSize) : width,
+                    alignment: .leading)
             #else
                 .frame(maxWidth: width, alignment: .leading)
             #endif
@@ -50,7 +66,7 @@ struct StepTitle: View {
 
     var body: some View {
         Text(words)
-            .font(Theme.sans(16, weight: .medium))
+            .sans(16, weight: .medium)
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
     }
@@ -70,7 +86,7 @@ struct StepText: View {
 
     var body: some View {
         Text(verbatim: words)
-            .font(Theme.sans(size))
+            .sans(size)
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -88,7 +104,7 @@ struct StepField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(Theme.sans(10, weight: .medium))
+                .sans(10, weight: .medium)
                 .foregroundStyle(Theme.secondary)
             StepInput(label: label, prompt: prompt, text: $text, secure: secure, names: names)
         }
@@ -121,9 +137,9 @@ struct StepInput: View {
         // On the iPhone a field with a prompt of its own says only that prompt otherwise.
         .accessibilityLabel(label)
         .textFieldStyle(.plain)
-        .font(Theme.sans(12))
+        .sans(12)
         .padding(.horizontal, 12)
-        .frame(height: 32)
+        .grownFrame(height: 32)
         .background(Color.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
         // On a sheet, which is white, the line is all that shows where to type.
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline) }
@@ -143,11 +159,11 @@ struct DisclosureRow<Content: View>: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
+                        .systemFace(9, weight: .semibold)
                         .foregroundStyle(Theme.secondary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                     Text(verbatim: title)
-                        .font(Theme.sans(12, weight: .medium))
+                        .sans(12, weight: .medium)
                         .foregroundStyle(Theme.ink)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -225,8 +241,9 @@ struct LinkWords: View {
 
     var body: some View {
         Text(verbatim: words)
-            .font(Theme.sans(10))
+            .sans(10)
             .foregroundStyle(color)
+            .multilineTextAlignment(.leading)
             .underline(enabled && hovering)
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.15), value: hovering)
@@ -240,15 +257,8 @@ struct LightButtonLabel: View {
     @Environment(\.isControlHovered) private var hovered
 
     var body: some View {
-        HStack(spacing: 6) {
-            if busy { ProgressView().controlSize(.mini) }
-            Text(title).font(Theme.sans(12, weight: .medium))
-        }
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 16)
-        .frame(height: 32)
-        .background(Color.white.opacity(hovered ? 0.95 : 0.7), in: Capsule())
-        .overlay { Capsule().strokeBorder(Theme.hairline) }
+        ButtonPill(title: title, busy: busy, fill: Color.white.opacity(hovered ? 0.95 : 0.7), rule: Theme.hairline)
+            .foregroundStyle(Theme.ink)
     }
 }
 
@@ -261,21 +271,27 @@ struct ChoiceRow: View {
     let selected: Bool
     var enabled = true
     let choose: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.stacksLines) private var stacks
 
     var body: some View {
+        let middle = TextSize.grown(4, at: textSize)
         Button(action: choose) {
             ChoiceRowLabel(selected: selected) {
-                ChoiceMark(selected: selected).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                ChoiceMark(selected: selected)
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + middle }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 0) {
-                        Text(title).font(Theme.sans(12, weight: .semibold)).foregroundStyle(Theme.ink)
+                    LineOrStack(spacing: 0) {
+                        Text(title).sans(12, weight: .semibold).foregroundStyle(Theme.ink)
                         if let tag {
-                            Text(verbatim: " · \(tag)").font(Theme.sans(12)).foregroundStyle(Theme.secondary)
+                            Text(verbatim: stacks ? tag : " · \(tag)")
+                                .sans(12)
+                                .foregroundStyle(Theme.secondary)
                         }
                     }
                     if let words {
                         Text(words)
-                            .font(Theme.sans(12))
+                            .sans(12)
                             .foregroundStyle(Theme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -298,9 +314,9 @@ struct ChoiceMark: View {
     var body: some View {
         ZStack {
             Circle().strokeBorder(selected ? Theme.ink : Theme.ink.opacity(0.3), lineWidth: 1.5)
-            if selected { Circle().fill(Theme.ink).padding(4) }
+            if selected { Circle().fill(Theme.ink).grownFrame(width: 6, height: 6) }
         }
-        .frame(width: 14, height: 14)
+        .grownFrame(width: 14, height: 14)
     }
 }
 
@@ -339,10 +355,10 @@ struct OnboardingFooter<Primary: View>: View {
     @State private var confirming = false
 
     var body: some View {
-        HStack(alignment: .center) {
+        LineOrStack {
             QuietButton("Use another server…") { confirming = true }
                 .disabled(session.isDisconnecting)
-            Spacer(minLength: 12)
+            LineSpacer(minLength: 12)
             primary
         }
         .padding(.top, 4)

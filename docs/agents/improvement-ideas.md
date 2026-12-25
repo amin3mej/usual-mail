@@ -3,6 +3,13 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## The size of the text (0.4.0, apps-text-size.md)
+
+- **The two largest sizes on the Mac,** if somebody asks: the steps end at 235 %, iOS goes on to 312 %.
+- **A mail on the iPhone as wide as it was written,** zoomed by two fingers. Its text grows; its pictures don't.
+- **The icons to choose from** in an inbox's settings stay small on the Mac.
+- **Dark mode,** the other thing people ask for about the look.
+
 ## Agents (0.4.0, server-agents.md, apps-agents.md)
 
 - **More that no agent sees,** as the person says: "nothing from my bank", a category, a sender. Today only the fixed
@@ -40,7 +47,6 @@ cross parts.
 - **Undoing refused by the mailbox** isn't said in the strip; the mail goes back to where it was.
 - **An answer that got lost** is said as "your server can't be reached", though the server may have done it. For all of
   a sender's mail there is then no Undo.
-- **A search row's lifted menu on the iPhone** is see-through and lies over the rows under it, as before.
 
 ## Outlook (0.4.0, server-microsoft.md, mail-outlook.md)
 

@@ -145,17 +145,17 @@ enum Icon: String, CaseIterable, Sendable {
     /// The asset catalog the icon is in, under its `rawValue`.
     var catalog: Bundle { designed == nil ? Icon.bundle : .usualMailDesign }
 
-    /// The icon as the design draws it (its own #141B34 stroke, and the person's grey fill), at 16 points; with
-    /// `tint`, a one-colour icon in that colour instead. The design package's drawings are black templates, so they
-    /// always take a colour: the icons' #141B34 unless tinted.
-    @ViewBuilder
+    /// The icon as the design draws it (its own #141B34 stroke, and the person's grey fill), at 16 points, grown with
+    /// the text it stands beside (`TextSize`); with `tint`, a one-colour icon in that colour instead. The design
+    /// package's drawings are black templates, so they always take a colour: the icons' #141B34 unless tinted.
+    @MainActor @ViewBuilder
     func view(size: CGFloat = 16, tint: Color? = nil) -> some View {
         if let colour = tint ?? (designed == nil ? nil : Theme.icon) {
             image
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: size, height: size)
+                .grownFrame(width: size, height: size)
                 .foregroundStyle(colour)
                 .accessibilityHidden(true)
         } else {
@@ -163,7 +163,7 @@ enum Icon: String, CaseIterable, Sendable {
                 .renderingMode(.original)
                 .resizable()
                 .scaledToFit()
-                .frame(width: size, height: size)
+                .grownFrame(width: size, height: size)
                 .accessibilityHidden(true)
         }
     }

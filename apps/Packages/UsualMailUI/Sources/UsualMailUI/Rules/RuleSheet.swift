@@ -3,7 +3,8 @@ import UsualMailKit
 
 /// A rule made or changed (`RuleForm`): whose mail it is for, with how much of it is here already, and what always
 /// happens to that mail. Over the buttons, always in sight, the rule as the sentence it will be known by, and whether
-/// saving it sorts the mail already here too. Save keeps it and closes; Cancel or Esc leaves everything as it was.
+/// saving it sorts the mail already here too; where large text would give them half the sheet, they are the last of
+/// what scrolls. Save keeps it and closes; Cancel or Esc leaves everything as it was.
 struct RuleSheet: View {
     /// With the form once the server kept the rule, with nothing when the sheet is left or the rule is gone.
     let done: (RuleForm?) -> Void
@@ -11,6 +12,7 @@ struct RuleSheet: View {
     @State private var isAsking = false
     @Environment(MailStore.self) private var store
     @Environment(\.windowSize) private var window
+    @Environment(\.stacksLines) private var stacks
 
     init(_ form: RuleForm, done: @escaping (RuleForm?) -> Void) {
         self.done = done
@@ -31,8 +33,10 @@ struct RuleSheet: View {
             }
             .fadesAtTheFoot()
             VStack(alignment: .leading, spacing: 12) {
-                words
-                present
+                if !stacks {
+                    words
+                    present
+                }
                 buttons
             }
             .padding([.horizontal, .bottom], 24)
@@ -45,7 +49,7 @@ struct RuleSheet: View {
         .animation(Motion.reveal, value: form.sentence)
         .animation(Motion.reveal, value: form.refusal)
         #if os(macOS)
-            .frame(width: 420)
+            .sheetWidth(420)
         #endif
         .frame(maxHeight: AddMailboxSheet.maxHeight(window: window))
         .task { await form.look(in: store) }
@@ -83,20 +87,26 @@ struct RuleSheet: View {
                 }
             }
             SettingsView.group(RuleSheetWords.what, footer: [RuleSheetWords.when(form)]) {
-                picker(
+                MenuPicker(
                     "Sort as", $form.category, RuleSheetWords.categories(with: form.category),
                     RuleSheetWords.category)
-                picker("Goes to", $form.place, RuleForm.Place.allCases, RuleSheetWords.place)
+                MenuPicker("Goes to", $form.place, RuleForm.Place.allCases, RuleSheetWords.place)
                 if store.hasTasks, form.asksTasks {
-                    picker("Add to Tasks", $form.task, RuleForm.TaskChoice.allCases, RuleSheetWords.task)
+                    MenuPicker("Add to Tasks", $form.task, RuleForm.TaskChoice.allCases, RuleSheetWords.task)
                 }
                 Toggle("Mark as read", isOn: $form.marksRead)
-                    .toggleStyle(.switch)
+                    .rowSwitch()
                     .foregroundStyle(Theme.ink)
             }
             if let present = form.present {
                 SettingsView.group(RuleSheetWords.newest) {
                     ForEach(present.newest) { PresentMail(mail: $0) }
+                }
+            }
+            if stacks {
+                SettingsView.group(nil) {
+                    words
+                    present
                 }
             }
             if let rule = form.rule {
@@ -110,22 +120,11 @@ struct RuleSheet: View {
         }
     }
 
-    private func picker<Choice: Hashable>(
-        _ title: String, _ chosen: Binding<Choice>, _ choices: [Choice], _ words: @escaping (Choice) -> String
-    ) -> some View {
-        Picker(title, selection: chosen) {
-            ForEach(choices, id: \.self) { Text(verbatim: words($0)).tag($0) }
-        }
-        .pickerStyle(.menu)
-        .foregroundStyle(Theme.ink)
-        .tint(Theme.secondary)
-    }
-
     @ViewBuilder private var words: some View {
         Text(verbatim: form.sentence ?? RuleSheetWords.nothing)
-            .font(Theme.sans(SettingsType.body))
+            .sans(SettingsType.body)
             .foregroundStyle(form.sentence == nil ? Theme.secondary : Theme.ink)
-            .lineLimit(6)
+            .lines(6)
             .fixedSize(horizontal: false, vertical: true)
             .contentTransition(.opacity)
         if let other = form.replaces(in: store) {
@@ -144,7 +143,7 @@ struct RuleSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle(isOn: $form.sortsPresent) {
                     Text(verbatim: RuleSheetWords.present(present.threads, place: form.place))
-                        .font(Theme.sans(SettingsType.body))
+                        .sans(SettingsType.body)
                         .foregroundStyle(Theme.ink)
                         .contentTransition(.numericText())
                 }
@@ -193,27 +192,30 @@ private struct ChosenSender: View {
         Button(action: choose) {
             HStack(spacing: 10) {
                 ChoiceMark(selected: chosen)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: words.title)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(3)
-                    if let detail = words.detail {
-                        Text(verbatim: detail)
-                            .font(Theme.sans(SettingsType.note))
-                            .foregroundStyle(Theme.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                LineOrStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: words.title)
+                            .foregroundStyle(Theme.ink)
+                            .lines(3)
+                        if let detail = words.detail {
+                            Text(verbatim: detail)
+                                .sans(SettingsType.note)
+                                .foregroundStyle(Theme.secondary)
+                                .lines(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    LineSpacer(minLength: 12)
+                    if let count {
+                        Text(verbatim: RuleSheetWords.count(count))
+                            .sans(SettingsType.note)
+                            .foregroundStyle(Theme.time)
+                            .contentTransition(.numericText())
+                            .transition(.blurReveal)
                     }
                 }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 12)
-                if let count {
-                    Text(verbatim: RuleSheetWords.count(count))
-                        .font(Theme.sans(SettingsType.note))
-                        .foregroundStyle(Theme.time)
-                        .contentTransition(.numericText())
-                        .transition(.blurReveal)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.vertical, 2)
             .contentShape(Rectangle())
@@ -230,16 +232,16 @@ private struct PresentMail: View {
     let mail: MailThread
 
     var body: some View {
-        HStack(spacing: 12) {
+        LineOrStack(spacing: 12) {
             Text(verbatim: RuleSheetWords.line(mail))
                 .foregroundStyle(Theme.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+                .lines(1)
+            LineSpacer()
             Text(verbatim: CalendarDay(mail.lastMessageAt, in: .current).dayMonth)
                 .foregroundStyle(Theme.time)
                 .fixedSize()
         }
-        .font(Theme.sans(SettingsType.note))
+        .sans(SettingsType.note)
         .accessibilityElement(children: .combine)
     }
 }

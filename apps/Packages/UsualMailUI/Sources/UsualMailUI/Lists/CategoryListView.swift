@@ -39,7 +39,7 @@ struct CategoryListView: View {
                 }
                 if list.threads.isEmpty && store.hasLoadedFromDisk {
                     Text(verbatim: CategoryList.emptyWords(for: tab))
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.sectionTitle)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
@@ -48,7 +48,7 @@ struct CategoryListView: View {
                 }
                 if let note = AIWords.note(status: store.aiStatus, threads: list.threads) {
                     Text(verbatim: note)
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)

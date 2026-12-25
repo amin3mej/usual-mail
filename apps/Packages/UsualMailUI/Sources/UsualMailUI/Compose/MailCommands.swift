@@ -18,8 +18,8 @@ extension FocusedValues {
 }
 
 #if os(macOS)
-    /// The Mac's menus for mail: File's New Mail, Message with the answers to the mail in hand, and Help's list of the
-    /// keys.
+    /// The Mac's menus for mail: File's New Mail, View's text sizes, Message with the answers to the mail in hand, and
+    /// Help's list of the keys.
     public struct MailMenus: Commands {
         @FocusedValue(\.mailCommands) private var commands
 
@@ -30,6 +30,10 @@ extension FocusedValues {
                 Button("New Mail") { commands?.write?() }
                     .keyboardShortcut("n")
                     .disabled(commands?.write == nil)
+            }
+            CommandGroup(before: .toolbar) {
+                TextSizeItems()
+                Divider()
             }
             CommandMenu("Message") {
                 item(.reply, "Reply", "r")

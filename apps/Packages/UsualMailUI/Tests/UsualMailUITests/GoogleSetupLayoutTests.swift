@@ -51,6 +51,24 @@ struct GoogleSetupLayoutTests {
         #expect(viewport.maxX - FittedScrollMetrics.fixedBar >= seen.card.maxX - 24 - 1)
     }
 
+    @Test(
+        arguments: [GoogleSetupLayoutTests.large, GoogleSetupLayoutTests.short, GoogleSetupLayoutTests.small],
+        [DynamicTypeSize.xxxLarge, .accessibility3])
+    func withLargerTextTheCardStaysInTheWindow(window: CGSize, textSize: DynamicTypeSize) async throws {
+        let seen = try await show(gmailStep, in: window, at: textSize)
+        try seen.expectMargins(in: window)
+        if textSize < .accessibility1 {
+            try seen.expectFileInView()
+            // In the smallest window it begins to fade: more lies under it.
+            if window != Self.small { try seen.expectPromptActionsInView() }
+        } else {
+            // Twice as large it would leave the part above nothing: all of the card scrolls, the file under the rest.
+            #expect(seen.fits == [true, false], "\(seen.fits)")
+            let (file, prompt) = (try #require(seen.marks[.file]), try #require(seen.marks[.promptActions]))
+            #expect(file.minY > prompt.maxY && file.width <= seen.card.width - 48, "\(prompt) \(file)")
+        }
+    }
+
     @Test func doingItByHandScrollsAboveTheFileAtTheDefaultWindow() async throws {
         let setup = try await loadedSetup(path: .byHand)
         let card = VStack(alignment: .leading, spacing: 16) {
@@ -179,7 +197,9 @@ struct GoogleSetupLayoutTests {
 
     /// Hosts `view` in an offscreen window of `size`, inside the first run's frame unless it is a sheet, and waits until
     /// the set-up shows.
-    private func show(_ view: some View, in size: CGSize, framed: Bool = true) async throws -> Seen {
+    private func show(
+        _ view: some View, in size: CGSize, framed: Bool = true, at textSize: DynamicTypeSize = .large
+    ) async throws -> Seen {
         // The app registers its fonts at launch; without them the words would be set in a stand-in face and wrap
         // differently from the screen.
         #expect(Theme.registerFonts().isEmpty)
@@ -191,6 +211,8 @@ struct GoogleSetupLayoutTests {
                 view.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
+        .unanimated()
+        .dynamicTypeSize(textSize)
         .overlayPreferenceValue(LayoutMarks.self) { marks in
             GeometryReader { proxy in
                 let frames = marks.mapValues { proxy[$0] }
@@ -214,7 +236,7 @@ struct GoogleSetupLayoutTests {
             return seen.marks[.file] != nil && !seen.fits.isEmpty && (!framed || seen.marks[.card] != nil)
         }
         // Let the scroll view report its geometry, then read where everything ended up.
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         host.layoutSubtreeIfNeeded()
         return seen
     }

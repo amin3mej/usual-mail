@@ -111,7 +111,7 @@ struct SyncWarningMark: View {
 
     var body: some View {
         Image(systemName: SyncWarning.symbol)
-            .font(.system(size: size, weight: .semibold))
+            .systemFace(size, weight: .semibold)
             .symbolRenderingMode(.palette)
             .foregroundStyle(.white, UsualColor.danger)
             .accessibilityLabel(SyncWarning.words)
@@ -119,16 +119,18 @@ struct SyncWarningMark: View {
 }
 
 /// The notice on the card (`SyncNotice`): the triangle, what stopped and why, and its button (the dark one), on the
-/// danger colour's tint, as wide as the page's content. The why stops at `detailLines`, so a long reason (Google's
-/// runs to six lines on the iPhone) doesn't push the list down; Settings' Accounts tab and VoiceOver have it whole.
-/// Under it, what Try again did or why it couldn't (`SyncRetry`), said to VoiceOver too. One view per action
-/// (`.id(notice.action)` where it is placed), so a working button stays with its own inbox.
+/// danger colour's tint, as wide as the page's content. The why stops at `detailLines`, so a long reason (Google's runs
+/// to six lines on the iPhone) doesn't push the list down, and goes where large text would make the notice half the
+/// screen (`stacksLines`); Settings' Accounts tab and VoiceOver have it whole. Under it, what Try again did or why it
+/// couldn't (`SyncRetry`), said to VoiceOver too. One view per action (`.id(notice.action)` where it is placed), so a
+/// working button stays with its own inbox.
 struct SyncNoticeView: View {
     let notice: SyncNotice
     /// The inbox Try again asks to sync, as it is now; nil for the other steps.
     let watched: SyncSnapshot?
     let dispatch: SyncNoticeDispatch
     @State private var retry = SyncRetry()
+    @Environment(\.stacksLines) private var stacks
 
     static let detailLines = 3
 
@@ -140,14 +142,15 @@ struct SyncNoticeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: notice.title)
-                        .font(Theme.sans(12, weight: .medium))
+                        .sans(12, weight: .medium)
                         .foregroundStyle(Theme.ink)
-                    Text(verbatim: notice.detail)
-                        .font(Theme.sans(12))
-                        .foregroundStyle(Theme.body)
-                        .lineLimit(Self.detailLines)
-                        .truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if !stacks {
+                        Text(verbatim: notice.detail)
+                            .sans(12)
+                            .foregroundStyle(Theme.body)
+                            .lines(Self.detailLines)
+                            .truncationMode(.tail)
+                    }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: "\(notice.title) \(notice.detail)"))

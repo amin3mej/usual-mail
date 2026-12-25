@@ -20,16 +20,23 @@ enum HTMLMail {
     /// The page the web view loads: the message's HTML under a content security policy that allows no scripts, no
     /// frames, no forms, nothing from the web, and pictures only through the scheme and from `data:`. `cid:` pictures
     /// that match an attachment's Content-ID point at the attachment route, and the pictures the server shows through
-    /// itself at the picture route.
-    static func document(for message: Message) -> String {
+    /// itself at the picture route. Its text is `growth` times the size the message gives it, on the iPhone.
+    static func document(for message: Message, growth: CGFloat = 1) -> String {
         let html = mapPictures(in: InlineParts(message: message).rewrite(message.html ?? ""), messageId: message.id)
         return """
             <!doctype html><html><head><meta charset="utf-8">
             <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">
             <meta name="color-scheme" content="light">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>\(baseStyle)</style></head><body>\(html)</body></html>
+            <style>\(baseStyle)\(textStyle(growth))</style></head><body>\(html)</body></html>
             """
+    }
+
+    /// Text grown over the message's own sizes, and lines set in points with it. Many newsletters fix it at 100% on
+    /// their own parts, so the rule is on every element and wins. Only WebKit on iOS follows it: on the Mac the page is
+    /// zoomed instead (`HTMLMailView`).
+    static func textStyle(_ growth: CGFloat) -> String {
+        growth == 1 ? "" : "*{-webkit-text-size-adjust:\(Int((growth * 100).rounded()))%!important}"
     }
 
     /// The policy, as one header value. Every kind of load not named falls back to `default-src 'none'`. Never http

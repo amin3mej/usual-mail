@@ -284,10 +284,11 @@ struct TabSetTests {
     // MARK: The row
 
     @Test func theRowHoldsTheDrumTheGapAndScreening() {
-        for place in TabSet.allCases.flatMap { $0.places(tasks: true) } + [.screening] {
+        let tabs = TabSet.allCases.flatMap { $0.places(tasks: true) }
+        for place in tabs + [.screening] {
             #expect(TopBar.setItems(place: place, reading: false) == [.drum, .gap, .screening])
         }
-        for place in TabSet.allCases.flatMap { $0.places(tasks: true) } {
+        for place in tabs {
             #expect(
                 TopBar.setItems(place: place, reading: true)
                     == [.drum, .gap] + BarAction.mailActions.map(TopBar.Item.action))

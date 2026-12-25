@@ -14,15 +14,20 @@ public enum Theme {
         return UsualFonts.failures
     }
 
-    /// Geist Sans at a fixed size. The design uses 10 and 12 points, regular and bold (here the nearest bundled
-    /// weight, semibold).
-    static func sans(_ size: CGFloat, weight: UsualFontWeight = .regular) -> Font {
-        .custom(UsualFonts.face(.sans, weight: weight)?.postScriptName ?? "Geist-Regular", fixedSize: size)
+    /// Geist Sans at one of the design's sizes, grown to a text size. The design uses 10 and 12 points, regular and
+    /// bold (here the nearest bundled weight, semibold). Views take it with `sans(_:weight:)`; this is for words in
+    /// several fonts, and asks for the text size so that no text stays small.
+    static func sans(_ size: CGFloat, weight: UsualFontWeight = .regular, at textSize: DynamicTypeSize) -> Font {
+        .custom(
+            UsualFonts.face(.sans, weight: weight)?.postScriptName ?? "Geist-Regular",
+            fixedSize: size * TextSize.growth(textSize))
     }
 
     /// Prociono, the wordmark's face.
-    static func wordmark(_ size: CGFloat) -> Font {
-        .custom(UsualFonts.face(.wordmark, weight: .regular)?.postScriptName ?? "Prociono-Regular", fixedSize: size)
+    static func wordmark(_ size: CGFloat, at textSize: DynamicTypeSize) -> Font {
+        .custom(
+            UsualFonts.face(.wordmark, weight: .regular)?.postScriptName ?? "Prociono-Regular",
+            fixedSize: size * TextSize.growth(textSize))
     }
 
     /// A page's side margin inside the card: the design's 24 on the Mac; 16 on the iPhone, whose card is as wide as

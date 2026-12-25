@@ -6,13 +6,14 @@ import UsualMailKit
 /// (`avatar`, docs/contract-avatars.md) the picture fades in over the initials once it is loaded through the server, or
 /// shows at once when it is already in memory, without changing the size; until then, and whenever it can't be had,
 /// the initials show. No badge, and hidden from accessibility like the initials. Larger at the head of the sender's own
-/// page (`size`).
+/// page (`size`), and grown with the text it stands beside (`TextSize`).
 struct Avatar: View {
     let name: String
     let key: String
     var avatar: SenderPicture? = nil
     var size = Avatar.side
     @Environment(\.senderPictures) private var pictures
+    @Environment(\.dynamicTypeSize) private var textSize
     /// The still loaded for a picture id, so a changed picture never shows the old one.
     @State private var loaded: (id: String, still: CGImage)?
 
@@ -21,17 +22,18 @@ struct Avatar: View {
     var body: some View {
         let colors = Avatar.colors(for: key)
         let initials = Avatar.initials(name)
+        let side = TextSize.grown(size, at: textSize)
         Circle()
             .fill(colors.background)
-            .frame(width: size, height: size)
+            .frame(width: side, height: side)
             .overlay {
                 Text(initials)
-                    .font(Theme.sans((initials.count > 1 ? 7 : 9) * size / Self.side, weight: .semibold))
+                    .sans((initials.count > 1 ? 7 : 9) * size / Self.side, weight: .semibold)
                     .foregroundStyle(colors.ink)
             }
             .overlay {
                 if let avatar, let still = still(for: avatar) {
-                    SenderPictureFace(still: still, fit: avatar.fit, size: size)
+                    SenderPictureFace(still: still, fit: avatar.fit, size: side)
                         .transition(.opacity)
                 }
             }
@@ -116,6 +118,20 @@ struct SenderPictureFace: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
     }
+}
+
+extension View {
+    /// Indented to under the words that stand `gap` past a sender's picture.
+    func pastPicture(_ gap: CGFloat) -> some View {
+        modifier(PastPicture(gap: gap))
+    }
+}
+
+private struct PastPicture: ViewModifier {
+    let gap: CGFloat
+    @Grown private var side = Avatar.side
+
+    func body(content: Content) -> some View { content.padding(.leading, side + gap) }
 }
 
 extension EnvironmentValues {

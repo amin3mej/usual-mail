@@ -44,7 +44,7 @@ struct ToReplyView: View {
                 TitledRowsContent(rows: rows) { row in rowView(row, now: now, timeZone: timeZone) }
                 if rows.items.isEmpty && store.hasLoadedFromDisk {
                     Text(verbatim: Self.emptyWords)
-                        .font(Theme.sans(12))
+                        .sans(12)
                         .foregroundStyle(Theme.sectionTitle)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
@@ -53,7 +53,7 @@ struct ToReplyView: View {
                 }
                 if let note = AIWords.note(status: store.aiStatus, threads: list.summarized) {
                     Text(verbatim: note)
-                        .font(Theme.sans(10))
+                        .sans(10)
                         .foregroundStyle(Theme.time)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
@@ -78,7 +78,8 @@ struct ToReplyView: View {
         let thread = row.thread
         let inbox = store.lists.inbox(id: thread.inboxId)
         let owed = row.side != nil
-        return HStack(spacing: 12) {
+        // The buttons beside the mail, or under it where the mail needs the whole width (`stacksLines`).
+        return LineOrStack(spacing: 12) {
             HomeItem(
                 thread: thread, inbox: inbox,
                 words: owed

@@ -66,18 +66,21 @@ struct SearchPageTests {
                 .init(text: "Your ", strong: false), .init(text: "invoice", strong: true),
                 .init(text: " **is** <b>due</b> [here](https://x.example)", strong: false),
             ])
-        let line = SearchWords.highlighted(runs, color: Theme.secondary)
+        let line = SearchWords.highlighted(runs, color: Theme.secondary, at: .large)
         // The text is exactly the runs': no markdown or HTML read.
         #expect(String(line.characters) == "Your invoice **is** <b>due</b> [here](https://x.example)")
         let drawn = line.runs.map { (String(line[$0.range].characters), $0.font, $0.link) }
         #expect(drawn.map(\.0) == ["Your ", "invoice", " **is** <b>due</b> [here](https://x.example)"])
-        #expect(drawn.map(\.1) == [Theme.sans(12), Theme.sans(12, weight: .semibold), Theme.sans(12)])
+        #expect(
+            drawn.map(\.1) == [
+                Theme.sans(12, at: .large), Theme.sans(12, weight: .semibold, at: .large), Theme.sans(12, at: .large),
+            ])
         #expect(drawn.allSatisfy { $0.2 == nil })
         #expect(line.runs.map(\.foregroundColor) == [Theme.secondary, Theme.ink, Theme.secondary])
         // An unread row's subject is strong all through, matched words too: one run.
         let unread = SearchWords.highlighted(
-            [SearchRun("Re: "), SearchRun("lease", match: true)], weight: .semibold, color: Theme.ink)
-        #expect(unread.runs.map(\.font) == [Theme.sans(12, weight: .semibold)])
+            [SearchRun("Re: "), SearchRun("lease", match: true)], weight: .semibold, color: Theme.ink, at: .large)
+        #expect(unread.runs.map(\.font) == [Theme.sans(12, weight: .semibold, at: .large)])
         #expect(String(unread.characters) == "Re: lease")
     }
 

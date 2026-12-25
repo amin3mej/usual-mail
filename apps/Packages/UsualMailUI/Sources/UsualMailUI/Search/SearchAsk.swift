@@ -39,12 +39,12 @@ private struct SearchAskLabel: View {
                 Icon.ask.view(size: 12)
             }
             Text(asking ? SearchWords.asking : SearchWords.ask)
-                .font(Theme.sans(10))
+                .sans(10)
                 .foregroundStyle(Theme.ink)
                 .fixedSize()
         }
         .padding(.horizontal, 8)
-        .frame(height: 22)
+        .grownFrame(height: 22)
         .contentShape(Capsule())
         .glassEffect(GlassControl.glass(selected: false, hovered: hovered), in: Capsule())
         .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
@@ -63,9 +63,9 @@ struct SearchAskNote: View {
         if let outcome, let note = SearchWords.askNote(outcome) {
             HStack(spacing: 8) {
                 Text(verbatim: note.words)
-                    .font(Theme.sans(10))
+                    .sans(10)
                     .foregroundStyle(Theme.time)
-                    .lineLimit(1)
+                    .lines(1)
                     .truncationMode(.tail)
                 if note.offersSettings {
                     QuietButton(SearchWords.aiSettings, action: openAISettings)

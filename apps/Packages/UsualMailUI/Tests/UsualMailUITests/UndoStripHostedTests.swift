@@ -9,10 +9,10 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct UndoStripHostedTests {
-    /// With the app's fonts: words measured before they are there keep the wrong size, for the tests after them too.
-    private func strip(_ store: MailStore) -> ClickedWindow {
-        #expect(Theme.registerFonts().isEmpty)
-        return ClickedWindow(UndoStrip().environment(store), width: 500, height: 100)
+    /// Nothing in it is over before the test is: what goes away was taken away.
+    private func strip(_ store: MailStore, width: CGFloat = 500) -> ClickedWindow {
+        let strip = UndoStrip(stays: .seconds(600)).environment(store).frame(width: width)
+        return ClickedWindow(strip, width: width, height: 100)
     }
 
     private func height(_ window: ClickedWindow) -> CGFloat {
@@ -33,7 +33,7 @@ struct UndoStripHostedTests {
         try await waitUntil("the first shows") { self.shows(window) }
         await store.perform(.done, on: ["thr_2"])
         try #require(store.lastAction?.records.map(\.threadId) == ["thr_2"])
-        try await Task.sleep(for: .milliseconds(600))
+        try await pause(.milliseconds(600))
         #expect(shows(window))
     }
 
@@ -46,7 +46,7 @@ struct UndoStripHostedTests {
         try await waitUntil("it is said") { self.shows(window) }
         // The next one, whatever became of the last.
         store.refusedAsk = RefusedAsk(id: 2, action: .trash, count: 1, reason: .mailbox(nil))
-        try await Task.sleep(for: .milliseconds(600))
+        try await pause(.milliseconds(600))
         #expect(shows(window))
         store.refusedAsk = nil
         try await waitUntil("it is gone") { !self.shows(window) }
@@ -55,7 +55,7 @@ struct UndoStripHostedTests {
         let quiet = strip(sample)
         defer { quiet.close() }
         sample.refusedAsk = ask
-        try await Task.sleep(for: .milliseconds(300))
+        try await pause(.milliseconds(300))
         #expect(!shows(quiet), "nothing there has a server to do it")
     }
 
@@ -78,17 +78,14 @@ struct UndoStripHostedTests {
     @Test func whatComesNextTakesTheOldWordsAway() async throws {
         #expect(Theme.registerFonts().isEmpty)
         let store = try await heldStore()
-        let window = ClickedWindow(UndoStrip().environment(store).frame(width: 340), width: 340, height: 100)
+        let window = strip(store, width: 340)
         defer { window.close() }
-        let clock = ContinuousClock()
         store.undoneStep = UndoneStep(outcome: .undone, threadIDs: ["thr_1"], subject: "Mail 1")
-        let said = clock.now
         try await waitUntil("what was taken back is said") { self.shows(window) }
         store.lastAction = RecentAction(action: .done, records: [SampleData.bundled.actions[0]])
-        try await Task.sleep(for: .milliseconds(100))
+        try await pause(.milliseconds(100))
         store.lastAction = nil
         try await waitUntil("nothing is left to say") { !self.shows(window) }
-        #expect(clock.now - said < .seconds(3.5), "sooner than its own four seconds")
 
         let why = "The server is too busy to do that now. Try again in a few minutes."
         store.refusedAsk = RefusedAsk(id: 1, action: .done, count: 1, reason: .server(why))
@@ -105,7 +102,7 @@ struct UndoStripHostedTests {
             store.undoneStep = UndoneStep(outcome: .undone, threadIDs: ["thr_\(id)"], subject: "Mail \(id)")
             try await waitUntil("it is said") { self.shows(window) }
         }
-        try await Task.sleep(for: .milliseconds(600))
+        try await pause(.milliseconds(600))
         #expect(shows(window))
     }
 
@@ -120,7 +117,7 @@ struct UndoStripHostedTests {
             (RecentAction(action: .done, records: [record]), 340, false),
         ] {
             let store = try await heldStore()
-            let window = ClickedWindow(UndoStrip().environment(store).frame(width: width), width: width, height: 100)
+            let window = strip(store, width: width)
             defer { window.close() }
             store.lastAction = action
             try await waitUntil("it is said") { self.shows(window) }
@@ -133,7 +130,7 @@ struct UndoStripHostedTests {
     @Test func theSendersNameGivesWayWhereThereIsNoRoomForIt() async throws {
         #expect(Theme.registerFonts().isEmpty)
         let store = try await heldStore()
-        let window = ClickedWindow(UndoStrip().environment(store).frame(width: 340), width: 340, height: 100)
+        let window = strip(store, width: 340)
         defer { window.close() }
         let key = SenderKey(inboxId: "inb_northwind", address: "news@fernhill.example")
         store.lastAction = RecentAction(

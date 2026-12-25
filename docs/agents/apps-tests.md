@@ -10,6 +10,19 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   (`TrackpadHostedTests.escapeCancelsTheQuestionAndReturnPressesNothing`), throwing away all of a sender's mail
   (`SenderPageLoadingTests.throwingAllOfItAwayAsksFirst`), removing a rule
   (`RuleSheetTests.removingItAsksFirstAndClosesOnceItIsGone`) and opening one (`RulesTabTests.aRuleOpensToChange`).
+- **The size of the text** (2026-12-25; [apps-text-size.md](apps-text-size.md)): the tests are listed there. For a view
+  that has to hold at every size:
+  - `ClickedWindow` hosts it off the screen; `fit()` makes the window as large as what it shows asks to be, as a sheet's
+    is; `views(NSSwitch.self)` finds the system's controls in it, and `mouse(…)` drags.
+  - `Picture(window)` draws it as it is on the screen, `Picture(of:)` a view alone (no glass, no forms). `ink(in:)`,
+    `lines(in:)` and `parts(in:)` say where something is drawn, down and across. Say `.colorScheme` light, or the window
+    follows the Mac's.
+  - Register the fonts first (`Theme.registerFonts()`), or words are measured in another face.
+  - `OwnDefaults` are settings of a test's own.
+- **On a busy Mac** the suites hold the main actor for seconds, and a test that waits by the clock ends too soon
+  (2026-12-25). `waitUntil`, `holds` and `pause` count turns of the main actor instead; what has a time of its own gets
+  a long one (`ListCursor(settlesAfter:)`, `UndoStrip(stays:)`); a layout is read without its animations
+  (`.unanimated()`). All in `HeldStore.swift`.
 - **Agents** (2026-12-24; [apps-agents.md](apps-agents.md)), **rules** (2026-12-24; [apps-rules.md](apps-rules.md)) and
   **many mails at once** (2026-12-24; [apps-bulk.md](apps-bulk.md)): the tests are listed there.
 - **The Mac's keys** (2026-12-24; [apps-keys.md](apps-keys.md)):

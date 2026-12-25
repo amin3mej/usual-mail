@@ -41,6 +41,7 @@ extension View {
                     isPresented.wrappedValue = false
                     choose(choice)
                 }
+                .popoverMenu()
             }
         #endif
     }
@@ -268,12 +269,14 @@ struct SwipeRow: ViewModifier {
             if part != .bottom {
                 step.icon.view(size: 18, tint: ink)
                 Text(verbatim: step.words)
-                    .font(Theme.sans(12, weight: .medium))
+                    .sans(12, weight: .medium)
                     .foregroundStyle(ink)
                     .lineLimit(1)
                     .fixedSize()
             }
         }
+        // One line in the room a swipe leaves.
+        .barTextSize()
         .padding(.horizontal, 14)
         .frame(width: max(0, abs(offset) - 8), alignment: offset < 0 ? .trailing : .leading)
         .frame(maxHeight: .infinity)

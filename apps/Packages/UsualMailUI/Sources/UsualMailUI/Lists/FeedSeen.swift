@@ -59,6 +59,19 @@ final class FeedSeen {
     /// a mail or search was open) it applies when it comes back. Observed, so the feed records its place again once it
     /// has.
     var appliedTop = 0
+    /// The post at the feed's top when it was last on screen, or the one the keys have read on to since; nil at its
+    /// first. The feed is held there as it comes back (`FeedView.hold`).
+    @ObservationIgnored private(set) var leftAt: String?
+    /// The feed's first post.
+    @ObservationIgnored var first: String?
+    /// Whether its posts' places say where it is left: from the person's first scroll, or a key's, until a mail opens
+    /// in the feed's place. Before that, back on screen, its posts are still finding theirs.
+    @ObservationIgnored private var notesPlace = false
+    /// A mail is open in the feed's place: the last scroll of a feed leaving may be told only now.
+    @ObservationIgnored private var away = false
+    /// Rises as a mail open in the feed's place is closed, on the Mac. A feed that was still leaving goes on then,
+    /// without appearing again.
+    private(set) var returns = 0
     /// How many times the person's own scroll has started, so coming back can tell whether they scrolled meanwhile.
     @ObservationIgnored private var personsScrolls = 0
     /// A key is taking the feed to another post, until this is done; and whether the person's hand moves it.
@@ -116,6 +129,7 @@ final class FeedSeen {
         toTop += 1
         // A feed not on screen now (a mail or search open over it) comes back at the top, not at its kept place.
         forgetPlace?()
+        leftAt = nil
         restartWatch()
     }
 
@@ -184,6 +198,32 @@ final class FeedSeen {
         return ids.first { id in frames[id].map { $0.end > shown.lowerBound } ?? false } ?? ids.first
     }
 
+    /// Notes which post is at the top: of those built, the highest that isn't over yet.
+    private func noteTop() {
+        guard notesPlace, let shown else { return }
+        let top = frames.filter { $0.value.end > shown.lowerBound }.min { $0.value.top < $1.value.top }?.key
+        leftAt = top == first ? nil : top
+    }
+
+    /// A mail opened in the feed's place; the keys may read on from it (`readOn`) until it is closed (`mailClosed`).
+    func mailOpened() {
+        (away, notesPlace) = (true, false)
+    }
+
+    func readOn(to id: String) {
+        leftAt = id
+    }
+
+    func mailClosed() {
+        returns += 1
+    }
+
+    /// The feed is on screen again: the post to hold it at.
+    func comeBack() -> String? {
+        (away, notesPlace) = (false, false)
+        return leftAt
+    }
+
     /// How far under the top a key brings a post's header, so that nothing is under it and it stands as in the feed.
     static let rest: Double = 8
 
@@ -194,8 +234,16 @@ final class FeedSeen {
         return room > Self.rest ? Self.rest / room : 0
     }
 
+    /// Whether a post's header stands at the feed's top, about where a key or the feed coming back puts it; false while
+    /// the post isn't built.
+    func isAtRest(_ id: String) -> Bool {
+        guard let visible, let frame = frames[id] else { return false }
+        return abs(frame.top - headerHeight - visible.lowerBound) <= 2 * Self.rest
+    }
+
     private func scrollingChanged() {
         let on = byHand || keyed != nil
+        if on && !away { notesPlace = true }
         guard on != watch.userScrolling else { return }
         if on { personsScrolls += 1 }
         counted(watch.scrolling(on, at: clock()))
@@ -265,6 +313,7 @@ final class FeedSeen {
             counted(watch.move(id, to: .past, at: clock()))
         }
         frames[id] = frame
+        if frame != nil { noteTop() }
         counted(watch.move(id, to: place(of: id), at: clock()))
     }
 
