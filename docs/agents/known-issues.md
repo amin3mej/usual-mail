@@ -15,6 +15,10 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   releases too; found 2026-12-24, worked out, not tried). Its one record keeps every thread it changed, some 1.5 kB
   each, and a row there holds about 8 MB: about 5,000 threads. Node has no such limit. To close: keep them as records of
   their own, as every other action does.
+- **Small corners of writing left as they are** (apps, the review of 2026-12-25). An address typed into To but not yet
+  made a chip is lost when the Mac app quits at that moment; the words are kept. "No reply needed" pressed twice in "To
+  reply" settles the next mail too, and one Undo each brings them back. A file that fails to go up while the app is
+  leaving isn't named in the Mac's question about unsaved mail; the draft is there without it.
 - **Outlook has never met Microsoft** (mail, server and apps, 2026-12-24): the sign-in, the sync, writing back, sending and
   search are built from Microsoft's documentation and tested against stand-ins made from the same pages. What is only
   assumed is listed in [mail-outlook.md](mail-outlook.md#not-proved). Of the refusals' numbers in

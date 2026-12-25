@@ -6,7 +6,10 @@ What each pass ran and saw on this Mac (Node 22.23.2, npm 10.9.8), newest first,
 - **Updating (2026-12-25, for 0.4.0):** `npm run check`: type check clean, 218 tests pass. New, `test/update.test.ts`:
   an image built since under the same name (`init`, `start`, a stopped container), a server's file built since, and a
   server older or newer than the command. The stand-in now answers with the command's own version, so a needless word
-  about it would show.
+  about it would show. **With real Docker** (29.9.3, the containerd image store): `init` twice said "Nothing
+  changed"; the image built again under the same name, `start` said that an older build ran and started the new one, and
+  `init` then found nothing to do. **The published 0.3.0 image's data folder under the 0.4.0 image**, back under 0.3.0
+  and forward once more: healthy each time, the device paired in 0.3.0 still let in, nothing refused in the log.
 
 - **What an agent may do and did (2026-12-24, for 0.4.0):** `npm run check`: type check clean, 211 tests pass. New,
   `test/agent-limits.test.ts`: `agent add` with a level for each inbox, `agent access`, `agent log` with its older pages

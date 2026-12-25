@@ -247,6 +247,9 @@ Assumed, because no page says it, or pages disagree. The first try on a real mai
   link's later rounds; that `odata.maxpagesize` counts in later rounds, beside the id preference in one header, and in a
   batch's parts; that delta links work as a batch's relative addresses; that a move keeps `createdDateTime` and changes
   `lastModifiedDateTime` (only an example shows it); that times come in whole seconds.
+- **The address:** which one Microsoft names for a personal account that signs in with another company's address: the
+  inbox takes `mail`, else the sign-in name (`readAccount`), and that one stands on what it sends.
+- **Reading along:** whether `createReply` changes the read state of the mail it answers.
 - **Sending:** that files can be added to a draft made from MIME; that `createReply` with MIME keeps the conversation and
   adds nothing of the original's text (recipients and subject are corrected whatever it does); that a mail goes out under
   the Message-ID its draft had; whether an ordinary draft is put into a conversation by its In-Reply-To; whether a sent
