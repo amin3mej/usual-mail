@@ -13,6 +13,13 @@ to Home, and gives the rest of your mail a place of its own.
 - **Know what a message is about.** Your server uses your own AI key (Vercel's AI Gateway, OpenRouter, OpenAI or
   Anthropic) to sort mail and write a line about each message. One-time codes are never summarized.
 - **Choose who gets through.** First mail from new senders waits in Screening for you to let them in or block them.
+- **Answer from the right address.** A reply goes out from the address the mail came to, after ten seconds to take it
+  back or at a time you choose. To reply lists who is waiting for you and whom you wait for, and your AI drafts an
+  answer when you ask.
+- **Hear about what matters.** The Mac app tells you when a person writes or a code arrives, and is quiet about the
+  rest.
+- **Sort it your way.** Single keys on the Mac, many mails at once, a sender's whole mail in one step, and rules made
+  from a mail. Save a month's receipts and invoices as one folder for your bookkeeping.
 - **Make room for later.** Pin a conversation, set it aside for a reply, or snooze it. Search your synced mail and,
   when you choose, older mail in Gmail and Outlook too.
 - **Keep control.** You host the server and bring your own AI key. Your own agent can connect too, or Claude and

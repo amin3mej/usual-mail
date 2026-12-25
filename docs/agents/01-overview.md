@@ -619,6 +619,16 @@ the apps' builds come from (iPhone 202612052018, Mac 202612052022, the Mac downl
 [apps-phone.md](apps-phone.md), [apps.md](apps.md)). The label's rename was seen working on real Gmail accounts at a
 server's update to 0.3.0 ([server-tasks.md](server-tasks.md)).
 
+0.4.0 (2026-12-25) bumps the same places, `relay/` with them, for twelve features the owner ordered on 2026-12-23, each
+under "Implemented today" with its pages: writing and answering from the right address, with files; alerts for mail that
+matters; Outlook and Microsoft 365; who is waiting for whom; an answer drafted when asked; the Mac's keys; many mails at
+once and whole senders; rules made in the apps; agents within limits, and assistants that sign in; text that follows the
+size set; a month's receipts. **Migrations 0030 to 0038** (sending, alerts, Microsoft, answers, drafting, batches,
+agents, sent drafts, the agents' log) add tables, columns and indexes only; going back to 0.3.0 and forward again was
+tried on one store. The iPhone's alerts wait for the relay (`relay/`), which isn't deployed: the apps are built without
+its address and say so. Reviewed independently before release by seven readers and, after the repairs, by two more, the
+findings fixed.
+
 ## Layout
 
 ```
