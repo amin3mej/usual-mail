@@ -449,6 +449,11 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   Mac's `--check` (202612052020, its signature check passed) and Mac 202612052022; both uploaded builds valid in App
   Store Connect. They carry the Tasks tab, Updates, "Add to Tasks" and "Not a task" in the menus, the task on the
   mail page, who a message went to, and the welcome tour's Tasks slide. Version 0.3.0.
+- **The builds with 0.4.0** (uploaded 2026-12-25, the owner's order of the release), from `c6b6753`, the commit tagged
+  `v0.4.0`, with the clean tree checked first: iPhone 202612251252 and Mac 202612251256, after a `--check` of each on
+  the commit before; both uploads succeeded (whether App Store Connect finished processing them wasn't looked at). The
+  notification extension's App ID and profiles came from Xcode's automatic signing. They carry everything 0.4.0 does
+  in the apps; built without a relay's address, so the iPhone offers no alerts. Version 0.4.0.
 
 ## How to check
 

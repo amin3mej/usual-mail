@@ -619,15 +619,21 @@ the apps' builds come from (iPhone 202612052018, Mac 202612052022, the Mac downl
 [apps-phone.md](apps-phone.md), [apps.md](apps.md)). The label's rename was seen working on real Gmail accounts at a
 server's update to 0.3.0 ([server-tasks.md](server-tasks.md)).
 
-0.4.0 (2026-12-25) bumps the same places, `relay/` with them, for twelve features the owner ordered on 2026-12-23, each
-under "Implemented today" with its pages: writing and answering from the right address, with files; alerts for mail that
-matters; Outlook and Microsoft 365; who is waiting for whom; an answer drafted when asked; the Mac's keys; many mails at
-once and whole senders; rules made in the apps; agents within limits, and assistants that sign in; text that follows the
-size set; a month's receipts. **Migrations 0030 to 0038** (sending, alerts, Microsoft, answers, drafting, batches,
-agents, sent drafts, the agents' log) add tables, columns and indexes only; going back to 0.3.0 and forward again was
-tried on one store. The iPhone's alerts wait for the relay (`relay/`), which isn't deployed: the apps are built without
-its address and say so. Reviewed independently before release by seven readers and, after the repairs, by two more, the
-findings fixed.
+0.4.0 (2026-12-26, released as `v0.4.0`, `c6b6753` on `main`; its image
+`sha256:305e462f9a80c0f5a57a222bd741e53361eb4a280665584e09827f6057d8b50a` for amd64 and arm64, tagged `0.4.0`, `0.4`
+and `latest`, its provenance verified with `gh attestation verify`; the release carries the notarized Mac download,
+`UsualMail-0.4.0.zip`) bumps the same places, `relay/` with them, for twelve features the owner ordered on 2026-12-23,
+each under "Implemented today" with its pages: writing and answering from the right address, with files; alerts for
+mail that matters; Outlook and Microsoft 365; who is waiting for whom; an answer drafted when asked; the Mac's keys;
+many mails at once and whole senders; rules made in the apps; agents within limits, and assistants that sign in; text
+that follows the size set; a month's receipts. **Migrations 0030 to 0038** (sending, alerts, Microsoft, answers,
+drafting, batches, agents, sent drafts, the agents' log) add tables, columns and indexes only; going back to 0.3.0 and
+forward again was tried on one store. The iPhone's alerts wait for the relay (`relay/`), which isn't deployed: the
+apps were built without its address and say so. Reviewed independently before release by seven readers and, after the
+repairs, by two more, the findings fixed. The tag is one commit after "Version 0.4.0" (`f8fd68f`), which repairs tests
+that failed on GitHub's slower runner and nothing that ships; it is the commit the image and the apps' builds come
+from (iPhone 202612251252, Mac 202612251256, the Mac download 202612251240; [apps-phone.md](apps-phone.md),
+[apps.md](apps.md)).
 
 ## Layout
 
@@ -661,24 +667,23 @@ docs/        contract.md (the entry point) and its pages (contract-*.md), self-h
 
 ## Checks
 
-Run on 2026-12-05 on this Mac for 0.3.0, on the version commit `3ddbf3d`. The same commit's run of
-`.github/workflows/checks.yml` on `main` passed all ten jobs: each TypeScript part on Ubuntu, `mail/` against real
-IMAP servers in Docker in a job of its own, and the Docker quick start from nothing (as for 0.2.0: healthy,
-unclaimed, `claim: "password"` from the runner's own `127.0.0.1`, the claim page, the log's pairing code). It runs
-on every pull request and every push to `main`. The offline evaluation of the task checks gave 92.6% precision and
-96.2% recall after the checks ([server-tasks.md](server-tasks.md)).
+Run on 2026-12-25 on this Mac for 0.4.0, on the version commit `f8fd68f`. The tagged commit `c6b6753` changes only
+tests of the server and a note; its run of `.github/workflows/checks.yml` on `main` passed all eleven jobs: each
+TypeScript part and the relay on Ubuntu, `mail/` against real IMAP servers in Docker in a job of its own, and the
+Docker quick start from nothing. It runs on every pull request and every push to `main`. The apps are checked on a Mac
+only.
 
 | Part | Command | Last result |
 |---|---|---|
-| `core/` | `npm install && npm run check` | 2026-12-05 (0.3.0): type check clean; sample.json consistent; the agent prompt matches its doc |
-| root (Cloudflare) | `npm install && npm run check:cloudflare` (each part's own `npm install` first for development); `npx wrangler deploy --dry-run` builds without deploying | 2026-12-05 (0.3.0): both Cloudflare type checks clean; 94 workerd tests pass; `--dry-run` 6,039.63 KiB (1,384.21 KiB gzipped) with 30 migrations (0029 in) |
-| `server/` | `npm install && npm run check` (`npm install` in `mail/` first) | 2026-12-05 (0.3.0): both type checks clean; 1,987 tests (1,981 pass, 6 skipped); the build and the bundle's smoke test pass ([server-checks.md](server-checks.md)) |
-| `mail/` | `npm install && npm run check` (`USUAL_MAIL_SKIP_DOCKER=1` skips the Docker probe) | 2026-12-05 (0.3.0): type check clean; 742 tests (714 pass, 28 skipped by design), GreenMail and Dovecot in Docker included |
-| `cli/` | `npm install && npm run check`; `npm run build` writes `dist/usual-mail.mjs` | 2026-12-05 (0.3.0): type check clean; 193 tests pass |
-| `mcp/` | `npm install && npm run check` | 2026-12-05 (0.3.0): design file current; both type checks clean; 138 tests pass |
-| `dashboard/` | `npm install && npm run check` | 2026-12-05 (0.3.0): assets current; both type checks clean; 226 tests pass |
-| `design/` | `npm install && npm run build && npm run check`, then `npm run check:swift` and `npm run check:ios` | 2026-12-05 (0.3.0): `npm run check` current (120 generated files), 38 tests pass; the Swift checks not re-run |
-| `apps/` | `apps/scripts/check.sh` (`--fast` skips the Mac and iPhone builds). Keep the Mac unlocked: one test uses the Keychain | 2026-12-05 (0.3.0), run alone: exit 0, lint clean, `UsualMailKit` 667 tests and `UsualMailUI` 657 pass, both builds. Beside the other parts' suites a few timing-bound UI tests can fail ([apps-tests.md](apps-tests.md)) |
+| `core/` | `npm install && npm run check` | 2026-12-25 (0.4.0): type check clean; sample.json consistent; the agent prompt matches its doc |
+| root (Cloudflare) | `npm install && npm run check:cloudflare` (each part's own `npm install` first for development); `npx wrangler deploy --dry-run` builds without deploying | 2026-12-25 (0.4.0): both Cloudflare type checks clean; 111 workerd tests pass; `--dry-run` 6,449.87 KiB (1,495.31 KiB gzipped) with 39 migrations (0038 in) |
+| `server/` | `npm install && npm run check` (`npm install` in `mail/` first) | 2026-12-25 (0.4.0): both type checks clean; 2,720 tests (2,714 pass, 6 skipped); the build and the bundle's smoke test pass ([server-checks.md](server-checks.md)). The tests with a time limit fail when the Mac is busy and pass alone |
+| `mail/` | `npm install && npm run check` (`USUAL_MAIL_SKIP_DOCKER=1` skips the Docker probe) | 2026-12-25 (0.4.0): type check clean; 981 tests (966 pass, 15 skipped by design); GreenMail and Dovecot in Docker on this Mac before the last change to moves, and on GitHub with it |
+| `cli/` | `npm install && npm run check`; `npm run build` writes `dist/usual-mail.mjs` | 2026-12-25 (0.4.0): type check clean; 218 tests pass |
+| `mcp/` | `npm install && npm run check` | 2026-12-25 (0.4.0): design file current; both type checks clean; 153 tests pass |
+| `dashboard/` | `npm install && npm run check` | 2026-12-25 (0.4.0): assets current; both type checks clean; 272 tests pass |
+| `design/` | `npm install && npm run build && npm run check`, then `npm run check:swift` and `npm run check:ios` | 2026-12-25 (0.4.0): `npm run check` current (120 generated files), 38 tests pass; the Swift checks not re-run |
+| `apps/` | `apps/scripts/check.sh` (`--fast` skips the Mac and iPhone builds). Keep the Mac unlocked: one test uses the Keychain | 2026-12-25 (0.4.0): lint clean, `UsualMailKit` 1,076 tests and `UsualMailUI` 1,190 pass, each in one process; both builds. Beside other work a few timing-bound UI tests can fail ([apps-tests.md](apps-tests.md)) |
 
 Docker Desktop runs `mail/`'s mail servers (GreenMail, Dovecot). On 2026-12-03 an image built from the release's code
 ran the Compose quick start there: unclaimed, the first visitor on this Mac may claim it; a proxy header, a foreign

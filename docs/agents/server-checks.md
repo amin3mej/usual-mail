@@ -3,6 +3,16 @@
 What each pass ran and saw on this Mac (Node 22.23.2), newest first, split out of [server.md](server.md). Commands are
 in server.md, "Run and check".
 
+- **0.4.0 (2026-12-25, `f8fd68f`; the tag `c6b6753` repairs tests only):** both type checks clean; 2,720 tests (2,714
+  pass, 6 skipped, 0 fail), the ones with a time limit (`ai-linear`, `screening-gate`'s 1 MB bodies) by themselves;
+  `npm run check:cloudflare` 111 of 111; the bundle built and smoke-tested; `wrangler deploy --dry-run` 6,449.87 KiB
+  (1,495.31 KiB gzipped). The published 0.3.0 image's data under a 0.4.0 image, back under 0.3.0 and forward again:
+  healthy each time, a paired device still signed in, a planned mail sent once. GitHub's runner failed two tests on
+  `f8fd68f` that pass on a Mac: a wait counted in event loop turns ([server-alerts.md](server-alerts.md), "Tests") and
+  a time limit too short for six times the work (`ai-linear`'s quoted mail). With 8 ms added to every WebCrypto call
+  the suite (2,533 tests, all but `ai-linear`'s) failed at that wait and nowhere else, and its repaired files pass
+  that way too.
+
 - **The narrow check's fixes (2026-11-26, `screening-pass`):** both type checks clean; `npm test` 1,305 tests (1,299
   pass, 6 skipped, 0 fail); `npm run check:cloudflare` 92 of 92. Each new test failed with its fix undone: the check on
   the thread's subject only; any sender's mail judged; the same sender without its proof; a deny-list entry taken out

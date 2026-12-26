@@ -75,6 +75,9 @@ hold the files, preview, deploy, design and copy rules.
 
 ## Deployed
 
+**0.4.0 (2026-12-26):** deployed from `site/` of the release's tree (`c6b6753`). Checked: all 38 files served byte for
+byte as the tag's, and the privacy policy says "Effective 25 December 2026".
+
 **0.3.0 (2026-12-05):** deployed from `site/` of the release's tree (`3ddbf3d`). Checked: all 38 files served byte
 for byte as the tag's, and the privacy policy says "Effective 5 December 2026".
 

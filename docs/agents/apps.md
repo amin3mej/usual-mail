@@ -481,7 +481,11 @@ passed, and nothing was installed on this Mac. Not yet opened on a Mac that down
 "accepted, source=Notarized Developer ID"; the same kind of 17 MB universal zip, on the release with its checksum
 (SHA-256 `cd16175367e55420d72270ec36560f2813108aa9cfe4b44130334078fb6e0b46`). The cask moved to 0.3.0 in
 `usual-labs/homebrew-tap` (`23b44c3`): the release's address checked with curl, the downloaded zip matching the
-checksum, `brew style` passed; nothing installed on this Mac.
+checksum, `brew style` passed; nothing installed on this Mac. For 0.4.0 (2026-12-26) from `c6b6753`, the commit tagged
+`v0.4.0`: build 202612251240, notarized through Xcode's account, the ticket stapled, Gatekeeper "accepted,
+source=Notarized Developer ID"; the same kind of zip, on the release with its checksum (SHA-256
+`3f84ab4a9f002d4649f356610565a339478c61e5e39c761fc0570651607491fd`). The cask moved to 0.4.0 (`158d3c7`), checked the
+same way.
 
 Earlier check runs are in [apps-tests.md](apps-tests.md).
 
