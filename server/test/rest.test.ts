@@ -80,6 +80,7 @@ describe("routes", () => {
         alerts: true,
         answers: true,
         drafting: true,
+        translating: true,
         senderMail: true,
         ruleMatches: true,
         papers: true,

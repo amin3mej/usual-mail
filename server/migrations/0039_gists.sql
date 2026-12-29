@@ -1,0 +1,6 @@
+-- What a conversation is about in a few words (`Thread.gist`; docs/contract-ai.md, "Summaries"; 0.5.0). A new column, and
+-- migration 0029's trigger again, now also for a removed thread that keeps only its gist: an older version forgets the
+-- rest of it, but doesn't know this column. Additive: an older version opens the store as before.
+ALTER TABLE `threads` ADD `gist` text;--> statement-breakpoint
+DROP TRIGGER IF EXISTS `threads_tasks_unsettled`;--> statement-breakpoint
+CREATE TRIGGER `threads_tasks_unsettled` AFTER UPDATE ON `threads` WHEN (NEW.removed = 1 AND (NEW.subject <> '' OR NEW.snippet <> '' OR NEW.participants <> '[]' OR NEW.summary IS NOT NULL OR NEW.gist IS NOT NULL OR NEW.payment IS NOT NULL OR NEW.event IS NOT NULL OR NEW.task_ai IS NOT NULL OR NEW.task_choice IS NOT NULL OR NEW.task IS NOT NULL OR NEW.sender IS NOT NULL OR NEW.avatar IS NOT NULL OR NEW.reason IS NOT NULL)) OR (NEW.task_ai IS NOT NULL AND NOT ((NEW.category = 'notification' AND json_extract(NEW.task_ai, '$.kind') IN ('todo', 'appointment')) OR (NEW.category = 'conversation' AND json_extract(NEW.task_ai, '$.kind') IN ('request', 'appointment')))) BEGIN UPDATE `server_state` SET `tasks_unsettled` = 1; END;

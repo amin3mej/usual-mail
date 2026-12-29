@@ -315,6 +315,18 @@ describe("migration 0028's marker", () => {
     assert.deepEqual([(await row(thread.id)).participants, await unsettled()], [[], false]);
   });
 
+  test("so does one that keeps only its gist, which 0.4.0 doesn't know (migration 0039)", async () => {
+    const inbox = await connect();
+    const thread = await receipt(inbox);
+    await restart(async () => {
+      await w.host.db.run(sql`UPDATE threads SET subject = '', snippet = '', participants = '[]', summary = NULL, gist = 'Order on its way', payment = NULL, event = NULL, sender = NULL, avatar = NULL, reason = NULL WHERE id = ${thread.id}`);
+      await w.host.db.update(serverState).set({ tasksUnsettled: false });
+      await w.host.db.update(threads).set({ removed: true }).where(eq(threads.id, thread.id));
+      assert.equal(await unsettled(), true, "its gist alone fired the trigger");
+    });
+    assert.deepEqual([(await row(thread.id)).gist, await unsettled()], [null, false]);
+  });
+
   test("an AI task its category doesn't allow, written by an older version, sets it", async () => {
     const inbox = await connect();
     const thread = await receipt(inbox);

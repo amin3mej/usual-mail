@@ -1,7 +1,7 @@
 // What a thread whose mail is all gone keeps (the narrow review of 58da52d; docs/contract-sync.md, "Applying changes"):
 // its ids, its provider key (so mail joining it again finds it), its category and who decided it, where it was (done,
 // screened, a stack, a come-back time), what the AI last said it needs and whether it skipped Screening, and its
-// timestamps. Everything worked out from its mail goes: the subject, snippet, participants and sender, the summary,
+// timestamps. Everything worked out from its mail goes: the subject, snippet, participants and sender, the summary and gist,
 // payment details and event, its task, the picture, the reason it is where it is, its search rows, its corrections'
 // words, the words its action records kept, the names of its files and drafts in the agents' log, and the briefs'
 // highlights of it. In one batch, the thread's row last (the narrow review of 7b8d1a6): a failure or a reset part way
@@ -29,6 +29,7 @@ export const FORGOTTEN = {
   unread: false,
   hasAttachments: false,
   summary: null,
+  gist: null,
   payment: null,
   paymentAgain: false,
   event: null,
@@ -48,9 +49,9 @@ export const FORGOTTEN = {
 
 /**
  * The SQL that holds for a removed thread whose words are still there (an older version removed it): `FORGOTTEN` undone,
- * the participants included (the narrow review of 7b8d1a6). Migration 0029's trigger says the same.
+ * the participants included (the narrow review of 7b8d1a6). Migration 0039's trigger says the same.
  */
-export const NOT_FORGOTTEN_SQL = `(subject <> '' OR snippet <> '' OR participants <> '[]' OR summary IS NOT NULL OR payment IS NOT NULL
+export const NOT_FORGOTTEN_SQL = `(subject <> '' OR snippet <> '' OR participants <> '[]' OR summary IS NOT NULL OR gist IS NOT NULL OR payment IS NOT NULL
   OR event IS NOT NULL OR task_ai IS NOT NULL OR task_choice IS NOT NULL OR task IS NOT NULL OR sender IS NOT NULL OR avatar IS NOT NULL
   OR reason IS NOT NULL)`;
 
@@ -87,6 +88,7 @@ function choiceWithoutWords(choice: TaskChoice): TaskChoice {
 function stateWithoutWords(state: ThreadState): ThreadState {
   const { details: _, ...kept } = state;
   const out: ThreadState = { ...kept, summary: null, reason: null };
+  if ("gist" in state) out.gist = null;
   if ("taskAi" in state) out.taskAi = null;
   if (state.taskChoice) out.taskChoice = choiceWithoutWords(state.taskChoice);
   return out;

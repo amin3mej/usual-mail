@@ -364,6 +364,12 @@ export interface Thread {
    */
   summary?: string;
   /**
+   * What a conversation is about in a few words, for a list that shows it in the subject's place ("Confirm the 2027
+   * renewal"), written with its summary. Plain text, no line breaks, at most 60 characters. Since 0.5.0. Absent until
+   * written and for every other category; a list then shows the subject.
+   */
+  gist?: string;
+  /**
    * A `receipt` or `invoice` thread's details, once the server's AI has processed it: who, how much and what for,
    * each checked against the mail. Absent for every other category and until processed; removed when the thread
    * leaves those categories.
@@ -787,6 +793,12 @@ export interface ServerInfo {
    * status.
    */
   drafting?: boolean;
+  /**
+   * True: this server's AI translates a mail when a person asks for it (`translate`; docs/contract-translating.md). Since
+   * 0.5.0; a server that leaves it out is older, and an app then doesn't offer it. Whether the AI is set up is in its
+   * status.
+   */
+  translating?: boolean;
   /**
    * True: this server shows one sender's mail as a whole and acts on all of it (`senderMail`, `senderThreads`,
    * `actOnSender`; docs/contract-senders.md). Since 0.4.0; a server that leaves it out is older, and an app then has no

@@ -22,7 +22,7 @@ import { saveEvent, withGroup } from "./event-group.ts";
 import { oneNamePerSender } from "./payment-store.ts";
 import { serverTimeZone } from "./payment-dates.ts";
 import { checkDetails, combineDetails, fillDetails, senderParty, servedPayment, settleDetails, type DatedText } from "./payment.ts";
-import { acceptCategory, acceptSummary, boundaryId, categorizeRequest, conversationRequest, detailsRequest, eventRequest, summarizeRequest, summarizeSender, type CategorizeInput, type SummarizeMessage } from "./prompt.ts";
+import { acceptCategory, acceptGist, acceptSummary, boundaryId, categorizeRequest, conversationRequest, detailsRequest, eventRequest, summarizeRequest, summarizeSender, type CategorizeInput, type SummarizeMessage } from "./prompt.ts";
 import { checkTask, TASK_CHANGED, type CheckedTask } from "./task.ts";
 import { supersedeGroupTasks } from "./task-groups.ts";
 import { TASK_PROMPT_VERSION } from "./task-prompt.ts";
@@ -467,13 +467,15 @@ async function applyEvent(ctx: Ctx, threadId: string, planned: PlannedDetails, v
 }
 
 /**
- * A conversation's summary and task (the owner's Tasks, 2026-12-05): the summary checked as any summary, the task as
- * task.ts says, saved together with one new version. An unusable answer keeps the task it had. Under the lock.
+ * A conversation's summary, its gist and its task (the owner's Tasks, 2026-12-05): the summary checked as any summary,
+ * the gist likewise, the task as task.ts says, saved together with one new version. An unusable answer keeps the task it
+ * had. Asked once more for its gist (`paymentAgain`, ask-again.ts), only that is taken. Under the lock.
  */
 async function applyConversation(ctx: Ctx, threadId: string, planned: PlannedDetails, value: unknown): Promise<void> {
   await recordAnswer(ctx, true);
-  const raw = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>).summary : undefined;
-  const verdict = acceptSummary(typeof raw === "string" ? raw : null);
+  const raw = (typeof value === "object" && value !== null && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
+  const verdict = acceptSummary(typeof raw.summary === "string" ? raw.summary : null);
+  const gist = acceptGist(raw.gist);
   // Only the thread's id and the reason: never the answer, the mail, a name or an address.
   if ("dropped" in verdict) ctx.host.log.info(`AI summary for ${threadId} dropped: ${verdict.dropped}`);
   const task = checkTask(value, { category: "conversation", event: null, text: planned.given, sources: planned.sources, timeZone: planned.timeZone });
@@ -481,8 +483,15 @@ async function applyConversation(ctx: Ctx, threadId: string, planned: PlannedDet
   const found = await loaded(ctx, threadId);
   if (found && wantsSummaryNow(found.thread) && found.thread.category === "conversation") {
     const state = await threadState(ctx, found.thread);
+    const onlyGist = found.thread.paymentAgain && state.summary !== null;
     const summary = "summary" in verdict ? verdict.summary : state.summary;
-    const saved = await saveThreadState(ctx, threadId, { ...state, summary, taskAi: task.usable ? withSource(task.task, planned.model) : state.taskAi ?? null });
+    const saved = await saveThreadState(ctx, threadId, onlyGist ? { ...state, gist } : {
+      ...state,
+      summary,
+      // One goes with the summary it came with; a dropped one leaves the subject to stand for it, not an older mail's.
+      gist,
+      taskAi: task.usable ? withSource(task.task, planned.model) : state.taskAi ?? null,
+    });
     if (saved.version !== found.thread.version) emitThread(ctx, saved);
   }
   await askedAgain(ctx, threadId);

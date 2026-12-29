@@ -8,7 +8,8 @@ and the same day by the owner's request for payment details on receipts and invo
 owner's decision that more kinds of mail than one-time codes skip Screening, through one more question at the gate;
 amended 2026-11-28 by the owner's request for the newest one-time code in the apps' header, found without a model;
 amended 2026-12-01 by the owner's request for a pill that opens a sign-in link; amended 2026-12-05 by the owner's Tasks,
-read with the summary, and the corrections log; amended 2026-12-24 by answers drafted when a person asks, a third job).
+read with the summary, and the corrections log; amended 2026-12-24 by answers drafted when a person asks, a third job; amended 2026-12-29 by a mail translated when a
+person asks, and a conversation's gist, written with its summary).
 Shapes are in
 `core/src/ai.ts` and `core/src/ai-usage.ts`, and what leaves the server, in numbers and in the words a person is shown,
 in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail are on the contract's main page.
@@ -22,7 +23,8 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   and for a `notification` for its summary and its event together, and since 2026-12-05 for a `notification` and a
   `conversation` its task with them ([below](#tasks); the same job for its model, settings, status, pausing and usage).
   A third, `draft`, writes an answer and runs only when a person asks for one (since 0.4.0, [drafted
-  answers](contract-drafting.md)). **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by
+  answers](contract-drafting.md)). Translating a mail when a person asks (since 0.5.0, [a mail in the person's
+  language](contract-translating.md)) is no job: the summarize job's model does it. **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by
   fixed rules ([below](#the-newest-one-time-code)), and since 2026-12-01 the newest sign-in link, found the same way
   ([below](#the-newest-sign-in-link-2026-12-01)). **Planned, not built:** when a code expires. Each job has its own
   model.
@@ -191,8 +193,13 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   server's own check could let the mail through (below); no summarize request for a one-time code, no categorize request
   for a thread in `conversation` once decided, and none at all for a done thread (but a recent receipt's or invoice's
   details), a blocked sender or spam. Since 0.4.0 also at most one short request for each newest message nobody answered
-  in time (who owes an answer), and one for each draft a person asks for. Asking again costs one categorize request per
+  in time (who owes an answer), one for each draft a person asks for, and since 0.5.0 one for about every 3,000 characters
+  of a mail they ask to have translated. A gist costs no request of its own. Asking again costs one categorize request per
   thread it marks, once.
+
+- **Gists, once** (2026-12-29, `GIST_AGAIN` in `ask-again.ts`): at the first start of 0.5.0, each conversation that isn't
+  done and was summarized before there were gists is sent once more, as history. Only the gist is taken from the answer;
+  its summary and task stay as they were. New mail joining meanwhile takes the whole answer, as always.
 
 ## First sync and history
 
@@ -237,8 +244,8 @@ answer is kept), and the answer's cost with the answer (`usage.include`); no hea
   who the money goes to or came from, how much, whether it is paid, will be charged or is to be paid, whether it is a
   refund, when it is due or charged and what it was for. For a notification the same is sent, and with the summary
   the AI is asked what happened, about what, and when, and whether it asks you to do something or to be somewhere, and
-  by when. For a conversation the same is sent, and with the summary the AI is asked whether someone asks you to do
-  something, and by when (since 2026-12-05; [tasks](#tasks)).
+  by when. For a conversation the same is sent, and with the summary the AI is asked for the same in a few words (since
+  2026-12-29), and whether someone asks you to do something, and by when (since 2026-12-05; [tasks](#tasks)).
 - **To see who owes an answer** (since 0.4.0, [answers owed](contract-answers.md#did-it-ask-something)): once for a
   thread that isn't done and whose newest mail nobody has answered for a working day (three, when that mail is yours):
   the subject (at most 1,000 characters), whether you or somebody else wrote that mail ("you" or "someone", never a
@@ -252,6 +259,12 @@ answer is kept), and the answer's cost with the answer (`usage.include`); no hea
   name people see on their mail, the date and time, and what they typed. Links are cut and addresses replaced as for a
   summary, in what they typed too. It may be about a done thread, as a recent receipt's details are
   (`AI_SENT_WORDS.draft`, `AI_DRAFT_FIELD_WORDS`).
+
+- **To translate it** (since 0.5.0, [a mail in the person's language](contract-translating.md#what-it-is-asked)): only when
+  a person asks for a mail in their language, and only then: the subject (at most 1,000 characters) and the text of that
+  one message (at most 24,000), to the summarize job's model. "[link]" stands for every link in it and "[address]" for
+  every email address: the server keeps both and puts them back. No sender's name goes with it (`AI_SENT_WORDS.translate`,
+  `AI_TRANSLATE_FIELD_WORDS`).
 
 **The day a message was sent** (2026-11-19; `sentDay` in `server/src/ai/prompt.ts`): each message's item carries
 `sent`, its weekday in English and its date as YYYY-MM-DD, `"sent": "Thursday 2026-11-19"`, between `from` and
@@ -283,7 +296,8 @@ subject sent to any job is at most 1,000 characters (`SUBJECT_LIMIT`).
   in the sentence is sent as written: it is their own sentence, not mail.
 - **Never:** attachments or their names, HTML, remote pictures, who else a message was sent or copied to, any
   credentials, an inbox's guide, rules, anything from a sender you blocked, spam, threads in the trash, or threads that
-  are done (except a receipt or an invoice of the last two months, and one a person asks for a draft on). Testing the AI
+  are done (except a receipt or an invoice of the last two months, and one a person asks for a draft on or a translation
+  of). Testing the AI
   sends no mail.
 
 A sender's name counts as none when it holds an address. The categorize job sends the newest incoming message's
@@ -794,10 +808,13 @@ Mail is untrusted input to a model, exactly as it is to an outside agent. The se
   run again on what is kept. A summary that names the sender is kept (the request asks it not to). Anything else is
   dropped: the thread stays as it was and isn't asked about again until incoming mail joins it, and the server logs
   the thread's id and a reason code (`no_answer`, `empty`, `control`, `markup`, `marker`), never anything of the
-  answer or the mail;
-- **gives models no tools,** so they take no actions; an answer sets a category or a summary and nothing else;
+  answer or the mail. A conversation's gist is checked in the same way, at 60 characters; one that can't be used is left
+  out, and the list shows the subject;
+- **gives models no tools,** so they take no actions; an answer sets a category or a summary, or is shown to
+  the person who asked, and nothing else;
 - **never lets a model's answer alone lift the screening gate** (below);
-- **never shows anything a model wrote as HTML.** Interfaces show summaries as plain text.
+- **never shows anything a model wrote as HTML.** Interfaces show summaries as plain text, and a translation's words are
+  written into the message's own HTML escaped ([what stays as it is](contract-translating.md#what-stays-as-it-is));
 
 **A model's answer at the screening gate** (2026-11-17 for one-time codes; every kind since the owner's decision of
 2026-11-25). Mail can talk a model into calling it anything, and phishing imitates exactly the mail that may skip
@@ -1079,18 +1096,18 @@ The owner's request of 2026-11-18: a person's Settings show what the AI used of 
 `AiUsage` (`core/src/ai-usage.ts`). No event: clients fetch it when Settings opens and again on `ai.status.changed`.
 
 - **Jobs in the usage** (`AiUsageJob`, `AI_USAGE_JOBS`): `categorize`, `summarize`, `draft` (since 0.4.0), and since
-  2026-11-20 **`ask`**, a search asked in a sentence ([asking in a sentence](contract-search.md#asking-in-a-sentence)).
-  `ask` runs on the summarize job's model but is counted apart, so a person sees what asking costs and the summarize row
-  stays what mail cost. It is a name in the usage only: `AiJob` (the jobs a person chooses a model for,
-  `AiSettings.jobs`, a failure's `AiStatus.job`) doesn't hold it, and a refused `ask` names `summarize` as the job whose
-  model failed. A client that doesn't know a job name shows it as it is (the Mac app capitalizes it: "Ask").
+  2026-11-20 **`ask`**, a search asked in a sentence ([asking in a sentence](contract-search.md#asking-in-a-sentence)),
+  and since 0.5.0 **`translate`**, a mail translated when asked. Both run on the summarize job's model but are counted
+  apart, so a person sees what asking costs and the summarize row stays what mail cost. They are names in the usage only:
+  `AiJob` (the jobs a person chooses a model for, `AiSettings.jobs`, a failure's `AiStatus.job`) doesn't hold them, and a
+  refused `ask` names `summarize` as the job whose model failed. A client that doesn't know a job name shows it as it is (the Mac app capitalizes it: "Ask").
 - **What one request is:** one call the server makes to the service for one job: categorizing or summarizing a thread,
-  drafting an answer, turning one search sentence into filters, or one job's part of a test (`testAi`, and the test on
+  drafting an answer, translating a part of a mail, turning one search sentence into filters, or one job's part of a test (`testAi`, and the test on
   saving a key or a model; these count like the rest, not marked apart). Whatever the server then makes of the answer,
   it counts: a summary dropped by the checks is a request. A model the gateway says can't do its job is never sent
   anything, so it isn't one. The AI SDK retries a call itself, at most twice, after a 429, a 5xx or a dropped
-  connection; those retries are inside the one request, not seen by the server and not counted apart. A search sentence
-  and a draft are the exceptions: neither is ever sent again. Looking up the gateway's model list isn't a request.
+  connection; those retries are inside the one request, not seen by the server and not counted apart. A search sentence,
+  a draft and a translation are the exceptions: none is ever sent again. Looking up the gateway's model list isn't a request.
 - **`failed`** is counted inside `requests`: a request the service refused or couldn't answer (after its retries).
 - **Only what the service reported counts; nothing is estimated.** Tokens are what the AI SDK reports for the call:
   language models report input and output tokens; the gateway's Decisions API may report them or not. A failed

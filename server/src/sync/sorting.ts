@@ -236,7 +236,8 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
   if (!recategorize && !summarize) return joined;
   await ctx.db.update(threads).set({
     ...(recategorize && { categoryDue: true }),
-    ...(summarize && { summaryDue: true }),
+    // Asked about all of it again, not only what an asking-again wanted to know (ai/ask-again.ts).
+    ...(summarize && { summaryDue: true, paymentAgain: false }),
     ...(rejudge && aiNow && { gatePending: true }),
   }).where(eq(threads.id, row.id));
   return { ...joined, aiNow: !next.done };

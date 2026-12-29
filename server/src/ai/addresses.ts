@@ -55,9 +55,9 @@ function localStart(text: string, at: number, floor = 0): number {
   return start;
 }
 
-/** The text with every email address in it replaced, so a summary request carries none. */
-export function withoutAddresses(text: string): string {
-  let out = "";
+/** Where each email address in the text stands: its start and its end, excluded. */
+export function addressesIn(text: string): Array<[number, number]> {
+  const found: Array<[number, number]> = [];
   let kept = 0;
   for (const match of text.matchAll(AT)) {
     const at = match.index;
@@ -66,8 +66,19 @@ export function withoutAddresses(text: string): string {
     if (!DOMAIN.exec(text)) continue;
     const start = localStart(text, at, kept);
     if (start === at) continue;
-    out += `${text.slice(kept, start)}${ADDRESS_STAND_IN}`;
     kept = DOMAIN.lastIndex;
+    found.push([start, kept]);
+  }
+  return found;
+}
+
+/** The text with every email address in it replaced, so a summary request carries none. */
+export function withoutAddresses(text: string): string {
+  let out = "";
+  let kept = 0;
+  for (const [start, end] of addressesIn(text)) {
+    out += `${text.slice(kept, start)}${ADDRESS_STAND_IN}`;
+    kept = end;
   }
   return out + text.slice(kept);
 }

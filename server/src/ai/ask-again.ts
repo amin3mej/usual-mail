@@ -10,7 +10,7 @@
 // Nothing a person, a rule, an agent or the mailbox decided is marked.
 
 import { PAYMENT_CATEGORIES, type DecidedCategory } from "@usualmail/core";
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { messages, threads } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
@@ -117,10 +117,17 @@ export const PAYMENT_AGAIN = "2026-11-19 payment state";
 export const EVENT_AGAIN = "2026-11-19 event groups";
 
 /**
+ * The asking for the gists of conversations summarized before there were any (2026-12-29, `Thread.gist`): once per store,
+ * every conversation that has a summary and none, isn't done, trashed or gone and holds incoming mail is asked again
+ * (`paymentAgain`); only the answer's gist is taken, and its summary and task stay (process.ts).
+ */
+export const GIST_AGAIN = "2026-12-29 gists";
+
+/**
  * The askings-again that share `server_state.details_asked_again`, in the order builds brought them: the store keeps
  * the last one it had, and has had every one before it.
  */
-const DETAILS_AGAIN_ORDER: readonly string[] = [PAYMENT_AGAIN, "2026-11-19 event dates", "2026-11-19 event audit", EVENT_AGAIN];
+const DETAILS_AGAIN_ORDER: readonly string[] = [PAYMENT_AGAIN, "2026-11-19 event dates", "2026-11-19 event audit", EVENT_AGAIN, GIST_AGAIN];
 
 /** Whether a store whose marker is `marker` has had the asking-again `id`. */
 function hadAskingAgain(marker: string | null, id: string): boolean {
@@ -161,5 +168,25 @@ export async function askEventsAgainOnce(ctx: Ctx, id: string = EVENT_AGAIN): Pr
   )).returning({ id: threads.id });
   await saveState(ctx, { detailsAskedAgain: id });
   if (marked.length > 0) ctx.host.log.info(`The AI is asked again about the events of ${marked.length} notifications`);
+  return marked.length;
+}
+
+/** At a start, last of them: marks the conversations `GIST_AGAIN` asks about, unless this store has had it. Under the lock. */
+export async function askGistsAgainOnce(ctx: Ctx, id: string = GIST_AGAIN): Promise<number> {
+  const row = await loadState(ctx);
+  if (hadAskingAgain(row.detailsAskedAgain, id)) return 0;
+  const marked = await ctx.db.update(threads).set({ summaryDue: true, paymentAgain: true }).where(and(
+    eq(threads.category, "conversation"),
+    isNotNull(threads.summary),
+    isNull(threads.gist),
+    // One that is due a summary anyway gets its gist with it.
+    eq(threads.summaryDue, false),
+    eq(threads.done, false),
+    eq(threads.trashed, false),
+    eq(threads.removed, false),
+    hasIncoming(),
+  )).returning({ id: threads.id });
+  await saveState(ctx, { detailsAskedAgain: id });
+  if (marked.length > 0) ctx.host.log.info(`The AI is asked for the gist of ${marked.length} conversations`);
   return marked.length;
 }

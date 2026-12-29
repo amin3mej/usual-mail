@@ -123,6 +123,7 @@ export function toThread(row: ThreadRow): Thread {
   // backup: `stateColumns` stores none for a screened state).
   if (!row.screened && isScreeningPass(row.skippedScreening)) thread.skippedScreening = row.skippedScreening;
   if (row.summary) thread.summary = row.summary;
+  if (row.gist && row.category === "conversation") thread.gist = row.gist;
   if (row.payment && (PAYMENT_CATEGORIES as readonly string[]).includes(row.category)) thread.payment = servedPayment(row.payment)!;
   if (row.event && row.category === "notification") thread.event = row.event;
   // Never on a screened thread, whatever the row holds: a stranger's "Action required" gets no task mark in Screening.

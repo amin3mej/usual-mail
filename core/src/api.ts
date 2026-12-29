@@ -97,6 +97,11 @@ export const ROUTES = {
    * answers no mail; the client then calls `search` with what it answers.
    */
   askSearch: { method: "POST", path: "/v1/search/ask", auth: "person", calls: "askSearch" },
+  /**
+   * Person only: a message in another language, written by the server's AI (`TranslateInput`, or no body for English;
+   * docs/contract-translating.md). Nothing is saved.
+   */
+  translate: { method: "POST", path: "/v1/messages/:id/translate", auth: "person", calls: "translate" },
   attachment: {
     method: "GET",
     path: "/v1/messages/:id/attachments/:attachmentId",

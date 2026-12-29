@@ -24,6 +24,8 @@ import type { MessageRow } from "../src/db/index.ts";
 import { PicturePlans } from "../src/pictures/present.ts";
 import { textHtml, writeMail } from "../src/sending/write.ts";
 import { normalizeListId } from "../src/service/match.ts";
+import { acceptPiece, htmlPieces, textPieces } from "../src/translating/pieces.ts";
+import { translationRequest } from "../src/translating/prompt.ts";
 
 const MB = 1024 * 1024;
 const at = Date.UTC(2026, 10, 25);
@@ -137,6 +139,15 @@ const WORK = {
     checkDraft({ answer: body, check: [body], instead: [body] }, question);
     checkDraft({ answer: body.slice(0, 5_000), check: [], instead: [] }, question);
     checkDraft({ answer: `Hi, 4500 euros. ${body.slice(0, 5_000)}`, check: [], instead: [] }, { ...question, messages: [] });
+  },
+  /** A mail taken apart for a translation, as HTML and as text, and put back together with every piece answered. */
+  translations(body: string): void {
+    for (const pieces of [htmlPieces(body, "rtl"), textPieces(body)]) {
+      const asked = pieces.chunks.flat(2).filter((part) => typeof part !== "string");
+      translationRequest("m", { name: "German", direction: "ltr" }, { lines: pieces.chunks.flat() }, "id");
+      pieces.write(new Map(asked.map(([id, text]) => [id, acceptPiece(text, text) ?? ""])));
+    }
+    acceptPiece(body, body);
   },
   /** A mail quoted and passed on: its text as it came, its HTML, and the longest text whose every line is read for links. */
   sending(body: string): void {

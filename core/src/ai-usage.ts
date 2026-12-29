@@ -9,11 +9,12 @@ import type { IsoTime } from "./domain.ts";
 
 /**
  * What a usage row counts: a job, or `ask`, a search asked in a sentence and turned into filters
- * (docs/contract-search.md), which the summarize job's model answers. `ask` has no setting of its own (`AiJob` stays
- * the jobs a person chooses a model for); a client that doesn't know a name shows it as it is.
+ * (docs/contract-search.md), or `translate`, a mail translated when a person asks (docs/contract-translating.md, since
+ * 0.5.0). The summarize job's model answers both, and neither has a setting of its own (`AiJob` stays the jobs a person
+ * chooses a model for); a client that doesn't know a name shows it as it is.
  */
-export type AiUsageJob = AiJob | "ask";
-export const AI_USAGE_JOBS = ["categorize", "summarize", "draft", "ask"] as const satisfies readonly AiUsageJob[];
+export type AiUsageJob = AiJob | "ask" | "translate";
+export const AI_USAGE_JOBS = ["categorize", "summarize", "draft", "ask", "translate"] as const satisfies readonly AiUsageJob[];
 
 /** How many days of usage the server keeps, by the hour. Older hours are dropped. */
 export const AI_USAGE_KEPT_DAYS = 90;

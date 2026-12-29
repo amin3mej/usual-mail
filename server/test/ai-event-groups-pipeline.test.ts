@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { Inbox, MailEvent, Thread } from "@usualmail/core";
 import { eq } from "drizzle-orm";
-import { EVENT_AGAIN } from "../src/ai/ask-again.ts";
+import { GIST_AGAIN } from "../src/ai/ask-again.ts";
 import { MOMENT_PASS } from "../src/ai/passes.ts";
 import { GROUP_MAX_THREADS, GROUP_SPAN_DAYS } from "../src/ai/event-group.ts";
 import { serverState, threads } from "../src/db/index.ts";
@@ -328,7 +328,7 @@ describe("at the first start of a build with groups", () => {
     assert.equal((await row("Dentist moved")).event?.group, confirmed?.group, "from what is stored");
     assert.equal((await row("Done one")).event?.group, undefined, "a done one isn't asked");
     assert.ok((await t.host.db.select().from(threads)).every((each) => !each.paymentAgain));
-    assert.equal((await t.host.db.select().from(serverState).get())!.detailsAskedAgain, EVENT_AGAIN);
+    assert.equal((await t.host.db.select().from(serverState).get())!.detailsAskedAgain, GIST_AGAIN);
     assert.ok(t.infos.includes("The AI is asked again about the events of 5 notifications"));
     await again.stop();
 

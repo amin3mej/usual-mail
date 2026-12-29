@@ -7,7 +7,8 @@ server are in server.md.
 Tasks (a task read with a notification's event or a conversation's summary, its checks; stored mail never asked) and the
 corrections log are in [server-tasks.md](server-tasks.md) (2026-12-05). The third job, an answer written when a person
 asks for one, is in [server-drafting.md](server-drafting.md) (2026-12-24); where this note says "both jobs" it means the
-two that work on mail by themselves.
+two that work on mail by themselves. A mail translated when a person asks, on the summarize job's model, and a
+conversation's gist, asked with its summary, are in [server-translating.md](server-translating.md) (2026-12-29).
 
 ## How it reaches models
 

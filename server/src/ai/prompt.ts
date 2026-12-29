@@ -5,9 +5,11 @@
 // words stay outside it. Pure: the caller loads the thread.
 
 import {
+  ADDRESS_STAND_IN,
   AI_SENT_FIELD_WORDS,
   CATEGORIES,
   CATEGORIZE_TEXT_LIMIT,
+  GIST_LIMIT,
   NAMELESS_SENDER,
   OWN_SENDER,
   SUBJECT_LIMIT,
@@ -33,6 +35,9 @@ export { CATEGORIZE_TEXT_LIMIT, SUMMARIZE_TEXT_LIMIT, SUMMARY_LIMIT };
  * `SUMMARY_LIMIT`, never dropped for its length.
  */
 export const SUMMARY_AIM = 100;
+
+/** How long a conversation's gist is asked to be; the server shortens at `GIST_LIMIT`. */
+export const GIST_AIM = 40;
 
 /** The fields each job's items may carry: only those core's words name (`AI_SENT_FIELD_WORDS`). */
 type CategorizeField = keyof typeof AI_SENT_FIELD_WORDS.categorize;
@@ -323,21 +328,28 @@ export function eventInstructions(id: string): string {
   ].join(" ");
 }
 
-/** The shape a conversation's summary and task are asked in (2026-12-05): every field present, null when it doesn't say. */
+/**
+ * The shape a conversation's summary, its gist (2026-12-29) and its task (2026-12-05) are asked in: every field present,
+ * null when it doesn't say.
+ */
 export const CONVERSATION_SCHEMA = z.object({
   summary: z.string().nullable(),
+  gist: z.string().nullable(),
   ...TASK_FIELDS,
 });
 
 /**
- * What a conversation's request asks (the owner's Tasks, 2026-12-05): its summary as any summary request asks it, and
- * whether a person asks the reader to do something (task-prompt.ts), around the data block.
+ * What a conversation's request asks: its summary as any summary request asks it, the same in a few words for a list that
+ * shows them in the subject's place (the owner's order of 2026-12-29), and whether a person asks the reader to do
+ * something (the owner's Tasks, 2026-12-05; task-prompt.ts), around the data block.
  */
 export function conversationInstructions(id: string): string {
   return [
     "Say what this email thread is about in one short line, for the person who received it, and whether someone asks",
     `them to do something. summary: one plain sentence, under about ${SUMMARY_AIM} characters, not repeating the sender's`,
-    'name; its messages are newest first, each with the day it was sent, and "you" is that person.',
+    'name; its messages are newest first, each with the day it was sent, and "you" is that person. gist: the same as a',
+    `title of at most six words, under about ${GIST_AIM} characters, in the summary's language, that says at a glance what it`,
+    "is about or what they want, more exactly than the subject where that is vague; no sender's name, no full stop.",
     conversationTaskWords(),
     "Plain text only: no markup, no line breaks, no quotes around it.",
     dataNotice(id),
@@ -345,7 +357,7 @@ export function conversationInstructions(id: string): string {
 }
 
 /**
- * To ask for a conversation's summary and task: exactly what a summarize request carries, with the conversation's
+ * To ask for a conversation's summary, gist and task: exactly what a summarize request carries, with the conversation's
  * instructions and shape; the text the model was given, and each part of it with its date, for the checks.
  */
 export function conversationRequest(model: string, subject: string, messages: SummarizeMessage[], id: string, subjectAt = 0, timeZone = "UTC"): { request: ObjectRequest; given: string; sources: DatedText[] } {
@@ -431,6 +443,13 @@ function unsafe(text: string): SummaryDrop | null {
  */
 export function acceptSummary(answer: string | null): SummaryVerdict {
   return acceptLine(answer, SUMMARY_LIMIT);
+}
+
+/** A gist the server accepts: a summary's checks, at most `GIST_LIMIT` long, without a full stop or an address's stand-in. */
+export function acceptGist(answer: unknown): string | null {
+  const verdict = acceptLine(typeof answer === "string" ? answer : null, GIST_LIMIT);
+  if ("dropped" in verdict || verdict.summary.includes(ADDRESS_STAND_IN)) return null;
+  return verdict.summary.replace(/(?<!\.)\.$/, "") || null;
 }
 
 /** `acceptSummary`'s checks for any one plain line a model wrote, shortened to `limit` (payment details too). */

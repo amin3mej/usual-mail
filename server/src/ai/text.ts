@@ -69,7 +69,7 @@ function readEntity(name: string): string | null {
 }
 
 /** Characters that show nothing: soft hyphens, joiners, fillers, direction marks, byte-order marks. */
-const INVISIBLE = /[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁤⁦-⁯ㅤ﻿ﾠ]/g;
+export const INVISIBLE = /[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁤⁦-⁯ㅤ﻿ﾠ]/g;
 /** Every other kind of space, read as one. */
 const SPACES = /[\t\v\f   -   　]/g;
 /** A web link, up to a space, a quote or an angle bracket. */

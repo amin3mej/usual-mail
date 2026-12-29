@@ -77,6 +77,8 @@ export interface ThreadState {
    */
   skippedScreening?: ScreeningPass | null;
   summary: string | null;
+  /** The summary in a few words (`threads.gist`), which goes where it goes. Absent in a state a record kept from before it existed. */
+  gist?: string | null;
   done: boolean;
   stack: Stack | null;
   comeBackAt: number | null;
@@ -196,6 +198,7 @@ export function stateOf(row: ThreadRow, messages: Array<{ id: string; unread: bo
     screenedByMailbox: row.screenedByMailbox,
     skippedScreening: row.skippedScreening,
     summary: row.summary,
+    gist: row.gist,
     done: row.done,
     stack: row.stack,
     comeBackAt: row.comeBackAt,
@@ -279,8 +282,11 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
         next.category = from.category;
         // A summary goes with the category it was written for: one-time codes have none, and a thread taken out of
         // `otp` gets back the one it had. A summary written since is kept.
-        if (from.category === "otp") next.summary = null;
-        else if (base.category === "otp" || next.summary === null) next.summary = from.summary ?? base.summary;
+        if (from.category === "otp") next.summary = next.gist = null;
+        else if (base.category === "otp" || next.summary === null) {
+          next.summary = from.summary ?? base.summary;
+          next.gist = from.gist ?? base.gist ?? null;
+        }
         if (from.details) next.details = from.details;
         break;
       case "screened":
@@ -411,7 +417,7 @@ export function applyAction(
  */
 export function categorizedState(state: ThreadState, category: Category): ThreadState {
   if (category !== "otp") return { ...state, category };
-  return { ...state, category, screened: state.screened && state.screenedByMailbox, summary: null };
+  return { ...state, category, screened: state.screened && state.screenedByMailbox, summary: null, gist: null };
 }
 
 /** Letting a sender in: their threads stop being screened, whoever screened them. */
@@ -445,6 +451,7 @@ export function stateColumns(state: ThreadState): Partial<ThreadRow> {
     // A backup: every way a thread is screened already drops the kind with it (`perform`'s gate, `newMailInThread`).
     skippedScreening: state.screened ? null : state.skippedScreening ?? null,
     summary: state.summary,
+    ...(state.gist !== undefined && { gist: state.gist }),
     done: state.done,
     stack: state.stack,
     comeBackAt: state.comeBackAt,

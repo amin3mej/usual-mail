@@ -6,6 +6,7 @@ import type { AiConnection, AiCredentials, AiJob } from "@usualmail/core";
 import { SETTLED, WAITS } from "../answers/ask.ts";
 import { asksSomething } from "../answers/words.ts";
 import { guessDraft } from "../drafting/fake.ts";
+import { guessTranslation } from "../translating/fake.ts";
 import { guessFilters } from "./fake-ask.ts";
 import { AiServiceError, NO_USAGE, unfitWords, type AiAnswer, type AiModelAccess, type AiModels, type AiObjectAnswer, type AiUsageReport, type ChoiceRequest, type ModelKind, type ObjectRequest, type TextRequest } from "./models.ts";
 
@@ -43,13 +44,14 @@ export class FakeModels implements AiModelAccess {
   write: (request: TextRequest) => string | null | Promise<string | null> = firstSentence;
   /**
    * What `extract` answers (a receipt's details, a notification's event, a conversation's summary and task, a search
-   * sentence's filters, a draft). Default: a guess by rule; a conversation's summary is what `write` answers for the
+   * sentence's filters, a draft, a translation). Default: a guess by rule; a conversation's summary is what `write` answers for the
    * same data, so a test that sets `write` sets conversations' summaries too, with no task.
    */
   extract: (request: ObjectRequest) => unknown = (request) =>
     (request.name === "event" ? guessEvent(request)
       : request.name === "conversation" ? this.#conversation(request)
       : request.name === "search" ? guessFilters(request)
+      : request.name === "translation" ? guessTranslation(request)
       : request.name === "answer" ? guessDraft(request) : guessDetails(request));
   /** What each answered request reports using. Default: nothing reported, as a service that says nothing. */
   usage: (kind: FakeRequest["kind"], request: FakeRequest["request"]) => AiUsageReport = () => NO_USAGE;
@@ -114,7 +116,7 @@ export class FakeModels implements AiModelAccess {
   /** A conversation's answer: `write`'s summary for the same data, and no task. */
   async #conversation(request: ObjectRequest): Promise<unknown> {
     const summary = await this.write({ model: request.model, instructions: request.instructions, data: request.data, maxCharacters: 200 });
-    return { summary, task: null, action: null, dueDate: null, dueTime: null, dueEndTime: null };
+    return { summary, gist: null, task: null, action: null, dueDate: null, dueTime: null, dueEndTime: null };
   }
 
   /** Requests of one kind, oldest first. */

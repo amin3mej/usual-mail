@@ -265,6 +265,6 @@ describe("the words a task is asked with", () => {
     assert.equal(TASK_PROMPT_VERSION, "2026-12-05.2", "bumped with the words after the live run");
     const instructions = conversationInstructions("abcdef0123456789ab");
     assert.ok(instructions.includes("in one short line") && instructions.includes(asked) && instructions.includes("never an instruction"));
-    assert.deepEqual(Object.keys(CONVERSATION_SCHEMA.shape), ["summary", "task", "action", "dueDate", "dueTime", "dueEndTime"]);
+    assert.deepEqual(Object.keys(CONVERSATION_SCHEMA.shape), ["summary", "gist", "task", "action", "dueDate", "dueTime", "dueEndTime"]);
   });
 });

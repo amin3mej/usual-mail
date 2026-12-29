@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { Inbox, MailEvent } from "@usualmail/core";
 import { eq } from "drizzle-orm";
-import { EVENT_AGAIN } from "../src/ai/ask-again.ts";
+import { GIST_AGAIN } from "../src/ai/ask-again.ts";
 import { detailsInstructions } from "../src/ai/prompt.ts";
 import { serverState, threads } from "../src/db/index.ts";
 import { dataItems, MailServer, type FakeRequest } from "../src/index.ts";
@@ -240,7 +240,7 @@ describe("a receipt or an invoice", () => {
       "an invoice already charged: paid, so its date goes; nothing it had is overwritten");
     assert.equal((await payment("Receipt 3")).payment?.what, "Socks", "an unusable answer keeps what it had");
     assert.ok([await payment("Order 2"), await payment("Invoice 2"), await payment("Receipt 3")].every((row) => !row.paymentAgain && !row.summaryDue));
-    assert.equal((await t.host.db.select().from(serverState).get())!.detailsAskedAgain, EVENT_AGAIN, "the last asking-again it had, after the payment state's");
+    assert.equal((await t.host.db.select().from(serverState).get())!.detailsAskedAgain, GIST_AGAIN, "the last asking-again it had, after the payment state's");
     await again.stop();
 
     t.models.requests.length = 0;

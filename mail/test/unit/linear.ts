@@ -9,6 +9,7 @@ import { rebuildMessage } from "../../src/gmail/payload.ts";
 import { fromAuthentication, parseAuthenticationResults, type AuthenticationOptions } from "../../src/message/auth-results.ts";
 import { messageIds, stripBrackets } from "../../src/message/headers.ts";
 import { htmlToText } from "../../src/message/html-to-text.ts";
+import { htmlWords, withWords } from "../../src/message/html-words.ts";
 import { MAX_HTML_DEPTH, MAX_PARSED_HTML } from "../../src/message/html-depth.ts";
 import { parseMessage } from "../../src/message/parse.ts";
 import { remotePictures, rewritePictures } from "../../src/message/pictures.ts";
@@ -103,6 +104,10 @@ const WORK: Record<"html" | "headers" | "rebuild" | "signed", (input: Input) => 
     await time("htmlToText with links", () => htmlToText(html, { links: true }));
     await time("remotePictures", () => remotePictures(html));
     await time("rewritePictures", () => rewritePictures(html, () => ({ kind: "remove" })));
+    await time("htmlWords and withWords", () => {
+      const read = htmlWords(html);
+      return withWords(read, new Map(read.words.map((word, index) => [index, word.text])), "rtl");
+    });
     await time("parseMessage", () => parseMessage(htmlMessage(html), { ownAddresses: [] }));
     return took;
   },

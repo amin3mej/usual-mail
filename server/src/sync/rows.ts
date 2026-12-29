@@ -51,6 +51,7 @@ function freshColumns(ctx: Ctx, first: ProviderMessage, mark: LetsIn) {
     gatePending: false,
     skippedScreening: null,
     summary: null,
+    gist: null,
     payment: null,
     paymentAgain: false,
     event: null,

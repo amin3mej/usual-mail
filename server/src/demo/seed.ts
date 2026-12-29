@@ -214,6 +214,7 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       skippedScreening: thread.skippedScreening ?? null,
       letsIn: Math.max(0, ...list.map((message) => waysIn(message))),
       summary: thread.summary ?? null,
+      gist: thread.gist ?? null,
       payment: thread.payment ?? null,
       // An event's date is a calendar date: it moves by the whole days the sample's times move, so "today" stays today.
       event: thread.event ? shiftEvent(thread.event, Math.round(shiftMs / 86_400_000)) : null,
@@ -436,6 +437,7 @@ function guessBefore(thread: Thread, list: Message[], kind: ActionKind, actor: A
     screened: thread.screened,
     screenedByMailbox: false,
     summary: thread.summary ?? null,
+    gist: thread.gist ?? null,
     done: thread.done,
     stack: thread.stack ?? null,
     comeBackAt: thread.comeBackAt ? Date.parse(thread.comeBackAt) : null,

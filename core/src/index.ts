@@ -4,6 +4,7 @@ export * from "./alerts.ts";
 export * from "./tasks.ts";
 export * from "./answers.ts";
 export * from "./drafting.ts";
+export * from "./translating.ts";
 export * from "./corrections.ts";
 export * from "./pictures.ts";
 export * from "./avatars.ts";

@@ -6,6 +6,7 @@
  */
 import { AI_JOBS, type AiConnection, type AiGateway, type AiJob, type AiJobSetting, type AiProvider } from "./ai.ts";
 import { DRAFT_SAMPLES_MAX, DRAFT_SAMPLES_TEXT_LIMIT, DRAFT_THREAD_TEXT_LIMIT } from "./drafting.ts";
+import { TRANSLATE_TEXT_LIMIT } from "./translating.ts";
 
 /** The most of one message's text the categorize job sends. */
 export const CATEGORIZE_TEXT_LIMIT = 4_000;
@@ -15,6 +16,8 @@ export const SUBJECT_LIMIT = 1_000;
 export const SUMMARIZE_TEXT_LIMIT = 8_000;
 /** The longest summary the server keeps. */
 export const SUMMARY_LIMIT = 200;
+/** The longest gist (`Thread.gist`) the server keeps. */
+export const GIST_LIMIT = 60;
 /** How the summarize job names a sender who gave no name. Never their address. */
 export const NAMELESS_SENDER = "someone";
 /** How the summarize job names the mailbox's own messages. */
@@ -173,9 +176,19 @@ export const AI_DRAFT_FIELD_WORDS = {
     `${thousands(DRAFT_SAMPLES_TEXT_LIMIT)} characters in all, so the answer reads like you`,
 } as const;
 
+/**
+ * The fields of a mail the person asks to have translated (docs/contract-translating.md): `subject` first, then one item
+ * per line of the message.
+ */
+export const AI_TRANSLATE_FIELD_WORDS = {
+  subject: `the subject (at most ${thousands(SUBJECT_LIMIT)} characters)`,
+  line: `the text of that one message, at most ${thousands(TRANSLATE_TEXT_LIMIT)} characters`,
+} as const;
+
 const C = AI_SENT_FIELD_WORDS.categorize;
 const S = AI_SENT_FIELD_WORDS.summarize;
 const D = AI_DRAFT_FIELD_WORDS;
+const T = AI_TRANSLATE_FIELD_WORDS;
 
 /** What each job sends, and what is never sent, as sentences. The same for every inbox and service. */
 export const AI_SENT_WORDS = {
@@ -190,7 +203,7 @@ export const AI_SENT_WORDS = {
     "paid, will be charged or is to be paid, whether it is a refund, when it is due or charged and what it was for. " +
     "For a notification the same is sent, and with the summary the AI is asked what happened, about what, and when, " +
     "and whether it asks you to do something or to be somewhere, and by when. For a conversation the same is sent, and " +
-    "with the summary the AI is asked whether someone asks you to do something, and by when.",
+    "with the summary the AI is asked for the same in a few words, and whether someone asks you to do something, and by when.",
   answer:
     "once for a thread whose newest mail nobody has answered for a working day (three, when that mail is yours), to ask " +
     `whether its writer waits for an answer: ${AI_ANSWER_FIELD_WORDS.subject}; ${AI_ANSWER_FIELD_WORDS.from}; and ` +
@@ -199,6 +212,10 @@ export const AI_SENT_WORDS = {
     `only when you ask for a draft, and only then: ${D.subject}; ${D.text}, ${D.from} and ${D.sent}, and ${D.answer}; ` +
     `${D.yours}; and beside them the name people see on your mail, the date and time, and what you typed. Links are cut ` +
     "and any email address is replaced as for a summary. Never a mail from another inbox.",
+  translate:
+    `only when you ask for a mail in your language, and only then: ${T.subject} and ${T.line}, to the model that ` +
+    `summarizes. "[link]" stands for every link in it and ${ADDRESS_STAND_IN} for every email address: the server keeps ` +
+    "both and puts them back. No sender's name goes with it.",
   ask:
     `only when you ask search in a sentence, and only then: ${AI_ASK_FIELD_WORDS.question}, with today's date and ` +
     "weekday, to be turned into search filters. Nothing from your mail goes with it: no message, no sender's name or " +
@@ -206,7 +223,7 @@ export const AI_SENT_WORDS = {
   never:
     "attachments or their names, HTML, remote pictures, who else a message was sent or copied to, any credentials, " +
     "an inbox's guide, rules, anything from a sender you blocked, spam, threads in the trash, or threads that are done " +
-    "(except a receipt or an invoice of the last two months, to read its amount, and what a draft you ask for needs). " +
+    "(except a receipt or an invoice of the last two months, to read its amount, and what a draft or a translation you ask for needs). " +
     "Testing the AI sends no mail.",
 } as const;
 
@@ -235,8 +252,8 @@ export interface AiDisclosure {
   /** "For each thread the AI processes, the server sends:" */
   lead: string;
   /**
-   * To categorize it, to summarize it, to see who owes an answer, to draft an answer, to search by a sentence, and
-   * never, in that order.
+   * To categorize it, to summarize it, to see who owes an answer, to draft an answer, to translate it, to search by a
+   * sentence, and never, in that order.
    */
   sent: Array<{ label: string; words: string }>;
   /** What it works through: new mail as it arrives, then the synced mail that isn't done and recent receipts that are. */
@@ -275,6 +292,7 @@ export function aiDisclosure(input: { connection: AiConnection; jobs?: readonly 
       { label: "To summarize it", words: AI_SENT_WORDS.summarize },
       { label: "To see who owes an answer", words: AI_SENT_WORDS.answer },
       { label: "To draft an answer", words: AI_SENT_WORDS.draft },
+      { label: "To translate it", words: AI_SENT_WORDS.translate },
       { label: "To search by a sentence", words: AI_SENT_WORDS.ask },
       { label: "Never", words: AI_SENT_WORDS.never },
     ],

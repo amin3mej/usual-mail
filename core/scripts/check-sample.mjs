@@ -361,6 +361,13 @@ for (const thread of data.threads) {
     if (sender) need(!thread.summary.includes(sender), `${where}.summary: names the sender "${sender}"`);
   }
 
+  // The same in a few words, for a list that shows it in the subject's place: a conversation's, with its summary.
+  if (thread.gist !== undefined) {
+    need(thread.category === "conversation" && thread.summary !== undefined, `${where}: a gist without a conversation's summary`);
+    need(typeof thread.gist === "string" && thread.gist.length > 0 && thread.gist.length <= 60, `${where}.gist: not 1 to 60 characters`);
+    need(!LINE_BREAK_OR_CONTROL.test(thread.gist), `${where}.gist: a line break or control character`);
+  }
+
   // A receipt's or an invoice's details: only on those, only from the AI (credentials set), each fact as the server
   // keeps it after its checks, and the summary is the details' `what`.
   if (thread.payment !== undefined) {

@@ -51,6 +51,8 @@ import {
   type DevicePatch,
   type Draft,
   type DraftAskInput,
+  type TranslateInput,
+  type Translation,
   type DraftAskResult,
   type DraftFile,
   type DraftFileInput,
@@ -118,7 +120,7 @@ import { renameNotificationLabels } from "./labels.ts";
 import { settleTasksAtStart } from "./tasks-settle.ts";
 import { answersAtStart } from "../answers/settle.ts";
 import { check, NotificationLabelSchema } from "./schemas.ts";
-import { applyPaymentRulesOnce, ASK_AGAIN, askAgainOnce, askDetailsAgainOnce, askEventsAgainOnce, regroupEventsOnce, remakeSnippetsOnce, type AskAgain } from "../ai/ask-again.ts";
+import { applyPaymentRulesOnce, ASK_AGAIN, askAgainOnce, askDetailsAgainOnce, askEventsAgainOnce, askGistsAgainOnce, regroupEventsOnce, remakeSnippetsOnce, type AskAgain } from "../ai/ask-again.ts";
 import type { AiModelAccess } from "../ai/models.ts";
 import { CostLookups } from "../ai/costs.ts";
 import { AiRunner } from "../ai/runner.ts";
@@ -145,6 +147,7 @@ import * as tokens from "../oauth/tokens.ts";
 import type { ProviderRegistry } from "../providers.ts";
 import { SyncEngine } from "../sync/engine.ts";
 import { askDraft } from "../drafting/ask.ts";
+import { translate } from "../translating/translate.ts";
 import { askSearch } from "../search/ask.ts";
 import { SearchIndex } from "../search/indexer.ts";
 import { searchLocal } from "../search/local.ts";
@@ -246,7 +249,7 @@ export class MailServer implements MailService {
     ctx.hooks = engine.hooks();
     await upgradeStore(ctx);
     // Before demo mode seeds its sample and before the AI's queue starts: the store's own threads, once.
-    await ctx.lock.run(async () => { await askAgainOnce(ctx, options.askAgain ?? ASK_AGAIN); await askDetailsAgainOnce(ctx); await askEventsAgainOnce(ctx); await applyPaymentRulesOnce(ctx, suffixListOf(options.avatars ?? {})); await remakeSnippetsOnce(ctx); await regroupEventsOnce(ctx); });
+    await ctx.lock.run(async () => { await askAgainOnce(ctx, options.askAgain ?? ASK_AGAIN); await askDetailsAgainOnce(ctx); await askEventsAgainOnce(ctx); await askGistsAgainOnce(ctx); await applyPaymentRulesOnce(ctx, suffixListOf(options.avatars ?? {})); await remakeSnippetsOnce(ctx); await regroupEventsOnce(ctx); });
     await loadAccessCache(ctx);
     await inboxes.fillConnections(ctx);
     return new MailServer(ctx, engine, options.avatars ?? {});
@@ -405,6 +408,7 @@ export class MailServer implements MailService {
       tasks: true,
       answers: true,
       drafting: true,
+      translating: true,
       senderMail: true,
       ruleMatches: true,
       papers: true,
@@ -685,6 +689,10 @@ export class MailServer implements MailService {
 
   askDraft(caller: Caller, input: DraftAskInput): Promise<DraftAskResult> {
     return askDraft(this.#ctx, caller, input);
+  }
+
+  translate(caller: Caller, messageId: Id, input?: TranslateInput): Promise<Translation> {
+    return translate(this.#ctx, caller, messageId, input);
   }
 
   async deleteDraft(caller: Caller, id: Id): Promise<void> {

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { AiCredentials } from "@usualmail/core";
 import { conversationRequest, detailsRequest, eventRequest } from "../src/ai/prompt.ts";
+import { translationRequest } from "../src/translating/prompt.ts";
 import { askRequest } from "../src/search/ask-words.ts";
 import { AiServiceError, CATEGORY, DEFAULT_MODELS, sdkModelAccess, type ChoiceRequest, type TextRequest } from "./sdk-fixtures.ts";
 import { retryAfterMs } from "../src/ai/models.ts";
@@ -536,9 +537,9 @@ describe("a notification's event, as an object from the summarize job's model", 
   });
 });
 
-describe("a conversation's summary and task, as an object from the summarize job's model", () => {
-  test("on the gateway: the six fields' JSON schema, every one required; no tools", async () => {
-    const ANSWER = '{"summary":"Asks you to send the signed contract by Friday.","task":"request","action":"Send the signed contract","dueDate":"2026-11-20","dueTime":null,"dueEndTime":null}';
+describe("a conversation's summary, gist and task, as an object from the summarize job's model", () => {
+  test("on the gateway: the seven fields' JSON schema, every one required; no tools", async () => {
+    const ANSWER = '{"summary":"Asks you to send the signed contract by Friday.","gist":"Signed contract by Friday","task":"request","action":"Send the signed contract","dueDate":"2026-11-20","dueTime":null,"dueEndTime":null}';
     const { fetch, sent } = fakeFetch(() => json(200, {
       content: [{ type: "text", text: ANSWER }],
       finishReason: { unified: "stop", raw: "stop" },
@@ -549,11 +550,29 @@ describe("a conversation's summary and task, as an object from the summarize job
     const request = conversationRequest("anthropic/claude-haiku-5.5", "The contract", [{ fromName: "Dana", text: "Could you send me the signed contract by Friday?", html: null }], "abcdef0123456789ab").request;
     assert.deepEqual((await models.extract(request)).value, JSON.parse(ANSWER));
     const format = sent[0]!.body.responseFormat as { schema: { required: string[] } };
-    assert.deepEqual([...format.schema.required].sort(), ["action", "dueDate", "dueEndTime", "dueTime", "summary", "task"]);
+    assert.deepEqual([...format.schema.required].sort(), ["action", "dueDate", "dueEndTime", "dueTime", "gist", "summary", "task"]);
     noTools(sent);
   });
 });
 
+describe("a translation, as an object from the summarize job's model", () => {
+  test("on the gateway: its pieces by number, room for a long answer, sent once; no tools", async () => {
+    const ANSWER = '{"already":false,"pieces":[{"id":1,"text":"Your order"},{"id":2,"text":""}]}';
+    const { fetch, sent } = fakeFetch(() => json(200, {
+      content: [{ type: "text", text: ANSWER }],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: { inputTokens: { total: 30, noCache: 30, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 20, text: 20, reasoning: 0 } },
+      warnings: [],
+    }));
+    const request = translationRequest("anthropic/claude-haiku-5.5", { name: "English", direction: "ltr" }, { lines: [[[1, "Ihre Bestellung"], [2, "da"]]] }, "abcdef0123456789ab");
+    assert.equal(request.retries, 0);
+    assert.deepEqual((await sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.gateway).extract(request)).value, JSON.parse(ANSWER));
+    const body = sent[0]!.body as { maxOutputTokens: number; responseFormat: { schema: { required: string[]; properties: { pieces: { items: { required: string[] } } } } } };
+    assert.deepEqual([body.responseFormat.schema.required, body.responseFormat.schema.properties.pieces.items.required], [["already", "pieces"], ["id", "text"]]);
+    assert.equal(body.maxOutputTokens, request.maxOutputTokens);
+    noTools(sent);
+  });
+});
 
 describe("a search asked in a sentence, as an object from the summarize job's model", () => {
   const FILTERS = '{"kinds":["invoice"],"from":"Hetzner","to":null,"subject":null,"hasAttachment":null,"unread":null,"after":"2026-10-01","before":"2026-11-01","exclude":null,"text":"over 100 euros"}';

@@ -288,6 +288,10 @@ export const DraftAskSchema = v.strictObject({
   tz: v.optional(v.pipe(v.string(), v.maxLength(64))),
 });
 
+export const TranslateSchema = v.strictObject({
+  language: v.optional(v.pipe(v.string(), v.maxLength(35))),
+});
+
 export const TriageQuerySchema = v.strictObject({
   inboxId: v.optional(id),
   limit: v.optional(v.number()),

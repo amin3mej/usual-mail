@@ -72,7 +72,9 @@ to many threads undone at once), [rules and the mail already here](contract-rule
 joins a thread), [agents and their limits](contract-agents.md) (`Device.levels`, what an agent may do in each inbox;
 mail no agent sees; a log of what each read and did; connecting an assistant such as Claude by signing in) and
 [a month's receipts and invoices](contract-papers.md) (`papers`, each with its amount and its files), beside Outlook in
-[sync and providers](contract-sync.md). Which parts follow it is in [agents/01-overview.md](agents/01-overview.md); open
+[sync and providers](contract-sync.md). **On 2026-12-29 the owner asked for two more** (0.5.0): [a mail in the person's
+language](contract-translating.md) (`translate`) and a title of a few words for each conversation (`Thread.gist`,
+[words](#words)). Which parts follow it is in [agents/01-overview.md](agents/01-overview.md); open
 questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
@@ -88,6 +90,7 @@ The contract is split by subject. This page is the entry point.
 | [`docs/contract-alerts.md`](contract-alerts.md) | Alerts for mail that matters: what raises one and when, each inbox's choice (people, codes, new senders, hours, chosen senders), what an alert says, how it reaches a Mac, and an iPhone through a relay that can't read it |
 | [`docs/contract-answers.md`](contract-answers.md) | Answers owed: which mail waits for an answer from the person or from the people they wrote to, when it is time, whether it asked something, the two lists, "No reply needed" |
 | [`docs/contract-drafting.md`](contract-drafting.md) | Drafted answers: an answer the server's AI writes when a person asks, what it is given, how it learns the way they write in that inbox, what the server checks, what an app does with it |
+| [`docs/contract-translating.md`](contract-translating.md) | A mail in the person's language: a translation the server's AI writes when a person asks, what it is given, what stays the sender's own, what comes back |
 | [`docs/contract-senders.md`](contract-senders.md) | One sender's mail: which threads are a sender's, how much it is, and one action for all of it |
 | [`docs/contract-rules.md`](contract-rules.md) | Rules and threads that already exist: which mail is a rule's, mail that joins a thread, what a person sorted by hand, how much of an inbox's mail a rule fits, and sorting that too |
 | [`docs/contract-agents.md`](contract-agents.md) | Agents and their limits: what an agent may do in each inbox, the mail kept from every agent, the log of what each read and did, connecting an assistant such as Claude or ChatGPT by signing in, and what none of this protects |
@@ -231,6 +234,9 @@ The contract is split by subject. This page is the entry point.
   characters (see [the server's AI](contract-ai.md#mail-is-untrusted-input-to-a-model)). Interfaces show "Sender -
   summary" on at most two lines, cut with an ellipsis, and the snippet while there is no summary. A one-time code
   (`otp`) never has one. A receipt's or an invoice's summary is its payment details' `what`, when there is one.
+- **Gist** (`Thread.gist`, since 0.5.0): a conversation in a few words, at most 60 characters, written with its summary, for
+  a list that shows it in the subject's place ("Contract renewal to confirm by Friday"). Only a `conversation` has one;
+  without it a list shows the subject.
 - **Snippet** (`Thread.snippet`): plain reading text from the thread's newest message a person sees, made by the server
   (since 2026-11-19, `snippetText` in `server/src/ai/text.ts`): the message's text part, or its HTML's text when the
   text part is missing, a stub or HTML source itself (the same reading the server's AI gets); entities read, tags
@@ -893,6 +899,7 @@ version rises.**
 | `GET /v1/drafts/:id/files/:fileId` | none | the file's bytes with its type |
 | `GET /v1/people` | none (`q`, `inboxId`, `limit`) | `Person[]`: whom to write to |
 | `POST /v1/drafts/ask` | `DraftAskInput` (`{ "threadId", "messageId"?, "points"?, "tz"? }`) | `DraftAskResult`: an answer the AI wrote, its gaps and what to look at; nothing is saved; a person only ([drafted answers](contract-drafting.md)) |
+| `POST /v1/messages/:id/translate` | none, or `TranslateInput` (`{ "language"? }`) | `Translation`: the message in that language, written by the AI; nothing is saved; a person only ([a mail in the person's language](contract-translating.md)) |
 | `GET /v1/messages/:id/attachments/:attachmentId` | none | the file's bytes with its type |
 | `GET /v1/messages/:id/pictures/:pictureId` | none | the picture's bytes, with the type read from them ([pictures from the web](contract-pictures.md)) |
 | `GET /v1/avatars/:id` | none | a sender picture's bytes: PNG, JPEG or WebP, kept for good ([sender pictures](contract-avatars.md)) |
@@ -1028,6 +1035,8 @@ version rises.**
   an interface then offers no writing ([sending](contract-sending.md)). And `answers: true` (since 0.4.0): the server
   works out who owes an answer ([answers owed](contract-answers.md)); without it an interface shows no such lists. And
   `drafting: true` (since 0.4.0): its AI writes an answer when asked ([drafted answers](contract-drafting.md)). And
+  `translating: true` (since 0.5.0): its AI translates a mail when asked
+  ([a mail in the person's language](contract-translating.md)). And
   `agents` (since 0.4.0): what the server can do for agents, with the address to give an assistant that signs in
   (`connect`, when it has one); without `agents` an interface shows neither levels nor logs
   ([agents and their limits](contract-agents.md)). And `papers: true` (since 0.4.0): it lists an inbox's receipts and

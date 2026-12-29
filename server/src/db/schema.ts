@@ -184,6 +184,8 @@ export const threads = sqliteTable("threads", {
   skippedScreening: text("skipped_screening").$type<ScreeningPass>(),
   /** The AI's one or two plain lines on what the thread is about. Never on a one-time code. */
   summary: text("summary"),
+  /** What a conversation is about in a few words (`Thread.gist`), from the answer that gave its summary. */
+  gist: text("gist"),
   /**
    * A `receipt` or `invoice` thread's details from the AI, checked (`ai/payment.ts`); null until processed, and
    * cleared when the thread leaves those categories. While a receipt or invoice has none, it needs them.

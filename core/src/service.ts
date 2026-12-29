@@ -12,6 +12,7 @@ import type { Unsubscribe } from "./unsubscribe.ts";
 import type { RecentCodeAnswer } from "./codes.ts";
 import type { CorrectionsAnswer, CorrectionsQuery } from "./corrections.ts";
 import type { DraftAskInput, DraftAskResult } from "./drafting.ts";
+import type { TranslateInput, Translation } from "./translating.ts";
 import type { NotificationLabelInput, NotificationLabelResult } from "./provider.ts";
 import type {
   BlockedSender,
@@ -454,6 +455,13 @@ export interface MailService {
    * for mail in the trash, `not_found` for a message a blocked sender wrote, `rate_limited` beyond 20 a minute per device.
    */
   askDraft(caller: Caller, input: DraftAskInput): Promise<DraftAskResult>;
+  /**
+   * One message in the person's language, written by the server's AI (docs/contract-translating.md). Person only. Nothing
+   * is saved or recorded. Whatever the AI does, it answers: without `html` and `text` there is no translation, and
+   * `already`, or `ai` and `detail`, say why. `conflict` for a one-time code and for mail in the trash, `not_found` for a
+   * message a blocked sender wrote, `rate_limited` beyond 20 a minute per device.
+   */
+  translate(caller: Caller, messageId: Id, input?: TranslateInput): Promise<Translation>;
   /**
    * Sends a draft now, or `queued` when `input` holds it. A paused inbox sends nothing, nor does a draft changed since
    * the `version` that `input` names: `conflict`. A draft left `sending` by a stop is `failed` after the next start,
