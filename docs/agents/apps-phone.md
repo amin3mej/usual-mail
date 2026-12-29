@@ -454,6 +454,12 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   the commit before; both uploads succeeded (whether App Store Connect finished processing them wasn't looked at). The
   notification extension's App ID and profiles came from Xcode's automatic signing. They carry everything 0.4.0 does
   in the apps; built without a relay's address, so the iPhone offers no alerts. Version 0.4.0.
+- **The build of 2026-12-29** (the owner's "commit them and upload a TestFlight build and push"), from `097624f` on
+  `main`, the iPhone app only (no Mac build, no server release, no version bump), without a `--check` before it: iPhone
+  202612291648, "Upload succeeded"; whether App Store Connect finished processing it wasn't looked at. It has no round
+  Reply and no "Archive all", its lists stay still while mail is checked or swiped (known-issues.md, Fixed), and its
+  writing screens have the rest of the app's look ([apps-compose.md](apps-compose.md)). Version 0.4.0 again. The Mac's
+  builds and its download are still 0.4.0's, without the new look.
 
 ## How to check
 

@@ -1056,8 +1056,8 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 ## Fixed
 
 - **Checking, swiping or archiving a mail moved the list** (apps, since the lists keep their place by row, 2026-11-28; the
-  owner's report of 2026-12-28, fixed that day, not released): by up to a row, on Home, Updates, Tasks, Receipts and every list but the Feed. The
-  kept row (`ScrollPlaces`) isn't observed, so SwiftUI read the `scrollPosition(id:)` binding again only when the list
+  owner's report of 2026-12-28, fixed that day; on the iPhone from TestFlight build 202612291648, not on the Mac yet): by
+  up to a row, on Home, Updates, Tasks, Receipts and every list but the Feed. The kept row (`ScrollPlaces`) isn't observed, so SwiftUI read the `scrollPosition(id:)` binding again only when the list
   changed, found the row the person had scrolled to since, and went to it as if asked to, its top at the list's. Now a
   list gives its kept row once, as it appears (`ScrollStart`), and SwiftUI keeps it still by itself.
   `ScrollStaysTests` scrolls each list with trackpad events and acts on a mail; the old code failed the same steps by 7 to
