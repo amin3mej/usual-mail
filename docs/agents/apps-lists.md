@@ -8,7 +8,7 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
 A new list of mail needs four things more, for the Mac's keys ([apps-keys.md](apps-keys.md)) and for picking several
 mails ([apps-bulk.md](apps-bulk.md)): `listRows` says which rows it has, `chosenGround` draws the ones chosen and
 picked, `picksByDragging` on its lazy stack hears the iPhone's press, and a section's title is a `SectionTitle`, with
-"Archive all".
+"Archive all" on the Mac.
 
 - **Home** (`Home/`): `HomeList` takes `MailLists.home` (conversation and uncategorized mail, core's
   `HOME_CATEGORIES`, that is let in, not done,

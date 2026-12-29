@@ -23,9 +23,10 @@ does is in [the contract](../contract-senders.md) and [server-bulk.md](server-bu
   group later isn't acted on. Another list, a mail opened, or doing something ends it.
 - It works on every list of mail, search's results and a sender's page too; not in the Feed, nor on drafts.
 
-**A whole section:** "Archive all" at the right end of a section's title on Home, Updates and Receipts, and in the Feed
-at the line above the posts already seen. The title's menu has "Select all 14" and "Mark all as read" too. A section of
-one mail has none of it.
+**A whole section:** on the Mac "Archive all" at the right end of a section's title on Home, Updates and Receipts, and
+in the Feed at the line above the posts already seen. The title's menu has "Select all 14" and "Mark all as read" too.
+A section of one mail has none of it. The iPhone shows no "Archive all" since 2026-12-28 (the owner: "remove the archive
+all button in mobile"; `ArchiveAll.shows`); a long press on a section's title still has it. The Feed there has none.
 
 **The undo strip** says how many: "Archived 14 mails.", with Undo for ten seconds (six for one mail). What didn't happen
 is said over it, with the reason: "Couldn't archive the mail. The mailbox said: …". Before 0.4.0 the mail came back

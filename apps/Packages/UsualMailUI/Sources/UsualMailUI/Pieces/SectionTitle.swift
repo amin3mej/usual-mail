@@ -2,9 +2,9 @@ import SwiftUI
 import UsualMailKit
 
 /// A section's title, centred over its rows. In a list whose sections hold mail that has been seen to once it has been
-/// seen (Home, Updates, Receipts), "Archive all" stands at its right end, for the whole section in one go, and under it
-/// where large text leaves no room for both on a line; a right click on the title, or a press on it on the iPhone, has
-/// that, marking all of it read and selecting it.
+/// seen (Home, Updates, Receipts), the Mac has "Archive all" at its right end, for the whole section in one go, and under
+/// it where large text leaves no room for both on a line; a right click on the title, or a long press on it on the
+/// iPhone, has that, marking all of it read and selecting it.
 struct SectionTitle: View {
     let title: String
     /// The section's rows and the mails they stand for; none in a list whose sections aren't archived.
@@ -12,7 +12,7 @@ struct SectionTitle: View {
     @Environment(\.stacksLines) private var stacks
 
     var body: some View {
-        if stacks, section.isOffered {
+        if stacks, section.isOffered, ArchiveAll.shows {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     // As wide as what stands at the other end, so the title keeps the middle.
@@ -55,7 +55,9 @@ struct SectionMails: Equatable {
     var isOffered: Bool { mails.count > 1 }
 }
 
-/// "Archive all", in the quietest words of the list; away while mails are picked, when the bar's buttons are theirs.
+/// "Archive all", in the quietest words of the list; away while mails are picked, when the bar's buttons are theirs. Not
+/// on the iPhone (the owner's words of 2026-12-28: "remove the archive all button in mobile, which I see everywhere in
+/// the list"), where the title's menu has it.
 struct ArchiveAll: View {
     let section: SectionMails
     /// The section, for VoiceOver.
@@ -64,14 +66,12 @@ struct ArchiveAll: View {
     @Environment(\.listPicks) private var picks
 
     static let words = "Archive all"
-    /// How far around the words a press counts, for a finger.
-    fileprivate static let reach =
-        Pointer.exists
-        ? EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
-        : EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: Theme.pageInset)
+    static let shows = Pointer.exists
+    /// How far around the words a press counts.
+    fileprivate static let reach = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
 
     var body: some View {
-        if section.isOffered {
+        if section.isOffered, Self.shows {
             let picking = picks?.isPicking == true
             Button {
                 Task { await store.perform(.done, together: section.mails) }

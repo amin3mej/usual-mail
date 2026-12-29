@@ -6,7 +6,7 @@ import SwiftUI
 /// ring, the seen tick's, then "You're all caught up" in the sections' look and under it, smaller, "Posts you've already
 /// seen", centred, then a hairline before the first seen post, as a post ends. At the very top when nothing is new, so
 /// that shows at once; not there when nothing has been seen (`FeedSplit.showsMarker`). Posts aren't dimmed: the marker
-/// is the cue. "Archive all" beside the title is for the seen posts, as at a section's end (`SectionTitle`).
+/// is the cue. On the Mac "Archive all" beside the title is for the seen posts, as at a section's end (`SectionTitle`).
 struct FeedMarker: View {
     /// The posts under it.
     var seen = SectionMails()
