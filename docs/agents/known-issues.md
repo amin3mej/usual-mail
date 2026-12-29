@@ -4,6 +4,9 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **Choosing another profile may not start a scrolled list at its top** (apps, 2026-12-28, unverified in the app): in an
+  offscreen window Home, Tasks and Updates stayed about where they were when `inboxId` changed, before and after that day's
+  scroll fix, though `ScrollPlaces` says they start at the top.
 - **On localhost the dashboard's session goes to every port** (dashboard, every release; known 2026-12-25). A cookie
   belongs to a host name, whatever the port, and the `__Host-` prefix needs https. So a page of another server on the
   same computer, opened in the same browser at the same name (`localhost`, or `127.0.0.1`), receives the person's
@@ -1052,6 +1055,16 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **Checking, swiping or archiving a mail moved the list** (apps, since the lists keep their place by row, 2026-11-28; the
+  owner's report of 2026-12-28, fixed that day, not released): by up to a row, on Home, Updates, Tasks, Receipts and every list but the Feed. The
+  kept row (`ScrollPlaces`) isn't observed, so SwiftUI read the `scrollPosition(id:)` binding again only when the list
+  changed, found the row the person had scrolled to since, and went to it as if asked to, its top at the list's. Now a
+  list gives its kept row once, as it appears (`ScrollStart`), and SwiftUI keeps it still by itself.
+  `ScrollStaysTests` scrolls each list with trackpad events and acts on a mail; the old code failed the same steps by 7 to
+  25 points. Seen offscreen on the Mac, not on the iPhone.
+  The Feed still reads its kept post each time: it holds its post by its own rules (`FeedView.hold`), and given the post
+  once it didn't come back to it (`KeyedFeedTests.theFeedIsHeldAtItsPostUntilThePersonGoesOn`). Whether archiving a post
+  moves it was not looked at.
 - **After an update the old server kept running, and the command said all was well** (cli, every release before 0.4.0;
   found by the review of 2026-12-25): a container keeps the image it was made from, and a Node server the file it
   started with, while `init` compared only the image's name and the settings. Both are compared now ([cli.md](cli.md),

@@ -135,8 +135,37 @@ extension View {
 private struct KeepsTopRow: ViewModifier {
     let ids: [ListRowID]
     @Environment(\.keptScroll) private var kept
+    @State private var start = ScrollStart<ListRowID>()
 
     func body(content: Content) -> some View {
-        content.scrollPosition(id: kept.map { $0.places.top($0.key, in: ids) } ?? .constant(nil), anchor: .top)
+        content.scrollPosition(
+            id: kept.map { start.once($0.key, $0.places.top($0.key, in: ids), when: !ids.isEmpty) } ?? .constant(nil),
+            anchor: .top)
+    }
+}
+
+/// Where a list on screen started, so its scroll view is told its kept place once and only tells it from then on.
+/// `ScrollPlaces` isn't observed: SwiftUI reads the place again only when the list changes, and took the row the person
+/// had scrolled to meanwhile for one to go to, so checking, swiping or archiving a mail moved the list by up to a row
+/// (the owner's report of 2026-12-28; `ScrollStaysTests`). While its rows come and go SwiftUI keeps the list still by
+/// itself.
+@MainActor
+final class ScrollStart<ID: Hashable & Sendable> {
+    private var key: ScrollPlaces.Key?
+    private var id: ID?
+
+    /// `place` for a scroll view: read when the list of `key` first has rows (`when`), then the same whatever it is.
+    func once(_ key: ScrollPlaces.Key, _ place: Binding<ID?>, when ready: Bool) -> Binding<ID?> {
+        Binding(
+            get: {
+                // Read each time all the same: it keeps up with the rows that come and go above it.
+                let now = place.wrappedValue
+                if self.key != key {
+                    guard ready else { return nil }
+                    (self.key, self.id) = (key, now)
+                }
+                return self.id
+            },
+            set: { place.wrappedValue = $0 })
     }
 }

@@ -38,6 +38,8 @@ private struct InboxList: View, Equatable {
     @Binding var top: String?
     let open: (String) -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.keptScroll) private var kept
+    @State private var start = ScrollStart<String>()
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.inboxId == rhs.inboxId && lhs.dates == rhs.dates
@@ -70,7 +72,9 @@ private struct InboxList: View, Equatable {
                     .padding(.top, 8)
             }
         }
-        .scrollPosition(id: $top, anchor: .top)
+        .scrollPosition(
+            id: kept.map { start.once($0.key, $top, when: !list.threads.isEmpty) } ?? $top, anchor: .top
+        )
         .listRows({ list.threads.map { .init($0.id, id: $0.rowID) } }, id: \.thread, row: { .row($0) })
         .scrollIndicators(.never)
         .revealOnAppear()

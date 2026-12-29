@@ -3,6 +3,8 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all but the four that show something on the screen.
 
+- **A list stays where it is scrolled to** while a mail on it is marked or archived or the undo strip comes
+  (2026-12-28): `ScrollStaysTests`, on Home, Receipts, Updates, Tasks and the Inbox page. `KeptPlaceTests` has coming back.
 - **On the screen, opt in:** four tests show a question or a sheet on the Mac's screen for a second or so, since AppKit
   pulls a sheet onto it whatever its window (known-issues.md). They run only with `USUAL_MAIL_ONSCREEN_TESTS=1`, for
   instance `USUAL_MAIL_ONSCREEN_TESTS=1 swift test --filter RuleSheetTests` in `Packages/UsualMailUI`. Run them after
