@@ -14,7 +14,9 @@ one) is in [apps-drafting.md](apps-drafting.md).
 - **Answers** (`Answer`): Reply, Reply all (only where it reaches more people than Reply) and Forward at the foot of an
   open mail, in More, in the Mac's Message menu (⌘R, ⇧⌘R, ⇧⌘F) and first in the Mac's bar. The iPhone's row has room for
   its five buttons only (six need 372 points, a 402-wide phone has 370), so there Reply is at the mail's foot and in
-  More. None for a sender who still waits in Screening.
+  More. None for a sender who still waits in Screening. At the mail's foot they are words alone with their icons, in line
+  with the mail's own (`TextButtonLabel`; the owner, 2026-12-29: "transparent background", "no border, be text buttons");
+  a sender's page, To reply and the composer keep the white ones (`PaperButtonLabel`).
 - **The composer** (`ComposeView`): the company on top, its icon, name and address, its colour fading
   over the page's head. An
   answer is locked to the address its mail came to; a new mail's is a menu of every inbox and address. On the Mac it is a

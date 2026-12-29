@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UsualMailKit
 
@@ -24,6 +25,21 @@ struct AnswerTests {
         // Copied to the person's own other address: nobody more.
         let own = try detail("thr_1") { $0.cc = [Address(email: "billing@northwind.example")] }
         #expect(Answer.offered(on: own.thread, detail: own, in: northwind) == [.reply, .forward])
+    }
+
+    /// The owner's words of 2026-12-29: "transparent background" and "no border, be text buttons".
+    @Test func atAMailsFootTheyAreWordsAlone() throws {
+        let mail = try detail("thr_1") { $0.cc = [Address(name: "Sam", email: "sam@lumen.example")] }
+        let row = try Picture(
+            of: AnswerButtons(thread: mail.thread, detail: mail, inbox: sample.inboxes[0])
+                .environment(\.compose, ComposeAction { _ in })
+                .frame(width: 370, height: PaperButtonLabel.height, alignment: .leading)
+                .background(Color(red: 0.8, green: 0.8, blue: 0.8)))
+        let whole = CGRect(x: 0, y: 0, width: 370, height: PaperButtonLabel.height)
+        #expect(row.count(in: whole) { $0.luma < 100 } > 300, "their icons and words")
+        #expect(row.count(in: whole) { $0.luma > 207 } == 0, "nothing white behind them")
+        #expect(row.count(in: CGRect(x: 0, y: 0, width: 370, height: 4)) { $0.luma < 200 } == 0, "no line round them")
+        #expect(row.count(in: CGRect(x: 0, y: 0, width: 4, height: 30)) { $0.luma < 200 } > 0, "in line with the mail")
     }
 
     @Test func aStrangerInScreeningIsLetInFirst() throws {

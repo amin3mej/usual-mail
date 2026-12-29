@@ -80,8 +80,8 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
     `SampleServer.loseAnswer` does what was asked and breaks the connection), `ComposeApartTests` (one draft in two
     places: saves, files, closing, throwing away, and what an app about to go waits for), `MailStoreDraftTests`,
     `SendingFormTests`, `AddressListTests` and `ReplyDraftTests`.
-  - UI: `AnswerTests` (which answers a mail offers), `SendTimeTests` (the times offered, over midnight and time zones),
-    `SendStripTests`, `DraftWordsTests`, `ComposeWordsTests`, `ComposeDeskTests`, `LeavingMailTests` (quitting with a
+  - UI: `AnswerTests` (which answers a mail offers, and that at its foot they have no ground and no border),
+    `SendTimeTests` (the times offered, over midnight and time zones), `SendStripTests`, `DraftWordsTests`, `ComposeWordsTests`, `ComposeDeskTests`, `LeavingMailTests` (quitting with a
     server that doesn't answer), and `ComposeFieldsHostedTests`, which lays the people line out in a hidden window and
     measures that suggestions hang under it and lines keep their height. `ComposeKeysTests` types in a window: Return,
     Tab and the arrows on the people line, ⌘Return twice and held down in a session, and which keys the question before
@@ -487,6 +487,8 @@ test of its own.
   thread, one-time code, newsletter, invoice, stacked or snoozed one); read mail is Seen; one profile shows one inbox;
   "Sender - summary", the snippet without one, markup kept as text; the times on hover; initials and stable avatar
   colours; the design's columns and a narrow window.
+- `HomeItemTests`: a dimmed row and its sender's picture by their pixels; Home dark while its mail is new and without
+  dark ink once all of it is seen.
 - `ExplanationTests`: why there are no summaries in each AI state, with how many wait, and for an inbox not sent to
   the AI; "why it's here" for the AI, a person, the mailbox, a rule and an unsorted thread.
 - `FifthRevisionModelTests`, `FifthRevisionStoreTests`: the fifth revision's sample decoded (categories, an unknown

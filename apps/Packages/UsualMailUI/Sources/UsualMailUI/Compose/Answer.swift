@@ -56,7 +56,8 @@ extension MailStore {
     }
 }
 
-/// Reply, Reply all and Forward at the foot of an open mail.
+/// Reply, Reply all and Forward at the foot of an open mail: words on the page, with nothing behind or round them (the
+/// owner's words of 2026-12-29: "transparent background", "no border, be text buttons").
 struct AnswerButtons: View {
     let thread: MailThread
     let detail: ThreadDetail
@@ -66,17 +67,44 @@ struct AnswerButtons: View {
     var body: some View {
         let offered = Answer.offered(on: thread, detail: detail, in: inbox)
         if let compose, !offered.isEmpty {
-            FlowLayout(spacing: 8) {
+            FlowLayout(spacing: 0) {
                 ForEach(offered, id: \.self) { answer in
                     Button {
                         compose(answer.target(threadID: thread.id))
                     } label: {
-                        PaperButtonLabel(title: answer.title, icon: answer.icon)
+                        TextButtonLabel(title: answer.title, icon: answer.icon)
                     }
                     .buttonStyle(PlainControlStyle())
                 }
             }
+            // The first one's icon is in line with the mail's words.
+            .padding(.leading, -TextButtonLabel.inset)
         }
+    }
+}
+
+/// A button in words alone: its icon and title on the page's own ground, with a hint of grey under the pointer; as tall as
+/// a `PaperButtonLabel`, and pressed as far as `inset` beside its words.
+struct TextButtonLabel: View {
+    let title: String
+    let icon: Icon
+    @Grown private var height = PaperButtonLabel.height
+    @Environment(\.isControlHovered) private var hovered
+
+    static let inset: CGFloat = 10
+
+    var body: some View {
+        HStack(spacing: 6) {
+            icon.view()
+            Text(verbatim: title)
+                .sans(PaperButtonLabel.text)
+                .foregroundStyle(Theme.ink)
+                .wholeLine()
+        }
+        .padding(.horizontal, Self.inset)
+        .frame(minHeight: height)
+        .background(Color.black.opacity(hovered ? 0.035 : 0), in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
     }
 }
 
