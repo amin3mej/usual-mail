@@ -78,6 +78,6 @@ page is dark.
 Say only what is true of Usual Mail today, from its README and docs: early software, no hosted version, and what no
 real mailbox or service has been through yet. Names and addresses in the drawn app are made up (addresses end in
 `.example`). The privacy policy follows `../docs/contract-ai.md` ("What leaves the server"), `contract-sync.md`,
-`contract-sending.md`, `contract-drafting.md`, `contract-answers.md`, `contract-alerts.md`, `contract-agents.md`,
-`contract-papers.md`, `contract-pictures.md`, `contract-avatars.md` and `self-hosting.md`; change it when they change
+`contract-sending.md`, `contract-drafting.md`, `contract-translating.md`, `contract-answers.md`, `contract-alerts.md`,
+`contract-agents.md`, `contract-papers.md`, `contract-pictures.md`, `contract-avatars.md` and `self-hosting.md`; change it when they change
 what the server reads, stores or sends.

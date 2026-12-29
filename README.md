@@ -11,7 +11,8 @@ to Home, and gives the rest of your mail a place of its own.
   have their own list, and Updates lists deliveries, bookings and alerts as they arrive. Tasks keeps what your mail
   asks you to do, by when it's due, with a check to mark it done.
 - **Know what a message is about.** Your server uses your own AI key (Vercel's AI Gateway, OpenRouter, OpenAI or
-  Anthropic) to sort mail and write a line about each message. One-time codes are never summarized.
+  Anthropic) to sort mail and write a line about each message. One-time codes are never summarized. Home can show each
+  conversation as a few words and its sender, and any mail can be read in your language at a press.
 - **Choose who gets through.** First mail from new senders waits in Screening for you to let them in or block them.
 - **Answer from the right address.** A reply goes out from the address the mail came to, after ten seconds to take it
   back or at a time you choose. To reply lists who is waiting for you and whom you wait for, and your AI drafts an

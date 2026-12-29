@@ -22,6 +22,8 @@ the software. Private planning stays in the parent workspace.
     or from the people they wrote to, when, the two lists, "No reply needed").
   - [docs/contract-drafting.md](docs/contract-drafting.md): drafted answers (what a person asks for, what the AI is given,
     how they write in that inbox, what is checked, what an app does with it).
+  - [docs/contract-translating.md](docs/contract-translating.md): a mail in the person's language (asking, what the AI is
+    given, what stays the sender's own, what comes back).
   - [docs/contract-senders.md](docs/contract-senders.md): one sender's mail (which threads are a sender's, how much it
     is, one action for all of it, blocking by address).
   - [docs/contract-rules.md](docs/contract-rules.md): rules and the mail already here (a rule's mail, mail that joins a
@@ -81,7 +83,8 @@ the software. Private planning stays in the parent workspace.
   key is set), `server-sending.md`, writing and sending (held sends, the mail's words, files, addresses),
   `server-alerts.md`, alerts (deciding, waiting for the AI, sealing and sending them), `server-answers.md`, answers owed
   (who, when, whether a mail asked something), `server-bulk.md`, many mails at once (batches, long work in turns,
-  writing back together, one sender's mail), `server-drafting.md`, answers the AI writes when asked, `server-rules.md`,
+  writing back together, one sender's mail), `server-drafting.md`, answers the AI writes when asked,
+  `server-translating.md`, a mail in the person's language and a conversation's title in a few words, `server-rules.md`,
   rules and the mail already here, `server-agents.md`, agents and their limits (what is kept from them, their levels,
   the log, signing an assistant in), `server-papers.md`, an inbox's receipts and invoices of a month,
   `server-microsoft.md`, signing in with Microsoft for Outlook, and `server-cloudflare.md`, the Cloudflare side: all
@@ -101,7 +104,7 @@ the software. Private planning stays in the parent workspace.
   and pull, `apps-papers.md`, saving a month's receipts and invoices, `apps-pills.md`, the code and link pills,
   `apps-phone.md`, the iPhone app, `apps-rules.md`, making rules and Settings' page of them, `apps-runs.md`, what was
   seen when the Mac app ran, `apps-search.md`, the search page, `apps-text-size.md`, the size of the text and how a view
-  follows it, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
+  follows it, `apps-translating.md`, Translate and Home's short titles, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
   `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run one is in
   [relay/README.md](relay/README.md)), `site.md` (the static website for mail.usual.dev: landing page, privacy policy,
   terms). The overview says which parts exist.

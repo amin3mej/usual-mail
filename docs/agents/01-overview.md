@@ -74,6 +74,15 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **A mail in the person's language** (2026-12-29, for 0.5.0; [the contract](../contract-translating.md),
+  [server-translating.md](server-translating.md), [apps-translating.md](apps-translating.md)): Translate beside Reply and
+  Forward shows a mail in the language chosen in Settings, English until then, in its own layout, and Original brings it
+  back. The summarize job's model translates the words; links and addresses stay on the server, and nothing is saved. In
+  both apps. The request's words were tried on Claude Haiku with made-up mail; the button was never pressed in a running
+  app, nor on a real mailbox.
+- **Short titles on Home** (2026-12-29, for 0.5.0; [apps-translating.md](apps-translating.md#short-titles)): a setting, off
+  at first, that shows each conversation in a few words with only its sender under it. The server's AI writes them with the
+  summaries, and once for the open conversations it had already summed up (migration 0039).
 - **A month's receipts and invoices** (2026-12-25, for 0.4.0; [the contract](../contract-papers.md),
   [server-papers.md](server-papers.md), [apps-papers.md](apps-papers.md)): one inbox's, of a month, saved as one folder
   with every file they brought, the mails without one as PDFs, and a list of the amounts any spreadsheet opens. What may

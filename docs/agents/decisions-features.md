@@ -242,3 +242,25 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **The server only says which and how much;** the app fetches and prints. A server that kept such folders would store
   everybody's invoices once more, and one on Cloudflare couldn't print a mail.
 - **No agent gets the list.** An assistant finds receipts with a search, and what it opens is in its log.
+
+## A mail in the person's language (2026-12-29)
+
+- **The owner's words:** a text button beside Reply and Forward that "shows the translation of the email sent instead of
+  the email text", into English by default, the language in Settings, by "any model which we use for summarization".
+- **Only when asked.** No mail is translated ahead, and none is offered by guessing its language: the button is always
+  there, and a mail already in the language says so, at the cost of one small request.
+- **The mail's own page in other words,** not a summary under it: the layout, pictures and links stay, and only words come
+  from the model, so a mail can't use the AI to put a link into the page.
+- **Links and addresses never go along.** A sign-in link in a mail would be worth something to whoever reads it.
+- **Nothing is kept.** Asking again costs about as much as a summary, and a stored translation would be one more copy of
+  the mail to forget.
+- **The language is each device's,** like the size of the text: two people may share a server, not a language.
+- **No agent has it.** An assistant reads the mail and translates it itself.
+
+## Short titles on Home (2026-12-29)
+
+- **The owner's words:** "as title, we show a very short summary of the email", and the sender under it, to "make the
+  homepage much more calm". Off until a person turns it on.
+- **Written by the server for everybody,** not by request of a device: it comes with the summary, in the same answer, and
+  switching the setting on shows it at once.
+- **Only Home.** Updates, Tasks and Receipts already have titles of their own, and the Feed shows the mail itself.

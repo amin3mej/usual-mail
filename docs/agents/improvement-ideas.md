@@ -81,6 +81,13 @@ cross parts.
 - **Putting a removed address back** when the person knows it: the model never sees one, so an answer says "[address]".
 - **A greeting-only first line skipped** in the session's short mail ("Sam Okafor wrote: Hi,").
 
+## A mail in the person's language (0.5.0, server-translating.md, apps-translating.md)
+
+- **Translating what one writes:** an answer in the language the mail came in.
+- **A key for it on the Mac,** and an entry in a mail's More menu: today only the button at the mail's end.
+- **Always translating one sender's mail,** or saying at the top that a mail is in another language.
+- **Words in pictures** stay as they are.
+
 ## Writing mail (0.4.0, apps-compose.md, server-sending.md)
 
 - **Words kept on the device while the server can't be reached.** A composer closed then opens again; quitting the app

@@ -278,12 +278,14 @@ thread: to sort it, the subject, the newest incoming message's sender and its te
 up, the subject and the messages' text (up to 8,000 characters), with every email address removed; and once nobody has
 answered its newest mail for a working day (three, when that mail is yours), that mail's text again, to ask whether it
 waits for an answer. **When you ask for a draft,** and only then: the conversation (up to 8,000 characters), up to eight
-mails you sent from that inbox, so the draft reads like you, the name on your mail and what you typed. Never
-attachments, pictures, other recipients, your passwords, your rules, anything from a sender you blocked, spam, threads
-in the trash, or threads that are done, except the receipts and invoices of the last two months, whose amounts it reads,
-and what a draft you ask for needs. One-time codes are never summed up. The whole list is in the contract's [what leaves
-the server](contract-ai.md#what-leaves-the-server). `usual-mail ai status` says how the AI is doing; `usual-mail ai
-pause` stops sending for a while; `usual-mail ai remove` removes the key, and nothing more is sent.
+mails you sent from that inbox, so the draft reads like you, the name on your mail and what you typed. **When you ask
+for a translation,** and only then: that message's subject and text (up to 24,000 characters), without its links and
+email addresses. Never attachments, pictures, other recipients, your passwords, your rules, anything from a sender you
+blocked, spam, threads in the trash, or threads that are done, except the receipts and invoices of the last two months,
+whose amounts it reads, and what a draft or a translation you ask for needs. One-time codes are never summed up. The
+whole list is in the contract's [what leaves the server](contract-ai.md#what-leaves-the-server). `usual-mail ai status`
+says how the AI is doing; `usual-mail ai pause` stops sending for a while; `usual-mail ai remove` removes the key, and
+nothing more is sent.
 
 ## 8. Connect Claude or ChatGPT
 
@@ -385,6 +387,18 @@ read it afterwards: updates go forward only, unless the release's notes say how 
 **The apps:** TestFlight brings the iPhone's; for the Mac it is `brew upgrade --cask usual-labs/tap/usual-mail`, or the
 new download. Apps and servers of different versions work together, and an app leaves out what the server doesn't have.
 
+### From 0.4.0 to 0.5.0
+
+No setting has to change. What is different without your doing anything:
+
+- **Your AI key writes one thing more:** each conversation in a few words, for Home's **Short titles** (off until you turn
+  it on under **Settings**, **Appearance**). It comes with the summary, in the same request. At the first start the server
+  asks once for the conversations you haven't archived that it had summed up already, one request each, at the pace of the
+  rest.
+- **A mail can be translated when you ask.** Only then does its text go to the AI for that. Section 7 has what is sent.
+
+Going back works: 0.4.0 opens the same data.
+
 ### From 0.3.0 to 0.4.0
 
 No setting and no file of your host's has to change, and Gmail needs no new sign-in. What is different from then on
@@ -469,7 +483,7 @@ npx wrangler deploy --name usual-mail
 with **your Worker's own name** after `--name`: the word you gave the script, or `usual-mail` if you gave none. Another
 name there deploys a second, empty server and leaves yours as it is. The deploy restarts the server, which upgrades its
 store when it starts; an older version may not read it afterwards. Variables you set in the Worker's settings survive
-each deploy. [What changes from 0.3.0 to 0.4.0](#from-030-to-040)
+each deploy. [What changes from 0.4.0 to 0.5.0](#from-040-to-050)
 
 ### Its settings
 

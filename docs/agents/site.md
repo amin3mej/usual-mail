@@ -34,6 +34,8 @@ hold the files, preview, deploy, design and copy rules.
   whom, alerts, sorting by hand, the month's receipts, assistants within limits), three new icons from the set the apps
   use; "Where it stands" says that no real Outlook mailbox has been through it yet and that the iPhone's alerts come
   later. Change the second once the relay runs ([relay.md](relay.md)).
+- **For 0.5.0:** the AI's card says it can "draft an answer or translate a mail", and the privacy policy (effective 29
+  December 2026) says what a translation sends, that nothing of it is saved, and that links and addresses stay.
 - **The privacy policy for 0.4.0** adds: mailboxes at Microsoft and the four permissions, what "done" and "delete" do
   there, and where a person takes the permission back; the addresses Gmail lets one send from; sending at once or later,
   with files, and the ten seconds to take it back; the two new requests to the AI (who waits for an answer, a draft on
