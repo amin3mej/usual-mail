@@ -20,6 +20,8 @@ struct ScrollStaysTests {
         let store = try await MailStore.sample(LongListTests.sample(threads: 400), keepsActions: true)
         let list = Hosted(page, store)
         defer { list.close() }
+        // On a busy Mac the rows can take longer than the pause: a scroll before them stops at the list's end.
+        try await waitUntil("the list has its rows", every: .milliseconds(25)) { list.height > 2_000 }
         try await pause(.milliseconds(200))
         try await list.scrollDown(by: 851)
         #expect(list.offset == 851)
@@ -96,6 +98,8 @@ struct ScrollStaysTests {
 
         private var scroll: NSScrollView? { window.contentView.flatMap(Self.scrollView(in:)) }
         var offset: CGFloat { scroll?.contentView.bounds.origin.y ?? -1 }
+        /// Of all its rows, as far as they are laid out or guessed.
+        var height: CGFloat { scroll?.documentView?.frame.height ?? 0 }
 
         /// The person's scroll on a trackpad: only that tells SwiftUI's kept row.
         func scrollDown(by distance: Int32) async throws {

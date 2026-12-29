@@ -7,6 +7,10 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 - **Choosing another profile may not start a scrolled list at its top** (apps, 2026-12-28, unverified in the app): in an
   offscreen window Home, Tasks and Updates stayed about where they were when `inboxId` changed, before and after that day's
   scroll fix, though `ScrollPlaces` says they start at the top.
+- **`ScrollStaysTests` failed once in the full run** (apps, 2026-12-29): the Inbox page's list wasn't at 851 after the
+  test's own first scroll, with the Kit's tests and both apps' builds running beside it. Not seen again in three runs
+  alone and a full one beside a build. The likely cause, not proven, is that it scrolled before the rows were there; it
+  waits for them now.
 - **On localhost the dashboard's session goes to every port** (dashboard, every release; known 2026-12-25). A cookie
   belongs to a host name, whatever the port, and the `__Host-` prefix needs https. So a page of another server on the
   same computer, opened in the same browser at the same name (`localhost`, or `127.0.0.1`), receives the person's
