@@ -1,10 +1,11 @@
 import SwiftUI
 import UsualMailKit
 
-/// The composer's top: the company the mail goes out from, its icon, name and address on a band in its colour. It is
-/// the first thing seen, so nobody answers as the wrong company. A reply is locked to the address the mail came to; a
-/// new mail's is a menu of every inbox and address. On the iPhone it also holds the way out and Send, as a sheet does.
-/// In a reply session it holds the way through it (`SessionControls`), on the iPhone in a row of its own.
+/// The composer's top: the company the mail goes out from, its icon in its colour, its name and address. It is the first
+/// thing seen, so nobody answers as the wrong company, and its colour lies over the page's top (`ComposeGround`). A reply
+/// is locked to the address the mail came to; a new mail's is a menu of every inbox and address. On the iPhone it stands
+/// in the middle of the line, between the way out and Send, which comes once there is something to send from. In a reply
+/// session it holds the way through it (`SessionControls`), on the iPhone in a row of its own.
 struct ComposeBand: View {
     let model: ComposeModel
     var session: ReplySession? = nil
@@ -12,7 +13,8 @@ struct ComposeBand: View {
     let send: () -> Void
 
     #if os(iOS)
-        static let height: CGFloat = 60
+        /// 16 above and below its buttons, as they are from the sides.
+        static let height: CGFloat = 72
     #else
         static let height: CGFloat = 52
         /// Clear of the window's three buttons.
@@ -30,38 +32,36 @@ struct ComposeBand: View {
             #endif
         }
         .barTextSize()
-        .background { InboxTint.band(model.inbox).ignoresSafeArea(edges: [.top, .horizontal]) }
         .animation(Motion.reveal, value: model.inboxId)
     }
 
-    private var line: some View {
-        HStack(spacing: 12) {
-            #if os(iOS)
+    @ViewBuilder private var line: some View {
+        #if os(iOS)
+            CentredLine {
                 Button(action: close) {
-                    Icon.close.view(size: 18)
-                        .frame(width: 36, height: 36)
-                        .background(.white.opacity(0.7), in: Circle())
-                        .contentShape(Circle().inset(by: -4))
+                    FootIcon(icon: .close)
                 }
                 .buttonStyle(PlainControlStyle())
                 .accessibilityLabel("Close")
                 .accessibilityHint("What you have written is kept as a draft.")
-                sender.frame(maxWidth: .infinity)
-                SendButton(model: model, send: send)
-            #else
+                sender
+                ZStack {
+                    if model.inbox != nil { SendButton(model: model, send: send).transition(.opacity) }
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: Self.height)
+        #else
+            HStack(spacing: 12) {
                 sender
                 Spacer(minLength: 0)
                 if let session { SessionControls(session: session) }
-            #endif
-        }
-        #if os(iOS)
-            .padding(.horizontal, 16)
-        #else
+            }
             .padding(.leading, Self.windowButtons)
             .padding(.trailing, 16)
+            .frame(height: Self.height)
+            .frame(maxWidth: .infinity, alignment: .leading)
         #endif
-        .frame(height: Self.height)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var sender: some View {
@@ -106,16 +106,18 @@ private struct SenderLabel: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text(verbatim: inbox.name)
-                        .sans(ComposeType.body, weight: .semibold)
+                        .sans(ComposeType.body, weight: .medium)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     mark?.view(size: 13, tint: Theme.secondary)
                 }
-                Text(verbatim: from.email)
-                    .sans(ComposeType.note)
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                if from.email != inbox.name {
+                    Text(verbatim: from.email)
+                        .sans(ComposeType.note)
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -151,24 +153,27 @@ struct SenderChoice: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "Who is this from?")
-                    .sans(16, weight: .medium)
-                    .foregroundStyle(Theme.ink)
-                    .padding(.bottom, 8)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(model.inboxChoices) { inbox in
-                    Button {
-                        model.choose(inbox)
-                        chosen()
-                    } label: {
-                        SenderRow(inbox: inbox)
+            VStack(spacing: 16) {
+                SectionTitle(title: "Who is this from?")
+                VStack(spacing: 0) {
+                    let choices = model.inboxChoices
+                    ForEach(choices) { inbox in
+                        Button {
+                            model.choose(inbox)
+                            chosen()
+                        } label: {
+                            SenderRow(inbox: inbox, ruled: inbox.id != choices.last?.id)
+                        }
+                        .buttonStyle(PlainControlStyle())
+                        .disabled(inbox.isPaused)
                     }
-                    .buttonStyle(PlainControlStyle())
-                    .disabled(inbox.isPaused)
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .paper(in: RoundedRectangle(cornerRadius: 16))
             }
-            .padding(24)
+            .padding(.horizontal, ComposeView.inset)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
             .grownFrame(maxWidth: 480, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -176,31 +181,51 @@ struct SenderChoice: View {
     }
 }
 
+/// An inbox to write from, a row of the white box: its icon, its name, and its address where that isn't its name.
 private struct SenderRow: View {
     let inbox: Inbox
+    /// A hairline under it, over the next.
+    let ruled: Bool
     @Environment(\.isControlHovered) private var hovered
+
+    #if os(iOS)
+        private static let height: CGFloat = 56
+    #else
+        private static let height: CGFloat = 48
+    #endif
 
     var body: some View {
         HStack(spacing: 12) {
-            Icon(inbox.icon).view(size: 20, tint: InboxTint.ink(inbox))
-                .grownFrame(width: 36, height: 36)
+            Icon(inbox.icon).view(size: 16, tint: InboxTint.ink(inbox))
+                .grownFrame(width: 32, height: 32)
                 .background(InboxTint.band(inbox), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: inbox.name)
-                    .sans(ComposeType.body, weight: .medium)
+                    .sans(ComposeType.field, weight: .medium)
                     .foregroundStyle(Theme.ink)
-                Text(verbatim: inbox.isPaused ? "Paused, so it can't send" : inbox.address)
-                    .sans(ComposeType.note)
-                    .foregroundStyle(Theme.secondary)
+                if let under = Self.under(inbox) {
+                    Text(verbatim: under)
+                        .sans(ComposeType.note)
+                        .foregroundStyle(Theme.secondary)
+                }
             }
             .lines(1)
             Spacer(minLength: 0)
         }
-        .padding(8)
-        .background(Color.black.opacity(hovered ? 0.04 : 0), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .grownFrame(minHeight: Self.height)
         .opacity(inbox.isPaused ? 0.5 : 1)
+        .background(Color.black.opacity(hovered ? 0.035 : 0))
+        .overlay(alignment: .bottom) {
+            // From where the names begin.
+            if ruled { Rectangle().fill(Theme.cardRule).frame(height: 1).padding(.leading, 56) }
+        }
         .contentShape(Rectangle())
-        // Its icon level with the question over it.
-        .padding(.horizontal, -8)
+    }
+
+    private static func under(_ inbox: Inbox) -> String? {
+        if inbox.isPaused { return "Paused, so it can't send" }
+        return inbox.address == inbox.name ? nil : inbox.address
     }
 }

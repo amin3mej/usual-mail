@@ -64,6 +64,9 @@ public enum Theme {
     static let icon = Color(red: 20 / 255, green: 27 / 255, blue: 52 / 255)
     /// The card's frosted fill (#F7F7F7 at 85%), over a blur.
     static let card = Color(red: 247 / 255, green: 247 / 255, blue: 247 / 255).opacity(0.85)
+    /// The card's ground where no wallpaper lies under it, in the composer's window and sheets: what stands on it is
+    /// white (`paper`), as on the card.
+    static let sheet = Color(red: 247 / 255, green: 247 / 255, blue: 247 / 255)
     /// A control's fill on the wallpaper (white at 30%).
     static let control = Color.white.opacity(0.3)
     /// A selected control's fill under the pointer.

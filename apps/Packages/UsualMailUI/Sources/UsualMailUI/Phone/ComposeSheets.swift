@@ -15,7 +15,9 @@
                     target = $0
                 }
                 .environment(\.senderPictures, store.senderPictures)
-                .presentationDragIndicator(.visible)
+                // Its x closes it, and a swipe down still does: no handle over its title.
+                .presentationDragIndicator(.hidden)
+                .presentationBackground(Theme.sheet)
                 .preferredColorScheme(.light)
             }
         }
@@ -33,7 +35,8 @@
                 Host(session: shown, reopen: reopen) {
                     if session === shown { session = nil }
                 }
-                .presentationDragIndicator(.visible)
+                .presentationDragIndicator(.hidden)
+                .presentationBackground(Theme.sheet)
                 .preferredColorScheme(.light)
             }
         }

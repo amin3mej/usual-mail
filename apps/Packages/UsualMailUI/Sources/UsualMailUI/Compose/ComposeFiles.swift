@@ -124,7 +124,7 @@ struct ComposeFileChip: View {
         .padding(.trailing, 10)
         .padding(.vertical, 5)
         .grownFrame(maxWidth: 320, minHeight: ComposeType.chip + 4)
-        .background(Color.black.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .paper(in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .contain)
     }
 }

@@ -2,8 +2,8 @@ import SwiftUI
 import UsualMailDesign
 import UsualMailKit
 
-/// Writing a mail, in a window of its own on the Mac and in a sheet on the iPhone: the company it goes out from in its
-/// colour on top (`ComposeBand`), whom it goes to and what it is about, the person's words, its files, and the mail it
+/// Writing a mail, in a window of its own on the Mac and in a sheet on the iPhone, on the card's ground: the company it
+/// goes out from in its colour on top (`ComposeBand`), whom it goes to and what it is about, the person's words, its files, and the mail it
 /// answers folded below. It saves itself as it is written; closing keeps it as a draft, and Send holds it ten seconds
 /// on the server so it can be taken back (`SendStrip`). A mail that waits for its time is shown and changed only once
 /// it is taken back. In a reply session (`ReplySessionView`) the mail it answers stands over the words, and sending goes
@@ -46,7 +46,7 @@ struct ComposeView: View {
             ComposeBand(model: model, session: session, close: close) { send() }
             content
         }
-        .background(Color.white)
+        .background { ComposeGround(inbox: model.inbox) }
         .task {
             await model.open()
             startWriting()
@@ -476,7 +476,7 @@ private struct PlannedNote: View {
         }
         .padding(.leading, 12)
         .padding(6)
-        .background(Color.black.opacity(0.04), in: RoundedRectangle(cornerRadius: 14))
+        .paper(in: RoundedRectangle(cornerRadius: 16))
         .padding(.top, 12)
     }
 }
@@ -496,7 +496,7 @@ private struct ComposeNote: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(UsualColor.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        .background(UsualColor.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
         .padding(.top, 12)
     }
 }

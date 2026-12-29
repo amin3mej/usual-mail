@@ -21,12 +21,12 @@ extension EnvironmentValues {
     @Entry var compose: ComposeAction? = nil
 }
 
-/// The composer's type: on the Mac the app's 12 points with a mail's words at 13; on the iPhone a phone's reading and
-/// writing sizes, 16 for the words, under which iOS would zoom into the field.
+/// The composer's type: on the Mac the app's 12 points with a mail's words at 13; on the iPhone the 14 of its bars and
+/// buttons (`ControlSize`), so writing looks like the rest of the app (the owner's words of 2026-12-28).
 enum ComposeType {
     #if os(iOS)
-        static let body: CGFloat = 16
-        static let field: CGFloat = 15
+        static let body: CGFloat = 14
+        static let field: CGFloat = 14
         static let note: CGFloat = 12
         static let chip: CGFloat = 28
         static let row: CGFloat = 44
@@ -53,7 +53,7 @@ enum InboxTint {
         inbox.flatMap { rgb($0.color) }.map { Color(hex: $0) } ?? Theme.icon
     }
 
-    /// Pale, behind black words.
+    /// Pale, behind black words: over the composer's ground, fading (`ComposeGround`).
     static func band(_ inbox: Inbox?) -> Color {
         inbox == nil ? Color.black.opacity(0.04) : ink(inbox).opacity(0.14)
     }
@@ -62,5 +62,55 @@ enum InboxTint {
     static func rgb(_ text: String) -> UInt32? {
         guard text.hasPrefix("#"), text.count == 7 else { return nil }
         return UInt32(text.dropFirst(), radix: 16)
+    }
+}
+
+extension View {
+    /// White with a hairline, as the page's own buttons are (`PaperButtonLabel`): what stands on the composer's ground.
+    func paper(in shape: some InsettableShape, hovered: Bool = false) -> some View {
+        background(Color.black.opacity(hovered ? 0.05 : 0), in: shape)
+            .background(.white, in: shape)
+            .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
+    }
+}
+
+/// The composer's ground: the card's, with the company's colour at the top, fading under what is written.
+struct ComposeGround: View {
+    let inbox: Inbox?
+
+    var body: some View {
+        Theme.sheet
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [inbox == nil ? .clear : InboxTint.band(inbox), .clear], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 160)
+            }
+            .animation(Motion.reveal, value: inbox?.id)
+            .ignoresSafeArea()
+    }
+}
+
+/// A line with something in its middle, whatever stands at its ends: as wide as the wider end leaves on both sides.
+struct CentredLine: Layout {
+    var spacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        return CGSize(
+            width: proposal.width ?? sizes.map(\.width).reduce(0, +) + 2 * spacing,
+            height: proposal.height ?? sizes.map(\.height).max() ?? 0)
+    }
+
+    /// The first end, the middle, the last end.
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let ends = max(subviews[0].sizeThatFits(.unspecified).width, subviews[2].sizeThatFits(.unspecified).width)
+        let room = max(0, bounds.width - 2 * (ends + spacing))
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+        subviews[1].place(
+            at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center,
+            proposal: ProposedViewSize(width: room, height: bounds.height))
+        subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
     }
 }

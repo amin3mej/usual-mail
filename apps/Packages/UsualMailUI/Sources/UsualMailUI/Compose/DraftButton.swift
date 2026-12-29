@@ -28,7 +28,7 @@ struct DraftButton: View {
     }
 }
 
-/// Its icon and word on a soft capsule under the pointer, as tall as the foot's icons; as wide while it says Stop.
+/// Its icon and word on a white capsule, as tall as the foot's icons; as wide while it says Stop.
 private struct DraftButtonLabel: View {
     let writing: Bool
     @Environment(\.isControlHovered) private var hovered
@@ -51,10 +51,10 @@ private struct DraftButtonLabel: View {
             .foregroundStyle(Theme.ink)
             .fixedSize()
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, 12)
         .frame(height: FootIcon.side)
-        .background(Color.black.opacity(hovered ? 0.05 : 0), in: Capsule())
+        .paper(in: Capsule(), hovered: hovered)
         .contentShape(Capsule())
         .animation(Motion.leave, value: writing)
     }
@@ -147,7 +147,7 @@ struct DraftedNote: View {
     }
 }
 
-/// Another answer the AI would write, in a faint capsule.
+/// Another answer the AI would write, in a white capsule.
 private struct InsteadLabel: View {
     let title: String
     @Grown private var height = InsteadLabel.height
@@ -167,7 +167,7 @@ private struct InsteadLabel: View {
             .padding(.horizontal, 11)
             .padding(.vertical, 4)
             .grownFrame(minHeight: Self.height)
-            .background(Color.black.opacity(hovered ? 0.1 : 0.05), in: RoundedRectangle(cornerRadius: height / 2))
+            .paper(in: RoundedRectangle(cornerRadius: height / 2), hovered: hovered)
             .contentShape(RoundedRectangle(cornerRadius: height / 2))
     }
 }

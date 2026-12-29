@@ -13,11 +13,18 @@ one) is in [apps-drafting.md](apps-drafting.md).
   from?" first, so a mail never goes out from whichever inbox is first.
 - **Answers** (`Answer`): Reply, Reply all (only where it reaches more people than Reply) and Forward at the foot of an
   open mail, in More, in the Mac's Message menu (⌘R, ⇧⌘R, ⇧⌘F) and first in the Mac's bar. The iPhone's row has room for
-  its five buttons only (six need 372 points, a 402-wide phone has 370), so Reply is in the card's bottom corner while a
-  mail is open; holding it offers the others. None for a sender who still waits in Screening.
-- **The composer** (`ComposeView`): the company on a band in its colour with its icon, name and address on top. An
+  its five buttons only (six need 372 points, a 402-wide phone has 370), so there Reply is at the mail's foot and in
+  More. None for a sender who still waits in Screening.
+- **The composer** (`ComposeView`): the company on top, its icon, name and address, its colour fading
+  over the page's head. An
   answer is locked to the address its mail came to; a new mail's is a menu of every inbox and address. On the Mac it is a
   window of its own per mail, beside the mail being answered; on the iPhone a sheet.
+- **Its look** (the owner's words of 2026-12-28, "the style is just not consistent with the rest of the application"): the
+  card's grey ground (`ComposeGround`, `Theme.sheet`), and on it white with a hairline (`paper`): people, files, the
+  foot's round buttons and the box of inboxes under "Who is this from?". An inbox named by its address shows it once.
+  On the iPhone 14-point words, as its bars have; the name in the middle of the screen whatever stands beside it
+  (`CentredLine`), 16 points round the buttons, no handle over it (a swipe down still closes), and Send only once an
+  inbox is chosen.
 - **People** (`PeopleField`): chips, with people from the server's mail suggested under the line. Return or Tab takes
   the marked one, the arrows mark another, and nobody is offered who doesn't fit what is typed at that moment; an
   address typed whole goes in as it is, or as the one person who has it. The lines never give way when the keyboard

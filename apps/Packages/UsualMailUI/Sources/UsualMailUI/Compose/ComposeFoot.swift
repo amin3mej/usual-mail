@@ -12,10 +12,14 @@ struct ComposeFoot: View {
     /// Before the AI writes.
     let startsDraft: () -> Void
 
-    static let height: CGFloat = 48
+    #if os(iOS)
+        static let height: CGFloat = 60
+    #else
+        static let height: CGFloat = 48
+    #endif
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             DraftButton(model: model, starts: startsDraft)
             AttachButton(model: model)
             #if os(iOS)
@@ -42,7 +46,7 @@ struct ComposeFoot: View {
     }
 }
 
-/// An icon in the composer's foot: 32 points on the Mac, 40 for a finger, a soft circle under the pointer.
+/// A round button of the composer: 32 points on the Mac, 40 for a finger, white as the page's own buttons.
 struct FootIcon: View {
     let icon: Icon
     @Environment(\.isControlHovered) private var hovered
@@ -58,8 +62,8 @@ struct FootIcon: View {
     var body: some View {
         icon.view(size: Self.size)
             .frame(width: Self.side, height: Self.side)
-            .background(Color.black.opacity(hovered ? 0.05 : 0), in: Circle())
-            .contentShape(Circle())
+            .paper(in: Circle(), hovered: hovered)
+            .contentShape(Circle().inset(by: -4))
     }
 }
 
@@ -71,7 +75,7 @@ struct SendButton: View {
     var body: some View {
         let busy = model.phase == .sending
         Button(action: send) {
-            DarkButtonLabel(title: "Send", busy: busy, enabled: model.canSend || busy)
+            DarkButtonLabel(title: "Send", onPage: true, busy: busy, enabled: model.canSend || busy)
         }
         .buttonStyle(PlainControlStyle())
         .disabled(!model.canSend)
@@ -119,6 +123,7 @@ struct SendLaterButton: View {
             .sheet(isPresented: $choosing) {
                 SendTimePicker(time: $time) { send(time) }
                 .presentationDetents([textSize.isAccessibilitySize ? .large : .height(540)])
+                .presentationBackground(Theme.sheet)
             }
         #else
             .popover(isPresented: $choosing, arrowEdge: .top) {
@@ -144,7 +149,7 @@ struct SendTimePicker: View {
                 dismiss()
                 send()
             } label: {
-                DarkButtonLabel(title: "Send \(SendWords.day(time, now: now))")
+                DarkButtonLabel(title: "Send \(SendWords.day(time, now: now))", onPage: true)
             }
             .buttonStyle(PlainControlStyle())
             .keyboardShortcut(.defaultAction)

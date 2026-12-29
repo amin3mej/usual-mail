@@ -341,7 +341,7 @@ private struct PersonChip: View {
         .padding(.leading, 10)
         .padding(.trailing, 8)
         .grownFrame(height: ComposeType.chip)
-        .background(Color.black.opacity(0.06), in: Capsule())
+        .paper(in: Capsule())
         .help(person.email)
         .contextMenu {
             Button("Copy Address", systemImage: "doc.on.doc") { Pasteboard.copy(person.email) }

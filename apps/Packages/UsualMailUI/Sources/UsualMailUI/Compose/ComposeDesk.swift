@@ -83,7 +83,7 @@ struct ComposeHost: View {
 
     var body: some View {
         ZStack {
-            Color.white
+            Theme.sheet
             if let model, desk.store === model.store {
                 ComposeView(model: model, leave: close)
                     .environment(model.store)

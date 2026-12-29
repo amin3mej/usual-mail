@@ -30,7 +30,7 @@
                     .environment(\.senderPictures, desk.store?.senderPictures)
                 } else {
                     // Nothing to write: a window the system brought back without its mail.
-                    Color.white.onAppear { dismissWindow(id: Self.id) }
+                    Theme.sheet.onAppear { dismissWindow(id: Self.id) }
                 }
             }
             .frame(minWidth: Self.leastSize.width, minHeight: Self.leastSize.height)
@@ -67,7 +67,7 @@
 
         public var body: some View {
             ZStack {
-                Color.white
+                Theme.sheet
                 if let session = desk.session {
                     SessionHost(session: session) {
                         dismissWindow(id: Self.id)

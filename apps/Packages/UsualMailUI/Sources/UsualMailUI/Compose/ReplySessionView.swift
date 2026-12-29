@@ -14,7 +14,7 @@ struct ReplySessionView: View {
 
     var body: some View {
         ZStack {
-            Color.white
+            Theme.sheet.ignoresSafeArea()
             if let model = session.composer {
                 ComposeView(model: model, session: session, room: strips > 0 ? strips + 2 * Self.gap : 0, leave: leave)
                     .id(ObjectIdentifier(model))
@@ -273,7 +273,7 @@ private struct SessionEnd: View {
                     }
                     .buttonStyle(PlainControlStyle())
                 }
-                Button(action: leave) { DarkButtonLabel(title: "Close") }
+                Button(action: leave) { DarkButtonLabel(title: "Close", onPage: true) }
                     .buttonStyle(PlainControlStyle())
                     .keyboardShortcut(.defaultAction)
             }

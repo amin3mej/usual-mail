@@ -66,7 +66,7 @@ struct AnsweredMail: View {
                             .padding(12)
                     }
                     .frame(maxHeight: Self.height)
-                    .background(Color.black.opacity(0.03), in: RoundedRectangle(cornerRadius: 12))
+                    .paper(in: RoundedRectangle(cornerRadius: 16))
                     .transition(.blurReveal)
                 }
             }
