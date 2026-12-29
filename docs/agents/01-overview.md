@@ -644,6 +644,12 @@ that failed on GitHub's slower runner and nothing that ships; it is the commit t
 from (iPhone 202612251252, Mac 202612251256, the Mac download 202612251240; [apps-phone.md](apps-phone.md),
 [apps.md](apps.md)).
 
+0.5.0 (2026-12-29) bumps the same places for two features the owner ordered that day, both under "Implemented today": a mail
+translated when asked, and short titles on Home. With them go the owner's changes since 0.4.0, in the apps only: no round
+Reply and no "Archive all" on the iPhone, lists that stay still while mail is checked or swiped, the writing screens in the
+apps' own look, seen mail dimmed on Home, and plain words for Reply, Reply all and Forward. **Migration 0039**
+(`threads.gist`, and one trigger written again); going back to 0.4.0 and forward again was tried on one store.
+
 ## Layout
 
 ```
