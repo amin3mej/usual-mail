@@ -1,9 +1,10 @@
 import SwiftUI
 import UsualMailKit
 
-/// Home: conversations and what nobody has sorted yet, New above Seen, each one or two quiet lines. Notifications have
-/// their own tab (owner's decision of 2026-11-19). A row swiped either way, with a finger on the iPhone or on the
-/// Mac's trackpad, does what Settings says (`SwipeAction`: by default left marks it seen, right snoozes it).
+/// Home: conversations and what nobody has sorted yet, New above Seen, each one or two quiet lines, a seen one dimmed as
+/// on Updates and Receipts (the owner's words of 2026-12-29). Notifications have their own tab (owner's decision of
+/// 2026-11-19). A row swiped either way, with a finger on the iPhone or on the Mac's trackpad, does what Settings says
+/// (`SwipeAction`: by default left marks it seen, right snoozes it).
 struct HomeView: View {
     /// The inbox the profile switch picked, or nil for every inbox.
     let inboxId: String?
@@ -19,9 +20,11 @@ struct HomeView: View {
             // change to the copy; one stack of titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
                 TitledRowsContent(rows: rows, archives: { [$0.id] }) { thread in
-                    HomeItem(thread: thread, inbox: store.lists.inbox(id: thread.inboxId)) { open(thread.id) }
-                        // A swipe either way, on the iPhone or the Mac's trackpad, does what Settings says (`SwipeAction`).
-                        .homeSwipes(thread)
+                    HomeItem(
+                        thread: thread, inbox: store.lists.inbox(id: thread.inboxId), dimsWhenRead: true
+                    ) { open(thread.id) }
+                    // A swipe either way, on the iPhone or the Mac's trackpad, does what Settings says (`SwipeAction`).
+                    .homeSwipes(thread)
                 }
                 if list.isEmpty && store.hasLoadedFromDisk {
                     Text("Nothing needs you.")
@@ -74,7 +77,7 @@ protocol RowWords {
 /// dragged onto the rail's To reply, Pinned or Snoozed, it moves there (`RailDrop`). On a notification group's row it
 /// stands for every thread in the group: unread when any is, the menu and a drag acting on all of them, and the group's
 /// count at the right end of the line under the title. Only on Notifications, a seen tick at its right end, and a seen
-/// row dimmed (`SeenTick`); on Receipts a read row is dimmed the same way, without the tick (`dimsWhenRead`).
+/// row dimmed (`SeenTick`); on Home and Receipts a read row is dimmed the same way, without the tick (`dimsWhenRead`).
 struct HomeItem: View {
     let thread: MailThread
     let inbox: Inbox?
@@ -96,9 +99,9 @@ struct HomeItem: View {
     /// On a Tasks row, its check at the right end, which marks it done (`TaskCheck`). Elsewhere a row whose thread has
     /// an open task shows the task mark beside its title instead.
     var check: TaskCheck? = nil
-    /// On Receipts, a read row drawn dimmed as a seen Notifications row is, without the tick (the owner's words of
-    /// 2026-11-29: "reduce the opacity of the ones which are seen or read already, just like how we do it in
-    /// notifications").
+    /// On Receipts and Home, a read row drawn dimmed as a seen Notifications row is, without the tick (the owner's words
+    /// of 2026-11-29 for Receipts, "reduce the opacity of the ones which are seen or read already, just like how we do it
+    /// in notifications", and of 2026-12-29 for Home).
     var dimsWhenRead = false
     /// On a sender's page, an archived row drawn dimmed among the others, and an unread one's title stronger, as on the
     /// Inbox page: there are no New and Seen to tell them apart.
@@ -197,7 +200,7 @@ struct HomeItem: View {
             HStack(spacing: 6) {
                 if showsTaskMark {
                     // A conversation with a task stays in Home, with this mark (the coordinator's default).
-                    Icon.tasks.view(size: 12, tint: Theme.secondary)
+                    Icon.tasks.view(size: 12, tint: look.subtitle)
                         .help("On your Tasks")
                 }
                 LineSpacer(minLength: 12)
@@ -219,8 +222,8 @@ struct HomeItem: View {
         }
     }
 
-    /// How the row is drawn: a Notifications row by its seen tick's state; on Receipts, dimmed once read; else as
-    /// usual.
+    /// How the row is drawn: a Notifications row by its seen tick's state; on Home and Receipts, dimmed once read;
+    /// else as usual.
     static func look(seen: SeenState?, dimsWhenRead: Bool, unread: Bool) -> RowLook {
         seen?.look ?? (dimsWhenRead && !unread ? .seen : .normal)
     }

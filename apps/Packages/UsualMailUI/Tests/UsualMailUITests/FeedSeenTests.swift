@@ -823,7 +823,7 @@ struct FeedSeenTests {
     @Test func aReadReceiptIsDimmedAsASeenNotificationWithoutTheTick() {
         #expect(HomeItem.look(seen: nil, dimsWhenRead: true, unread: false) == .seen)
         #expect(HomeItem.look(seen: nil, dimsWhenRead: true, unread: true) == .normal)
-        // Home and the other lists stay as they were.
+        // The lists that don't ask for it stay as they were.
         #expect(HomeItem.look(seen: nil, dimsWhenRead: false, unread: false) == .normal)
         #expect(RowLook.seen == RowLook(title: Theme.time, subtitle: Theme.time, avatar: 0.5, count: Theme.quietTime))
     }

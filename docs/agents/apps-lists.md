@@ -27,7 +27,9 @@ picked, `picksByDragging` on its lazy stack hears the iPhone's press, and a sect
   (`HomeWords.oneLine`). A summary that arrives later (`thread.changed`) shows at once. When something
   shown has no summary, one quiet line under the list says why (`AIWords`, from the AI status): not set up, paused,
   the key refused, the model unknown, out of credit, unavailable, with how many mails wait. The time ("now", "6m ago", "3h ago", "Yesterday", "Sat", "3 Nov") shows
-  only on hover.
+  only on hover, on the iPhone always. A row under Seen is dimmed as a seen Notifications row is, its task mark too, with
+  no seen tick (`dimsWhenRead`; the owner, 2026-12-29: "seen items should have lower opacity, like seen and done
+  notifications").
 - **Feed** (`Lists/FeedView.swift`, `FeedPosts.swift`; owner's request of 2026-11-18: "each mail content shown as a post
   in the feed like instagram"): every newsletter (the copy's newsletter list, in the chosen profile) as a post in one
   scrolling stream, the new ones first (below). A post: the sender's initials, name and time ago (always shown) in a
@@ -193,7 +195,7 @@ picked, `picksByDragging` on its lazy stack hears the iPhone's press, and a sect
   undo; a group is seen only when all its threads are read. A seen row is dimmed: title and subtitle in `Theme.time`,
   avatar at 50%, the count in `Theme.quietTime`, fading with `Motion.reveal`; it keeps its place (the sections ignore
   read state). The menu's Mark as read/unread agrees. The tick only on Notifications (`HomeItem`'s opt-in `seen:`);
-  Receipts dims its read rows the same way, without it (`dimsWhenRead`).
+  Receipts and Home dim their read rows the same way, without it (`dimsWhenRead`).
 - **Tasks** (`Lists/TasksView.swift`, `TaskRules.swift`, `TaskCheck.swift`; the owner's request of 2026-12-05, "tasks
   need a check button"; the design in the private `usual-mail-tasks.md`, its "What the apps need"): only on a server
   with Tasks (`MailStore.hasTasks`: `ServerInfo.tasks`, or counts that count tasks, which the copy keeps, so it shows

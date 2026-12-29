@@ -45,6 +45,29 @@ struct HomeItemTests {
         #expect(dimmed.count(in: words) { $0.luma < 200 } > 100, "still there to be read")
     }
 
+    /// The owner's words of 2026-12-29: "Seen items should have lower opacity, like seen and done notifications".
+    @Test func homeDimsWhatHasBeenSeen() async throws {
+        let store = try await MailStore.sample(keepsActions: true)
+        let window = ClickedWindow(
+            HomeView(inboxId: nil, open: { _ in })
+                .modifier(TaskRowIndexing(cache: TaskRowIndex.Cache()))
+                .environment(store)
+                .background(.white),
+            width: 400, height: 800, own: false)
+        defer { window.close() }
+        func ink() throws -> Int {
+            try Picture(window).count(in: CGRect(x: 0, y: 0, width: 400, height: 800)) { $0.luma < 130 }
+        }
+        // Few looks: each draws the whole page.
+        let turn = Duration.milliseconds(250)
+        try await waitUntil("the new mail is drawn dark", every: turn) { ((try? ink()) ?? 0) > 1_000 }
+        let new = HomeList(store.lists, inbox: nil).new.map(\.id)
+        #expect(new.contains("thr_1"), "it has a task, whose mark is dimmed with its row")
+        await store.markRead(opening: new)
+        #expect(HomeList(store.lists, inbox: nil).new.isEmpty)
+        try await waitUntil("all of it is seen, and dimmed", every: turn) { (try? ink()) == 0 }
+    }
+
     /// The initials are under it: dimmed each on its own, they show through.
     @Test func aDimmedPictureHidesTheInitialsUnderIt() async throws {
         #expect(
