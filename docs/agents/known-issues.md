@@ -4,6 +4,9 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **Neither app can be uploaded or notarized while the Mac is locked** (apps' scripts, seen 2026-12-30): `testflight.sh`
+  ends with "exportArchive Failed to Use Accounts", since Xcode can't read its account from the keychain then ("Invalid
+  credentials in keychain … missing Xcode-Username"). Unlock the Mac and run it again.
 - **Choosing another profile may not start a scrolled list at its top** (apps, 2026-12-28, unverified in the app): in an
   offscreen window Home, Tasks and Updates stayed about where they were when `inboxId` changed, before and after that day's
   scroll fix, though `ScrollPlaces` says they start at the top.

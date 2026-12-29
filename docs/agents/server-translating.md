@@ -3,7 +3,8 @@
 How the server does what [the contract's page](../contract-translating.md) says, and how it writes `Thread.gist` (both
 0.5.0, 2026-12-29). The apps' side is [apps-translating.md](apps-translating.md). Built and tested on Node and in local
 workerd against a model that isn't one; the words of both requests were tried on Claude Haiku with made-up mail (below).
-No real mailbox and no real key yet.
+On 2026-12-30 the owner's server wrote the gists of its 46 open conversations with its own key, 18 to 44 characters long;
+only counted, not read. No real mail was translated before the release.
 
 ## Where things are
 

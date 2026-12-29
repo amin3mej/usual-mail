@@ -486,7 +486,9 @@ checksum, `brew style` passed; nothing installed on this Mac. For 0.4.0 (2026-12
 `v0.4.0`: build 202612251240, notarized through Xcode's account, the ticket stapled, Gatekeeper "accepted,
 source=Notarized Developer ID"; the same kind of zip, on the release with its checksum (SHA-256
 `3f84ab4a9f002d4649f356610565a339478c61e5e39c761fc0570651607491fd`). The cask moved to 0.4.0 (`158d3c7`), checked the
-same way.
+same way. For 0.5.0 (2026-12-30) from `c174e90`, the commit tagged `v0.5.0`: build 202612292233, notarized and accepted as before
+(SHA-256 `5c91bf981f21b556f393b96fc0a0a208f15baa0ed2021dd23d6ec8c7b29472f5`), fetched back from the release and checked;
+the cask moved to 0.5.0 (`d2bcbc0`), `brew style` passed.
 
 Earlier check runs are in [apps-tests.md](apps-tests.md).
 

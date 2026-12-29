@@ -3,6 +3,9 @@
 What each pass ran and saw, newest first, split out of [mail.md](mail.md). Commands and the Docker notes are in
 mail.md, "Run and check".
 
+- **0.5.0 (2026-12-29):** tsc clean; 988 tests, 973 passed, 15 skipped, 0 failed. Docker wasn't running on the Mac;
+  GreenMail and Dovecot ran on GitHub, on the tag `c174e90`.
+
 - **0.4.0 (2026-12-25, `f8fd68f`):** tsc clean; 981 tests, 966 passed, 15 skipped, 0 failed. Docker answering, before
   the repair of twins in a broken-off move: Dovecot 36 tests, 29 passed, 7 skipped; GreenMail 35, 28 passed, 7
   skipped. With it, both ran on GitHub.
