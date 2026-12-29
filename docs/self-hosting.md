@@ -397,7 +397,8 @@ No setting has to change. What is different without your doing anything:
   rest.
 - **A mail can be translated when you ask.** Only then does its text go to the AI for that. Section 7 has what is sent.
 
-Going back works: 0.4.0 opens the same data.
+Going back works: 0.4.0 opens the same data. Its first start then asks the AI once more about the details of the
+receipts, invoices and updates you haven't archived.
 
 ### From 0.3.0 to 0.4.0
 

@@ -35,7 +35,8 @@ No real mailbox and no real key yet.
 - **Only conversations have one,** since Home lists nothing else. The column keeps it while a person moves a thread away
   and back; `otp` clears it.
 - **Asked again once, like the payment details were** (`threads.payment_again` marks the thread; the answer's summary and
-  task are left alone). By the list prices of 2026-12-29 about 0.04 US cents a conversation, not measured.
+  task are left alone). It shares the marker `server_state.details_asked_again` with those, whose later ids 0.4.0 doesn't
+  know: going back to it asks for the open receipts' and notifications' details once more. By the list prices of 2026-12-29 about 0.04 US cents a conversation, not measured.
 
 ## The request's words
 
