@@ -205,8 +205,8 @@ struct SnoozeMenu: View {
                 let title = WhyWords.title(
                     for: mail, rules: store.lists.rules(inbox: mail.inboxId), in: store.lists.inbox(id: mail.inboxId))
                 let choices = WhyWords.senderChoices(mail)
-                // Replying is a button of its own (`ReplyButton`).
-                let answers = store.answers(to: mail).filter { $0 != .reply }
+                // The row has no room for replying, as the Mac's bar has.
+                let answers = store.answers(to: mail)
                 if let compose, !answers.isEmpty {
                     Section {
                         ForEach(answers, id: \.self) { answer in

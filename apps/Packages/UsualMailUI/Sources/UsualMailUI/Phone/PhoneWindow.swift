@@ -97,13 +97,6 @@
             }
         }
 
-        /// The open mail and its answers, for the card's corner; nil over a list, and for a mail that takes none.
-        private var answered: (mail: MailThread, answers: [Answer])? {
-            guard let mail = store.openMail(nav.reading) else { return nil }
-            let answers = store.answers(to: mail)
-            return answers.isEmpty ? nil : (mail, answers)
-        }
-
         /// The top row, the card and the row at its foot.
         private var mail: some View {
             GeometryReader { geometry in
@@ -112,7 +105,6 @@
                 let screen = CGSize(
                     width: geometry.size.width + insets.leading + insets.trailing,
                     height: geometry.size.height + insets.top + insets.bottom)
-                let answered = answered
                 VStack(spacing: PhoneLayout.gap) {
                     PhoneTopBar(
                         nav: nav, inboxes: store.lists.inboxes, counts: store.counts,
@@ -136,17 +128,6 @@
                         .environment(
                             \.actOnOpenMail, OpenMailAction { action, threadIDs in act(action, on: threadIDs) }
                         )
-                        // The open mail ends above the corner's button.
-                        .contentMargins(.bottom, answered == nil ? 0 : CornerButton.room, for: .scrollContent)
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        Group {
-                            if let answered {
-                                ReplyButton(mail: answered.mail, answers: answered.answers).transition(.glassPop)
-                            }
-                        }
-                        .padding(.trailing, PhoneLayout.barMargin)
-                        .padding(.bottom, 10)
                     }
                 }
                 // At the card's foot, over it: the lists scroll under the row and end above it.

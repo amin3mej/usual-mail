@@ -25,8 +25,8 @@ import UsualMailKit
 /// On the iPhone the same row sits at the foot of the card (`compact`, the owner's concept of 2026-11-20: the tabs and
 /// controls "come down from the top"), with what a narrow screen and a finger ask for: capsules 44 points high
 /// (`ControlSize`); a back button is the arrow alone once a mail is open, so the mail's five buttons fit, and replying
-/// is in the card's corner (`ReplyButton`); the tabs come in two sets, Home, Feed, Receipts and Notifications or To
-/// reply, Pinned, Snoozed, Drafts and the Inbox page, one behind the other, which a swipe up or down on them turns
+/// is at the mail's foot (`AnswerButtons`) and in More; the tabs come in two sets, Home, Feed, Receipts and
+/// Notifications or To reply, Pinned, Snoozed, Drafts and the Inbox page, one behind the other, which a swipe up or down on them turns
 /// (`TabSet`, `TopBar+Sets`), so those five pages are tabs there and have no title capsule; Settings' tabs sit in the
 /// middle of the row, not at its right; the chosen tab is named only when the row fits it (`BarFit`), else it is its
 /// lit icon alone; snooze and more are the system's menus (`PhoneBarMenu`), where the Mac has popovers; and a tab

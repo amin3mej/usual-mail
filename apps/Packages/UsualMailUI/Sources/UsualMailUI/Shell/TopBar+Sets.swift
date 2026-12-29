@@ -14,8 +14,8 @@ import UsualMailKit
 /// (`SetNewsDot`). VoiceOver offers the turn as each tab's action ("Show To reply, Pinned, Snoozed, Drafts and Inbox").
 extension TopBar {
     /// The row's items: on the iPhone's row of tabs the drum's (`setItems`), else the Mac's (`items`), which start with
-    /// answering a mail that can be answered. The iPhone's row has no room for that: it answers from the card's corner
-    /// (`ReplyButton`).
+    /// answering a mail that can be answered. The iPhone's row has no room for that: it answers from the mail's foot
+    /// (`AnswerButtons`) and from More.
     var rowItems: [Item] {
         guard tabSet == nil else { return TopBar.setItems(place: place, reading: reading, tasks: tasks) }
         let answers = !compact && compose != nil && mail?.screened == false

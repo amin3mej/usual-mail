@@ -470,9 +470,10 @@ the test depended on the Mac's memory pressure, not on the iPhone work, and was 
 
 ## Writing mail (0.4.0)
 
-The composer is a sheet, Drafts is in the second set between Snoozed and Inbox, Write is in the top row beside search,
-and the card's bottom corner holds Reply over an open mail ([apps-compose.md](apps-compose.md)). The row under an open
-mail keeps its five buttons.
+The composer is a sheet, Drafts is in the second set between Snoozed and Inbox, and Write is in the top row beside
+search ([apps-compose.md](apps-compose.md)). The row under an open mail keeps its five buttons; answering is at the
+mail's foot and in More. 0.4.0 also has a round Reply in the card's bottom corner, taken out after it on 2026-12-28 (the
+owner: the mail's end has those buttons, so "this one is just redundant").
 
 ## Alerts (0.4.0)
 

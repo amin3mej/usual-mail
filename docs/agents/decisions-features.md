@@ -19,8 +19,10 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **Suggestions are the server's, from the mail it holds**, the inbox's own people first, then the other companies'.
   No address book is read or uploaded.
 - **On the Mac a composer is a window, on the iPhone a sheet.** The mail being answered stays readable beside it.
-- **Reply has the iPhone's bottom corner.** The row under an open mail holds five buttons and has no room for a sixth at
-  44 points. Write had it over the lists until the owner's word of 2026-12-24 put it at the top, beside search.
+- **Nothing floats in the iPhone's bottom corner.** Write left it for the top row, beside search, at the owner's word of
+  2026-12-24, and Reply went on 2026-12-28: Reply, Reply all and Forward are at the mail's end, so the owner found it
+  redundant. The row under an open mail holds five buttons and has no room for a sixth at 44 points, so More offers Reply
+  with the others, for a long mail one doesn't scroll through.
 - **The apps offer nothing to write with against an older server**, rather than failing on Send.
 
 ## A mail's files (2026-12-23)
