@@ -28,7 +28,8 @@ writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Going th
 [apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md). "Always do this
 for this sender", and Settings' page of rules: [apps-rules.md](apps-rules.md). The person's agents, and connecting
 Claude or ChatGPT: [apps-agents.md](apps-agents.md). A month's receipts and invoices as one folder:
-[apps-papers.md](apps-papers.md). The size of the text, on both, and how a view follows it:
+[apps-papers.md](apps-papers.md). A mail in the person's language, and
+Home's short titles: [apps-translating.md](apps-translating.md). The size of the text, on both, and how a view follows it:
 [apps-text-size.md](apps-text-size.md).
 
 ### `Packages/UsualMailUI` (the Mac's screens; what the iPhone shares is in [apps-phone.md](apps-phone.md))
@@ -525,7 +526,7 @@ The data layer's decisions are in [apps-kit.md](apps-kit.md) ("Decisions").
 
 - The design's icons (search-01, circle-small, male-02, building, briefcase-07, archive-04, settings-01, home-02,
   carousel-vertical, invoice-01, message-circle-reply, pin, notification-snooze-01, entrance-stairs) and its
-  wallpaper live in the apps' own asset catalog. Checked on 2026-11-23: all 38 icons there are Hugeicons' free (MIT)
+  wallpaper live in the apps' own asset catalog. Checked on 2026-11-23: all 38 icons there then were Hugeicons' free (MIT)
   drawings (`male-02` with a grey fill added); the wallpaper is a free Unsplash photo under the Unsplash License
   (settled 2026-11-24, [decisions-licence.md](decisions-licence.md)).
 - Its sizes (10 and 12 point text, 16 point icons, 32 point controls), colours, the six avatar pairs and a bold

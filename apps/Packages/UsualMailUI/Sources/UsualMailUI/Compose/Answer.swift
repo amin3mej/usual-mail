@@ -57,37 +57,54 @@ extension MailStore {
 }
 
 /// Reply, Reply all and Forward at the foot of an open mail: words on the page, with nothing behind or round them (the
-/// owner's words of 2026-12-29: "transparent background", "no border, be text buttons").
+/// owner's words of 2026-12-29: "transparent background", "no border, be text buttons"). After them `translate`, where
+/// the server's AI translates, and under them `note`, what there is to say of it; a mail nothing answers, as a stranger's
+/// in Screening, has it alone.
 struct AnswerButtons: View {
     let thread: MailThread
     let detail: ThreadDetail
     let inbox: Inbox?
+    var translate: TranslateButton? = nil
+    var note: String? = nil
     @Environment(\.compose) private var compose
 
     var body: some View {
-        let offered = Answer.offered(on: thread, detail: detail, in: inbox)
-        if let compose, !offered.isEmpty {
-            FlowLayout(spacing: 0) {
-                ForEach(offered, id: \.self) { answer in
-                    Button {
-                        compose(answer.target(threadID: thread.id))
-                    } label: {
-                        TextButtonLabel(title: answer.title, icon: answer.icon)
+        let offered = compose == nil ? [] : Answer.offered(on: thread, detail: detail, in: inbox)
+        if !offered.isEmpty || translate != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                FlowLayout(spacing: 0) {
+                    ForEach(offered, id: \.self) { answer in
+                        Button {
+                            compose?(answer.target(threadID: thread.id))
+                        } label: {
+                            TextButtonLabel(title: answer.title, icon: answer.icon)
+                        }
+                        .buttonStyle(PlainControlStyle())
                     }
-                    .buttonStyle(PlainControlStyle())
+                    translate
+                }
+                // The first one's icon is in line with the mail's words.
+                .padding(.leading, -TextButtonLabel.inset)
+                if let note {
+                    Text(verbatim: note)
+                        .sans(ComposeType.note)
+                        .foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.blurReveal)
                 }
             }
-            // The first one's icon is in line with the mail's words.
-            .padding(.leading, -TextButtonLabel.inset)
+            .animation(Motion.reveal, value: note)
         }
     }
 }
 
 /// A button in words alone: its icon and title on the page's own ground, with a hint of grey under the pointer; as tall as
-/// a `PaperButtonLabel`, and pressed as far as `inset` beside its words.
+/// a `PaperButtonLabel`, and pressed as far as `inset` beside its words. While it `waits`, a small progress in its icon's
+/// place.
 struct TextButtonLabel: View {
     let title: String
     let icon: Icon
+    var waits = false
     @Grown private var height = PaperButtonLabel.height
     @Environment(\.isControlHovered) private var hovered
 
@@ -96,6 +113,8 @@ struct TextButtonLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             icon.view()
+                .opacity(waits ? 0 : 1)
+                .overlay { if waits { ProgressView().controlSize(.mini) } }
             Text(verbatim: title)
                 .sans(PaperButtonLabel.text)
                 .foregroundStyle(Theme.ink)

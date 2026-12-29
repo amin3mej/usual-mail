@@ -178,6 +178,9 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// True: this server's AI writes an answer when the person asks for one (docs/contract-drafting.md). Nil from one
     /// before 0.4.0: the composer doesn't offer it there. Whether the AI is set up is in its status.
     public var drafting: Bool?
+    /// True: this server's AI translates a mail when the person asks for it (docs/contract-translating.md). Nil from one
+    /// before 0.5.0: the mail page doesn't offer it there. Whether the AI is set up is in its status.
+    public var translating: Bool?
     /// True: this server knows a sender's mail as a whole (docs/contract-senders.md) and undoes a batch. Nil from one
     /// before 0.4.0: the apps have no sender's page there.
     public var senderMail: Bool?
@@ -196,7 +199,8 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
         providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
         microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil, drafting: Bool? = nil,
-        senderMail: Bool? = nil, ruleMatches: Bool? = nil, agents: AgentsInfo? = nil, papers: Bool? = nil
+        translating: Bool? = nil, senderMail: Bool? = nil, ruleMatches: Bool? = nil, agents: AgentsInfo? = nil,
+        papers: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -210,6 +214,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.microsoftSignIn = microsoftSignIn
         self.answers = answers
         self.drafting = drafting
+        self.translating = translating
         self.senderMail = senderMail
         self.ruleMatches = ruleMatches
         self.agents = agents

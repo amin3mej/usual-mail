@@ -2,8 +2,8 @@ import Foundation
 
 @testable import UsualMailKit
 
-/// A server for the composer in a window: it keeps drafts, holds what is sent, writes the AI's answers and finds
-/// people, each after `wait`, and notes what it was asked. With `silent`, it takes a request and never answers. Its
+/// A server for the composer in a window: it keeps drafts, holds what is sent, writes the AI's answers and
+/// translations, and finds people, each after `wait`, and notes what it was asked. With `silent`, it takes a request and never answers. Its
 /// stores' clock moves only when told to (`advance`).
 final class ComposeServer: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
@@ -37,7 +37,7 @@ final class ComposeServer: HTTPTransport, @unchecked Sendable {
         store.aiStatus = data.aiStatus
         store.serverInfo = ServerInfo(
             name: "usual-mail", version: "0.4.0", apiVersion: 1, sending: SendingInfo(maxFilesBytes: 25_000_000),
-            drafting: true)
+            drafting: true, translating: true)
         return store
     }
 
@@ -52,6 +52,10 @@ final class ComposeServer: HTTPTransport, @unchecked Sendable {
         case ("POST", "drafts", 3) where parts[2] == "ask":
             let input = try MailJSON.decoder().decode(DraftAskInput.self, from: body)
             return try answer(DraftAskResult(text: Self.answer(to: input.threadId), sentRead: 2), to: url)
+        case ("POST", "messages", 4) where parts[3] == "translate":
+            let input = try MailJSON.decoder().decode(TranslateInput.self, from: body)
+            return try answer(
+                Translation(messageId: parts[2], language: input.language ?? "en", text: Self.translation), to: url)
         case ("POST", "drafts", 2):
             return try answer(keep(try MailJSON.decoder().decode(DraftInput.self, from: body)), to: url)
         case ("POST", "drafts", 4) where parts[3] == "send":
@@ -62,6 +66,9 @@ final class ComposeServer: HTTPTransport, @unchecked Sendable {
 
     /// What the AI writes about a conversation.
     static func answer(to thread: String) -> String { "The AI's answer in \(thread)" }
+
+    /// A mail in another language.
+    static let translation = String(repeating: "Ein langer Satz aus Wörtern. ", count: 40)
 
     private func keep(_ input: DraftInput) -> Draft {
         lock.withLock {

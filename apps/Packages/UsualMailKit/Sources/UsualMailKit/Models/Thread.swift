@@ -54,6 +54,10 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
     /// Plain text, never HTML. Nil until written, and never for a one-time code or an inbox whose AI processing is
     /// off: show the snippet then. On a receipt or an invoice it is `payment.what`, and absent without one.
     public var summary: String?
+    /// A conversation in a few words, for a list that shows them in the subject's place ("Confirm the 2027 renewal"),
+    /// written with its summary. Plain text, never HTML. Nil until written, for every other category, and from a server
+    /// before 0.5.0: show the subject then. Encoded only when present.
+    public var gist: String?
     /// For a receipt or an invoice once the server's AI has read it: who, how much, what for. Nil for every other
     /// category and until processed; it goes when the thread leaves those categories.
     public var payment: Payment?
@@ -91,7 +95,7 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
         sender: String? = nil, screened: Bool = false,
         done: Bool = false, stack: Stack? = nil, comeBackAt: Date? = nil, comeBackIfNoReply: Bool? = nil,
         trashed: Bool = false, version: Int = 1, need: Need? = nil, reason: String? = nil, summary: String? = nil,
-        payment: Payment? = nil, event: NotificationEvent? = nil, avatar: SenderPicture? = nil,
+        gist: String? = nil, payment: Payment? = nil, event: NotificationEvent? = nil, avatar: SenderPicture? = nil,
         skippedScreening: ScreeningPass? = nil, task: MailTask? = nil, answerOwedBy: AnswerOwedBy? = nil,
         keptFromAgents: Bool? = nil
     ) {
@@ -118,6 +122,7 @@ public struct MailThread: Codable, Hashable, Sendable, Identifiable, Versioned {
         self.need = need
         self.reason = reason
         self.summary = summary
+        self.gist = gist
         self.payment = payment
         self.event = event
         self.avatar = avatar

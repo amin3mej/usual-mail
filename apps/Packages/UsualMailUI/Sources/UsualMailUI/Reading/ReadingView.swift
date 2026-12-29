@@ -4,7 +4,7 @@ import UsualMailKit
 /// The mail page (Figma frame "MacBook Pro 14" - 9"): inside the card, the subject and when, who wrote it, the AI's
 /// summary in a white box, then the mail itself as the sender wrote it. Earlier messages of the thread are folded
 /// above the newest, as Gmail shows a conversation. At the foot, the answers to it that haven't gone yet
-/// (`ThreadDrafts`), and Reply, Reply all and Forward (`AnswerButtons`). Opening it marks it read.
+/// (`ThreadDrafts`), and Reply, Reply all, Forward and Translate (`AnswerButtons`). Opening it marks it read.
 ///
 /// The header (subject, when, who) stays put at the top as a bar; the summary and the mail scroll beneath it under
 /// the system's own soft scroll edge effect, as under a toolbar (owner's direction of 2026-11-18: Apple's native
@@ -19,6 +19,10 @@ struct ReadingView: View {
     /// starts closed.
     @State private var headerDetails: String?
     @State private var scroll = ScrollPosition(edge: .top)
+    /// The mail in the person's language, once they ask, and the messages that stand open, which it is asked for.
+    @State private var translation = MailTranslation()
+    @State private var open: [Message] = []
+    @AppStorage(TranslationLanguage.key) private var language = TranslationLanguage.standard
     /// The room over and under the summary in its box.
     @Grown private var boxRoom: CGFloat = 8
 
@@ -40,8 +44,32 @@ struct ReadingView: View {
                 // Another mail in place (`Navigation.open`, the code pill) starts with its details closed, even one
                 // whose details were open before (the review of 2026-12-05).
                 headerDetails = nil
+                forgetTranslation()
+            }
+            .onChange(of: language) { forgetTranslation() }
+            .onChange(of: translation.phase) { old, new in
+                if let news = TranslationWords.news(translation, in: language) {
+                    AccessibilityNotification.Announcement(news).post()
+                }
+                // Other words stand in the mail's place: they are read from its start.
+                guard old == .translated || new == .translated else { return }
+                withAnimation(DetailsToggle.animation(reduceMotion: reduceMotion)) { scroll.scrollTo(edge: .top) }
             }
             .task(id: threadID) { await store.open(threadID: threadID) }
+    }
+
+    /// Another mail, or another language, starts from the original.
+    private func forgetTranslation() {
+        translation.stop()
+        translation = MailTranslation()
+    }
+
+    /// Translate, where the server's AI does it.
+    private func translateButton(for thread: MailThread) -> TranslateButton? {
+        guard store.translates(thread) else { return nil }
+        return TranslateButton(phase: translation.phase, language: language) {
+            translation.press(open, into: language, on: store)
+        }
     }
 
     private func page(thread: MailThread?, detail: ThreadDetail?, latest: Message?, inbox: Inbox?) -> some View {
@@ -77,14 +105,22 @@ struct ReadingView: View {
                             .revealOnAppear(delay: Motion.delay(at: 2))
                     }
                     MailMessages(
-                        messages: detail.messages, client: store.apiClient, inbox: inbox, headerMessageID: latest?.id
-                    )
+                        messages: detail.messages, client: store.apiClient, inbox: inbox, headerMessageID: latest?.id,
+                        translation: translation, language: language
+                    ) { messages in
+                        open = messages
+                        translation.follow(messages, into: language, on: store)
+                    }
                     // Each mail its own folds and details.
                     .id(threadID)
                     .revealOnAppear(delay: Motion.delay(at: 2))
                     ThreadDrafts(drafts: ThreadDrafts.shown(detail.drafts))
-                    AnswerButtons(thread: detail.thread, detail: detail, inbox: inbox)
-                        .revealOnAppear(delay: Motion.delay(at: 3))
+                    AnswerButtons(
+                        thread: detail.thread, detail: detail, inbox: inbox,
+                        translate: translateButton(for: detail.thread),
+                        note: TranslationWords.words(translation.note, in: language)
+                    )
+                    .revealOnAppear(delay: Motion.delay(at: 3))
                 } else {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity)
                 }
@@ -98,12 +134,15 @@ struct ReadingView: View {
         .scrollEdgeEffectStyle(.automatic, for: .top)
         .safeAreaBar(edge: .top, spacing: 0) {
             if let thread {
-                MailHeader(thread: thread, latest: latest, inbox: inbox, detailsOf: $headerDetails)
-                    .padding(.horizontal, Theme.pageInset)
-                    .padding(.top, 18)
-                    .padding(.bottom, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .revealOnAppear()
+                MailHeader(
+                    thread: thread, latest: latest, inbox: inbox, subject: translation.subject,
+                    detailsOf: $headerDetails
+                )
+                .padding(.horizontal, Theme.pageInset)
+                .padding(.top, 18)
+                .padding(.bottom, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .revealOnAppear()
             }
         }
     }

@@ -207,6 +207,12 @@ extension APIClient {
         try await send(request(.get, "/v1/threads/\(Self.segment(id))"))
     }
 
+    /// One message in the person's language, written by the server's AI (docs/contract-translating.md): nothing is saved.
+    /// Person only. At most 20 a minute per device (`rate_limited` beyond); the server answers within about 45 seconds.
+    public func translate(messageId: String, _ input: TranslateInput) async throws -> Translation {
+        try await send(request(.post, "/v1/messages/\(Self.segment(messageId))/translate", body: input))
+    }
+
     // Search, `search`, `searchRemote` and `openRemote`: APIClient+Search.swift.
 
     /// An attachment's bytes, with the type the server gives them.

@@ -6,7 +6,7 @@ import UsualMailKit
 /// the background as the window shows it (the owner's words of 2026-11-25: "the background image is so big and
 /// consuming all page, make it square") beside "Choose a picture…" (the system's picker, pictures only; the app copies
 /// it at once, so the sandbox's access to the file isn't needed again) and "Use the default"; Soften, its switch; how
-/// large the text is (`TextSizeSection`); on the Mac the single letters that sort mail (`KeysSection`); and what
+/// large the text is (`TextSizeSection`); Home's short titles (`HomeSection`); on the Mac the single letters that sort mail (`KeysSection`); and what
 /// swiping a mail does (`SwipeSettings`: a finger on the iPhone, two fingers on the Mac's trackpad).
 struct AppearanceTab: View {
     var background = Background.shared
@@ -65,6 +65,7 @@ struct AppearanceTab: View {
                 .pointer()
             }
             TextSizeSection()
+            HomeSection()
             #if os(macOS)
                 KeysSection()
             #endif

@@ -42,6 +42,27 @@ struct AnswerTests {
         #expect(row.count(in: CGRect(x: 0, y: 0, width: 4, height: 30)) { $0.luma < 200 } > 0, "in line with the mail")
     }
 
+    /// The owner's words of 2026-12-29: "a translate button next to the reply and forward and other buttons, like another
+    /// text button". On the iPhone the four stand in one line at 393 points and wider.
+    @Test func translateComesAfterThem() throws {
+        let mail = try detail("thr_1") { $0.cc = [Address(name: "Sam", email: "sam@lumen.example")] }
+        func size(_ detail: ThreadDetail, _ phase: MailTranslation.Phase?, note: String? = nil) -> CGSize {
+            let translate = phase.map { TranslateButton(phase: $0, language: "en") {} }
+            let row = AnswerButtons(
+                thread: detail.thread, detail: detail, inbox: sample.inboxes[0], translate: translate, note: note)
+            return NSHostingView(rootView: row.environment(\.compose, ComposeAction { _ in })).fittingSize
+        }
+        #expect(Theme.registerFonts().isEmpty)
+        let height = PaperButtonLabel.height
+        #expect(size(mail, .original).width > size(mail, nil).width + 60 && size(mail, .original).height == height)
+        #expect(size(mail, .asking) == size(mail, .original), "nothing moves while it asks")
+        #expect(size(mail, .translated).width < size(mail, .original).width, "nor out of the line after")
+        #expect(size(mail, .original, note: "This mail is already in English.").height > height + 10)
+        // A stranger's mail has it alone; without the AI, nothing.
+        let stranger = try detail("thr_5")
+        #expect(size(stranger, .original).height == height && size(stranger, nil).height == 0)
+    }
+
     @Test func aStrangerInScreeningIsLetInFirst() throws {
         let stranger = try thread("thr_5")
         #expect(stranger.screened)

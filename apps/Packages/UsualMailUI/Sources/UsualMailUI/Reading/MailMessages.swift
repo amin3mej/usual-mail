@@ -8,6 +8,8 @@ struct MailHeader: View {
     let thread: MailThread
     let latest: Message?
     let inbox: Inbox?
+    /// The subject in the person's language, while the mail shows in it.
+    var subject: String? = nil
     /// The message whose details show, by id.
     @Binding var detailsOf: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,7 +21,7 @@ struct MailHeader: View {
         let picture = if let latest { MailPage.picture(of: latest) } else { shown.avatar }
         VStack(alignment: .leading, spacing: 8) {
             LineOrStack(alignment: .top) {
-                Text(verbatim: thread.subject.isEmpty ? "(no subject)" : thread.subject)
+                Text(verbatim: subject ?? (thread.subject.isEmpty ? "(no subject)" : thread.subject))
                     .sans(16, weight: .medium)
                     .foregroundStyle(Theme.ink)
                     .textSelection(.enabled)
@@ -75,6 +77,11 @@ struct MailMessages: View {
     let headerMessageID: String?
     /// Whether the earlier ones are one line at first.
     var brief = false
+    /// On the mail page, where a message may show in the person's language, and what that one is.
+    var translation: MailTranslation? = nil
+    var language = TranslationLanguage.standard
+    /// Called with the messages that stand open, at first and whenever they change.
+    var opens: ([Message]) -> Void = { _ in }
     @State private var showsEarlier = false
     @State private var unfolded: Set<String> = []
     /// The messages whose details show.
@@ -100,7 +107,7 @@ struct MailMessages: View {
                         line(message)
                         details(message)
                     }
-                    MessageBody(message: message, client: client)
+                    words(of: message)
                 } else if unfolded.contains(message.id) {
                     line(message) {
                         withAnimation(Motion.move) {
@@ -109,7 +116,7 @@ struct MailMessages: View {
                         }
                     }
                     details(message)
-                    MessageBody(message: message, client: client)
+                    words(of: message)
                         .transition(.blurReveal)
                 } else {
                     Button {
@@ -125,6 +132,22 @@ struct MailMessages: View {
         // A newer message folds the newest: its details close with it, and don't open again when it is unfolded.
         .onChange(of: messages.map(\.id)) { _, ids in
             detailed = detailed.filter { $0 == ids.last || unfolded.contains($0) }
+        }
+        .onChange(of: messages.filter { $0.id == messages.last?.id || unfolded.contains($0.id) }, initial: true) {
+            opens($1)
+        }
+    }
+
+    /// An open message as its sender wrote it, or in the person's language, which one quiet line over it says.
+    private func words(of message: Message) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let translation, translation.shows(message) {
+                Text(verbatim: TranslationWords.shown(in: language))
+                    .sans(10)
+                    .foregroundStyle(Theme.time)
+                    .transition(.blurReveal)
+            }
+            MessageBody(message: translation?.shown(message) ?? message, client: client)
         }
     }
 

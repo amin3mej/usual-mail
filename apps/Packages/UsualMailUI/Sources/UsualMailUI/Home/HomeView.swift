@@ -2,7 +2,8 @@ import SwiftUI
 import UsualMailKit
 
 /// Home: conversations and what nobody has sorted yet, New above Seen, each one or two quiet lines, a seen one dimmed as
-/// on Updates and Receipts (the owner's words of 2026-12-29). Notifications have their own tab (owner's decision of
+/// on Updates and Receipts (the owner's words of 2026-12-29). With Settings' "Short titles" each says what it is about
+/// in a few words over its sender alone (`ShortWords`). Notifications have their own tab (owner's decision of
 /// 2026-11-19). A row swiped either way, with a finger on the iPhone or on the Mac's trackpad, does what Settings says
 /// (`SwipeAction`: by default left marks it seen, right snoozes it).
 struct HomeView: View {
@@ -10,6 +11,7 @@ struct HomeView: View {
     let inboxId: String?
     let open: (String) -> Void
     @Environment(MailStore.self) private var store
+    @AppStorage(ShortWords.key) private var short = false
 
     var body: some View {
         let list = HomeList(
@@ -20,8 +22,10 @@ struct HomeView: View {
             // change to the copy; one stack of titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
                 TitledRowsContent(rows: rows, archives: { [$0.id] }) { thread in
+                    let inbox = store.lists.inbox(id: thread.inboxId)
                     HomeItem(
-                        thread: thread, inbox: store.lists.inbox(id: thread.inboxId), dimsWhenRead: true
+                        thread: thread, inbox: inbox, words: short ? ShortWords(thread, inbox: inbox) : nil,
+                        dimsWhenRead: true
                     ) { open(thread.id) }
                     // A swipe either way, on the iPhone or the Mac's trackpad, does what Settings says (`SwipeAction`).
                     .homeSwipes(thread)
@@ -60,7 +64,7 @@ struct HomeView: View {
 }
 
 /// A row's own words, in place of the subject and Home's line under it: a receipt's or an invoice's money words on
-/// Receipts (`PaymentWords`), a notification's event on Notifications (`EventWords`).
+/// Receipts (`PaymentWords`), a notification's event on Notifications (`EventWords`), short ones on Home (`ShortWords`).
 protocol RowWords {
     /// In the subject's place.
     var title: String { get }

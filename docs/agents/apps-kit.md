@@ -5,6 +5,8 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
 
 ## What is implemented
 
+- **Translations and gists** (0.5.0; [apps-translating.md](apps-translating.md)): `Models/Translating.swift`,
+  `Store/MailTranslation.swift`, `MailStore.translates(_:)`, `MailThread.gist`, `ServerInfo.translating`.
 - **Signing in with Microsoft** (0.4.0; [apps-onboarding.md](apps-onboarding.md#outlook-or-microsoft-365-2026-12-24)):
   `Models/MicrosoftSignIn.swift` (core's shapes; a failure this app doesn't know is kept) and
   `Store/MicrosoftSignInFlow.swift` (what the screen shows: checking, no registration, ready, signing in, finishing,

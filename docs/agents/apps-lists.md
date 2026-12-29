@@ -29,7 +29,8 @@ picked, `picksByDragging` on its lazy stack hears the iPhone's press, and a sect
   the key refused, the model unknown, out of credit, unavailable, with how many mails wait. The time ("now", "6m ago", "3h ago", "Yesterday", "Sat", "3 Nov") shows
   only on hover, on the iPhone always. A row under Seen is dimmed as a seen Notifications row is, its task mark too, with
   no seen tick (`dimsWhenRead`; the owner, 2026-12-29: "seen items should have lower opacity, like seen and done
-  notifications").
+  notifications"). With Settings' "Short titles" a row is the conversation in a few words over its sender alone
+  ([apps-translating.md](apps-translating.md#short-titles)).
 - **Feed** (`Lists/FeedView.swift`, `FeedPosts.swift`; owner's request of 2026-11-18: "each mail content shown as a post
   in the feed like instagram"): every newsletter (the copy's newsletter list, in the chosen profile) as a post in one
   scrolling stream, the new ones first (below). A post: the sender's initials, name and time ago (always shown) in a

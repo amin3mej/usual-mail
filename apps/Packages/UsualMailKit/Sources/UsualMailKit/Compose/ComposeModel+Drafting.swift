@@ -48,10 +48,7 @@ public struct Drafting: Hashable, Sendable {
 extension MailStore {
     /// Whether the server's AI writes an answer when asked: it says it can (`ServerInfo.drafting`), and it is set up. One
     /// that is paused or in trouble says so when asked.
-    public var draftsAnswers: Bool {
-        guard serverInfo?.drafting == true, let state = aiStatus?.state else { return false }
-        return state != .notSetUp
-    }
+    public var draftsAnswers: Bool { asksAI(serverInfo?.drafting) }
 }
 
 extension ComposeModel {

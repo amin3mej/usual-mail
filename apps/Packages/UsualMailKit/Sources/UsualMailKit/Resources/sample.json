@@ -199,6 +199,7 @@
       "need": "reply",
       "reason": "A client asks you to confirm renewal terms by Friday",
       "summary": "Asks you to confirm the 2027 renewal by Friday, with 60 days' notice instead of 30.",
+      "gist": "Contract renewal to confirm by Friday",
       "task": {
         "kind": "request",
         "action": "Review the renewal terms",
@@ -236,7 +237,8 @@
       "done": false,
       "trashed": false,
       "version": 6,
-      "summary": "Both candidates for the design role did well; leans towards Priya and wants your call before an offer."
+      "summary": "Both candidates for the design role did well; leans towards Priya and wants your call before an offer.",
+      "gist": "Your call on two design candidates"
     },
     {
       "id": "thr_3",
@@ -339,7 +341,8 @@
       "done": false,
       "trashed": false,
       "version": 3,
-      "summary": "Evaluating vendors for next quarter and asks whether you offer volume pricing above 500 seats."
+      "summary": "Evaluating vendors for next quarter and asks whether you offer volume pricing above 500 seats.",
+      "gist": "Volume pricing above 500 seats?"
     },
     {
       "id": "thr_13",
@@ -368,7 +371,8 @@
       "done": true,
       "trashed": false,
       "version": 6,
-      "summary": "Thanked you for Thursday's workshop, then found the slides you pointed to."
+      "summary": "Thanked you for Thursday's workshop, then found the slides you pointed to.",
+      "gist": "Thanks for the workshop, slides found"
     },
     {
       "id": "thr_14",
@@ -513,7 +517,8 @@
       "stack": "reply_later",
       "trashed": false,
       "version": 4,
-      "summary": "Sent the full set from the harbour shoot and asks which ten you want for the menu and the site."
+      "summary": "Sent the full set from the harbour shoot and asks which ten you want for the menu and the site.",
+      "gist": "Pick ten harbour photos"
     },
     {
       "id": "thr_8",
@@ -583,7 +588,8 @@
       "comeBackIfNoReply": true,
       "trashed": false,
       "version": 5,
-      "summary": "You asked to renew the lease for three years on the current terms and are waiting for an answer."
+      "summary": "You asked to renew the lease for three years on the current terms and are waiting for an answer.",
+      "gist": "Lease renewal, waiting for an answer"
     },
     {
       "id": "thr_10",
