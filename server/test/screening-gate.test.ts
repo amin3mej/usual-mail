@@ -339,8 +339,10 @@ describe("in linear time on a 1 MB body (the check runs under the server's lock)
   // Each in a worker that is stopped at 10 seconds, so a slow pattern fails rather than hangs the suite (test/linear.ts).
   for (const name of Object.keys(BODIES)) {
     test(name, { timeout: 15_000 }, async () => {
+      // The slowest takes a second on a Mac and 2.7 to 3.3 on GitHub's runner; a pattern that scans back and forth takes
+      // minutes.
       const took = await within(10_000, "gate", name);
-      assert.ok(took < 3_000, `${name}: ${took.toFixed(0)} ms`);
+      assert.ok(took < 8_000, `${name}: ${took.toFixed(0)} ms`);
     });
   }
 });

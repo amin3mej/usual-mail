@@ -3,6 +3,14 @@
 What each pass ran and saw on this Mac (Node 22.23.2), newest first, split out of [server.md](server.md). Commands are
 in server.md, "Run and check".
 
+- **0.5.0 (2026-12-29, tag `c174e90`):** both type checks clean; 2,791 tests (2,785 pass, 6 skipped, 0 fail), in two
+  halves side by side; `npm run check:cloudflare` 112 of 112; the bundle built and smoke-tested; `wrangler deploy
+  --dry-run` 6,475.50 KiB (1,501.16 KiB gzipped). One store opened by 0.4.0's bundle, 0.5.0's, 0.4.0's and 0.5.0's again:
+  healthy each time, the device still paired, the inbox syncing, a gist kept while 0.4.0 ran. GitHub's runner failed one
+  test at first: `screening-gate`'s 1 MB of ideographic dots took 3.28 s of its 3. That runner took twice as long over the
+  untouched bodies too (2.7 s on the run before; 0.8 to 1.0 s on a Mac, on 0.4.0 and 0.5.0 alike), and the job passed when
+  run again on the same commit. The limit is 8 s since.
+
 - **0.4.0 (2026-12-25, `f8fd68f`; the tag `c6b6753` repairs tests only):** both type checks clean; 2,720 tests (2,714
   pass, 6 skipped, 0 fail), the ones with a time limit (`ai-linear`, `screening-gate`'s 1 MB bodies) by themselves;
   `npm run check:cloudflare` 111 of 111; the bundle built and smoke-tested; `wrangler deploy --dry-run` 6,449.87 KiB
