@@ -346,7 +346,9 @@ What each may do and what is kept from all of them is in [the contract](../contr
   `calc(var(--size-line) * 2)`.
 - Headings are Geist Serif (title and heading roles); text and controls are Geist Sans. The wordmark is
   `Usual<span>mail</span>` in Prociono with the suffix colour, as in the design gallery. Light and dark follow the
-  reader's setting through `tokens.css`. Surfaces are solid cards with the `raised` elevation.
+  reader's setting through `tokens.css`. Surfaces are solid cards with the `raised` elevation,
+  their corners `radius.xl` since 2026-12-30 (`lg` before), nearer to those of the boxes and buttons inside plus the
+  padding.
 - The pieces from `design/specs`: the hat label, small label and chip, the window tint inside one inbox, the
   attention line, and the reason line in Handled with its states. A provider's error is in the danger colour, a
   note in the body colour, each on its own line under the reason. The colour picker offers only the twelve hats.

@@ -461,6 +461,9 @@ private struct PlannedNote: View {
     let date: Date
     let now: Date
     let edit: () -> Void
+    /// The button's round end and the room around it, so the note's corners follow the button's.
+    @Grown private var button = PaperButtonLabel.height
+    private static let room: CGFloat = 6
 
     var body: some View {
         LineOrStack(spacing: 8) {
@@ -475,8 +478,8 @@ private struct PlannedNote: View {
                 .buttonStyle(PlainControlStyle())
         }
         .padding(.leading, 12)
-        .padding(6)
-        .paper(in: RoundedRectangle(cornerRadius: 16))
+        .padding(Self.room)
+        .paper(in: RoundedRectangle(cornerRadius: button / 2 + Self.room))
         .padding(.top, 12)
     }
 }

@@ -54,8 +54,8 @@ The Mac app's search page, over the server's search ([contract-search.md](../con
   filters typed operators give (`POST /v1/search/ask`: the sentence on one line, the profile's inbox, the device's
   time zone; the server sends the AI only the sentence and today's date). Kit: `Models/SearchAsk.swift`,
   `Store/SearchModel+Ask.swift`; page: `Search/SearchAsk.swift`.
-- **The control:** a small glass capsule at the field's right end, the free set's `sparkles` and "Ask", ⌘↩; Enter still
-  opens the selection. Disabled for an empty field, over 200 characters, while asking, or until a 429's `Retry-After`
+- **The control:** a small glass capsule at the field's right end (the field is a capsule too since 2026-12-30, so
+  their round ends match), the free set's `sparkles` and "Ask", ⌘↩; Enter still opens the selection. Disabled for an empty field, over 200 characters, while asking, or until a 429's `Retry-After`
   passes. Its tooltip (to its left) and VoiceOver hint carry the privacy line: "Ask in a sentence (⌘↩). Only the
   sentence goes to your AI service, never your mail."
 - **While asking:** a small spinner and "Asking…"; the field stays editable and any change cancels the sentence; the

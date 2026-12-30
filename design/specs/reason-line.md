@@ -24,7 +24,7 @@ tense when applied ("moved it to Reads") and "wants to ..." when proposed.
 
 | Part | Value |
 |---|---|
-| Handled item | `color.surface`, `radius.lg`, padding `space.12` top and bottom, `space.16` left and right |
+| Handled item | `color.surface`, `radius.xl` (a proposal's `radius.md` and the padding around it), padding `space.12` top and bottom, `space.16` left and right |
 | Between handled items | `space.8` |
 | Subject line to reason line | `space.6` |
 | Icon | `size.icon-sm` (16), `color.meta`, centred on the first line of text |

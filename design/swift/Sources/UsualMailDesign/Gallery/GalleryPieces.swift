@@ -161,7 +161,7 @@ struct HandledItem: View {
         .padding(.vertical, UsualSpace.s12)
         .padding(.horizontal, UsualSpace.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(UsualColor.surface, in: RoundedRectangle(cornerRadius: UsualRadius.lg))
+        .background(UsualColor.surface, in: RoundedRectangle(cornerRadius: UsualRadius.xl))
     }
 }
 

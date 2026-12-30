@@ -97,8 +97,9 @@ struct SearchView: View {
         .padding(.leading, 12)
         .padding(.trailing, 5)
         .grownFrame(height: 32)
-        .background(.white, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline, lineWidth: 1))
+        // Round as Ask at its end is, 5 inside it.
+        .background(.white, in: Capsule())
+        .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
         .padding(.horizontal, Theme.pageInset)
     }
 

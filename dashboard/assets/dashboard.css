@@ -154,7 +154,8 @@ main.page.list > * { max-width: calc(var(--size-measure) * 1.75); }
   padding: var(--space-20);
   background: var(--color-surface);
   border: var(--size-line) solid var(--color-line);
-  border-radius: var(--radius-lg);
+  /* A corner follows the corners of what lies inside it, its padding away: the largest radius for what holds boxes. */
+  border-radius: var(--radius-xl);
   box-shadow: var(--elevation-raised);
 }
 .card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-4) var(--space-12); }
@@ -162,7 +163,7 @@ main.page.list > * { max-width: calc(var(--size-measure) * 1.75); }
 .list { display: grid; gap: var(--space-12); }
 .meta { font: var(--type-caption); color: var(--color-meta); }
 .empty { font: var(--type-reading); letter-spacing: var(--type-reading-tracking); color: var(--color-meta); }
-.empty-card { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-24); border: var(--size-line) dashed var(--color-line-strong); border-radius: var(--radius-lg); }
+.empty-card { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-24); border: var(--size-line) dashed var(--color-line-strong); border-radius: var(--radius-xl); }
 .empty-card > .icon { color: var(--color-success); margin-top: var(--space-2); }
 .empty-card > div { display: grid; gap: var(--space-4); }
 .empty-card .empty { color: var(--color-ink); }
@@ -318,7 +319,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
   margin-top: var(--space-8);
   padding: var(--space-12) var(--space-16);
   background: var(--color-danger-tint);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   color: var(--color-ink);
   max-width: var(--size-measure);
 }
@@ -381,7 +382,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 
 /* Piece: the reason line on a handled thread (design/specs/reason-line.md) */
 .handled { display: grid; gap: var(--space-8); }
-.handled-item { display: grid; gap: var(--space-6); padding: var(--space-12) var(--space-16); background: var(--color-surface); border: var(--size-line) solid var(--color-line); border-radius: var(--radius-lg); }
+.handled-item { display: grid; gap: var(--space-6); padding: var(--space-12) var(--space-16); background: var(--color-surface); border: var(--size-line) solid var(--color-line); border-radius: var(--radius-xl); }
 .handled-subject { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-8); font: var(--type-label); color: var(--color-ink); }
 .reason { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-8); }
 .reason > .icon-sm { margin-top: calc((var(--type-caption-size) * var(--type-caption-line-height) - var(--size-icon-sm)) / 2); color: var(--color-meta); }

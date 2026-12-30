@@ -109,7 +109,7 @@ button { font: inherit; color: inherit; }
 
 /* Piece: the reason line on a handled thread */
 .handled { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-8); }
-.handled-item { display: grid; gap: var(--space-6); padding: var(--space-12) var(--space-16); background: var(--color-surface); border: var(--size-line) solid var(--color-line); border-radius: var(--radius-lg); }
+.handled-item { display: grid; gap: var(--space-6); padding: var(--space-12) var(--space-16); background: var(--color-surface); border: var(--size-line) solid var(--color-line); border-radius: var(--radius-xl); }
 .handled-subject { display: flex; align-items: baseline; gap: var(--space-8); font: var(--type-label); color: var(--color-ink); }
 .reason { display: flex; align-items: flex-start; gap: var(--space-8); }
 .reason .icon-sm { margin-top: calc((var(--type-caption-size) * var(--type-caption-line-height) - var(--size-icon-sm)) / 2); color: var(--color-meta); }
