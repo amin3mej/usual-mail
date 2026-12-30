@@ -48,6 +48,7 @@ struct MailHeader: View {
                         DetailsChevron(expanded: expanded)
                     }
                     .contentShape(Rectangle().inset(by: -8))
+                    .touchRoom()
                     .rowHover()
                 }
                 .buttonStyle(PlainControlStyle())
@@ -208,6 +209,7 @@ private struct MessageLine: View {
                     DetailsChevron(expanded: expanded)
                 }
                 .contentShape(Rectangle().inset(by: -8))
+                .touchRoom()
                 .rowHover()
             }
             .buttonStyle(PlainControlStyle())

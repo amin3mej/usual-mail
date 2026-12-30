@@ -230,5 +230,6 @@ struct StripButtonLabel: View {
             .padding(.horizontal, Self.inset)
             .grownFrame(height: Self.height)
             .background(hovered ? Theme.controlHovered : Theme.control, in: Capsule())
+            .touchRoom()
     }
 }

@@ -284,6 +284,12 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
 - **Without a pointer** (`Pointer.exists` false): a row's time always shows, and so does a seen notification's tick.
   A long press on a row shows the Mac's right-click menu (the same `contextMenu`).
 - **Pages:** the card's side margin is `Theme.pageInset`, 16 on the iPhone (the concept's) and the Mac's 24.
+- **Room for a finger** (2026-12-30, `Pieces/TouchRoom.swift`): a button drawn smaller than 44 points takes presses 44
+  points each way around it, without looking larger (`touchRoom`): the filled and white buttons, the undo strip's, the
+  search chips and Ask, the ticks and checks, Reply on To reply's rows, screening's icons and more. Less where something
+  else stands close: the x on a person or a file (38), "3 updates", "and 2 more" and the quiet links (about 35), the
+  icon picker (40). The places a drafted answer left open are lines 5 points apart and stay as they were. Worked out
+  from the measures; not tried on a phone.
 - **The card's top corners** are 26 points (`PhoneCard.radius`; 16 until 2026-11-25), as the system's inset cards and
   buttons inside it round (the owner's words: "increase the content pane border radius, so it matches the other
   buttons and cards within the page"). Settings' first section title has 20 points more above it

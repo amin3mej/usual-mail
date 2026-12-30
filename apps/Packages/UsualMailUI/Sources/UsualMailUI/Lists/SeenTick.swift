@@ -83,8 +83,8 @@ struct SeenTick: View {
     @Environment(MailStore.self) private var store
 
     /// The tick's square, and its ring: on the Mac a 16-point ring in a target a little larger; on the iPhone, for a
-    /// finger, a 24-point ring in a 36-point target (the owner's words of 2026-11-25: "the check mark control should be
-    /// bigger").
+    /// finger, a 24-point ring in a 36-point square (the owner's words of 2026-11-25: "the check mark control should be
+    /// bigger"), a press counting 4 points around it (`touchRoom`).
     #if os(iOS)
         static let side: CGFloat = 36
         static let ring: CGFloat = 24
@@ -135,6 +135,7 @@ private struct SeenTickLabel: View {
         }
         .grownFrame(width: SeenTick.side, height: SeenTick.side)
         .contentShape(Circle())
+        .touchRoom()
         .animation(Motion.reveal, value: icon)
     }
 }

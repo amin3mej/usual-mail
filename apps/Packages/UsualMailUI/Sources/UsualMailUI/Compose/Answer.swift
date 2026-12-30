@@ -124,6 +124,7 @@ struct TextButtonLabel: View {
         .frame(minHeight: height)
         .background(Color.black.opacity(hovered ? 0.035 : 0), in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
+        .touchRoom()
     }
 }
 
@@ -161,5 +162,6 @@ struct PaperButtonLabel: View {
         .background(Color.black.opacity(hovered ? 0.06 : 0), in: shape)
         .overlay(shape.stroke(Theme.hairline, lineWidth: 1))
         .contentShape(shape)
+        .touchRoom()
     }
 }

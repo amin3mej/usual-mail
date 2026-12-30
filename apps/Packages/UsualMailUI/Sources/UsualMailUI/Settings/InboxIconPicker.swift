@@ -44,6 +44,8 @@ struct InboxIconPicker: View {
                         Icon(option.icon).view()
                             .frame(width: 32, height: 32)
                             .glassControl(selected: option.isCurrent, side: 32)
+                            // As far as the next icon.
+                            .touchRoom(atMost: 4)
                     }
                     .buttonStyle(PlainControlStyle())
                     .accessibilityLabel(Self.name(option.icon))
@@ -106,6 +108,7 @@ private struct InboxIconLabel: View {
         .grownFrame(width: 24, height: 24)
         .background(Circle().fill(Color.black.opacity(hovered ? 0.06 : 0)))
         .contentShape(Circle())
+        .touchRoom()
         .animation(Motion.reveal, value: saving)
         .animation(Motion.reveal, value: icon)
     }

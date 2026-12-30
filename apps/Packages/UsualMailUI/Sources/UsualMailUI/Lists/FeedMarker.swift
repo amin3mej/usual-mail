@@ -58,6 +58,7 @@ struct NewPostsCapsule: View {
             Text(verbatim: FeedWords.newPosts(count))
                 .topCapsule(interactive: true)
                 .contentShape(Capsule())
+                .touchRoom()
         }
         .buttonStyle(PlainControlStyle())
         .accessibilityLabel(FeedWords.newPosts(count))

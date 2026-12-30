@@ -48,6 +48,7 @@ private struct SearchAskLabel: View {
         .contentShape(Capsule())
         .glassEffect(GlassControl.glass(selected: false, hovered: hovered), in: Capsule())
         .overlay(Capsule().stroke(Theme.hairline, lineWidth: 0.5))
+        .touchRoom()
         .opacity(enabled || asking ? 1 : 0.45)
     }
 }

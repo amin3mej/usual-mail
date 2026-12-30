@@ -48,5 +48,6 @@ struct ButtonPill: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(fill, in: shape)
         .overlay { shape.strokeBorder(rule) }
+        .touchRoom()
     }
 }

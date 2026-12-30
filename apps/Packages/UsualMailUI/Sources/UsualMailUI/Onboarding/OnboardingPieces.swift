@@ -168,6 +168,7 @@ struct DisclosureRow<Content: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
+                .touchRoom(atMost: 10)
                 .rowHover()
             }
             .buttonStyle(PlainControlStyle())
@@ -213,6 +214,7 @@ struct QuietButton: View {
     var body: some View {
         Button(action: action) {
             LinkWords(words: title)
+                .touchRoom(atMost: 10)
         }
         .linkStyle()
         .pointer()

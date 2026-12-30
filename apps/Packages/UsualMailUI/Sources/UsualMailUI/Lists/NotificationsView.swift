@@ -186,5 +186,7 @@ private struct UpdatesLabel: View {
             .foregroundStyle(hovered ? Theme.secondary : colour)
             .lineLimit(1)
             .fixedSize()
+            // Short of the row's title, which opens the mail.
+            .touchRoom(atMost: 12)
     }
 }

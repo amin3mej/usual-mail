@@ -306,6 +306,13 @@ a.pill:hover {
   background: var(--tint);
 }
 
+/* 44 to press, the pill as high as it was. */
+a.pill::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+
 /* Held down: a step brighter than under the pointer. */
 a.pill:active {
   background: var(--press);
@@ -350,6 +357,12 @@ a.pill:active {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
+}
+
+@media (pointer: coarse) {
+  .foot nav a {
+    min-height: 44px;
+  }
 }
 
 .foot .limited {

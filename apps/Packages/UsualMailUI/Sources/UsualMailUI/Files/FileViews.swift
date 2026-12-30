@@ -188,6 +188,7 @@ private struct FileButton<Label: View>: View {
             }
             .sans(12)
             .contentShape(Rectangle().inset(by: -8))
+            .touchRoom()
         }
         .buttonStyle(PlainControlStyle())
         .accessibilityLabel(
@@ -239,6 +240,7 @@ private struct SaveAllButton: View {
                 .padding(.horizontal, 6)
                 .grownFrame(minHeight: FileSize.chip)
                 .contentShape(Rectangle())
+                .touchRoom()
                 .rowHover()
         }
         .buttonStyle(PlainControlStyle())

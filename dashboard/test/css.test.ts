@@ -68,8 +68,10 @@ describe("dashboard.css", () => {
     }
   });
 
-  test("media queries break only at the four widths the file names, in em so they follow the reader's text size", () => {
-    const widths = [...own.matchAll(/@media\s*([^{]+)\{/g)].map((m) => m[1]!.trim());
+  test("media queries break only at the four widths the file names, in em so they follow the reader's text size, or for a finger", () => {
+    const queries = [...own.matchAll(/@media\s*([^{]+)\{/g)].map((m) => m[1]!.trim());
+    assert.equal(queries.filter((query) => query === "(pointer: coarse)").length, 1);
+    const widths = queries.filter((query) => query !== "(pointer: coarse)");
     assert.ok(widths.length >= 4);
     for (const query of widths) assert.match(query, /^\(min-width: (40|60|64|90)em\)$/, query);
   });
@@ -115,6 +117,15 @@ describe("dashboard.css", () => {
       if (property === "font-size" || property === "line-height") assert.fail(`${property} is set directly: ${value}`);
       if (property === "letter-spacing") assert.match(value, /^(var\(--type-[a-z]+-tracking\)|inherit)$/, value);
     }
+  });
+
+  test("for a finger, what is pressed is at least a target high and no words grow", () => {
+    const finger = media.get("(pointer: coarse)") ?? "";
+    const tall = [...finger.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((m) => m[2]!.includes("min-height: var(--size-target)"))?.[1] ?? "";
+    for (const selector of [".button", ".chip-all", ".hat-chip", ".toc-list a", ".crumb", ".check", ".inbox-row"]) {
+      assert.ok(tall.split(",").map((s) => s.trim()).includes(selector), selector);
+    }
+    assert.doesNotMatch(finger, /(^|[;{\s])font/);
   });
 
   test("what answers the pointer answers a press too, unlike its hover", () => {

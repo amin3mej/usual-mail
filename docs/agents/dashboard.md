@@ -342,7 +342,8 @@ What each may do and what is kept from all of them is in [the contract](../contr
 - `assets/dashboard.css` uses only the design system's variables. A test fails on any variable it doesn't define,
   any variable of its own, any colour literal, any length other than 0 and percentages, any font not set
   through a type role or family token, and any media query at a width other than 40, 60, 64 or 90em (variables can't go
-  there). Sizes that aren't tokens are written as multiples of one, for example the 2px focus ring is
+  there), but for one: under `(pointer: coarse)` (2026-12-30) buttons, chips, rows and disclosures are 44 pixels high,
+  with the same text. Links in a line of text stay as tall as the line; the footer's are 32. Sizes that aren't tokens are written as multiples of one, for example the 2px focus ring is
   `calc(var(--size-line) * 2)`.
 - Headings are Geist Serif (title and heading roles); text and controls are Geist Sans. The wordmark is
   `Usual<span>mail</span>` in Prociono with the suffix colour, as in the design gallery. Light and dark follow the

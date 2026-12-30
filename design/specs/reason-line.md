@@ -30,7 +30,7 @@ tense when applied ("moved it to Reads") and "wants to ..." when proposed.
 | Icon | `size.icon-sm` (16), `color.meta`, centred on the first line of text |
 | Icon to text, text to trailing | `space.8` |
 | Text | `type.caption`; actor and action in `font.weight.medium` and `color.body`; the rest `color.meta` |
-| Buttons | height `size.control` (28), padding `space.12` left and right, `radius.sm`, `type.label`, icon `size.icon-sm` and `space.4` before the label |
+| Buttons | height `size.control` (28; on a touch screen `size.target`, 44), padding `space.12` left and right, `radius.sm`, `type.label`, icon `size.icon-sm` and `space.4` before the label |
 | Between buttons | `space.6` |
 
 ## States

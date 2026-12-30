@@ -64,6 +64,7 @@ struct TaskCheckLabel: View {
         }
         .grownFrame(width: SeenTick.side, height: SeenTick.side)
         .contentShape(Circle())
+        .touchRoom()
         .animation(Motion.reveal, value: hovered)
     }
 }

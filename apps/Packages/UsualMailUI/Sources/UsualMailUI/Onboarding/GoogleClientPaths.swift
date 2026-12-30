@@ -228,5 +228,6 @@ private struct CopyIcon: View {
             .grownFrame(width: 24, height: 24)
             .background(Color.black.opacity(hovered ? 0.05 : 0), in: Circle())
             .contentShape(Circle())
+            .touchRoom()
     }
 }

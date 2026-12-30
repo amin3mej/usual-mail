@@ -68,6 +68,7 @@ private struct OwedReplyLabel: View {
         .grownFrame(height: Self.height)
         .background(Color.black.opacity(hovered ? 0.1 : 0.05), in: Capsule())
         .contentShape(Capsule())
+        .touchRoom()
     }
 }
 

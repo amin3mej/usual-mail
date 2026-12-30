@@ -189,6 +189,7 @@ private struct MoreLabel: View {
             .sans(12)
             .foregroundStyle(hovered ? Theme.ink : Theme.secondary)
             .contentShape(Rectangle())
+            .touchRoom(atMost: 10)
     }
 }
 

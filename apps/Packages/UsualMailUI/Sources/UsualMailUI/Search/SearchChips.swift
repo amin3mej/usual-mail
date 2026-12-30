@@ -7,6 +7,10 @@ import UsualMailKit
 struct SearchChipsRow: View {
     let model: SearchModel
 
+    /// Over and under the chips inside the row, which cuts off what is outside it: on the iPhone as far as a finger's
+    /// press counts, taken back around the row, so the page looks the same.
+    private static let room: CGFloat = Pointer.exists ? 2 : 11
+
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
@@ -24,10 +28,11 @@ struct SearchChipsRow: View {
                     }
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, Self.room)
             .padding(.horizontal, Theme.pageInset)
         }
         .scrollIndicators(.never)
+        .padding(.vertical, 2 - Self.room)
         .animation(Motion.reveal, value: model.chips)
     }
 }
@@ -72,5 +77,6 @@ private struct SearchChipLabel: View {
         .grownFrame(height: 22)
         .background(Color.white.opacity(on ? 1 : (hovered ? 0.5 : 0.25)), in: Capsule())
         .overlay(Capsule().stroke(Theme.hairline, lineWidth: on ? 1 : 0.5))
+        .touchRoom()
     }
 }

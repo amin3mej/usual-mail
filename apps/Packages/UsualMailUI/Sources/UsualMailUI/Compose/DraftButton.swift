@@ -169,6 +169,7 @@ private struct InsteadLabel: View {
             .grownFrame(minHeight: Self.height)
             .paper(in: RoundedRectangle(cornerRadius: height / 2), hovered: hovered)
             .contentShape(RoundedRectangle(cornerRadius: height / 2))
+            .touchRoom()
     }
 }
 

@@ -174,5 +174,6 @@ private struct RowIcon: View {
                     .grownFrame(width: Self.circle, height: Self.circle)
             }
             .contentShape(Rectangle())
+            .touchRoom()
     }
 }

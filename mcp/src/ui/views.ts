@@ -97,6 +97,7 @@ a.highlight:focus-visible { outline: 2px solid var(--color-focus); outline-offse
 .note.danger { color: var(--color-danger); }
 .empty, .more { margin: 0; padding: var(--space-12) var(--space-16); font: var(--type-caption); color: var(--color-meta); }
 .more { border-top: var(--size-line) solid var(--color-line); }
+@media (pointer: coarse) { .button { height: var(--size-target); } }
 @media (max-width: 480px) { .brief { padding: var(--space-20); } }
 `;
 

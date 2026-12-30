@@ -334,6 +334,8 @@ private struct PersonChip: View {
             Button(action: remove) {
                 Icon.close.view(size: 10, tint: Theme.secondary)
                     .contentShape(Rectangle().inset(by: -8))
+                    // As far as the next person.
+                    .touchRoom(atMost: 14)
             }
             .buttonStyle(PlainControlStyle())
             .accessibilityLabel("Remove \(person.displayName)")
