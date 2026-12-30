@@ -141,6 +141,11 @@ describe("dashboard.css", () => {
     }
   });
 
+  test("nothing falls back to the browser's own bold, which no type role has", () => {
+    assert.equal(declarationsOf(topLevel, "b, strong").get("font-weight"), "var(--font-weight-medium)");
+    assert.equal(declarationsOf(topLevel, "h3").get("font"), "var(--type-reading)");
+  });
+
   test("the hats come from data-hat, not from colours written here", () => {
     assert.match(own, /var\(--hat-fill\)/);
     assert.match(own, /var\(--hat-tint\)/);

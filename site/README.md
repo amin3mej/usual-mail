@@ -61,9 +61,9 @@ certificate. There are no other environment variables, and no secrets or build o
 
 The Mac app's look (`../docs/agents/apps.md`, `../docs/agents/design.md`): the full-bleed wallpaper of green hills
 under a cloudy sky, frosted glass cards and round glass controls, the Prociono wordmark ("Usual" in ink, "mail" in
-grey) and Geist for text. The drawn app keeps the app's own sizes and colours (the 700-wide card, the six avatar
-colour pairs, "Sender - summary" lines) and stays light, as the app does; only its controls' ink turns light when the
-page is dark.
+grey) and Geist for text, in 13, 15, 17 and 22 pixels with larger titles (`assets/base.css`). The drawn app keeps the
+app's own sizes and colours (the 700-wide card, the six avatar colour pairs, "Sender - summary" lines) and stays light,
+as the app does; only its controls' ink turns light when the page is dark.
 
 - The hills sit lower than in the app (`--hills-y`), so the words have sky behind them; a light mist at the horizon
   keeps them readable over grass.

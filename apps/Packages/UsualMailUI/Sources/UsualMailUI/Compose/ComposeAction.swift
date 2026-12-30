@@ -33,7 +33,7 @@ enum ComposeType {
     #else
         static let body: CGFloat = 13
         static let field: CGFloat = 12
-        static let note: CGFloat = 11
+        static let note: CGFloat = 12
         static let chip: CGFloat = 22
         static let row: CGFloat = 34
     #endif

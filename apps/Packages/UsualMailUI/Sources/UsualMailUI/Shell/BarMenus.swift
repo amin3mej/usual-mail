@@ -312,7 +312,7 @@ struct MenuRow: View {
                 }
                 if chosen {
                     Text(verbatim: "✓")
-                        .sans(11)
+                        .sans(12)
                         .foregroundStyle(Theme.ink)
                 }
             }

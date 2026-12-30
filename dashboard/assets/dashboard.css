@@ -24,6 +24,8 @@ html { height: 100%; }
 body.tinted { background: var(--hat-tint); }
 h1, h2, h3, p, dl, dd, figure { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
+h3 { font: var(--type-reading); letter-spacing: var(--type-reading-tracking); color: var(--color-ink); }
+b, strong { font-weight: var(--font-weight-medium); }
 a { color: var(--color-ink); text-underline-offset: calc(var(--size-line) * 3); }
 a:hover { text-decoration-thickness: calc(var(--size-line) * 2); }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
@@ -403,7 +405,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 
 /* Rules */
 .rule { gap: var(--space-8); }
-.rule-text { font: var(--type-reading); letter-spacing: var(--type-reading-tracking); color: var(--color-ink); }
+.rule-text, .draft-subject { font: var(--type-reading); letter-spacing: var(--type-reading-tracking); color: var(--color-ink); }
 .rule.off .rule-text { color: var(--color-meta); }
 .rule-when { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); font: var(--type-caption); color: var(--color-meta); }
 .rule.suggested { background: var(--color-attention-tint); border-color: var(--color-attention); }

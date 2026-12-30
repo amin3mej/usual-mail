@@ -62,7 +62,7 @@ private struct KeyList: View {
                 ForEach(groups, id: \.self) { group in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: group.title)
-                            .sans(11, weight: .semibold)
+                            .sans(12, weight: .semibold)
                             .foregroundStyle(Theme.time)
                             .padding(.bottom, 2)
                             .accessibilityAddTraits(.isHeader)
@@ -113,7 +113,7 @@ struct KeyCap: View {
 
     var body: some View {
         Text(verbatim: key)
-            .sans(11, weight: .medium)
+            .sans(12, weight: .medium)
             .foregroundStyle(Theme.ink)
             .fixedSize()
             .padding(.horizontal, 5)
@@ -131,7 +131,7 @@ private struct SnoozeList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: "Snooze")
-                .sans(11, weight: .semibold)
+                .sans(12, weight: .semibold)
                 .foregroundStyle(Theme.time)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)

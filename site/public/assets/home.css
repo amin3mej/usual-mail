@@ -2,7 +2,6 @@
 
 .status {
   margin-bottom: clamp(18px, 3vh, 28px);
-  font-size: 13px;
   color: var(--ink-2);
 }
 
@@ -143,7 +142,7 @@
 
 .wide strong {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .wide code {

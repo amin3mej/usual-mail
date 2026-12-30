@@ -38,7 +38,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
 
 - **Look** (`Theme/Theme.swift`): Geist Sans from the design package (`UsualMailDesign`, path `../../../design/swift`,
   package identity `swift`) at the design's 10 and 12 points (16 for a subject being read; the design's bold
-  is the package's semibold), grown to the size a person sets ([apps-text-size.md](apps-text-size.md)); the design's
+  is the package's semibold, for titles, counts, unread mail and words a search found), 13 for a mail's words and 15
+  for the welcome's (the few 11s became 12 on 2026-12-30; badges and pills have their own), grown to the size a person
+  sets ([apps-text-size.md](apps-text-size.md)); the design's
   colours: ink black, secondary black at 50%, section titles at 30%, times
   #A1A1A1, icons #141B34, the card #F7F7F7 at 85% over a material, controls white at 30%. Light only for now: the
   window asks for light.

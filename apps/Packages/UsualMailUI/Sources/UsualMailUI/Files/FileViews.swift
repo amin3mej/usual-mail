@@ -117,7 +117,7 @@ private struct FileRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         name
                         Text(verbatim: "\(FileWords.size(file.meta.size)) · \(FileWords.source(file))")
-                            .sans(11)
+                            .sans(12)
                             .foregroundStyle(Theme.time)
                             .lines(1)
                     }
@@ -177,7 +177,7 @@ private struct FileButton<Label: View>: View {
                     LineOrStack(spacing: 6) { label() }
                     if let note {
                         Text(verbatim: note)
-                            .sans(11)
+                            .sans(12)
                             .foregroundStyle(failure == nil ? Theme.secondary : UsualColor.danger)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)

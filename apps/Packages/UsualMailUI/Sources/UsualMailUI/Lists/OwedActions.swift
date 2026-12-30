@@ -51,7 +51,7 @@ private struct OwedReplyLabel: View {
         static let inset: CGFloat = 13
     #else
         static let height: CGFloat = 24
-        static let text: CGFloat = 11
+        static let text: CGFloat = 12
         static let inset: CGFloat = 10
     #endif
 

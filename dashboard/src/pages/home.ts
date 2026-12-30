@@ -43,7 +43,7 @@ function failedDraft(draft: Draft, inbox: Inbox | undefined): Html {
   const to = draft.to.map((address) => (address.name ? `${address.name} <${address.email}>` : address.email)).join(", ");
   return html`<li class="card">
 ${inbox ? hatLabel(inbox, "small") : ""}
-<p><strong>${draft.subject || "(no subject)"}</strong></p>
+<p class="draft-subject">${draft.subject || "(no subject)"}</p>
 <p class="meta">To ${to || "nobody"} · ${fullTime(draft.updatedAt)}</p>
 <p class="hat-attention">It didn't send: ${draft.error || "the provider gave no reason."}</p>
 </li>`;

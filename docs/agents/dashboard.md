@@ -345,7 +345,8 @@ What each may do and what is kept from all of them is in [the contract](../contr
   there), but for one: under `(pointer: coarse)` (2026-12-30) buttons, chips, rows and disclosures are 44 pixels high,
   with the same text. Links in a line of text stay as tall as the line; the footer's are 32. Sizes that aren't tokens are written as multiples of one, for example the 2px focus ring is
   `calc(var(--size-line) * 2)`.
-- Headings are Geist Serif (title and heading roles); text and controls are Geist Sans. The wordmark is
+- Headings are Geist Serif (title and heading roles, reading for a third level); text and controls are Geist Sans, a
+  word that stands out in medium (the browser's bold showed in three places until 2026-12-30). The wordmark is
   `Usual<span>mail</span>` in Prociono with the suffix colour, as in the design gallery. Light and dark follow the
   reader's setting through `tokens.css`. Surfaces are solid cards with the `raised` elevation,
   their corners `radius.xl` since 2026-12-30 (`lg` before), nearer to those of the boxes and buttons inside plus the
