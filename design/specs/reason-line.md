@@ -45,7 +45,8 @@ tense when applied ("moved it to Reads") and "wants to ..." when proposed.
 | `failed` | icon and the error text in `color.danger`, the error after the reason | "Failed" |
 
 - **Primary button:** `color.ink` fill and `color.on-ink` label. Other buttons: `color.surface` with a
-  `size.line` border in `color.line-strong` and an ink label; hover `color.hover`.
+  `size.line` border in `color.line-strong` and an ink label; hover `color.hover`. Held down (web): `color.selected`,
+  the primary one `color.meta`.
 - **After Undo, Approve or Reject,** the line changes in place to its new state with `motion.duration.fade`; it
   doesn't leave the list.
 

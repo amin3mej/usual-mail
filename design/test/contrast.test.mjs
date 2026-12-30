@@ -35,8 +35,8 @@ for (const mode of MODES) {
     }
   });
 
-  test(`on-ink reads on ink, and the focus ring stands out (${mode})`, () => {
-    expectContrast("on-ink", color("on-ink")[mode].hex, "ink", color("ink")[mode].hex, TEXT);
+  test(`on-ink reads on ink and on a pressed button's fills, and the focus ring stands out (${mode})`, () => {
+    for (const fill of ["ink", "body", "meta", "danger"]) expectContrast("on-ink", color("on-ink")[mode].hex, fill, color(fill)[mode].hex, TEXT);
     for (const ground of ["background", "surface"]) expectContrast("focus", color("focus")[mode].hex, ground, color(ground)[mode].hex, UI);
   });
 

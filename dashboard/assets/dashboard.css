@@ -79,6 +79,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
   transition: background var(--motion-duration-fast) var(--motion-easing-standard), color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 .nav a:hover, .menu-panel nav a:hover { background: var(--color-hover); color: var(--color-ink); }
+.nav a:active, .menu-panel nav a:active { background: var(--color-selected); color: var(--color-ink); }
 .nav a[aria-current="page"], .menu-panel nav a[aria-current="page"] { background: var(--color-selected); color: var(--color-ink); }
 .menu { margin-left: auto; }
 .menu > summary {
@@ -97,6 +98,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 }
 .menu > summary::-webkit-details-marker { display: none; }
 .menu > summary:hover { background: var(--color-hover); }
+.menu > summary:active { background: var(--color-selected); }
 .menu > summary .icon-sm:last-child { color: var(--color-meta); transition: rotate var(--motion-duration-fast) var(--motion-easing-standard); }
 .menu[open] > summary .icon-sm:last-child { rotate: 0.5turn; }
 /* Open, the menu takes the screen: the bar covers it from top to bottom wherever the page was scrolled to, the panel
@@ -139,6 +141,7 @@ main.page.list > * { max-width: calc(var(--size-measure) * 1.75); }
 .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 .crumb { display: inline-flex; align-items: center; gap: var(--space-4); font: var(--type-label); color: var(--color-meta); text-decoration: none; min-height: var(--size-control); width: max-content; }
 .crumb:hover { color: var(--color-ink); }
+.crumb:active { color: var(--color-ink); text-decoration: underline; }
 .block { display: grid; gap: var(--space-12); align-content: start; min-width: 0; }
 .block > h2, .card > h2, .section-head > h2 { font: var(--type-heading); letter-spacing: var(--type-heading-tracking); color: var(--color-ink); }
 .block > .note, .card > .note { font: var(--type-caption); color: var(--color-meta); max-width: var(--size-measure); }
@@ -240,6 +243,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
   transition: border-color var(--motion-duration-fast) var(--motion-easing-standard), background var(--motion-duration-fast) var(--motion-easing-standard);
 }
 .choice:hover { border-color: var(--color-line-strong); }
+.choice:active { border-color: var(--color-meta); background: var(--color-selected); }
 .choice input { margin-top: calc((var(--type-label-size) * var(--type-label-line-height) - var(--size-icon-sm)) / 2); }
 .choice:has(input:checked) { border-color: var(--color-ink); background: var(--color-selected); }
 .choice-text { display: grid; gap: var(--space-2); }
@@ -270,7 +274,8 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 .swatch:not([data-hat]) { background: var(--color-sunken); color: var(--color-ink); }
 .swatch:not([data-hat]):has(input:checked) { background: var(--color-ink); color: var(--color-on-ink); }
 
-/* Buttons */
+/* Buttons. Held down, one shows it: a step darker than under the pointer (a step lighter in dark mode, as its hover is),
+   one with a fill a step back from it, and one that removes something filled. A disabled one doesn't react. */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 .button {
   display: inline-flex;
@@ -290,13 +295,17 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
   transition: background var(--motion-duration-fast) var(--motion-easing-standard), border-color var(--motion-duration-fast) var(--motion-easing-standard), color var(--motion-duration-fast) var(--motion-easing-standard);
 }
 .button:hover { background: var(--color-hover); border-color: var(--color-meta); }
+.button:active:not(:disabled) { background: var(--color-selected); border-color: var(--color-meta); }
 .button:disabled { color: var(--color-meta); border-color: var(--color-line); background: var(--color-surface); cursor: not-allowed; }
 .button.primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-ink); }
 .button.primary:hover { background: var(--color-body); border-color: var(--color-body); }
+.button.primary:active:not(:disabled) { background: var(--color-meta); border-color: var(--color-meta); }
 .button.danger { color: var(--color-danger); border-color: var(--color-danger); }
 .button.danger:hover { background: var(--color-danger-tint); }
+.button.danger:active:not(:disabled) { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-on-ink); }
 .button.quiet { border-color: transparent; background: transparent; color: var(--color-meta); }
 .button.quiet:hover { background: var(--color-hover); color: var(--color-ink); }
+.button.quiet:active:not(:disabled) { background: var(--color-selected); border-color: transparent; color: var(--color-ink); }
 .button.large { min-height: var(--size-target); padding: var(--space-8) var(--space-16); }
 .inline-form { display: inline; }
 
@@ -343,6 +352,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .chip-all { display: inline-flex; align-items: center; min-height: calc(var(--size-control) + var(--space-4)); padding: var(--space-4) var(--space-12); border-radius: var(--radius-full); background: var(--color-sunken); border: var(--size-line) solid var(--color-line); color: var(--color-body); font: var(--type-label); text-decoration: none; }
 .chip-all:hover { background: var(--color-hover); color: var(--color-ink); }
+.chip-all:active { background: var(--color-selected); color: var(--color-ink); }
 .chip-all[aria-current="page"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-ink); }
 .hat-attention { font: var(--type-caption); color: var(--color-attention); }
 
@@ -366,6 +376,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 .toc-list { display: grid; gap: var(--space-2); }
 .toc-list a { display: flex; align-items: center; min-height: var(--size-control); padding: var(--space-4) var(--space-12); border-radius: var(--radius-sm); font: var(--type-label); color: var(--color-meta); text-decoration: none; }
 .toc-list a:hover { background: var(--color-hover); color: var(--color-ink); }
+.toc-list a:active { background: var(--color-selected); color: var(--color-ink); }
 .toc-title { font: var(--type-caption); color: var(--color-meta); padding: 0 var(--space-12) var(--space-8); }
 
 /* Piece: the reason line on a handled thread (design/specs/reason-line.md) */
@@ -435,6 +446,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 /* The Google client's guided set-up (pages/google-setup.ts): two disclosures, the prompt, the steps, the file */
 .guide { border-top: var(--size-line) solid var(--color-line); padding-top: var(--space-12); }
 .guide > summary { font: var(--type-label); color: var(--color-ink); cursor: pointer; }
+.guide > summary:active { color: var(--color-meta); }
 .guide-body { display: grid; gap: var(--space-12); margin-top: var(--space-12); }
 .prompt {
   margin: 0;

@@ -124,5 +124,7 @@ button { font: inherit; color: inherit; }
 .reason.undone .reason-text b { color: var(--color-meta); }
 .button { display: inline-flex; align-items: center; gap: var(--space-4); min-height: var(--size-control); padding: var(--space-4) var(--space-12); border-radius: var(--radius-sm); border: var(--size-line) solid var(--color-line-strong); background: var(--color-surface); color: var(--color-ink); font: var(--type-label); cursor: pointer; transition: background var(--motion-duration-fast) var(--motion-easing-standard); }
 .button:hover { background: var(--color-hover); }
+.button:active { background: var(--color-selected); }
 .button.primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-on-ink); }
+.button.primary:active { background: var(--color-meta); border-color: var(--color-meta); }
 `;

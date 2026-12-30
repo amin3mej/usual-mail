@@ -337,7 +337,8 @@ What each may do and what is kept from all of them is in [the contract](../contr
   two columns; Inboxes a grid of cards with their hat's colour on top; an inbox's settings the cards beside an "On this
   page" list; Handled and Connect a list width (1.75 measures); questions and confirmations a narrow one. Pages before
   signing in are one card, centred. Page titles take the display role from 60em. Empty states are a dashed card with an
-  icon; buttons, chips, fields and choices have hover states.
+  icon; buttons, chips, fields and choices have hover states, and since 2026-12-30 all but the fields a pressed one too
+  (`:active`; a hat chip keeps its colours, as [hat.md](../../design/specs/hat.md) says).
 - `assets/dashboard.css` uses only the design system's variables. A test fails on any variable it doesn't define,
   any variable of its own, any colour literal, any length other than 0 and percentages, any font not set
   through a type role or family token, and any media query at a width other than 40, 60, 64 or 90em (variables can't go

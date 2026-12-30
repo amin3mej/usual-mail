@@ -46,6 +46,7 @@ body { margin: 0; padding: var(--space-4); color: var(--color-ink); font: var(--
 .highlights li + li { margin-top: var(--space-4); }
 .highlight { display: block; padding: var(--space-8); border-radius: var(--radius-md); color: inherit; text-decoration: none; }
 a.highlight:hover { background: var(--color-hover); }
+a.highlight:active { background: var(--color-selected); }
 a.highlight:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .hl-line { display: block; font: var(--type-body); color: var(--color-ink); }
 .hl-subject { display: block; margin-top: var(--space-2); font: var(--type-caption); color: var(--color-meta); }
@@ -89,6 +90,7 @@ a.highlight:focus-visible { outline: 2px solid var(--color-focus); outline-offse
   background: var(--color-surface); color: var(--color-ink); font: var(--type-label); cursor: pointer;
 }
 .button:hover { background: var(--color-hover); }
+.button:active { background: var(--color-selected); }
 .button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .note { font: var(--type-caption); color: var(--color-meta); }
 .note.attention { color: var(--color-attention); }

@@ -117,6 +117,19 @@ describe("dashboard.css", () => {
     }
   });
 
+  test("what answers the pointer answers a press too, unlike its hover", () => {
+    for (const selector of [".button", ".button.primary", ".button.danger", ".button.quiet"]) {
+      const pressed = declarationsOf(topLevel, `${selector}:active:not(:disabled)`).get("background");
+      assert.ok(pressed, `${selector} has no pressed look`);
+      assert.notEqual(pressed, declarationsOf(topLevel, `${selector}:hover`).get("background"), selector);
+    }
+    for (const selector of [".menu > summary", ".chip-all", ".toc-list a", ".choice"]) {
+      const pressed = declarationsOf(topLevel, `${selector}:active`).get("background");
+      assert.ok(pressed, `${selector} has no pressed look`);
+      assert.notEqual(pressed, declarationsOf(topLevel, `${selector}:hover`).get("background"), selector);
+    }
+  });
+
   test("the hats come from data-hat, not from colours written here", () => {
     assert.match(own, /var\(--hat-fill\)/);
     assert.match(own, /var\(--hat-tint\)/);
