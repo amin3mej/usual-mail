@@ -458,8 +458,11 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   `main`, the iPhone app only (no Mac build, no server release, no version bump), without a `--check` before it: iPhone
   202612291648, "Upload succeeded"; whether App Store Connect finished processing it wasn't looked at. It has no round
   Reply and no "Archive all", its lists stay still while mail is checked or swiped (known-issues.md, Fixed), and its
-  writing screens have the rest of the app's look ([apps-compose.md](apps-compose.md)). Version 0.4.0 again. The Mac's
-  builds and its download are still 0.4.0's, without the new look.
+  writing screens have the rest of the app's look ([apps-compose.md](apps-compose.md)). Version 0.4.0 again.
+- **The builds with 0.5.0** (uploaded 2026-12-30, the apps of tag `v0.5.0`, `c174e90`): iPhone 202612301211 and Mac
+  202612301213, "Upload succeeded" for both; whether App Store Connect finished processing them wasn't looked at. Two
+  earlier rounds failed, since Xcode had no Apple Account to use ([known-issues.md](known-issues.md), Open). The second
+  round's archives were sound, so once Xcode was signed in only `testflight.sh`'s export was run again, for both at once.
 
 ## How to check
 

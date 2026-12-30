@@ -4,9 +4,15 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
-- **Neither app can be uploaded or notarized while the Mac is locked** (apps' scripts, seen 2026-12-30): `testflight.sh`
-  ends with "exportArchive Failed to Use Accounts", since Xcode can't read its account from the keychain then ("Invalid
-  credentials in keychain … missing Xcode-Username"). Unlock the Mac and run it again.
+- **Building for TestFlight while the Mac is locked can sign Xcode out of its Apple Account** (apps' scripts, seen
+  2026-12-30): `testflight.sh` ends with "exportArchive Failed to Use Accounts". Locked, Xcode can't read its account from
+  the keychain ("Invalid credentials in keychain … missing Xcode-Username"). Its settings were written during that build,
+  half a minute after the screen locked, and its account list was empty afterwards, so the likely cause, not proven, is
+  that it dropped the account. **Unlocking isn't enough then:** the same error came back unlocked, now with "App Store
+  Connect access for … is required". Sign in again under Xcode › Settings › Accounts, then run the script; both uploads
+  went through once that was done. To see which it is: `defaults read com.apple.dt.Xcode
+  DVTDeveloperAccountManagerAppleIDLists` shows an empty list when signed out. Keep the screen awake for the build
+  (`caffeinate -d -i scripts/testflight.sh`).
 - **Choosing another profile may not start a scrolled list at its top** (apps, 2026-12-28, unverified in the app): in an
   offscreen window Home, Tasks and Updates stayed about where they were when `inboxId` changed, before and after that day's
   scroll fix, though `ScrollPlaces` says they start at the top.
@@ -1063,7 +1069,7 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 ## Fixed
 
 - **Checking, swiping or archiving a mail moved the list** (apps, since the lists keep their place by row, 2026-11-28; the
-  owner's report of 2026-12-28, fixed that day; on the iPhone from TestFlight build 202612291648, not on the Mac yet): by
+  owner's report of 2026-12-28, fixed that day; on the iPhone from TestFlight build 202612291648, on the Mac from 0.5.0): by
   up to a row, on Home, Updates, Tasks, Receipts and every list but the Feed. The kept row (`ScrollPlaces`) isn't observed, so SwiftUI read the `scrollPosition(id:)` binding again only when the list
   changed, found the row the person had scrolled to since, and went to it as if asked to, its top at the list's. Now a
   list gives its kept row once, as it appears (`ScrollStart`), and SwiftUI keeps it still by itself.
